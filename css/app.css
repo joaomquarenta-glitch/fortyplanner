@@ -1132,3 +1132,6 @@ body.screen-mode .voz-btn { display: none; }
 .voz-btn.wake::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #7aa2ff; opacity: .7; animation: voz-ring 2.4s ease-out infinite; }
 @keyframes voz-ring { from { transform: scale(.92); opacity: .8; } to { transform: scale(1.18); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .voz-btn.wake::after { animation: none; } }
+.voz-name { margin: 2px 0 -4px; font-size: 20px; font-weight: 700; letter-spacing: .02em; background: linear-gradient(90deg, #8fb0ff, #d39bff, #ff8fc0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.voz-speak select { min-height: 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: #10152a; color: #eef1ff; padding: 0 8px; font: inherit; }
+.voz-speak[hidden] { display: none; }

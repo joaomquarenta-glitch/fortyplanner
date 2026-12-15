@@ -1,4 +1,4 @@
-// Assistente de voz (versão grátis): ouve em português de Portugal com o reconhecimento de voz
+// Angel, a assistente de voz (versão grátis): ouve em português de Portugal com o reconhecimento de voz
 // do navegador, percebe comandos da app e responde por escrito e em voz (só com voz pt-PT).
 // Pensado para, mais tarde, mandar o que não perceber para o Claude (Edge Function).
 import { db } from './db.js';
@@ -148,14 +148,15 @@ export async function responder(frase) {
   OPTS = await calOpts();
 
   if (/^(ajuda|o que (sabes|consegues|podes) fazer|comandos)/.test(n)) {
-    return { text: 'Já sei: dizer o que tens hoje ou amanhã, criar tarefas, colar post-its no calendário, começar ou pausar o foco, dizer o próximo feriado e os próximos aniversários, abrir secções e mudar para modo claro ou escuro.', help: true };
+    return { text: 'Sou a Angel. Já sei: dizer o que tens hoje ou amanhã, criar tarefas, colar post-its no calendário, começar ou pausar o foco, dizer o próximo feriado e os próximos aniversários, abrir secções e mudar para modo claro ou escuro.', help: true };
   }
   if (/^(ola|bom dia|boa tarde|boa noite|ei|hey)\b/.test(n) && n.split(' ').length <= 3) {
     const nome = (await db.get('settings', 'nome')) || '';
     const h = new Date().getHours();
-    return { text: `${h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'}${nome ? ', ' + nome : ''}! Em que posso ajudar?` };
+    return { text: `${h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'}${nome ? ', ' + nome : ''}! Sou a Angel. Em que posso ajudar?` };
   }
-  if (/^(obrigad|valeu|fixe|perfeito)/.test(n)) return { text: 'De nada. Estou aqui quando precisares.' };
+  if (/(como te chamas|quem es tu|qual e o teu nome)/.test(n)) return { text: 'Chamo-me Angel. Sou a tua assistente no FortyPlanner.' };
+  if (/^(obrigad|valeu|fixe|perfeito)/.test(n)) return { text: 'De nada. Estou aqui quando precisares. É só dizeres «Olá Angel».' };
   if (/que horas/.test(n)) { const d = new Date(); return { text: `São ${d.getHours()}:${pad(d.getMinutes())}.` }; }
   if (/(que dia e hoje|que data|dia e hoje|em que dia estamos)/.test(n)) return { text: `Hoje é ${nice(new Date())} de ${new Date().getFullYear()}.` };
   if (/feriado/.test(n) && !/(tarefa|post|lembra)/.test(n)) return { text: proximoFeriado(), go: null };
@@ -191,37 +192,46 @@ export async function responder(frase) {
 // ---------- interface ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let vozPT = null;
+let vozesPT = [];
+const FEM = /raquel|fernanda|helia|h[ée]lia|joana|catarina|in[êe]s|ana\b|female|feminin|mulher|sfs|jfb|-f-|#female/i;
+const MASC = /duarte|male\b|masculin|homem|jmn|pmj|-m-/i;
 function escolheVoz() {
   if (!('speechSynthesis' in window)) return;
-  const vs = speechSynthesis.getVoices();
-  // Só português de Portugal (nunca pt-BR).
-  vozPT = vs.find((v) => /^pt[-_]PT$/i.test(v.lang) && /natural|online|neural/i.test(v.name)) || vs.find((v) => /^pt[-_]PT$/i.test(v.lang)) || null;
+  // Só português de Portugal (nunca pt-BR); de preferência voz feminina e natural.
+  vozesPT = speechSynthesis.getVoices().filter((v) => /^pt[-_]PT$/i.test(v.lang));
+  const score = (v) => (FEM.test(v.name + ' ' + v.voiceURI) ? 4 : 0) - (MASC.test(v.name + ' ' + v.voiceURI) ? 4 : 0) + (/natural|online|neural|enhanced|premium/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  vozesPT.sort((a, b) => score(b) - score(a));
+  const saved = localStorage.getItem('fp-voz-voz');
+  vozPT = vozesPT.find((v) => v.name === saved) || vozesPT[0] || null;
+  window.dispatchEvent(new Event('fp-vozes'));
 }
 
 export function initVoz() {
   if ('speechSynthesis' in window) { escolheVoz(); speechSynthesis.addEventListener?.('voiceschanged', escolheVoz); }
   const btn = document.createElement('button');
-  btn.className = 'voz-btn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Falar com o assistente (Ctrl+K)'); btn.title = 'Assistente (Ctrl+K)';
+  btn.className = 'voz-btn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Falar com a Angel (Ctrl+K)'); btn.title = 'Angel (Ctrl+K)';
   btn.innerHTML = '<span class="voz-mini-orb" aria-hidden="true"></span>';
   document.body.appendChild(btn);
 
   const dlg = document.createElement('dialog');
-  dlg.className = 'voz'; dlg.setAttribute('aria-label', 'Assistente de voz');
+  dlg.className = 'voz'; dlg.setAttribute('aria-label', 'Angel, assistente de voz');
   dlg.innerHTML = `
     <button class="icon-btn voz-close" type="button" aria-label="Fechar">✕</button>
     <div class="voz-stage">
       <button class="voz-orb" type="button" aria-label="Carrega para falar" data-state="idle"><i></i><i></i><i></i><i></i><span class="voz-core"></span></button>
+      <p class="voz-name">Angel</p>
       <p class="voz-status" aria-live="polite">Carrega na esfera e fala</p>
       <p class="voz-heard" id="voz-heard"></p>
     </div>
     <div class="voz-log" id="voz-log" aria-live="polite"></div>
     <div class="voz-chips">${EXEMPLOS.map((e) => `<button type="button" class="voz-chip">${esc(e)}</button>`).join('')}</div>
     <form class="voz-form" autocomplete="off">
-      <input name="q" maxlength="300" placeholder="Ou escreve aqui…" aria-label="Escrever ao assistente">
+      <input name="q" maxlength="300" placeholder="Ou escreve aqui…" aria-label="Escrever à Angel">
       <button class="btn" type="submit">Enviar</button>
     </form>
     <label class="voz-speak"><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
-    <label class="voz-speak"><input type="checkbox" id="voz-wake"> Ativar com a voz: diz «Olá Forty» (funciona com a app aberta e o ecrã ligado)</label>`;
+    <label class="voz-speak"><input type="checkbox" id="voz-wake"> Ativar com a voz: diz «Olá Angel» (funciona com a app aberta e o ecrã ligado)</label>
+    <label class="voz-speak" id="voz-voice-row">Voz da Angel <select id="voz-voice"></select></label>`;
   document.body.appendChild(dlg);
 
   const $ = (s) => dlg.querySelector(s);
@@ -230,12 +240,19 @@ export function initVoz() {
   speakBox.checked = localStorage.getItem('fp-voz-falar') !== '0';
   speakBox.addEventListener('change', () => localStorage.setItem('fp-voz-falar', speakBox.checked ? '1' : '0'));
   const setState = (s, msg) => { orb.dataset.state = s; if (msg !== undefined) status.textContent = msg; };
-  const paintVoice = () => { $('#voz-novoice').textContent = vozPT ? '' : '(este aparelho não tem voz de Portugal; instala-a nas definições de voz do sistema)'; };
+  const sel = $('#voz-voice');
+  const paintVoice = () => {
+    $('#voz-novoice').textContent = vozPT ? '' : '(este aparelho não tem voz de Portugal; instala-a nas definições de voz do sistema)';
+    $('#voz-voice-row').hidden = vozesPT.length < 2;
+    sel.innerHTML = vozesPT.map((v) => `<option value="${esc(v.name)}"${v === vozPT ? ' selected' : ''}>${esc(v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*Portuguese.*$/i, ''))}</option>`).join('');
+  };
+  sel.addEventListener('change', () => { vozPT = vozesPT.find((v) => v.name === sel.value) || vozPT; localStorage.setItem('fp-voz-voz', vozPT ? vozPT.name : ''); falar('Olá, sou a Angel.'); });
+  window.addEventListener('fp-vozes', paintVoice);
 
   let rec = null; let listening = false;
   let byWake = false; let autoClose = 0;
-  // ---- Ativar com a voz («Olá Forty»): ouve em contínuo só enquanto a app está aberta e visível ----
-  const WAKE_RX = /^[\s\S]*?\b(?:ol[áa]|ol[ée]|hey|hei|ei|oi|ok)\s*,?\s*(?:forty|forti|fourty|fort|forte|fortes|40|quarenta)\b[\s,.!?]*/i;
+  // ---- Ativar com a voz («Olá Angel»): ouve em contínuo só enquanto a app está aberta e visível ----
+  const WAKE_RX = /^[\s\S]*?(?:^|[\s,.!?])(?:(?:(?:ol[áa]|ol[ée]|hey|hei|ei|oi|ok)\s*,?\s*)?(?:[aâ]n[gj]el(?:a|e|s)?|[eé]n[gj]el|angie)|(?:ol[áa]|hey|ei|oi)\s*,?\s*anjo)(?=$|[\s,.!?])[\s,.!?]*/i;
   let wakeOn = !!SR && localStorage.getItem('fp-voz-wake') === '1';
   let wakeRec = null; let wakeTimer = 0;
   const wakeStop = () => {
@@ -277,7 +294,7 @@ export function initVoz() {
     if (!speakBox.checked || !vozPT || !('speechSynthesis' in window)) return res();
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
-    u.voice = vozPT; u.lang = vozPT.lang; u.rate = 1.02;
+    u.voice = vozPT; u.lang = vozPT.lang; u.rate = 1.02; u.pitch = FEM.test(vozPT.name + ' ' + vozPT.voiceURI) ? 1 : 1.15;
     u.onend = u.onerror = () => res();
     setState('speaking', 'A responder…');
     speechSynthesis.speak(u);
