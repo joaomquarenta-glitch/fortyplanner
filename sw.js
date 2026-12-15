@@ -1,12 +1,25 @@
 // Funciona sem internet: guarda a app no aparelho.
-const CACHE = 'fortyplanner-v3';
-const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+// Muda VERSION a cada publicação: a app avisa que há uma versão nova.
+const VERSION = '2026.12.15-4';
+const CACHE = 'fortyplanner-' + VERSION;
+const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/update.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('message', (e) => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data === 'VERSION' && e.source) e.source.postMessage({ version: VERSION });
+});
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then((res) => {
-    if (res.ok && new URL(e.request.url).origin === location.origin) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+  const same = new URL(e.request.url).origin === location.origin;
+  // Primeiro a rede (sempre a versão mais recente); sem internet, a cópia guardada.
+  e.respondWith(fetch(e.request, same ? { cache: 'no-cache' } : undefined).then((res) => {
+    if (res.ok && same) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return res;
   }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html'))));
 });

@@ -1,4 +1,5 @@
 import { keepData, backup } from './db.js';
+import { initUpdates, applyUpdate, version } from './update.js';
 import { renderDiario } from './diario.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
@@ -47,16 +48,33 @@ function setTheme(id) {
   document.documentElement.dataset.theme = th[0];
   document.querySelector('meta[name="theme-color"]').content = th[2];
   localStorage.setItem('fp-theme', th[0]);
-  document.getElementById('theme-pick').value = th[0];
+  document.querySelectorAll('.theme-pick').forEach((p) => { p.value = th[0]; });
 }
 
 function buildNav() {
   const links = SECTIONS.map(([id, label]) => `<a href="#/${id}" data-id="${id}">${svg(ICONS[id])}<span>${label}</span></a>`);
   document.getElementById('nav').innerHTML = links.map((l) => `<li>${l}</li>`).join('');
-  document.getElementById('tabbar').innerHTML = links.join('');
-  const pick = document.getElementById('theme-pick');
-  pick.innerHTML = THEMES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
-  pick.addEventListener('change', () => setTheme(pick.value));
+  const more = `<a href="#" id="tab-more" role="button">${svg('M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z')}<span>Mais</span></a>`;
+  document.getElementById('tabbar').innerHTML = links.join('') + more;
+  buildSettings(document.getElementById('settings-side'), 'side');
+  buildSettings(document.getElementById('settings-mobile'), 'mob');
+  const sheet = document.getElementById('settings-sheet');
+  document.getElementById('tab-more').addEventListener('click', (e) => { e.preventDefault(); sheet.showModal(); });
+  document.getElementById('sheet-close').addEventListener('click', () => sheet.close());
+}
+
+function buildSettings(box, id) {
+  box.innerHTML = `
+    <label for="theme-${id}" class="side-small">Tema</label>
+    <select id="theme-${id}" class="theme-pick">${THEMES.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>
+    <button class="btn ghost small update-btn" type="button">Atualizar a app</button>
+    <span class="update-status side-small" role="status" aria-live="polite"></span>
+    <button class="link-btn backup-btn" type="button">Guardar cópia de segurança</button>`;
+  box.querySelector('select').addEventListener('change', (e) => setTheme(e.target.value));
+  const status = box.querySelector('.update-status');
+  box.querySelector('.update-btn').addEventListener('click', () => applyUpdate((t) => { status.textContent = t; }));
+  box.querySelector('.backup-btn').addEventListener('click', downloadBackup);
+  version().then((v) => { if (v && !status.textContent) status.textContent = 'Versão ' + v; });
 }
 
 let cleanup = null;
@@ -97,13 +115,7 @@ async function downloadBackup() {
 
 buildNav();
 setTheme(localStorage.getItem('fp-theme') || 'vidro-claro');
-const foot = document.querySelector('.side-foot');
-const bk = document.createElement('button');
-bk.className = 'link-btn';
-bk.textContent = 'Guardar cópia de segurança';
-bk.addEventListener('click', downloadBackup);
-foot.appendChild(bk);
 window.addEventListener('hashchange', route);
 route();
 keepData();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+initUpdates();
