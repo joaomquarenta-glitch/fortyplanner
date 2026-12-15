@@ -220,7 +220,8 @@ export function initVoz() {
       <input name="q" maxlength="300" placeholder="Ou escreve aqui…" aria-label="Escrever ao assistente">
       <button class="btn" type="submit">Enviar</button>
     </form>
-    <label class="voz-speak"><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>`;
+    <label class="voz-speak"><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
+    <label class="voz-speak"><input type="checkbox" id="voz-wake"> Ativar com a voz: diz «Olá Forty» (funciona com a app aberta e o ecrã ligado)</label>`;
   document.body.appendChild(dlg);
 
   const $ = (s) => dlg.querySelector(s);
@@ -232,6 +233,44 @@ export function initVoz() {
   const paintVoice = () => { $('#voz-novoice').textContent = vozPT ? '' : '(este aparelho não tem voz de Portugal; instala-a nas definições de voz do sistema)'; };
 
   let rec = null; let listening = false;
+  let byWake = false; let autoClose = 0;
+  // ---- Ativar com a voz («Olá Forty»): ouve em contínuo só enquanto a app está aberta e visível ----
+  const WAKE_RX = /^[\s\S]*?\b(?:ol[áa]|ol[ée]|hey|hei|ei|oi|ok)\s*,?\s*(?:forty|forti|fourty|fort|forte|fortes|40|quarenta)\b[\s,.!?]*/i;
+  let wakeOn = !!SR && localStorage.getItem('fp-voz-wake') === '1';
+  let wakeRec = null; let wakeTimer = 0;
+  const wakeStop = () => {
+    clearTimeout(wakeTimer);
+    if (wakeRec) { const r = wakeRec; wakeRec = null; r.onend = null; r.onerror = null; try { r.abort(); } catch { /* já parado */ } }
+    btn.classList.remove('wake');
+  };
+  const wakeStart = () => {
+    if (!wakeOn || wakeRec || dlg.open || document.hidden) return;
+    const r = new SR(); r.lang = 'pt-PT'; r.continuous = true; r.interimResults = false;
+    wakeRec = r;
+    r.onstart = () => btn.classList.add('wake');
+    r.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const txt = e.results[i][0].transcript;
+        const m = txt.match(WAKE_RX);
+        if (!m) continue;
+        const resto = txt.slice(m[0].length).trim();
+        wakeStop(); byWake = true;
+        abrir('wake');
+        if (resto) tratar(resto);
+        else { status.textContent = 'Diz…'; setTimeout(ouvir, 350); }
+        return;
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { wakeOn = false; localStorage.setItem('fp-voz-wake', '0'); wakeBox.checked = false; }
+    };
+    r.onend = () => { if (wakeRec !== r) return; wakeRec = null; btn.classList.remove('wake'); if (wakeOn) wakeTimer = setTimeout(wakeStart, 500); };
+    try { r.start(); } catch { wakeRec = null; }
+  };
+  const wakeBox = $('#voz-wake');
+  wakeBox.checked = wakeOn; wakeBox.disabled = !SR;
+  wakeBox.addEventListener('change', () => { wakeOn = wakeBox.checked; localStorage.setItem('fp-voz-wake', wakeOn ? '1' : '0'); if (!wakeOn) wakeStop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) wakeStop(); else wakeStart(); });
   if (!SR) { status.textContent = 'Este navegador não ouve voz. Escreve em baixo (no Chrome ou Edge já dá para falar).'; orb.disabled = true; }
 
   const falar = (txt) => new Promise((res) => {
@@ -257,7 +296,8 @@ export function initVoz() {
     addLog('ai', r.text);
     await falar(r.text);
     setState('idle', SR ? 'Carrega na esfera e fala' : 'Escreve em baixo');
-    if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 500); }
+    if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 500); return; }
+    if (byWake) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); }
   };
 
   const ouvir = () => {
@@ -277,18 +317,23 @@ export function initVoz() {
       const msg = { 'not-allowed': 'Preciso de autorização para usar o microfone. Permite-o no navegador.', 'no-speech': 'Não ouvi nada. Tenta outra vez.', network: 'O reconhecimento de voz precisa de internet.', 'audio-capture': 'Não encontrei microfone.' }[e.error] || 'Não consegui ouvir (' + e.error + ').';
       setState('idle', msg);
     };
-    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim()); else if (orb.dataset.state === 'listening') setState('idle', 'Carrega na esfera e fala'); };
+    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim()); else { if (orb.dataset.state === 'listening') setState('idle', 'Carrega na esfera e fala'); if (byWake) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); } } };
     try { rec.start(); } catch { /* já estava a ouvir */ }
   };
 
   const abrir = (listen) => {
+    wakeStop();
     if (!dlg.open) dlg.showModal();
     paintVoice();
+    if (listen === 'wake') return;
     if (listen && SR) ouvir(); else $('.voz-form input').focus();
   };
-  const fechar = () => { if (rec && listening) rec.abort(); if ('speechSynthesis' in window) speechSynthesis.cancel(); setState('idle'); };
+  const fechar = () => { clearTimeout(autoClose); byWake = false; if (rec && listening) rec.abort(); if ('speechSynthesis' in window) speechSynthesis.cancel(); setState('idle'); wakeTimer = setTimeout(wakeStart, 600); };
+  dlg.addEventListener('pointerdown', () => clearTimeout(autoClose));
+  dlg.addEventListener('keydown', () => clearTimeout(autoClose));
+  setTimeout(wakeStart, 1200);
 
-  btn.addEventListener('click', () => abrir(true));
+  btn.addEventListener('click', () => { byWake = false; abrir(true); });
   orb.addEventListener('click', ouvir);
   $('.voz-close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('close', fechar);

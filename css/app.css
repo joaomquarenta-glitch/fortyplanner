@@ -1129,3 +1129,6 @@ body.screen-mode .in-note-tools, body.screen-mode [data-new], body.screen-mode #
 .voz-form input::placeholder { color: #8f98c2; }
 .voz-speak { font-size: 12px; color: #9aa4d0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 body.screen-mode .voz-btn { display: none; }
+.voz-btn.wake::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #7aa2ff; opacity: .7; animation: voz-ring 2.4s ease-out infinite; }
+@keyframes voz-ring { from { transform: scale(.92); opacity: .8; } to { transform: scale(1.18); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .voz-btn.wake::after { animation: none; } }
