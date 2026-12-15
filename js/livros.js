@@ -9,33 +9,33 @@ const GOSTOS_BASE = ['policial', 'personagem recorrente', 'psicológico', 'assas
 
 // Sagas policiais com protagonista recorrente. "Começa por" = primeiro livro da série (título original).
 const SAGAS = [
-  { a: 'John Verdon', h: 'Dave Gurney', first: 'Think of a Number', y: 2010, t: ['psicológico', 'assassino em série', 'investigação policial'], why: 'Detetive reformado da polícia de Nova Iorque e enigmas que parecem impossíveis. É a saga do «Pensa Num Número».' },
-  { a: 'Chris Carter', h: 'Robert Hunter', first: 'The Crucifix Killer', y: 2009, t: ['psicológico', 'assassino em série', 'investigação policial'], why: 'Detetive e psicólogo criminal em Los Angeles, atrás de assassinos em série muito sombrios. Muito parecido com o Verdon.' },
-  { a: 'Michael Connelly', h: 'Harry Bosch', first: 'The Black Echo', y: 1992, t: ['investigação policial'], why: 'Um dos detetives mais famosos da literatura policial, em Los Angeles, ao longo de dezenas de livros.' },
-  { a: 'Jo Nesbø', h: 'Harry Hole', first: 'The Bat', y: 1997, t: ['nórdico', 'assassino em série', 'psicológico'], why: 'Inspetor de Oslo, brilhante e autodestrutivo. Casos duros e reviravoltas fortes.' },
-  { a: 'Jeffery Deaver', h: 'Lincoln Rhyme', first: 'The Bone Collector', y: 1997, t: ['assassino em série', 'investigação policial'], why: 'Perito forense tetraplégico que resolve crimes pela ciência, com a agente Amelia Sachs.' },
-  { a: 'Donato Carrisi', h: 'Mila Vasquez', first: 'Il suggeritore', y: 2009, t: ['psicológico', 'assassino em série'], why: 'Investigadora especialista em pessoas desaparecidas. Thrillers psicológicos muito arrepiantes.' },
-  { a: 'Lars Kepler', h: 'Joona Linna', first: 'Hypnotisören', y: 2009, t: ['nórdico', 'assassino em série', 'psicológico'], why: 'Inspetor finlandês da polícia de Estocolmo, em casos intensos e cheios de ritmo.' },
-  { a: 'Jussi Adler-Olsen', h: 'Carl Mørck (Departamento Q)', first: 'Kvinden i buret', y: 2007, t: ['nórdico', 'investigação policial', 'humor'], why: 'Um detetive de Copenhaga que reabre casos arquivados, com uma equipa improvável e muito humor.' },
-  { a: 'Henning Mankell', h: 'Kurt Wallander', first: 'Mördare utan ansikte', y: 1991, t: ['nórdico', 'investigação policial'], why: 'O inspetor sueco que deu início à vaga do policial nórdico.' },
+  { a: 'John Verdon', h: 'Dave Gurney', pt: 'Pensa num Número', first: 'Think of a Number', y: 2010, t: ['psicológico', 'assassino em série', 'investigação policial'], why: 'Detetive reformado da polícia de Nova Iorque e enigmas que parecem impossíveis. É a saga do «Pensa num Número».' },
+  { a: 'Chris Carter', h: 'Robert Hunter', pt: 'O Assassino do Crucifixo', first: 'The Crucifix Killer', y: 2009, t: ['psicológico', 'assassino em série', 'investigação policial'], why: 'Detetive e psicólogo criminal em Los Angeles, atrás de assassinos em série muito sombrios. Muito parecido com o Verdon.' },
+  { a: 'Michael Connelly', h: 'Harry Bosch', pt: 'O Eco Negro', first: 'The Black Echo', y: 1992, t: ['investigação policial'], why: 'Um dos detetives mais famosos da literatura policial, em Los Angeles, ao longo de dezenas de livros.' },
+  { a: 'Jo Nesbø', h: 'Harry Hole', pt: 'O Morcego', first: 'The Bat', y: 1997, t: ['nórdico', 'assassino em série', 'psicológico'], why: 'Inspetor de Oslo, brilhante e autodestrutivo. Casos duros e reviravoltas fortes.' },
+  { a: 'Jeffery Deaver', h: 'Lincoln Rhyme', pt: 'O Colecionador de Ossos', first: 'The Bone Collector', y: 1997, t: ['assassino em série', 'investigação policial'], why: 'Perito forense tetraplégico que resolve crimes pela ciência, com a agente Amelia Sachs.' },
+  { a: 'Donato Carrisi', h: 'Mila Vasquez', pt: 'Sopro do Mal', first: 'Il suggeritore', y: 2009, t: ['psicológico', 'assassino em série'], why: 'Investigadora especialista em pessoas desaparecidas. Thrillers psicológicos muito arrepiantes.' },
+  { a: 'Lars Kepler', h: 'Joona Linna', pt: 'O Hipnotista', first: 'Hypnotisören', y: 2009, t: ['nórdico', 'assassino em série', 'psicológico'], why: 'Inspetor finlandês da polícia de Estocolmo, em casos intensos e cheios de ritmo.' },
+  { a: 'Jussi Adler-Olsen', h: 'Carl Mørck (Departamento Q)', pt: 'O Guardião das Causas Perdidas', first: 'Kvinden i buret', y: 2007, t: ['nórdico', 'investigação policial', 'humor'], why: 'Um detetive de Copenhaga que reabre casos arquivados, com uma equipa improvável e muito humor.' },
+  { a: 'Henning Mankell', h: 'Kurt Wallander', pt: 'Assassino Sem Rosto', first: 'Mördare utan ansikte', y: 1991, t: ['nórdico', 'investigação policial'], why: 'O inspetor sueco que deu início à vaga do policial nórdico.' },
   { a: 'Ian Rankin', h: 'John Rebus', first: 'Knots and Crosses', y: 1987, t: ['investigação policial'], why: 'Inspetor de Edimburgo, teimoso e solitário, numa das sagas mais longas do género.' },
-  { a: 'Robert Galbraith', h: 'Cormoran Strike', first: 'The Cuckoo\'s Calling', y: 2013, t: ['investigação policial'], why: 'Detetive privado em Londres com a assistente Robin. Escrito pela autora de Harry Potter.' },
-  { a: 'Karin Slaughter', h: 'Will Trent', first: 'Triptych', y: 2006, t: ['assassino em série', 'psicológico'], why: 'Agente da investigação da Geórgia, em casos violentos e com muita tensão.' },
-  { a: 'Thomas Harris', h: 'Hannibal Lecter', first: 'Red Dragon', y: 1981, t: ['psicológico', 'assassino em série'], why: 'Os clássicos do thriller psicológico, incluindo «O Silêncio dos Inocentes».' },
-  { a: 'Val McDermid', h: 'Tony Hill', first: 'The Mermaids Singing', y: 1995, t: ['psicológico', 'assassino em série'], why: 'Psicólogo que traça perfis de criminosos, com a inspetora Carol Jordan.' },
-  { a: 'Mo Hayder', h: 'Jack Caffery', first: 'Birdman', y: 1999, t: ['psicológico', 'assassino em série'], why: 'Inspetor londrino em casos muito negros. Para quem gosta de sentir arrepios.' },
-  { a: 'Pierre Lemaitre', h: 'Camille Verhoeven', first: 'Travail soigné', y: 2006, t: ['psicológico', 'assassino em série'], why: 'Comandante da polícia de Paris. Série curta, com reviravoltas inesquecíveis.' },
-  { a: 'Dolores Redondo', h: 'Amaia Salazar', first: 'El guardián invisible', y: 2013, t: ['assassino em série', 'investigação policial'], why: 'Inspetora no vale de Baztán, em Navarra, com crimes e lendas antigas.' },
-  { a: 'M. J. Arlidge', h: 'Helen Grace', first: 'Eeny Meeny', y: 2014, t: ['assassino em série', 'psicológico'], why: 'Inspetora de Southampton, capítulos curtos e muito viciantes.' },
-  { a: 'Angela Marsons', h: 'Kim Stone', first: 'Silent Scream', y: 2015, t: ['assassino em série', 'investigação policial'], why: 'Inspetora inglesa com um passado difícil. Livros rápidos de ler.' },
-  { a: 'Peter James', h: 'Roy Grace', first: 'Dead Simple', y: 2005, t: ['investigação policial'], why: 'Superintendente de Brighton, com muito detalhe sobre o trabalho real da polícia.' },
-  { a: 'Camilla Läckberg', h: 'Erica Falck e Patrik Hedström', first: 'Isprinsessan', y: 2003, t: ['nórdico', 'investigação policial'], why: 'Uma escritora e um polícia numa pequena vila da costa sueca.' },
-  { a: 'Stieg Larsson', h: 'Lisbeth Salander e Mikael Blomkvist', first: 'Män som hatar kvinnor', y: 2005, t: ['nórdico', 'psicológico'], why: 'A saga Millennium: um jornalista e uma hacker inesquecível.' },
-  { a: 'Lee Child', h: 'Jack Reacher', first: 'Killing Floor', y: 1997, t: ['ação'], why: 'Ex-polícia militar que anda pelos Estados Unidos e se mete sempre em sarilhos. Mais ação.' },
-  { a: 'Andrea Camilleri', h: 'Comissário Montalbano', first: 'La forma dell\'acqua', y: 1994, t: ['investigação policial', 'humor'], why: 'Comissário siciliano, com humor, boa comida e casos bem montados.' },
+  { a: 'Robert Galbraith', h: 'Cormoran Strike', pt: 'Quando o Cuco Chama', first: 'The Cuckoo\'s Calling', y: 2013, t: ['investigação policial'], why: 'Detetive privado em Londres com a assistente Robin. Escrito pela autora de Harry Potter.' },
+  { a: 'Karin Slaughter', h: 'Will Trent', pt: 'Tríptico', first: 'Triptych', y: 2006, t: ['assassino em série', 'psicológico'], why: 'Agente da investigação da Geórgia, em casos violentos e com muita tensão.' },
+  { a: 'Thomas Harris', h: 'Hannibal Lecter', pt: 'Dragão Vermelho', first: 'Red Dragon', y: 1981, t: ['psicológico', 'assassino em série'], why: 'Os clássicos do thriller psicológico, incluindo «O Silêncio dos Inocentes».' },
+  { a: 'Val McDermid', h: 'Tony Hill', pt: 'O Canto das Sereias', first: 'The Mermaids Singing', y: 1995, t: ['psicológico', 'assassino em série'], why: 'Psicólogo que traça perfis de criminosos, com a inspetora Carol Jordan.' },
+  { a: 'Mo Hayder', h: 'Jack Caffery', pt: 'Os Pássaros da Morte', first: 'Birdman', y: 1999, t: ['psicológico', 'assassino em série'], why: 'Inspetor londrino em casos muito negros. Para quem gosta de sentir arrepios.' },
+  { a: 'Pierre Lemaitre', h: 'Camille Verhoeven', pt: 'Irène', first: 'Travail soigné', y: 2006, t: ['psicológico', 'assassino em série'], why: 'Comandante da polícia de Paris. Série curta, com reviravoltas inesquecíveis.' },
+  { a: 'Dolores Redondo', h: 'Amaia Salazar', pt: 'O Guardião Invisível', first: 'El guardián invisible', y: 2013, t: ['assassino em série', 'investigação policial'], why: 'Inspetora no vale de Baztán, em Navarra, com crimes e lendas antigas.' },
+  { a: 'M. J. Arlidge', h: 'Helen Grace', pt: 'Um, Dó, Li, Tá', first: 'Eeny Meeny', y: 2014, t: ['assassino em série', 'psicológico'], why: 'Inspetora de Southampton, capítulos curtos e muito viciantes.' },
+  { a: 'Angela Marsons', h: 'Kim Stone', pt: 'Gritos Silenciosos', first: 'Silent Scream', y: 2015, t: ['assassino em série', 'investigação policial'], why: 'Inspetora inglesa com um passado difícil. Livros rápidos de ler.' },
+  { a: 'Peter James', h: 'Roy Grace', pt: 'Despedida de Solteiro', first: 'Dead Simple', y: 2005, t: ['investigação policial'], why: 'Superintendente de Brighton, com muito detalhe sobre o trabalho real da polícia.' },
+  { a: 'Camilla Läckberg', h: 'Erica Falck e Patrik Hedström', pt: 'A Princesa de Gelo', first: 'Isprinsessan', y: 2003, t: ['nórdico', 'investigação policial'], why: 'Uma escritora e um polícia numa pequena vila da costa sueca.' },
+  { a: 'Stieg Larsson', h: 'Lisbeth Salander e Mikael Blomkvist', pt: 'Os Homens Que Odeiam as Mulheres', first: 'Män som hatar kvinnor', y: 2005, t: ['nórdico', 'psicológico'], why: 'A saga Millennium: um jornalista e uma hacker inesquecível.' },
+  { a: 'Lee Child', h: 'Jack Reacher', pt: 'Do Fundo do Abismo', first: 'Killing Floor', y: 1997, t: ['ação'], why: 'Ex-polícia militar que anda pelos Estados Unidos e se mete sempre em sarilhos. Mais ação.' },
+  { a: 'Andrea Camilleri', h: 'Comissário Montalbano', pt: 'A Forma da Água', first: 'La forma dell\'acqua', y: 1994, t: ['investigação policial', 'humor'], why: 'Comissário siciliano, com humor, boa comida e casos bem montados.' },
   { a: 'Fred Vargas', h: 'Comissário Adamsberg', first: 'L\'Homme aux cercles bleus', y: 1991, t: ['investigação policial', 'humor'], why: 'Comissário parisiense, intuitivo e excêntrico. Policiais diferentes e poéticos.' },
-  { a: 'Agatha Christie', h: 'Hercule Poirot', first: 'The Mysterious Affair at Styles', y: 1920, t: ['clássico'], why: 'O detetive belga mais famoso do mundo, a rainha do mistério.' },
-  { a: 'Arthur Conan Doyle', h: 'Sherlock Holmes', first: 'A Study in Scarlet', y: 1887, t: ['clássico'], why: 'Onde tudo começou: Holmes e Watson em Londres.' }
+  { a: 'Agatha Christie', h: 'Hercule Poirot', pt: 'O Misterioso Caso de Styles', first: 'The Mysterious Affair at Styles', y: 1920, t: ['clássico'], why: 'O detetive belga mais famoso do mundo, a rainha do mistério.' },
+  { a: 'Arthur Conan Doyle', h: 'Sherlock Holmes', pt: 'Um Estudo em Vermelho', first: 'A Study in Scarlet', y: 1887, t: ['clássico'], why: 'Onde tudo começou: Holmes e Watson em Londres.' }
 ];
 SAGAS.forEach((s) => s.t.unshift('policial', 'personagem recorrente'));
 
@@ -346,11 +346,11 @@ export function renderLivros(main) {
             <span class="lv-rec-k">${esc(s.a)}</span>
             <h3>${esc(s.h)}</h3>
             <p>${esc(s.why)}</p>
-            <p class="lv-first">Começa por: <b>${esc(s.first)}</b> (${s.y})</p>
+            <p class="lv-first">Começa por: <b>${esc(s.pt || s.first)}</b> (${s.y})${s.pt ? '' : ' <em>(ainda sem edição portuguesa)</em>'}</p>
             <div class="lv-rec-tags">${s.t.filter((t) => t !== 'policial' && t !== 'personagem recorrente').map((t) => `<span>${esc(t)}</span>`).join('')}</div>
             <div class="lv-rec-act">
               <button class="btn small" data-want="${esc(s.a)}">Quero ler</button>
-              <a class="btn ghost small" href="${wook(s.h + ' ' + s.a)}" target="_blank" rel="noopener">Wook</a>
+              <a class="btn ghost small" href="${wook((s.pt || s.h) + ' ' + s.a)}" target="_blank" rel="noopener">Wook</a>
               <button class="link-btn" data-nao="${esc(s.a)}">Não me interessa</button>
             </div>
           </article>`).join('') || '<p class="hint">Já tens todas as sagas da lista. Vou acrescentar mais.</p>'}</div>
@@ -394,7 +394,7 @@ export function renderLivros(main) {
       searchCtl = new AbortController();
       $('#lv-results').innerHTML = '<p class="hint">A procurar…</p>';
       try {
-        const r = await fetch('https://openlibrary.org/search.json?limit=8&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median&q=' + encodeURIComponent(q), { signal: searchCtl.signal });
+        const r = await fetch('https://openlibrary.org/search.json?lang=por&limit=8&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median&q=' + encodeURIComponent(q), { signal: searchCtl.signal });
         const j = await r.json();
         const docs = (j.docs || []).slice(0, 8);
         $('#lv-results').innerHTML = docs.length ? docs.map((d, i) => `<button type="button" class="lv-res" data-res="${i}">${d.cover_i ? `<img src="https://covers.openlibrary.org/b/id/${d.cover_i}-S.jpg" alt="" referrerpolicy="no-referrer">` : '<span class="lv-res-nc"></span>'}<span><b>${esc(d.title)}</b><em>${esc((d.author_name || []).join(', '))}${d.first_publish_year ? ' · ' + d.first_publish_year : ''}</em></span></button>`).join('') : '<p class="hint">Não encontrei. Escreve os dados à mão em baixo.</p>';
@@ -424,6 +424,7 @@ export function renderLivros(main) {
         const saga = SAGAS.find((s) => normA(s.a) === normA(form.author.value));
         if (saga && !form.series.value) { form.series.value = saga.h; form.hero.value = saga.h; }
         if (saga && !tags.length) { tags = saga.t.slice(); paintTags(); }
+        if (saga && saga.pt && normA(form.title.value) === normA(saga.first)) { form.title.value = saga.pt; form.seriesNo.value = 1; }
         $('#lv-results').innerHTML = ''; paintCover(); form.seriesNo.focus();
       }
       return;
@@ -449,9 +450,9 @@ export function renderLivros(main) {
     }
     if (b.dataset.want) {
       const s = SAGAS.find((x) => x.a === b.dataset.want); if (!s) return;
-      const nb = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title: s.first, author: s.a, series: s.h, seriesNo: 1, hero: s.h, status: 'por-ler', tags: s.t.slice(), rating: 0, pages: null, start: null, end: null, cover: '', notes: 'Título original. Procura a edição portuguesa na Wook.' };
+      const nb = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title: s.pt || s.first, author: s.a, series: s.h, seriesNo: 1, hero: s.h, status: 'por-ler', tags: s.t.slice(), rating: 0, pages: null, start: null, end: null, cover: '', notes: s.pt ? '' : 'Ainda sem edição portuguesa (título original).' };
       await db.set('livros', nb.id, nb); books.push(nb);
-      toast(`«${s.first}» ficou na estante, em Por ler.`); paint();
+      toast(`«${s.pt || s.first}» ficou na estante, em Por ler.`); paint();
     }
   };
 
