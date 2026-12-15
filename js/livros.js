@@ -39,6 +39,10 @@ const SAGAS = [
 ];
 SAGAS.forEach((s) => s.t.unshift('policial', 'personagem recorrente'));
 
+const FORMATOS = ['Papel', 'eBook', 'Audiolivro'];
+const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const dlabel = (k) => { if (!k) return ''; const [y, m, d] = k.split('-').map(Number); return `${d} ${MES3[m - 1]} ${y}`; };
+const seed = (str) => { let h = 7; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
 const CURADORES_BASE = [{ id: 'carolyn', name: 'Carolyn Marie Reads', ig: 'carolynmariereads', yt: 'https://www.youtube.com/results?search_query=Carolyn+Marie+Reads', lang: 'inglês' }];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -60,7 +64,8 @@ export function renderLivros(main) {
   let meta = 12;
   let sugs = [];
   let curadores = CURADORES_BASE.slice();
-  const st = { tab: sessionStorage.getItem('fp-lv-tab') || 'biblioteca', filtro: 'todos', q: '' };
+  let nome = '';
+  const st = { vista: localStorage.getItem('fp-lv-vista') || 'estante', tab: sessionStorage.getItem('fp-lv-tab') || 'biblioteca', filtro: 'todos', q: '' };
 
   main.innerHTML = `
     <div class="lv">
@@ -108,7 +113,15 @@ export function renderLivros(main) {
         <fieldset class="lv-rate"><legend>Classificação</legend>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}">★</button>`).join('')}</fieldset>
         <fieldset class="lv-tags"><legend>Géneros</legend>${TAGS.map((t) => `<button type="button" class="foco-chip" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</fieldset>
         <label>Capa (endereço da imagem)<input name="cover" maxlength="500" placeholder="Preenchida pela pesquisa"></label>
-        <label>Notas<textarea name="notes" rows="3" maxlength="3000" placeholder="O que achaste, frases que gostaste…"></textarea></label>
+        <label>Formato<select name="format">${FORMATOS.map((f) => `<option>${f}</option>`).join('')}</select></label>
+        <fieldset class="lv-report-f"><legend>Ficha de leitura</legend>
+          <div class="row2">
+            <label>O que adorei<textarea name="loved" rows="3" maxlength="1000"></textarea></label>
+            <label>O que não gostei<textarea name="disliked" rows="3" maxlength="1000"></textarea></label>
+          </div>
+          <label>Recomendo a…<input name="recommend" maxlength="200" placeholder="Ex.: quem gosta de detetives teimosos"></label>
+        </fieldset>
+        <label>Notas<textarea name="notes" rows="3" maxlength="3000" placeholder="Frases que gostaste, citações…"></textarea></label>
         <div class="ig-dlg-actions">
           <button type="button" class="btn danger" id="lv-del">Apagar</button>
           <span class="spacer"></span>
@@ -137,6 +150,7 @@ export function renderLivros(main) {
         <div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="lv-scancel">Cancelar</button><button type="submit" class="btn">Guardar sugestão</button></div>
       </form>
     </dialog>
+    <dialog class="lv-rdlg" id="lv-rdlg" aria-label="Ficha de leitura"><div class="lv-rbox" id="lv-rbox"></div></dialog>
     <div class="toast" id="lv-toast" role="status" aria-live="polite"></div>`;
 
   const $ = (s) => main.querySelector(s);
@@ -154,6 +168,7 @@ export function renderLivros(main) {
     if (Array.isArray(g) && g.length) gostos = g;
     if (Array.isArray(n)) nao = n;
     if (m) meta = m;
+    nome = (await db.get('settings', 'nome')) || '';
     if (!disposed) paint();
   }
 
@@ -185,14 +200,76 @@ export function renderLivros(main) {
       if (!xs.length) return '';
       return `<section class="lv-shelf"><h2 class="card-title">${label} <span class="lv-count">${xs.length}</span></h2><div class="lv-grid">${xs.map(bookCard).join('')}</div></section>`;
     };
-    const html = ESTADOS.map(([v, l]) => shelf(v, l)).join('');
+    const html = st.vista === 'estante' ? estanteHtml(list) : ESTADOS.map(([v, l]) => shelf(v, l)).join('');
     $('#lv-body').innerHTML = `
       <div class="lv-bar">
+        <div class="seg small" role="tablist" aria-label="Vista da biblioteca"><button role="tab" data-vista="estante" aria-selected="${st.vista === 'estante'}">Estante</button><button role="tab" data-vista="grelha" aria-selected="${st.vista === 'grelha'}">Capas</button></div>
         <div class="seg small" role="tablist" aria-label="Filtro">${[['todos', 'Todos'], ...ESTADOS].map(([v, l]) => `<button role="tab" data-filtro="${v}" aria-selected="${st.filtro === v}">${l}</button>`).join('')}</div>
         <input class="lv-find" id="lv-find" type="search" placeholder="Procurar na biblioteca" value="${esc(st.q)}" aria-label="Procurar na biblioteca">
       </div>
       ${html || `<section class="card lv-empty"><h2>A tua estante está vazia</h2><p>Adiciona os livros que já leste e os que queres ler. Começa por procurar «Pensa Num Número».</p><button class="btn" data-add="1">Adicionar o primeiro livro</button></section>`}`;
   }
+
+  // ---- Estante: lombadas em prateleiras, luzinhas e decoração ----
+  const spine = (b) => {
+    const r = seed(b.id + b.title);
+    const w = Math.max(20, Math.min(44, Math.round((Number(b.pages) || 260 + (r % 260)) / 14)));
+    const h = 76 + (r % 22);
+    const style = ['plain', 'bands', 'top', 'frame'][r % 4];
+    return `<button class="lv-spine s-${style}" data-report="${b.id}" style="--w:${w}px;--hh:${h}%;--h:${hue(b.title + b.author)}" title="${esc(b.title)}${b.author ? ' · ' + esc(b.author) : ''}"><span>${esc(b.title)}</span><i>${esc((b.author || '').split(' ').slice(-1)[0] || '')}</i></button>`;
+  };
+  const DECOS = ['<span class="lv-deco plant" aria-hidden="true"><i></i><i></i><i></i></span>', '<span class="lv-deco candle" aria-hidden="true"><i></i></span>', '<span class="lv-deco stack" aria-hidden="true"><i></i><i></i><i></i></span>'];
+  const lights = '<div class="lv-lights" aria-hidden="true">' + Array.from({ length: 28 }, (_, i) => `<i style="--d:${(i * 0.37) % 2.4}s"></i>`).join('') + '</div>';
+  function estanteHtml(list) {
+    if (!list.length) return '';
+    const anos = books.map((b) => (b.end || b.start || b.created || '').slice(0, 4)).filter(Boolean).sort();
+    const papel = list.filter((b) => b.format !== 'Audiolivro');
+    const audio = list.filter((b) => b.format === 'Audiolivro');
+    const row = (label, xs) => {
+      if (!xs.length) return '';
+      let inner = ''; xs.forEach((b, i) => { inner += spine(b); if (i % 9 === 6) inner += DECOS[Math.floor(i / 9) % DECOS.length]; });
+      if (xs.length < 7) inner += DECOS[xs.length % DECOS.length];
+      return `<div class="lv-row"><div class="lv-row-l"><span>${label} · ${xs.length}</span><span class="lv-row-hint">desliza para o lado · toca numa lombada</span></div><div class="lv-spines">${inner}</div><div class="lv-plank"></div>${lights}</div>`;
+    };
+    const sorted = (st) => papel.filter((b) => b.status === st).sort((a, b) => (a.series || a.author || '').localeCompare(b.series || b.author || '') || (a.seriesNo || 0) - (b.seriesNo || 0));
+    return `<section class="lv-estante">
+      <div class="lv-es-head"><span>${list.length} ${list.length === 1 ? 'livro' : 'livros'}${anos.length ? ' · a ler desde ' + anos[0] : ''}</span><h2>${nome ? 'A estante de ' + esc(nome) : 'A minha estante'}</h2></div>
+      ${lights}
+      ${row('A ler', sorted('a-ler'))}${row('Lidos', sorted('lido'))}${row('Por ler', sorted('por-ler'))}
+      ${audio.length ? `<div class="lv-row"><div class="lv-row-l"><span>Audiolivros · ${audio.length}</span></div><div class="lv-spines lv-audio">${audio.map((b) => `<button class="lv-vinyl" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-disc" aria-hidden="true"></span><span class="lv-sq">${coverHtml(b)}</span></button>`).join('')}${DECOS[1]}</div><div class="lv-plank"></div></div>` : ''}
+    </section>`;
+  }
+
+  // ---- Ficha de leitura: o livro sai da estante e abre-se ----
+  const rdlg = $('#lv-rdlg');
+  function openReport(id) {
+    const b = books.find((x) => x.id === id); if (!b) return;
+    const est = { lido: 'Lido', 'a-ler': 'A ler', 'por-ler': 'Por ler' }[b.status];
+    const datas = b.start || b.end ? [dlabel(b.start), dlabel(b.end)].filter(Boolean).join(' – ') : '';
+    const box = (t, v, cls = '') => `<div class="lv-rb ${cls}"><span>${t}</span><p>${v ? esc(v) : '<em>Ainda por escrever.</em>'}</p></div>`;
+    $('#lv-rbox').innerHTML = `
+      <div class="lv-ob" style="--h:${hue(b.title + b.author)}">
+        <div class="lv-ob-page"><b>${esc(b.title)}</b><em>${esc(b.author || '')}</em>${b.series ? `<small>${esc(b.series)}${b.seriesNo ? ' · nº ' + b.seriesNo : ''}</small>` : ''}</div>
+        <div class="lv-ob-cover"><div class="lv-ob-front">${coverHtml(b)}</div><div class="lv-ob-back"><span>Ficha de leitura</span><b>${nome ? esc(nome) : ""}</b><em>${b.end ? "Lido em " + dlabel(b.end) : b.status === "a-ler" ? "A ler" : "Por ler"}</em></div></div>
+      </div>
+      <div class="lv-rp">
+        <span class="lv-rp-k">Ficha de leitura</span>
+        <h2>${esc(b.title)}</h2>
+        <div class="lv-rp-meta">${esc(b.author || '')}${datas ? ' · ' + datas : ''}</div>
+        <div class="lv-rp-tags"><span>${est}</span>${(b.tags || []).filter((t) => t !== 'personagem recorrente').slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}<span>${esc(b.format || 'Papel')}</span></div>
+        <div class="lv-rp-rate"><span>A minha nota · ${b.rating || 0}/5</span><b aria-label="${b.rating || 0} de 5 estrelas">${stars(b.rating || 0)}</b></div>
+        <div class="lv-rp-grid">${box('O que adorei', b.loved)}${box('O que não gostei', b.disliked)}</div>
+        ${box('Recomendo a…', b.recommend, 'wide')}
+        <div class="lv-rp-act"><button class="btn small" data-redit="${b.id}">Editar ficha</button><button class="btn ghost small" data-rclose="1">Fechar</button></div>
+      </div>`;
+    rdlg.showModal();
+    requestAnimationFrame(() => requestAnimationFrame(() => rdlg.classList.add('open')));
+  }
+  rdlg.addEventListener('close', () => rdlg.classList.remove('open'));
+  rdlg.addEventListener('click', (e) => {
+    if (e.target === rdlg || e.target.closest('[data-rclose]')) { rdlg.close(); return; }
+    const ed = e.target.closest('[data-redit]'); if (ed) { rdlg.close(); openEditor(books.find((x) => x.id === ed.dataset.redit)); }
+  });
 
   function sagas() {
     const map = new Map();
@@ -297,7 +374,8 @@ export function renderLivros(main) {
     editing = b || null;
     const v = b || { status: 'por-ler', tags: [], ...preset };
     $('#lv-dlg-title').textContent = b ? 'Editar livro' : 'Novo livro';
-    for (const k of ['title', 'author', 'series', 'seriesNo', 'hero', 'status', 'pages', 'start', 'end', 'cover', 'notes']) form[k].value = v[k] ?? '';
+    for (const k of ['title', 'author', 'series', 'seriesNo', 'hero', 'status', 'pages', 'start', 'end', 'cover', 'notes', 'loved', 'disliked', 'recommend']) form[k].value = v[k] ?? '';
+    form.format.value = v.format || 'Papel';
     if (!b) form.status.value = v.status || 'por-ler';
     rating = v.rating || 0; tags = (v.tags || []).slice();
     $('#lv-del').hidden = !b; $('#lv-q').value = ''; $('#lv-results').innerHTML = '';
@@ -353,6 +431,8 @@ export function renderLivros(main) {
     if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-lv-tab', st.tab); paint(); return; }
     if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paintBiblioteca(); return; }
     if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
+    if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista', st.vista); paintBiblioteca(); return; }
+    if (b.dataset.report) { openReport(b.dataset.report); return; }
     if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }
     if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paintKpis(); } return; }
     if (b.dataset.gosto) { const t = b.dataset.gosto; gostos = gostos.includes(t) ? gostos.filter((x) => x !== t) : [...gostos, t]; await db.set('settings', 'livros-gostos', gostos); paintSugestoes(); return; }
@@ -425,7 +505,7 @@ export function renderLivros(main) {
     const b = Object.assign(editing || { id: uid(), created: new Date().toISOString() }, {
       title: form.title.value.trim(), author: form.author.value.trim(), series: form.series.value.trim(), seriesNo: form.seriesNo.value ? Number(form.seriesNo.value) : null,
       hero: form.hero.value.trim(), status, pages: form.pages.value ? Number(form.pages.value) : null, start: form.start.value || null, end: form.end.value || null,
-      cover: form.cover.value.trim(), notes: form.notes.value, rating, tags, updated: new Date().toISOString()
+      cover: form.cover.value.trim(), notes: form.notes.value, format: form.format.value, loved: form.loved.value.trim(), disliked: form.disliked.value.trim(), recommend: form.recommend.value.trim(), rating, tags, updated: new Date().toISOString()
     });
     if (status === 'lido' && !b.end) b.end = todayKey();
     if (status === 'a-ler' && !b.start) b.start = todayKey();
@@ -444,5 +524,6 @@ export function renderLivros(main) {
     if (sCtl) sCtl.abort();
     if (dlg.open) dlg.close();
     if (sdlg.open) sdlg.close();
+    if (rdlg.open) rdlg.close();
   };
 }
