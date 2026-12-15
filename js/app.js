@@ -5,6 +5,7 @@ import { openSyncDialog, syncLabel } from './sync-ui.js';
 import { handleInstagramRedirect } from './ig-meta.js';
 import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } from './aspeto.js';
 import { renderDiario } from './diario.js';
+import { renderCalendario } from './calendario.js';
 import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
@@ -126,6 +127,8 @@ function route() {
     cleanup = renderFamilia(main);
   } else if (section === 'saude') {
     cleanup = renderSaude(main);
+  } else if (section === 'calendario') {
+    cleanup = renderCalendario(main);
   } else {
     const [sub, what] = SOON[section];
     main.innerHTML = `

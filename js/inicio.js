@@ -102,6 +102,9 @@ function wordChart(words) {
   return { svg: `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="in-bars" role="img" aria-label="Palavras escritas no Diário nos últimos 30 dias">${bars}</svg>`, total, written, streak };
 }
 
+// Semana ISO 8601 (a mesma do Calendário e das agendas em Portugal).
+function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); }
+
 // Roda do equilíbrio: uma pétala por área; o raio mostra a percentagem.
 // Cada área tem um "trilho" suave até 100%, para a forma ler-se mesmo com valores baixos.
 function balanceWheel(scores) {
@@ -274,7 +277,7 @@ export function renderInicio(main) {
     $('#in').innerHTML = `
       <header class="in-head in-a" style="--d:0">
         <div class="in-head-main">
-          <div class="eyebrow">${c.date} · semana ${yn.weekNow}</div>
+          <div class="eyebrow">${c.date} · semana ${isoWeek(fromKey(data.today))}</div>
           <h1 class="title"><button class="in-name" id="in-name" title="Mudar o nome">${greet(h)}${data.nome ? ', ' + esc(data.nome) : ''}.</button></h1>
           <div class="subtitle">Hoje tens ${resumo.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</div>
         </div>
