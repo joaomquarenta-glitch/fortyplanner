@@ -3,6 +3,7 @@ import { initUpdates, applyUpdate, version } from './update.js';
 import { initSync, onSyncState } from './sync.js';
 import { openSyncDialog, syncLabel } from './sync-ui.js';
 import { handleInstagramRedirect } from './ig-meta.js';
+import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } from './aspeto.js';
 import { renderDiario } from './diario.js';
 import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
@@ -56,11 +57,7 @@ const SOON = {
 const svg = (d) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"></path></svg>`;
 
 function setTheme(id) {
-  const th = THEMES.find((t) => t[0] === id) || THEMES[0];
-  document.documentElement.dataset.theme = th[0];
-  document.querySelector('meta[name="theme-color"]').content = th[2];
-  localStorage.setItem('fp-theme', th[0]);
-  document.querySelectorAll('.theme-pick').forEach((p) => { p.value = th[0]; });
+  applyAspeto({ ...getAspeto(), ...fromTheme(id) });
 }
 
 function buildNav() {
@@ -82,6 +79,7 @@ function buildSettings(box, id) {
   box.innerHTML = `
     <label for="theme-${id}" class="side-small">Tema</label>
     <select id="theme-${id}" class="theme-pick">${THEMES.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>
+    <a class="btn ghost small ps-link" href="#/personalizar">Personalizar cores e letras</a>
     <button class="btn ghost small sync-btn" type="button"><span class="sync-dot"></span><span class="sync-txt">Sincronizar aparelhos</span></button>
     <button class="btn ghost small update-btn" type="button">Atualizar a app</button>
     <span class="update-status side-small" role="status" aria-live="polite"></span>
@@ -90,6 +88,7 @@ function buildSettings(box, id) {
   const status = box.querySelector('.update-status');
   box.querySelector('.update-btn').addEventListener('click', () => applyUpdate((t) => { status.textContent = t; }));
   box.querySelector('.backup-btn').addEventListener('click', downloadBackup);
+  box.querySelector('.ps-link').addEventListener('click', () => document.getElementById('settings-sheet').close());
   const sb = box.querySelector('.sync-btn');
   sb.addEventListener('click', () => { document.getElementById('settings-sheet').close(); openSyncDialog(); });
   onSyncState((st) => {
@@ -103,17 +102,19 @@ let cleanup = null;
 
 function route() {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
-  const section = SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
+  const section = id === 'personalizar' ? id : SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
   document.querySelectorAll('[data-id]').forEach((a) => {
     if (a.dataset.id === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   const inMore = !!document.querySelector('#more-sections [data-id="' + section + '"]');
   document.getElementById('tab-more').classList.toggle('in-more', inMore);
-  const label = SECTIONS.find((s) => s[0] === section)[1];
+  const label = section === 'personalizar' ? 'Personalizar' : SECTIONS.find((s) => s[0] === section)[1];
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
   if (cleanup) { cleanup(); cleanup = null; }
-  if (section === 'inicio') {
+  if (section === 'personalizar') {
+    cleanup = renderPersonalizar(main);
+  } else if (section === 'inicio') {
     cleanup = renderInicio(main);
   } else if (section === 'diario') {
     cleanup = renderDiario(main);
@@ -144,7 +145,7 @@ async function downloadBackup() {
 }
 
 buildNav();
-setTheme(localStorage.getItem('fp-theme') || 'vidro-claro');
+initAspeto();
 window.addEventListener('hashchange', route);
 route();
 keepData();
