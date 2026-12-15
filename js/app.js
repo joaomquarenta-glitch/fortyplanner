@@ -1,5 +1,7 @@
 import { keepData, backup } from './db.js';
 import { initUpdates, applyUpdate, version } from './update.js';
+import { initSync, onSyncState } from './sync.js';
+import { openSyncDialog, syncLabel } from './sync-ui.js';
 import { renderDiario } from './diario.js';
 import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
@@ -79,6 +81,7 @@ function buildSettings(box, id) {
   box.innerHTML = `
     <label for="theme-${id}" class="side-small">Tema</label>
     <select id="theme-${id}" class="theme-pick">${THEMES.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>
+    <button class="btn ghost small sync-btn" type="button"><span class="sync-dot"></span><span class="sync-txt">Sincronizar aparelhos</span></button>
     <button class="btn ghost small update-btn" type="button">Atualizar a app</button>
     <span class="update-status side-small" role="status" aria-live="polite"></span>
     <button class="link-btn backup-btn" type="button">Guardar cópia de segurança</button>`;
@@ -86,6 +89,12 @@ function buildSettings(box, id) {
   const status = box.querySelector('.update-status');
   box.querySelector('.update-btn').addEventListener('click', () => applyUpdate((t) => { status.textContent = t; }));
   box.querySelector('.backup-btn').addEventListener('click', downloadBackup);
+  const sb = box.querySelector('.sync-btn');
+  sb.addEventListener('click', () => { document.getElementById('settings-sheet').close(); openSyncDialog(); });
+  onSyncState((st) => {
+    sb.querySelector('.sync-txt').textContent = syncLabel(st);
+    sb.querySelector('.sync-dot').className = 'sync-dot ' + (!st.signedIn ? 'off' : st.error ? 'warn' : st.busy ? 'busy' : 'ok');
+  });
   version().then((v) => { if (v && !status.textContent) status.textContent = 'Versão ' + v; });
 }
 
@@ -139,6 +148,15 @@ window.addEventListener('hashchange', route);
 route();
 keepData();
 initUpdates();
+initSync();
+// Chegaram dados de outro aparelho: volta a desenhar a secção aberta, sem interromper quem está a escrever.
+window.addEventListener('fp-sync', () => {
+  const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
+  if (id === 'inicio') return; // o Painel atualiza-se sozinho
+  const a = document.activeElement;
+  if (document.querySelector('dialog[open]') || (a && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName)))) return;
+  route();
+});
 const avisos = () => { notifyBirthdays(); notifySaude(); };
 avisos();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisos(); });

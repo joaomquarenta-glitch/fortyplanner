@@ -1,8 +1,8 @@
 // Funciona sem internet: guarda a app no aparelho.
 // Muda VERSION a cada publicação: a app avisa que há uma versão nova.
-const VERSION = '2026.12.15-8';
+const VERSION = '2026.12.15-9';
 const CACHE = 'fortyplanner-' + VERSION;
-const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/saude.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/saude.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'js/sync.js', 'js/sync-ui.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
@@ -17,6 +17,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const same = new URL(e.request.url).origin === location.origin;
+  if (!same) return; // pedidos à conta (Supabase) e ao tempo vão diretos à rede
   // Primeiro a rede (sempre a versão mais recente); sem internet, a cópia guardada.
   e.respondWith(fetch(e.request, same ? { cache: 'no-cache' } : undefined).then((res) => {
     if (res.ok && same) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }

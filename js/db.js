@@ -1,4 +1,5 @@
-// Armazenamento local (IndexedDB): os dados ficam só neste aparelho, sem contas nem limites de um serviço externo.
+// Armazenamento local (IndexedDB): os dados vivem no aparelho. Com a sincronização ligada,
+// cada alteração é avisada a js/sync.js, que a envia (cifrada) para a conta.
 const DB_NAME = 'fortyplanner';
 const DB_VERSION = 5;
 let dbPromise;
@@ -37,10 +38,18 @@ function tx(store, mode, fn) {
 
 const wrap = (req) => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
 
+export const STORES = ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude'];
+let changeHook = null;
+export const onLocalChange = (fn) => { changeHook = fn; };
+const changed = (store, key) => { if (changeHook) try { changeHook(store, key); } catch (e) { /* a sincronização nunca bloqueia a escrita */ } };
+
 export const db = {
   get: (store, key) => tx(store, 'readonly', (s) => wrap(s.get(key))),
-  set: (store, key, value) => tx(store, 'readwrite', (s) => wrap(s.put(value, key))),
-  del: (store, key) => tx(store, 'readwrite', (s) => wrap(s.delete(key))),
+  set: (store, key, value) => tx(store, 'readwrite', (s) => wrap(s.put(value, key))).then((r) => { changed(store, key); return r; }),
+  del: (store, key) => tx(store, 'readwrite', (s) => wrap(s.delete(key))).then((r) => { changed(store, key); return r; }),
+  // Escritas vindas da sincronização: não voltam a ser enviadas.
+  setQuiet: (store, key, value) => tx(store, 'readwrite', (s) => wrap(s.put(value, key))),
+  delQuiet: (store, key) => tx(store, 'readwrite', (s) => wrap(s.delete(key))),
   all: (store) => tx(store, 'readonly', async (s) => {
     const [keys, values] = await Promise.all([wrap(s.getAllKeys()), wrap(s.getAll())]);
     return keys.map((k, i) => [k, values[i]]);
@@ -65,6 +74,6 @@ async function plain(v) {
 
 export async function backup() {
   const out = { app: 'FortyPlanner', version: 2, created: new Date().toISOString(), stores: {} };
-  for (const store of ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude']) out.stores[store] = await plain(await db.all(store));
+  for (const store of STORES) out.stores[store] = await plain(await db.all(store));
   return out;
 }

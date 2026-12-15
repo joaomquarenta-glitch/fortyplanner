@@ -764,3 +764,28 @@ body.screen-mode h1.title { font-size: clamp(46px, 4.4vw, 92px); }
 body.screen-mode .in-kpi b { font-size: clamp(20px, 1.7vw, 32px); }
 body.screen-mode .in-note-tools, body.screen-mode [data-new], body.screen-mode #in-note-new { display: none; }
 @media (prefers-reduced-motion: reduce) { .in-blob span, .in-weeks i.now { animation: none; } }
+
+/* Sincronização */
+.sync-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.sync-dot.ok { background: #34c38f; }
+.sync-dot.busy { background: #3d8bff; animation: syncPulse 1s ease-in-out infinite; }
+.sync-dot.warn { background: #f2b632; }
+.sync-dot.off { background: transparent; border: 1.5px solid currentColor; opacity: .6; }
+@keyframes syncPulse { 50% { opacity: .3; } }
+.sync-dialog { width: min(460px, calc(100vw - 24px)); padding: 24px; background: var(--surface); display: none; flex-direction: column; gap: 14px; }
+.sync-dialog[open] { display: flex; }
+.sync-dialog form { padding: 0; background: none; }
+.sync-dialog p { margin: 0; }
+.sync-dialog .side-small { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.sync-note { font-size: 12.5px; line-height: 1.5; color: var(--muted); padding: 10px 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); }
+.sync-msg { font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; }
+.sync-msg.warn { background: color-mix(in srgb, #f2b632 16%, transparent); color: var(--text); }
+.sync-msg.ok { background: color-mix(in srgb, #34c38f 16%, transparent); color: var(--text); }
+.sync-who { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink); }
+.sync-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.sync-facts div { padding: 12px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--line); }
+.sync-facts dt { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.sync-facts dd { margin: 4px 0 0; font-weight: 650; color: var(--ink); }
+.sync-dialog .link-btn { color: var(--accent); margin: 0; }
+@media (prefers-reduced-motion: reduce) { .sync-dot.busy { animation: none; } }
