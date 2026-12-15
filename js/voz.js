@@ -213,33 +213,50 @@ export function initVoz() {
   btn.innerHTML = '<span class="voz-mini-orb" aria-hidden="true"></span>';
   document.body.appendChild(btn);
 
+  // Ecrã inteiro ao estilo holograma: esfera de partículas, onda de voz e legendas. Nada mais à vista.
+  let rings = '';
+  [[46, '0 6 40 14', 60], [41, '120 30', 90], [36, '2 10', 140], [31, '60 8 6 8', 110]].forEach(([r, dash, dur], i) => {
+    rings += `<circle cx="50" cy="50" r="${r}" stroke-dasharray="${dash}" style="--d:${dur}s;--dir:${i % 2 ? 'reverse' : 'normal'}"/>`;
+  });
   const dlg = document.createElement('dialog');
   dlg.className = 'voz'; dlg.setAttribute('aria-label', 'Angel, assistente de voz');
   dlg.innerHTML = `
-    <button class="icon-btn voz-close" type="button" aria-label="Fechar">✕</button>
-    <div class="voz-stage">
-      <button class="voz-orb" type="button" aria-label="Carrega para falar" data-state="idle"><i></i><i></i><i></i><i></i><span class="voz-core"></span></button>
-      <p class="voz-name">Angel</p>
-      <p class="voz-status" aria-live="polite">Carrega na esfera e fala</p>
+    <div class="voz-hud">
+      <div class="voz-top">
+        <button type="button" class="voz-ico" data-t="kbd" aria-label="Escrever em vez de falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"/></svg></button>
+        <button type="button" class="voz-ico" data-t="cfg" aria-label="Definições da Angel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+        <span class="spacer"></span>
+        <button type="button" class="voz-ico" data-t="close" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="voz-stage">
+        <svg class="voz-rings" viewBox="0 0 100 100" aria-hidden="true">${rings}<path d="M50 2v6M50 92v6M2 50h6M92 50h6"/></svg>
+        <canvas class="voz-canvas" aria-hidden="true"></canvas>
+        <button type="button" class="voz-sphere" aria-label="Carrega para falar com a Angel"><span>ANGEL</span></button>
+      </div>
       <p class="voz-heard" id="voz-heard"></p>
-    </div>
-    <div class="voz-log" id="voz-log" aria-live="polite"></div>
-    <div class="voz-chips">${EXEMPLOS.map((e) => `<button type="button" class="voz-chip">${esc(e)}</button>`).join('')}</div>
-    <form class="voz-form" autocomplete="off">
-      <input name="q" maxlength="300" placeholder="Ou escreve aqui…" aria-label="Escrever à Angel">
-      <button class="btn" type="submit">Enviar</button>
-    </form>
-    <label class="voz-speak"><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
-    <label class="voz-speak"><input type="checkbox" id="voz-wake"> Ativar com a voz: diz «Olá Angel» (funciona com a app aberta e o ecrã ligado)</label>
-    <label class="voz-speak" id="voz-voice-row">Voz da Angel <select id="voz-voice"></select></label>`;
+      <p class="voz-caption" id="voz-caption" aria-live="polite"></p>
+      <div class="voz-state"><i></i><span id="voz-st">PRONTA</span><b class="voz-eq" aria-hidden="true">${'<em></em>'.repeat(14)}</b></div>
+      <form class="voz-form" autocomplete="off" hidden>
+        <input name="q" maxlength="300" placeholder="Escreve à Angel…" aria-label="Escrever à Angel">
+        <button class="voz-send" type="submit" aria-label="Enviar">➜</button>
+      </form>
+      <div class="voz-cfg" hidden>
+        <label><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
+        <label><input type="checkbox" id="voz-wake"> Ativar com a voz: «Olá Angel» (com a app aberta e o ecrã ligado)</label>
+        <label id="voz-voice-row">Voz <select id="voz-voice"></select></label>
+        <p class="voz-tips">Experimenta: ${EXEMPLOS.slice(0, 4).map((e) => '«' + esc(e) + '»').join(' · ')}</p>
+      </div>
+    </div>`;
   document.body.appendChild(dlg);
 
   const $ = (s) => dlg.querySelector(s);
-  const orb = $('.voz-orb'); const status = $('.voz-status'); const heard = $('#voz-heard'); const log = $('#voz-log');
+  const hud = $('.voz-hud'); const status = $('#voz-st'); const heard = $('#voz-heard'); const caption = $('#voz-caption');
   const speakBox = $('#voz-speak');
   speakBox.checked = localStorage.getItem('fp-voz-falar') !== '0';
   speakBox.addEventListener('change', () => localStorage.setItem('fp-voz-falar', speakBox.checked ? '1' : '0'));
-  const setState = (s, msg) => { orb.dataset.state = s; if (msg !== undefined) status.textContent = msg; };
+  let state = 'idle';
+  const ST = { idle: 'PRONTA', listening: 'A OUVIR', thinking: 'A PENSAR', speaking: 'A FALAR' };
+  const setState = (s, msg) => { state = s; hud.dataset.state = s; status.textContent = msg || ST[s]; };
   const sel = $('#voz-voice');
   const paintVoice = () => {
     $('#voz-novoice').textContent = vozPT ? '' : '(este aparelho não tem voz de Portugal; instala-a nas definições de voz do sistema)';
@@ -248,6 +265,96 @@ export function initVoz() {
   };
   sel.addEventListener('change', () => { vozPT = vozesPT.find((v) => v.name === sel.value) || vozPT; localStorage.setItem('fp-voz-voz', vozPT ? vozPT.name : ''); falar('Olá, sou a Angel.'); });
   window.addEventListener('fp-vozes', paintVoice);
+
+  // ---- Legendas: as palavras aparecem à medida que a Angel fala; a atual fica em ciano ----
+  let capTimer = 0;
+  const legenda = (txt) => {
+    clearInterval(capTimer);
+    const words = txt.split(/\s+/).filter(Boolean);
+    caption.innerHTML = words.map((w) => `<span>${esc(w)}</span>`).join(' ');
+    const spans = [...caption.children];
+    let i = 0;
+    const show = (n) => { spans.forEach((s, j) => { s.className = j < n ? 'on' : ''; }); if (spans[n - 1]) spans[n - 1].className = 'on now'; };
+    return {
+      step: (charIndex) => { let c = 0; let n = 0; for (const w of words) { if (c > charIndex) break; c += w.length + 1; n++; } i = Math.max(i, n); show(i); bump(); },
+      auto: (ms) => { capTimer = setInterval(() => { i++; show(i); bump(); if (i >= spans.length) clearInterval(capTimer); }, ms); },
+      all: () => { clearInterval(capTimer); spans.forEach((s) => { s.className = 'on'; }); }
+    };
+  };
+
+  // ---- Esfera de partículas + onda (canvas, ao ritmo do ecrã) ----
+  const cv = $('.voz-canvas'); const ctx = cv.getContext('2d');
+  const N = 900; const pts = [];
+  for (let k = 0; k < N; k++) { const y = 1 - (k / (N - 1)) * 2; const r = Math.sqrt(1 - y * y); const th = k * 2.399963; pts.push([Math.cos(th) * r, y, Math.sin(th) * r]); }
+  let amp = 0.08; let ampT = 0.08; let kick = 0; let rot = 0; let raf = 0; let last = 0; let W = 0; let H = 0; let dpr = 1;
+  const bump = () => { kick = Math.min(1, kick + 0.55); };
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const resize = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); };
+  const frame = (t) => {
+    const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
+    const base = { idle: 0.06, listening: 0.3, thinking: 0.16, speaking: 0.32 }[state];
+    const jitter = state === 'listening' ? Math.random() * 0.35 : 0;
+    ampT = base + jitter + kick * 0.5; kick *= Math.pow(0.04, dt);
+    amp += (ampT - amp) * Math.min(1, dt * 9);
+    rot += dt * (reduce ? 0.05 : (state === 'thinking' ? 1.4 : 0.32 + amp * 0.6));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2; const cy = H / 2; const R = Math.min(W * 0.36, H * 0.34) * (1 + amp * 0.05);
+    // brilho
+    const g = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.9);
+    g.addColorStop(0, `rgba(90,190,255,${0.32 + amp * 0.35})`); g.addColorStop(0.45, `rgba(40,120,255,${0.12 + amp * 0.15})`); g.addColorStop(1, 'rgba(10,30,80,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // onda horizontal fina que atravessa o globo (espelhada)
+    const time = t / 1000;
+    const waveY = (x, sgn) => {
+      const u = (x - cx) / (W * 0.46); const env = Math.exp(-u * u * 1.6);
+      const n = Math.sin(x * 0.05 + time * 7) * 0.55 + Math.sin(x * 0.13 - time * 12) * 0.3 + Math.sin(x * 0.021 + time * 2.6) * 0.45;
+      return cy + sgn * (1.5 + Math.abs(n) * R * (0.12 + amp * 0.55)) * env;
+    };
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [lw, al] of [[6, 0.10], [1.4, 0.85]]) {
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 3) ctx.lineTo(x, waveY(x, -1));
+      for (let x = W; x >= 0; x -= 3) ctx.lineTo(x, waveY(x, 1));
+      ctx.closePath();
+      ctx.fillStyle = `rgba(70,200,255,${al * 0.35})`; ctx.fill();
+      ctx.lineWidth = lw; ctx.strokeStyle = `rgba(110,225,255,${al})`; ctx.stroke();
+    }
+    // globo: corpo luminoso
+    const body = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.05, cx, cy, R);
+    body.addColorStop(0, `rgba(170,235,255,${0.55 + amp * 0.3})`); body.addColorStop(0.55, 'rgba(50,150,255,0.38)'); body.addColorStop(1, 'rgba(30,110,240,0.55)');
+    ctx.fillStyle = body; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
+    // malha (meridianos e paralelos) a rodar
+    const ca = Math.cos(rot); const sa = Math.sin(rot); const tilt = 0.38; const ct = Math.cos(tilt); const st = Math.sin(tilt);
+    const proj = (X, Y, Z) => { const x = X * ca - Z * sa; const z1 = X * sa + Z * ca; return [cx + x * R, cy + (Y * ct - z1 * st) * R, Y * st + z1 * ct]; };
+    ctx.lineWidth = 0.8;
+    const seg = (pts3) => { for (let i = 1; i < pts3.length; i++) { const [x1, y1, z1] = pts3[i - 1]; const [x2, y2, z2] = pts3[i]; const d = ((z1 + z2) / 2 + 1) / 2; ctx.strokeStyle = `rgba(190,240,255,${0.06 + d * 0.5})`; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); } };
+    for (let m = 0; m < 12; m++) { const ph = m * Math.PI / 6; const arr = []; for (let la = -90; la <= 90; la += 10) { const r = la * Math.PI / 180; arr.push(proj(Math.cos(r) * Math.cos(ph), Math.sin(r), Math.cos(r) * Math.sin(ph))); } seg(arr); }
+    for (let la = -60; la <= 60; la += 20) { const r = la * Math.PI / 180; const arr = []; for (let lo = 0; lo <= 360; lo += 12) { const q = lo * Math.PI / 180; arr.push(proj(Math.cos(r) * Math.cos(q), Math.sin(r), Math.cos(r) * Math.sin(q))); } seg(arr); }
+    // partículas (rede)
+    for (let k = 0; k < N; k++) {
+      const pp = pts[k]; const [sx0, sy0, z] = proj(pp[0], pp[1], pp[2]);
+      const wob = 1 + amp * 0.05 * Math.sin(k * 1.7 + time * 6);
+      const d = (z + 1) / 2;
+      const sx = cx + (sx0 - cx) * wob; const sy = cy + (sy0 - cy) * wob;
+      const a = 0.08 + d * 0.75; const sz = 0.5 + d * 1.4;
+      ctx.fillStyle = `rgba(215,248,255,${a})`;
+      ctx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+    }
+    // aro brilhante
+    ctx.save(); ctx.shadowColor = 'rgba(90,210,255,0.95)'; ctx.shadowBlur = 24 + amp * 30;
+    ctx.lineWidth = 2; ctx.strokeStyle = `rgba(170,240,255,${0.7 + amp * 0.3})`; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.stroke(); ctx.restore();
+    // núcleo
+    const c2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
+    c2.addColorStop(0, `rgba(200,240,255,${0.18 + amp * 0.3})`); c2.addColorStop(1, 'rgba(120,200,255,0)');
+    ctx.fillStyle = c2; ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, 6.2832); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    raf = requestAnimationFrame(frame);
+  };
+  const animStart = () => { if (raf) return; resize(); last = 0; raf = requestAnimationFrame(frame); };
+  const animStop = () => { cancelAnimationFrame(raf); raf = 0; };
+  if ('ResizeObserver' in window) new ResizeObserver(() => { if (dlg.open) resize(); }).observe(cv);
+  else window.addEventListener('resize', () => { if (dlg.open) resize(); });
 
   let rec = null; let listening = false;
   let byWake = false; let autoClose = 0;
@@ -274,7 +381,7 @@ export function initVoz() {
         wakeStop(); byWake = true;
         abrir('wake');
         if (resto) tratar(resto);
-        else { status.textContent = 'Diz…'; setTimeout(ouvir, 350); }
+        else setTimeout(ouvir, 350);
         return;
       }
     };
@@ -288,73 +395,83 @@ export function initVoz() {
   wakeBox.checked = wakeOn; wakeBox.disabled = !SR;
   wakeBox.addEventListener('change', () => { wakeOn = wakeBox.checked; localStorage.setItem('fp-voz-wake', wakeOn ? '1' : '0'); if (!wakeOn) wakeStop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) wakeStop(); else wakeStart(); });
-  if (!SR) { status.textContent = 'Este navegador não ouve voz. Escreve em baixo (no Chrome ou Edge já dá para falar).'; orb.disabled = true; }
 
   const falar = (txt) => new Promise((res) => {
-    if (!speakBox.checked || !vozPT || !('speechSynthesis' in window)) return res();
+    const cap = legenda(txt);
+    if (!speakBox.checked || !vozPT || !('speechSynthesis' in window)) {
+      setState('speaking'); cap.auto(170);
+      return setTimeout(() => { cap.all(); res(); }, Math.min(6000, 170 * txt.split(/\s+/).length + 300));
+    }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.voice = vozPT; u.lang = vozPT.lang; u.rate = 1.02; u.pitch = FEM.test(vozPT.name + ' ' + vozPT.voiceURI) ? 1 : 1.15;
-    u.onend = u.onerror = () => res();
-    setState('speaking', 'A responder…');
+    let gotBoundary = false;
+    u.onboundary = (e) => { if (e.name && e.name !== 'word') return; gotBoundary = true; cap.step(e.charIndex); };
+    u.onstart = () => { setTimeout(() => { if (!gotBoundary) cap.auto(330); }, 600); };
+    u.onend = u.onerror = () => { cap.all(); res(); };
+    setState('speaking');
     speechSynthesis.speak(u);
   });
 
-  const addLog = (who, txt) => {
-    const p = document.createElement('div'); p.className = 'voz-msg ' + who; p.textContent = txt;
-    log.appendChild(p); while (log.children.length > 8) log.firstChild.remove(); log.scrollTop = log.scrollHeight;
-  };
-
   const tratar = async (frase) => {
-    addLog('me', frase); heard.textContent = '';
-    setState('thinking', 'A pensar…');
+    heard.textContent = frase; caption.textContent = '';
+    setState('thinking');
     let r;
     try { r = await responder(frase); } catch (e) { r = { text: 'Algo correu mal: ' + e.message }; }
-    addLog('ai', r.text);
     await falar(r.text);
-    setState('idle', SR ? 'Carrega na esfera e fala' : 'Escreve em baixo');
-    if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 500); return; }
+    setState('idle');
+    if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 600); return; }
     if (byWake) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); }
   };
 
   const ouvir = () => {
-    if (!SR) return;
+    if (!SR) { $('.voz-form').hidden = false; $('.voz-form input').focus(); return; }
     if (listening) { rec && rec.stop(); return; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     rec = new SR(); rec.lang = 'pt-PT'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
     let final = '';
-    rec.onstart = () => { listening = true; setState('listening', 'A ouvir…'); };
+    rec.onstart = () => { listening = true; setState('listening'); heard.textContent = ''; caption.textContent = ''; };
     rec.onresult = (e) => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) final += r[0].transcript; else interim += r[0].transcript; }
-      heard.textContent = final || interim;
+      heard.textContent = final || interim; bump();
     };
     rec.onerror = (e) => {
       listening = false;
-      const msg = { 'not-allowed': 'Preciso de autorização para usar o microfone. Permite-o no navegador.', 'no-speech': 'Não ouvi nada. Tenta outra vez.', network: 'O reconhecimento de voz precisa de internet.', 'audio-capture': 'Não encontrei microfone.' }[e.error] || 'Não consegui ouvir (' + e.error + ').';
-      setState('idle', msg);
+      const msg = { 'not-allowed': 'Preciso de autorização para usar o microfone.', 'no-speech': 'Não ouvi nada. Toca na esfera e fala.', network: 'O reconhecimento de voz precisa de internet.', 'audio-capture': 'Não encontrei microfone.' }[e.error] || 'Não consegui ouvir.';
+      setState('idle'); caption.textContent = msg;
     };
-    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim()); else { if (orb.dataset.state === 'listening') setState('idle', 'Carrega na esfera e fala'); if (byWake) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); } } };
+    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim()); else { if (state === 'listening') setState('idle'); if (byWake) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); } } };
     try { rec.start(); } catch { /* já estava a ouvir */ }
   };
 
   const abrir = (listen) => {
     wakeStop();
-    if (!dlg.open) dlg.showModal();
-    paintVoice();
+    if (!dlg.open) { dlg.showModal(); heard.textContent = ''; caption.textContent = SR ? '' : 'Este navegador não ouve voz. Toca no teclado para escrever.'; setState('idle', wakeOn ? 'DIZ «OLÁ ANGEL» OU TOCA NA ESFERA' : 'TOCA NA ESFERA E FALA'); }
+    animStart(); paintVoice();
     if (listen === 'wake') return;
-    if (listen && SR) ouvir(); else $('.voz-form input').focus();
+    if (listen && SR) ouvir();
   };
-  const fechar = () => { clearTimeout(autoClose); byWake = false; if (rec && listening) rec.abort(); if ('speechSynthesis' in window) speechSynthesis.cancel(); setState('idle'); wakeTimer = setTimeout(wakeStart, 600); };
+  const fechar = () => {
+    clearTimeout(autoClose); clearInterval(capTimer); byWake = false;
+    if (rec && listening) rec.abort();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    animStop(); setState('idle'); $('.voz-cfg').hidden = true; $('.voz-form').hidden = true;
+    wakeTimer = setTimeout(wakeStart, 600);
+  };
   dlg.addEventListener('pointerdown', () => clearTimeout(autoClose));
   dlg.addEventListener('keydown', () => clearTimeout(autoClose));
   setTimeout(wakeStart, 1200);
 
   btn.addEventListener('click', () => { byWake = false; abrir(true); });
-  orb.addEventListener('click', ouvir);
-  $('.voz-close').addEventListener('click', () => dlg.close());
+  $('.voz-sphere').addEventListener('click', ouvir);
   dlg.addEventListener('close', fechar);
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); const c = e.target.closest('.voz-chip'); if (c) tratar(c.textContent); });
+  dlg.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-t]'); if (!t) return;
+    if (t.dataset.t === 'close') dlg.close();
+    if (t.dataset.t === 'cfg') { const c = $('.voz-cfg'); c.hidden = !c.hidden; $('.voz-form').hidden = true; }
+    if (t.dataset.t === 'kbd') { const f = $('.voz-form'); f.hidden = !f.hidden; $('.voz-cfg').hidden = true; if (!f.hidden) f.q.focus(); }
+  });
   $('.voz-form').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) { e.target.q.value = ''; tratar(q); } });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (dlg.open) dlg.close(); else abrir(true); }
