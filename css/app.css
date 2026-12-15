@@ -1042,3 +1042,46 @@ body.screen-mode .in-note-tools, body.screen-mode [data-new], body.screen-mode #
 .side-foot .ps-link, .side-foot .sync-btn { background: transparent; color: var(--side-text); border-color: var(--side-line); }
 @media (min-width: 861px) and (max-height: 960px) { .nav a { min-height: 40px; padding-top: 0; padding-bottom: 0; } .side-foot { gap: 4px; } }
 .cal-grid { margin-top: 14px; }
+
+/* ===== Temporizador de foco (Trabalho) ===== */
+.foco { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; --tomato: #e5484d; }
+.foco[data-mode="pausa"] { --tomato: #2fa36b; }
+.foco-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.foco-hoje { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.foco-dial { position: relative; width: min(230px, 100%); margin: 0 auto; touch-action: none; cursor: grab; border-radius: 50%; outline-offset: 6px; }
+.foco.running .foco-dial { cursor: default; }
+.foco-dial svg { width: 100%; height: auto; display: block; overflow: visible; }
+.f-rim { fill: var(--tomato); filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--tomato) 35%, transparent)); }
+.f-face { fill: #fbfaf7; }
+.f-wedge { fill: var(--tomato); opacity: .9; }
+.f-ticks line { stroke: #2a2f3a; stroke-width: 1; opacity: .45; }
+.f-ticks line.big { stroke-width: 2; opacity: .8; }
+.f-ticks text { font: 700 11px var(--font); fill: #2a2f3a; text-anchor: middle; dominant-baseline: central; }
+.f-mark { fill: #fbfaf7; }
+.f-knob { fill: #fbfaf7; stroke: color-mix(in srgb, var(--tomato) 60%, #000); stroke-width: 1.5; filter: drop-shadow(0 3px 5px rgba(0,0,0,.25)); }
+.f-hand { stroke: #1d2433; stroke-width: 4; stroke-linecap: round; }
+.f-pin { fill: #1d2433; }
+.foco-time { text-align: center; margin-top: 8px; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.foco-time b { font-size: 30px; font-variant-numeric: tabular-nums; color: var(--text); letter-spacing: -.02em; }
+.foco-time span { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--tomato); }
+.foco-week span.zero { background: var(--line); opacity: 1; }
+.foco-presets { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.foco-chip { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.foco-chip.on { background: var(--ink); color: var(--bg); border-color: transparent; }
+.foco-chip:disabled { opacity: .45; cursor: default; }
+.foco-task { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.foco-task input { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); padding: 0 10px; font: inherit; font-size: 13px; }
+.foco-actions { display: flex; gap: 8px; }
+.foco-actions .btn { flex: 1; }
+.foco-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 54px; }
+.foco-week div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-height: 0; }
+.foco-week span { width: 100%; max-width: 18px; min-height: 3px; border-radius: 4px; background: var(--tomato); opacity: .85; }
+.foco-week em { font-style: normal; font-size: 10px; color: var(--muted); font-weight: 600; }
+.foco-pill { position: fixed; right: 18px; top: 16px; z-index: 40; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: var(--shadow); }
+.foco-pill[hidden] { display: none; }
+.foco-pill b { font-variant-numeric: tabular-nums; }
+.foco-pill i { width: 9px; height: 9px; border-radius: 50%; background: #e5484d; animation: foco-pulse 1.6s ease-in-out infinite; }
+.foco-pill[data-mode="pausa"] i { background: #2fa36b; }
+@keyframes foco-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .foco-pill i { animation: none; } }
+@media (max-width: 860px) { .foco-pill { top: auto; bottom: 96px; right: 14px; } }

@@ -1,3 +1,4 @@
+import { mountFoco } from './foco.js';
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
 
@@ -72,6 +73,7 @@ export function renderTrabalho(main) {
         <div class="wk-left">
           <section class="card wk-energy" id="wk-energy" aria-labelledby="wk-en-title"></section>
           <section class="card wk-prio" id="wk-prio"></section>
+          <section class="card foco" id="wk-foco" aria-label="Temporizador de foco"></section>
         </div>
         <div class="wk-board" id="wk-board"></div>
       </div>
@@ -337,9 +339,11 @@ export function renderTrabalho(main) {
     dlg.close(); paint();
   });
 
-  load();
+  const foco = mountFoco($('#wk-foco'), () => tasks);
+  load().then(() => foco.refresh());
   return () => {
     disposed = true;
+    foco.destroy();
     main.removeEventListener('click', onClick);
     main.removeEventListener('dragstart', onDragStart); main.removeEventListener('dragend', onDragEnd);
     main.removeEventListener('dragover', onDragOver); main.removeEventListener('drop', onDrop);
