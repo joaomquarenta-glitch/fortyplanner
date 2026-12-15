@@ -10,6 +10,7 @@ import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
 import { initFoco } from './foco.js';
+import { initVoz } from './voz.js';
 import { renderFamilia, notifyBirthdays } from './familia.js';
 import { renderSaude, notifySaude } from './saude.js';
 
@@ -151,6 +152,7 @@ async function downloadBackup() {
 buildNav();
 initAspeto();
 initFoco();
+initVoz();
 window.addEventListener('hashchange', route);
 route();
 keepData();

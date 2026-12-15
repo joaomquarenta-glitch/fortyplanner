@@ -217,3 +217,14 @@ export function mountFoco(el, getTasks) {
     }
   };
 }
+
+// Para o assistente de voz.
+export function startFoco(min, task = '') {
+  const s = getFoco();
+  if (min) setMinutes(s, min, 'foco');
+  if (task) s.task = task;
+  if (s.mode === 'foco') s.lastFoco = Math.round(s.total / 60);
+  saveFoco(start(s));
+  return Math.round(remaining(s) / 60);
+}
+export function pauseFoco() { const s = getFoco(); const was = !!s.end; saveFoco(pause(s)); return was; }
