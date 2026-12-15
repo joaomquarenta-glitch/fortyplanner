@@ -1,6 +1,6 @@
 // Armazenamento local (IndexedDB): os dados ficam só neste aparelho, sem contas nem limites de um serviço externo.
 const DB_NAME = 'fortyplanner';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 let dbPromise;
 
 function open() {
@@ -14,6 +14,7 @@ function open() {
         if (!db.objectStoreNames.contains('instagram')) db.createObjectStore('instagram');
         if (!db.objectStoreNames.contains('trabalho')) db.createObjectStore('trabalho');
         if (!db.objectStoreNames.contains('familia')) db.createObjectStore('familia');
+        if (!db.objectStoreNames.contains('saude')) db.createObjectStore('saude');
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -53,8 +54,17 @@ export async function keepData() {
   } catch (e) { /* sem suporte: os dados continuam guardados */ }
 }
 
+// Os ficheiros (PDF, fotos) são convertidos em texto para caberem na cópia de segurança.
+const blobToData = (b) => new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsDataURL(b); });
+async function plain(v) {
+  if (v instanceof Blob) return { blob: await blobToData(v), type: v.type };
+  if (Array.isArray(v)) return Promise.all(v.map(plain));
+  if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = await plain(x); return o; }
+  return v;
+}
+
 export async function backup() {
-  const out = { app: 'FortyPlanner', version: 1, created: new Date().toISOString(), stores: {} };
-  for (const store of ['settings', 'diario', 'instagram', 'trabalho', 'familia']) out.stores[store] = await db.all(store);
+  const out = { app: 'FortyPlanner', version: 2, created: new Date().toISOString(), stores: {} };
+  for (const store of ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude']) out.stores[store] = await plain(await db.all(store));
   return out;
 }

@@ -4,6 +4,7 @@ import { renderDiario } from './diario.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
 import { renderFamilia, notifyBirthdays } from './familia.js';
+import { renderSaude, notifySaude } from './saude.js';
 
 export const THEMES = [
   ['vidro-claro', 'Vidro claro', '#eef0f6'],
@@ -18,6 +19,7 @@ const ICONS = {
   instagram: 'M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M17 7h.01',
   trabalho: 'M4 8h16v11H4z M9 8V5h6v3',
   familia: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20a6 6 0 0 1 12 0 M16 5.5a2.5 2.5 0 0 1 0 5 M21 20a5 5 0 0 0-3.5-4.8',
+  saude: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8v8 M8 12h8',
   herois: 'M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4c0 5.2-7 9.6-7 9.6z M12 4v1.5',
   podcast: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M9 21h6',
   calendario: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4'
@@ -28,6 +30,7 @@ const SECTIONS = [
   ['instagram', 'Instagram'],
   ['trabalho', 'Trabalho'],
   ['familia', 'Família'],
+  ['saude', 'Saúde'],
   ['herois', 'Heróis'],
   ['podcast', 'Podcast'],
   ['calendario', 'Calendário']
@@ -56,11 +59,14 @@ function buildNav() {
   const links = SECTIONS.map(([id, label]) => `<a href="#/${id}" data-id="${id}">${svg(ICONS[id])}<span>${label}</span></a>`);
   document.getElementById('nav').innerHTML = links.map((l) => `<li>${l}</li>`).join('');
   const more = `<a href="#" id="tab-more" role="button">${svg('M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z')}<span>Mais</span></a>`;
-  document.getElementById('tabbar').innerHTML = links.join('') + more;
+  const TAB_MAIN = 4; // no telemóvel: 4 secções na barra, as restantes no separador Mais
+  document.getElementById('tabbar').innerHTML = links.slice(0, TAB_MAIN).join('') + more;
+  document.getElementById('more-sections').innerHTML = links.slice(TAB_MAIN).join('');
   buildSettings(document.getElementById('settings-side'), 'side');
   buildSettings(document.getElementById('settings-mobile'), 'mob');
   const sheet = document.getElementById('settings-sheet');
   document.getElementById('tab-more').addEventListener('click', (e) => { e.preventDefault(); sheet.showModal(); });
+  document.getElementById('more-sections').addEventListener('click', (e) => { if (e.target.closest('a')) sheet.close(); });
   document.getElementById('sheet-close').addEventListener('click', () => sheet.close());
 }
 
@@ -86,6 +92,8 @@ function route() {
   document.querySelectorAll('[data-id]').forEach((a) => {
     if (a.dataset.id === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  const inMore = !!document.querySelector('#more-sections [data-id="' + section + '"]');
+  document.getElementById('tab-more').classList.toggle('in-more', inMore);
   const label = SECTIONS.find((s) => s[0] === section)[1];
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
@@ -98,6 +106,8 @@ function route() {
     cleanup = renderTrabalho(main);
   } else if (section === 'familia') {
     cleanup = renderFamilia(main);
+  } else if (section === 'saude') {
+    cleanup = renderSaude(main);
   } else {
     const [sub, what] = SOON[section];
     main.innerHTML = `
@@ -122,5 +132,6 @@ window.addEventListener('hashchange', route);
 route();
 keepData();
 initUpdates();
-notifyBirthdays();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) notifyBirthdays(); });
+const avisos = () => { notifyBirthdays(); notifySaude(); };
+avisos();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) avisos(); });
