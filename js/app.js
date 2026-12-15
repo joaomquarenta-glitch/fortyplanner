@@ -6,6 +6,7 @@ import { handleInstagramRedirect } from './ig-meta.js';
 import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } from './aspeto.js';
 import { renderDiario } from './diario.js';
 import { renderCalendario } from './calendario.js';
+import { renderLivros } from './livros.js';
 import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
@@ -33,7 +34,8 @@ const ICONS = {
   saude: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8v8 M8 12h8',
   herois: 'M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4c0 5.2-7 9.6-7 9.6z M12 4v1.5',
   podcast: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M9 21h6',
-  calendario: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4'
+  calendario: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
+  livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z'
 };
 
 const SECTIONS = [
@@ -43,6 +45,7 @@ const SECTIONS = [
   ['trabalho', 'Trabalho'],
   ['familia', 'Família'],
   ['saude', 'Saúde'],
+  ['livros', 'Livros'],
   ['herois', 'Heróis'],
   ['podcast', 'Podcast'],
   ['calendario', 'Calendário']
@@ -129,6 +132,8 @@ function route() {
     cleanup = renderFamilia(main);
   } else if (section === 'saude') {
     cleanup = renderSaude(main);
+  } else if (section === 'livros') {
+    cleanup = renderLivros(main);
   } else if (section === 'calendario') {
     cleanup = renderCalendario(main);
   } else {

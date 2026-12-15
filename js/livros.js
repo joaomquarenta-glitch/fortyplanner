@@ -1,0 +1,448 @@
+// Livros: biblioteca (lidos, a ler, por ler), sagas com a ordem dos livros e sugestões
+// pelos teus gostos (sobretudo policiais com uma personagem principal que volta em cada livro).
+// Pesquisa de capas e dados no Open Library (grátis, sem conta).
+import { db } from './db.js';
+
+const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
+const TAGS = ['policial', 'personagem recorrente', 'psicológico', 'assassino em série', 'investigação policial', 'nórdico', 'clássico', 'ação', 'humor', 'histórico', 'romance', 'fantasia', 'ficção científica', 'não ficção'];
+const GOSTOS_BASE = ['policial', 'personagem recorrente', 'psicológico', 'assassino em série'];
+
+// Sagas policiais com protagonista recorrente. "Começa por" = primeiro livro da série (título original).
+const SAGAS = [
+  { a: 'John Verdon', h: 'Dave Gurney', first: 'Think of a Number', y: 2010, t: ['psicológico', 'assassino em série', 'investigação policial'], why: 'Detetive reformado da polícia de Nova Iorque e enigmas que parecem impossíveis. É a saga do «Pensa Num Número».' },
+  { a: 'Chris Carter', h: 'Robert Hunter', first: 'The Crucifix Killer', y: 2009, t: ['psicológico', 'assassino em série', 'investigação policial'], why: 'Detetive e psicólogo criminal em Los Angeles, atrás de assassinos em série muito sombrios. Muito parecido com o Verdon.' },
+  { a: 'Michael Connelly', h: 'Harry Bosch', first: 'The Black Echo', y: 1992, t: ['investigação policial'], why: 'Um dos detetives mais famosos da literatura policial, em Los Angeles, ao longo de dezenas de livros.' },
+  { a: 'Jo Nesbø', h: 'Harry Hole', first: 'The Bat', y: 1997, t: ['nórdico', 'assassino em série', 'psicológico'], why: 'Inspetor de Oslo, brilhante e autodestrutivo. Casos duros e reviravoltas fortes.' },
+  { a: 'Jeffery Deaver', h: 'Lincoln Rhyme', first: 'The Bone Collector', y: 1997, t: ['assassino em série', 'investigação policial'], why: 'Perito forense tetraplégico que resolve crimes pela ciência, com a agente Amelia Sachs.' },
+  { a: 'Donato Carrisi', h: 'Mila Vasquez', first: 'Il suggeritore', y: 2009, t: ['psicológico', 'assassino em série'], why: 'Investigadora especialista em pessoas desaparecidas. Thrillers psicológicos muito arrepiantes.' },
+  { a: 'Lars Kepler', h: 'Joona Linna', first: 'Hypnotisören', y: 2009, t: ['nórdico', 'assassino em série', 'psicológico'], why: 'Inspetor finlandês da polícia de Estocolmo, em casos intensos e cheios de ritmo.' },
+  { a: 'Jussi Adler-Olsen', h: 'Carl Mørck (Departamento Q)', first: 'Kvinden i buret', y: 2007, t: ['nórdico', 'investigação policial', 'humor'], why: 'Um detetive de Copenhaga que reabre casos arquivados, com uma equipa improvável e muito humor.' },
+  { a: 'Henning Mankell', h: 'Kurt Wallander', first: 'Mördare utan ansikte', y: 1991, t: ['nórdico', 'investigação policial'], why: 'O inspetor sueco que deu início à vaga do policial nórdico.' },
+  { a: 'Ian Rankin', h: 'John Rebus', first: 'Knots and Crosses', y: 1987, t: ['investigação policial'], why: 'Inspetor de Edimburgo, teimoso e solitário, numa das sagas mais longas do género.' },
+  { a: 'Robert Galbraith', h: 'Cormoran Strike', first: 'The Cuckoo\'s Calling', y: 2013, t: ['investigação policial'], why: 'Detetive privado em Londres com a assistente Robin. Escrito pela autora de Harry Potter.' },
+  { a: 'Karin Slaughter', h: 'Will Trent', first: 'Triptych', y: 2006, t: ['assassino em série', 'psicológico'], why: 'Agente da investigação da Geórgia, em casos violentos e com muita tensão.' },
+  { a: 'Thomas Harris', h: 'Hannibal Lecter', first: 'Red Dragon', y: 1981, t: ['psicológico', 'assassino em série'], why: 'Os clássicos do thriller psicológico, incluindo «O Silêncio dos Inocentes».' },
+  { a: 'Val McDermid', h: 'Tony Hill', first: 'The Mermaids Singing', y: 1995, t: ['psicológico', 'assassino em série'], why: 'Psicólogo que traça perfis de criminosos, com a inspetora Carol Jordan.' },
+  { a: 'Mo Hayder', h: 'Jack Caffery', first: 'Birdman', y: 1999, t: ['psicológico', 'assassino em série'], why: 'Inspetor londrino em casos muito negros. Para quem gosta de sentir arrepios.' },
+  { a: 'Pierre Lemaitre', h: 'Camille Verhoeven', first: 'Travail soigné', y: 2006, t: ['psicológico', 'assassino em série'], why: 'Comandante da polícia de Paris. Série curta, com reviravoltas inesquecíveis.' },
+  { a: 'Dolores Redondo', h: 'Amaia Salazar', first: 'El guardián invisible', y: 2013, t: ['assassino em série', 'investigação policial'], why: 'Inspetora no vale de Baztán, em Navarra, com crimes e lendas antigas.' },
+  { a: 'M. J. Arlidge', h: 'Helen Grace', first: 'Eeny Meeny', y: 2014, t: ['assassino em série', 'psicológico'], why: 'Inspetora de Southampton, capítulos curtos e muito viciantes.' },
+  { a: 'Angela Marsons', h: 'Kim Stone', first: 'Silent Scream', y: 2015, t: ['assassino em série', 'investigação policial'], why: 'Inspetora inglesa com um passado difícil. Livros rápidos de ler.' },
+  { a: 'Peter James', h: 'Roy Grace', first: 'Dead Simple', y: 2005, t: ['investigação policial'], why: 'Superintendente de Brighton, com muito detalhe sobre o trabalho real da polícia.' },
+  { a: 'Camilla Läckberg', h: 'Erica Falck e Patrik Hedström', first: 'Isprinsessan', y: 2003, t: ['nórdico', 'investigação policial'], why: 'Uma escritora e um polícia numa pequena vila da costa sueca.' },
+  { a: 'Stieg Larsson', h: 'Lisbeth Salander e Mikael Blomkvist', first: 'Män som hatar kvinnor', y: 2005, t: ['nórdico', 'psicológico'], why: 'A saga Millennium: um jornalista e uma hacker inesquecível.' },
+  { a: 'Lee Child', h: 'Jack Reacher', first: 'Killing Floor', y: 1997, t: ['ação'], why: 'Ex-polícia militar que anda pelos Estados Unidos e se mete sempre em sarilhos. Mais ação.' },
+  { a: 'Andrea Camilleri', h: 'Comissário Montalbano', first: 'La forma dell\'acqua', y: 1994, t: ['investigação policial', 'humor'], why: 'Comissário siciliano, com humor, boa comida e casos bem montados.' },
+  { a: 'Fred Vargas', h: 'Comissário Adamsberg', first: 'L\'Homme aux cercles bleus', y: 1991, t: ['investigação policial', 'humor'], why: 'Comissário parisiense, intuitivo e excêntrico. Policiais diferentes e poéticos.' },
+  { a: 'Agatha Christie', h: 'Hercule Poirot', first: 'The Mysterious Affair at Styles', y: 1920, t: ['clássico'], why: 'O detetive belga mais famoso do mundo, a rainha do mistério.' },
+  { a: 'Arthur Conan Doyle', h: 'Sherlock Holmes', first: 'A Study in Scarlet', y: 1887, t: ['clássico'], why: 'Onde tudo começou: Holmes e Watson em Londres.' }
+];
+SAGAS.forEach((s) => s.t.unshift('policial', 'personagem recorrente'));
+
+const CURADORES_BASE = [{ id: 'carolyn', name: 'Carolyn Marie Reads', ig: 'carolynmariereads', yt: 'https://www.youtube.com/results?search_query=Carolyn+Marie+Reads', lang: 'inglês' }];
+
+const pad = (n) => String(n).padStart(2, '0');
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const normA = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
+const wook = (q) => 'https://www.wook.pt/pesquisa?keyword=' + encodeURIComponent(q);
+// Tons para capas sem imagem: azuis, roxos, rosas e verdes (nunca castanho).
+const HUES = [200, 214, 228, 245, 262, 280, 300, 322, 340, 165, 178, 190];
+const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 9973; return HUES[h % HUES.length]; };
+const stars = (n) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+
+export function renderLivros(main) {
+  let disposed = false;
+  let books = [];
+  let gostos = GOSTOS_BASE.slice();
+  let nao = [];
+  let meta = 12;
+  let sugs = [];
+  let curadores = CURADORES_BASE.slice();
+  const st = { tab: sessionStorage.getItem('fp-lv-tab') || 'biblioteca', filtro: 'todos', q: '' };
+
+  main.innerHTML = `
+    <div class="lv">
+      <div class="page-head">
+        <div><h1 class="title">Livros</h1><div class="subtitle">A tua biblioteca, as sagas que segues e o que ler a seguir.</div></div>
+        <div class="wk-head-actions">
+          <div class="seg" role="tablist" aria-label="Vista">
+            <button role="tab" data-tab="biblioteca">Biblioteca</button><button role="tab" data-tab="sagas">Sagas</button><button role="tab" data-tab="sugestoes">Sugestões</button>
+          </div>
+          <button class="btn" id="lv-add">Adicionar livro</button>
+        </div>
+      </div>
+      <div class="lv-kpis" id="lv-kpis"></div>
+      <div id="lv-body"></div>
+    </div>
+    <dialog class="ig-dialog card lv-dialog" id="lv-dialog" aria-labelledby="lv-dlg-title">
+      <form id="lv-form" autocomplete="off">
+        <h2 id="lv-dlg-title">Novo livro</h2>
+        <div class="lv-search">
+          <label>Procurar livro<input id="lv-q" placeholder="Título ou autor, ex.: Pensa Num Número"></label>
+          <div class="lv-results" id="lv-results"></div>
+        </div>
+        <div class="lv-form-grid">
+          <div class="lv-cover-edit" id="lv-cover-prev"></div>
+          <div class="lv-fields">
+            <label>Título<input name="title" required maxlength="200"></label>
+            <label>Autor<input name="author" maxlength="120" list="lv-authors"></label>
+            <datalist id="lv-authors"></datalist>
+            <div class="row2">
+              <label>Saga / série<input name="series" maxlength="120" list="lv-series" placeholder="Ex.: Dave Gurney"></label>
+              <label>Nº na saga<input name="seriesNo" type="number" min="1" max="200"></label>
+            </div>
+            <datalist id="lv-series"></datalist>
+            <label>Personagem principal<input name="hero" maxlength="120" placeholder="Ex.: Dave Gurney"></label>
+          </div>
+        </div>
+        <div class="row2">
+          <label>Estado<select name="status">${ESTADOS.map(([v, l]) => `<option value="${v}">${l === 'Lidos' ? 'Lido' : l}</option>`).join('')}</select></label>
+          <label>Páginas<input name="pages" type="number" min="1" max="5000"></label>
+        </div>
+        <div class="row2">
+          <label>Comecei<input name="start" type="date"></label>
+          <label>Acabei<input name="end" type="date"></label>
+        </div>
+        <fieldset class="lv-rate"><legend>Classificação</legend>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}">★</button>`).join('')}</fieldset>
+        <fieldset class="lv-tags"><legend>Géneros</legend>${TAGS.map((t) => `<button type="button" class="foco-chip" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</fieldset>
+        <label>Capa (endereço da imagem)<input name="cover" maxlength="500" placeholder="Preenchida pela pesquisa"></label>
+        <label>Notas<textarea name="notes" rows="3" maxlength="3000" placeholder="O que achaste, frases que gostaste…"></textarea></label>
+        <div class="ig-dlg-actions">
+          <button type="button" class="btn danger" id="lv-del">Apagar</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" id="lv-cancel">Cancelar</button>
+          <button type="submit" class="btn">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="ig-dialog card lv-dialog" id="lv-sdlg" aria-labelledby="lv-sdlg-title">
+      <form id="lv-sform" autocomplete="off">
+        <h2 id="lv-sdlg-title">Sugestão da Carolyn</h2>
+        <p class="hint" id="lv-s-hint">Viste um livro recomendado no Instagram ou no YouTube? Procura-o aqui para ficar guardado.</p>
+        <div class="lv-search">
+          <label>Procurar livro<input id="lv-sq" placeholder="Título ou autor (em inglês também serve)"></label>
+          <div class="lv-results" id="lv-sresults"></div>
+        </div>
+        <div class="lv-form-grid">
+          <div class="lv-cover-edit" id="lv-scover"></div>
+          <div class="lv-fields">
+            <label>Título<input name="title" required maxlength="200"></label>
+            <label>Autor<input name="author" maxlength="120"></label>
+            <label>O que ela disse (opcional)<input name="note" maxlength="300" placeholder="Ex.: o favorito dela do ano"></label>
+            <input type="hidden" name="cover">
+          </div>
+        </div>
+        <div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="lv-scancel">Cancelar</button><button type="submit" class="btn">Guardar sugestão</button></div>
+      </form>
+    </dialog>
+    <div class="toast" id="lv-toast" role="status" aria-live="polite"></div>`;
+
+  const $ = (s) => main.querySelector(s);
+  const dlg = $('#lv-dialog'); const form = $('#lv-form');
+  let editing = null; let rating = 0; let tags = [];
+  const toast = (m) => { const t = $('#lv-toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
+
+  async function load() {
+    const all = await db.all('livros');
+    books = all.filter(([k]) => !String(k).startsWith('sug:')).map(([, v]) => v).filter(Boolean);
+    sugs = all.filter(([k]) => String(k).startsWith('sug:')).map(([, v]) => v).filter(Boolean).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const cur = await db.get('settings', 'livros-curadores');
+    if (Array.isArray(cur) && cur.length) curadores = cur;
+    const [g, n, m] = await Promise.all([db.get('settings', 'livros-gostos'), db.get('settings', 'livros-nao'), db.get('settings', 'livros-meta')]);
+    if (Array.isArray(g) && g.length) gostos = g;
+    if (Array.isArray(n)) nao = n;
+    if (m) meta = m;
+    if (!disposed) paint();
+  }
+
+  const coverHtml = (b, big) => b.cover
+    ? `<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : `<span class="lv-fake" style="--h:${hue(b.title + b.author)}"><b>${esc(b.title)}</b><em>${esc(b.author || '')}</em></span>`;
+
+  function paintKpis() {
+    const y = String(new Date().getFullYear());
+    const lidosAno = books.filter((b) => b.status === 'lido' && (b.end || '').startsWith(y));
+    const pags = lidosAno.reduce((s, b) => s + (Number(b.pages) || 0), 0);
+    const pct = Math.min(100, Math.round(lidosAno.length / Math.max(1, meta) * 100));
+    const k = [['Lidos em ' + y, lidosAno.length, `meta: ${meta}`], ['Páginas lidas', pags.toLocaleString('pt-PT'), 'este ano'], ['A ler', books.filter((b) => b.status === 'a-ler').length, 'agora'], ['Por ler', books.filter((b) => b.status === 'por-ler').length, 'na estante']];
+    $('#lv-kpis').innerHTML = k.map(([l, v, s]) => `<div class="card wk-kpi"><div class="wk-kpi-l">${l}</div><div class="wk-kpi-v">${v}</div><div class="wk-kpi-s">${s}</div></div>`).join('') +
+      `<button class="card wk-kpi wk-ring lv-meta" id="lv-meta" aria-label="Mudar a meta de leitura"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" class="ring-bg"/><circle cx="30" cy="30" r="24" class="ring-fg" stroke-dasharray="${(150.8 * pct / 100).toFixed(1)} 151" transform="rotate(-90 30 30)"/></svg><div><div class="wk-ring-v">${pct}%</div><div class="wk-kpi-s">da meta anual</div></div></button>`;
+  }
+
+  const bookCard = (b) => `<button class="lv-book" data-edit="${b.id}" title="${esc(b.title)}">
+      <span class="lv-cover">${coverHtml(b)}${b.series ? `<i class="lv-badge">${esc(b.series)}${b.seriesNo ? ' #' + b.seriesNo : ''}</i>` : ''}</span>
+      <span class="lv-t">${esc(b.title)}</span><span class="lv-a">${esc(b.author || '')}</span>
+      ${b.rating ? `<span class="lv-stars" aria-label="${b.rating} estrelas">${stars(b.rating)}</span>` : ''}
+    </button>`;
+
+  function paintBiblioteca() {
+    const q = normA(st.q);
+    const list = books.filter((b) => (st.filtro === 'todos' || b.status === st.filtro) && (!q || normA(b.title + b.author + b.series + b.hero).includes(q)));
+    const shelf = (status, label) => {
+      const xs = list.filter((b) => b.status === status).sort((a, b) => (b.end || b.updated || '').localeCompare(a.end || a.updated || ''));
+      if (!xs.length) return '';
+      return `<section class="lv-shelf"><h2 class="card-title">${label} <span class="lv-count">${xs.length}</span></h2><div class="lv-grid">${xs.map(bookCard).join('')}</div></section>`;
+    };
+    const html = ESTADOS.map(([v, l]) => shelf(v, l)).join('');
+    $('#lv-body').innerHTML = `
+      <div class="lv-bar">
+        <div class="seg small" role="tablist" aria-label="Filtro">${[['todos', 'Todos'], ...ESTADOS].map(([v, l]) => `<button role="tab" data-filtro="${v}" aria-selected="${st.filtro === v}">${l}</button>`).join('')}</div>
+        <input class="lv-find" id="lv-find" type="search" placeholder="Procurar na biblioteca" value="${esc(st.q)}" aria-label="Procurar na biblioteca">
+      </div>
+      ${html || `<section class="card lv-empty"><h2>A tua estante está vazia</h2><p>Adiciona os livros que já leste e os que queres ler. Começa por procurar «Pensa Num Número».</p><button class="btn" data-add="1">Adicionar o primeiro livro</button></section>`}`;
+  }
+
+  function sagas() {
+    const map = new Map();
+    books.filter((b) => b.series).forEach((b) => { const k = normA(b.series); if (!map.has(k)) map.set(k, { name: b.series, author: b.author, hero: b.hero, list: [] }); map.get(k).list.push(b); });
+    return [...map.values()].map((s) => {
+      s.list.sort((a, b) => (a.seriesNo || 999) - (b.seriesNo || 999));
+      const lidos = s.list.filter((b) => b.status === 'lido');
+      const maxLido = Math.max(0, ...lidos.map((b) => b.seriesNo || 0));
+      s.next = s.list.find((b) => b.status !== 'lido' && (b.seriesNo || 0) > maxLido) || s.list.find((b) => b.status !== 'lido') || null;
+      s.nextNo = s.next ? s.next.seriesNo : maxLido + 1;
+      s.lidos = lidos.length;
+      return s;
+    }).sort((a, b) => b.lidos - a.lidos);
+  }
+
+  function paintSagas() {
+    const ss = sagas();
+    $('#lv-body').innerHTML = ss.length ? `<div class="lv-sagas">${ss.map((s) => `
+      <section class="card lv-saga">
+        <div class="lv-saga-head"><div><h2 class="card-title">${esc(s.name)}</h2><div class="lv-a">${esc(s.author || '')}${s.hero && s.hero !== s.name ? ' · ' + esc(s.hero) : ''}</div></div><span class="lv-count">${s.lidos} lido${s.lidos === 1 ? '' : 's'}</span></div>
+        <ol class="lv-line">${s.list.map((b) => `<li class="${b.status}"><button data-edit="${b.id}"><b>${b.seriesNo ? '#' + b.seriesNo : '·'}</b><span>${esc(b.title)}</span><em>${b.status === 'lido' ? (b.rating ? stars(b.rating) : 'lido') : b.status === 'a-ler' ? 'a ler' : 'por ler'}</em></button></li>`).join('')}</ol>
+        <div class="lv-next">${s.next ? `A seguir: <b>${esc(s.next.title)}</b>${s.next.seriesNo ? ' (#' + s.next.seriesNo + ')' : ''}` : `Já leste tudo o que tens desta saga. Procura o nº ${s.nextNo}.`}
+          <a class="btn ghost small" href="${wook((s.next ? s.next.title : s.name) + ' ' + (s.author || ''))}" target="_blank" rel="noopener">Procurar na Wook</a></div>
+      </section>`).join('')}</div>`
+      : `<section class="card lv-empty"><h2>Ainda não segues nenhuma saga</h2><p>Quando adicionares um livro, escreve o nome da saga e o número (ex.: Dave Gurney, nº 1). Aqui vês a ordem certa e qual é o próximo a ler.</p></section>`;
+  }
+
+  function sugestoes() {
+    const w = {};
+    gostos.forEach((t) => { w[t] = (w[t] || 0) + 2; });
+    books.filter((b) => b.status === 'lido' && (b.rating || 0) >= 4).forEach((b) => (b.tags || []).forEach((t) => { w[t] = (w[t] || 0) + (b.rating - 3); }));
+    const tenho = new Set(books.map((b) => normA(b.author)));
+    return SAGAS.filter((s) => !tenho.has(normA(s.a)) && !nao.includes(s.a))
+      .map((s) => ({ s, score: s.t.reduce((a, t) => a + (w[t] || 0), 0) }))
+      .sort((a, b) => b.score - a.score);
+  }
+
+  function paintSugestoes() {
+    const cont = sagas().filter((s) => s.lidos > 0 && (!s.next || s.next.status !== 'a-ler'));
+    const recs = sugestoes();
+    $('#lv-body').innerHTML = `
+      <section class="card lv-gostos">
+        <h2 class="card-title">Os teus gostos</h2>
+        <p class="hint">Escolhe o que te agrada. As sugestões também aprendem com os livros a que dás 4 ou 5 estrelas.</p>
+        <div class="lv-chips">${TAGS.map((t) => `<button class="foco-chip${gostos.includes(t) ? ' on' : ''}" data-gosto="${esc(t)}" aria-pressed="${gostos.includes(t)}">${esc(t)}</button>`).join('')}</div>
+      </section>
+      ${cont.length ? `<section class="lv-cont"><h2 class="card-title">Continua as tuas sagas</h2><div class="lv-recs">${cont.map((s) => `
+        <article class="card lv-rec cont"><span class="lv-rec-k">${esc(s.name)}</span><h3>${s.next ? esc(s.next.title) : 'Livro nº ' + s.nextNo}</h3><p>${s.next ? 'Já está na tua estante.' : `Leste ${s.lidos} desta saga. O próximo é o nº ${s.nextNo}.`}</p>
+          <div class="lv-rec-act">${s.next ? `<button class="btn small" data-start="${s.next.id}">Começar a ler</button>` : ''}<a class="btn ghost small" href="${wook((s.next ? s.next.title : s.name) + ' ' + (s.author || ''))}" target="_blank" rel="noopener">Procurar na Wook</a></div></article>`).join('')}</div></section>` : ''}
+      ${curadores.map((c) => {
+        const tenho = new Set(books.map((b) => normA(b.title)));
+        const xs = sugs.filter((x) => x.curator === c.id);
+        return `<section class="card lv-cur">
+          <div class="lv-cur-head">
+            <div><span class="lv-rec-k">Sugestões de quem segues</span><h2 class="card-title">${esc(c.name)}</h2><div class="lv-a">@${esc(c.ig)} · recomenda livros em ${esc(c.lang || 'inglês')}</div></div>
+            <div class="lv-rec-act">
+              <a class="btn ghost small" href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">Ver no Instagram</a>
+              ${c.yt ? `<a class="btn ghost small" href="${esc(c.yt)}" target="_blank" rel="noopener">YouTube</a>` : ''}
+              <button class="btn small" data-addsug="${esc(c.id)}">Guardar sugestão dela</button>
+            </div>
+          </div>
+          ${xs.length ? `<div class="lv-grid">${xs.map((x) => `<div class="lv-book lv-sugbook">
+              <span class="lv-cover">${coverHtml(x)}${tenho.has(normA(x.title)) ? '<i class="lv-badge">Na estante</i>' : ''}</span>
+              <span class="lv-t">${esc(x.title)}</span><span class="lv-a">${esc(x.author || '')}</span>
+              ${x.note ? `<span class="lv-note">«${esc(x.note)}»</span>` : ''}
+              <span class="lv-sug-act">${tenho.has(normA(x.title)) ? '' : `<button class="btn small" data-sugwant="${x.id}">Quero ler</button>`}<a class="link-btn" href="${wook(x.title + ' ' + (x.author || ''))}" target="_blank" rel="noopener">Wook</a><button class="link-btn" data-sugdel="${x.id}" aria-label="Apagar sugestão">Apagar</button></span>
+            </div>`).join('')}</div>`
+            : `<p class="hint">Ainda não guardaste sugestões dela. O Instagram não deixa outras apps lerem as publicações de outras pessoas, por isso guardas tu cada livro que ela recomenda, em dois toques: «Guardar sugestão dela» e procurar o título. Ficam todos aqui, com capa e ligação à Wook para veres se há edição portuguesa.</p>`}
+        </section>`;
+      }).join('')}
+      <section class="lv-sug"><h2 class="card-title">Sagas que te podem agradar, pelos teus gostos</h2>
+        <div class="lv-recs">${recs.slice(0, 12).map(({ s }) => `
+          <article class="card lv-rec">
+            <span class="lv-rec-k">${esc(s.a)}</span>
+            <h3>${esc(s.h)}</h3>
+            <p>${esc(s.why)}</p>
+            <p class="lv-first">Começa por: <b>${esc(s.first)}</b> (${s.y})</p>
+            <div class="lv-rec-tags">${s.t.filter((t) => t !== 'policial' && t !== 'personagem recorrente').map((t) => `<span>${esc(t)}</span>`).join('')}</div>
+            <div class="lv-rec-act">
+              <button class="btn small" data-want="${esc(s.a)}">Quero ler</button>
+              <a class="btn ghost small" href="${wook(s.h + ' ' + s.a)}" target="_blank" rel="noopener">Wook</a>
+              <button class="link-btn" data-nao="${esc(s.a)}">Não me interessa</button>
+            </div>
+          </article>`).join('') || '<p class="hint">Já tens todas as sagas da lista. Vou acrescentar mais.</p>'}</div>
+        ${nao.length ? `<button class="link-btn" data-reset-nao="1">Voltar a mostrar as ${nao.length} que escondeste</button>` : ''}
+      </section>`;
+  }
+
+  function paint() {
+    main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
+    paintKpis();
+    if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else paintBiblioteca();
+    $('#lv-authors').innerHTML = [...new Set(books.map((b) => b.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
+    $('#lv-series').innerHTML = [...new Set(books.map((b) => b.series).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
+  }
+
+  // ---- editor ----
+  const paintRate = () => form.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('on', Number(b.dataset.rate) <= rating));
+  const paintTags = () => form.querySelectorAll('[data-tag]').forEach((b) => { const on = tags.includes(b.dataset.tag); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  const paintCover = () => { const c = form.cover.value.trim(); $('#lv-cover-prev').innerHTML = coverHtml({ cover: c, title: form.title.value || 'Título', author: form.author.value }); };
+  function openEditor(b, preset) {
+    editing = b || null;
+    const v = b || { status: 'por-ler', tags: [], ...preset };
+    $('#lv-dlg-title').textContent = b ? 'Editar livro' : 'Novo livro';
+    for (const k of ['title', 'author', 'series', 'seriesNo', 'hero', 'status', 'pages', 'start', 'end', 'cover', 'notes']) form[k].value = v[k] ?? '';
+    if (!b) form.status.value = v.status || 'por-ler';
+    rating = v.rating || 0; tags = (v.tags || []).slice();
+    $('#lv-del').hidden = !b; $('#lv-q').value = ''; $('#lv-results').innerHTML = '';
+    $('.lv-search').hidden = !!b;
+    paintRate(); paintTags(); paintCover();
+    dlg.showModal();
+    if (!b) $('#lv-q').focus();
+  }
+
+  let searchT = 0; let searchCtl = null;
+  const searchOL = (q) => {
+    clearTimeout(searchT);
+    if (q.trim().length < 3) { $('#lv-results').innerHTML = ''; return; }
+    searchT = setTimeout(async () => {
+      if (searchCtl) searchCtl.abort();
+      searchCtl = new AbortController();
+      $('#lv-results').innerHTML = '<p class="hint">A procurar…</p>';
+      try {
+        const r = await fetch('https://openlibrary.org/search.json?limit=8&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median&q=' + encodeURIComponent(q), { signal: searchCtl.signal });
+        const j = await r.json();
+        const docs = (j.docs || []).slice(0, 8);
+        $('#lv-results').innerHTML = docs.length ? docs.map((d, i) => `<button type="button" class="lv-res" data-res="${i}">${d.cover_i ? `<img src="https://covers.openlibrary.org/b/id/${d.cover_i}-S.jpg" alt="" referrerpolicy="no-referrer">` : '<span class="lv-res-nc"></span>'}<span><b>${esc(d.title)}</b><em>${esc((d.author_name || []).join(', '))}${d.first_publish_year ? ' · ' + d.first_publish_year : ''}</em></span></button>`).join('') : '<p class="hint">Não encontrei. Escreve os dados à mão em baixo.</p>';
+        $('#lv-results').dataset.docs = JSON.stringify(docs);
+      } catch (e) {
+        if (e.name !== 'AbortError') $('#lv-results').innerHTML = '<p class="hint">Sem ligação à pesquisa. Escreve os dados à mão em baixo.</p>';
+      }
+    }, 450);
+  };
+
+  const onInput = (e) => {
+    if (e.target.id === 'lv-q') searchOL(e.target.value);
+    if (e.target.id === 'lv-find') { st.q = e.target.value; const pos = e.target.selectionStart; paintBiblioteca(); const f = $('#lv-find'); f.focus(); f.setSelectionRange(pos, pos); }
+    if (e.target.name === 'cover' || e.target.name === 'title' || e.target.name === 'author') paintCover();
+  };
+
+  const onClick = async (e) => {
+    const b = e.target.closest('button, a'); if (!b || !main.contains(b)) return;
+    if (dlg.contains(b)) {
+      if (b.dataset.rate) { const n = Number(b.dataset.rate); rating = rating === n ? 0 : n; paintRate(); return; }
+      if (b.dataset.tag) { const t = b.dataset.tag; tags = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]; paintTags(); return; }
+      if (b.dataset.res) {
+        const d = JSON.parse($('#lv-results').dataset.docs || '[]')[Number(b.dataset.res)]; if (!d) return;
+        form.title.value = d.title || ''; form.author.value = (d.author_name || [])[0] || '';
+        if (d.number_of_pages_median) form.pages.value = d.number_of_pages_median;
+        form.cover.value = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : '';
+        const saga = SAGAS.find((s) => normA(s.a) === normA(form.author.value));
+        if (saga && !form.series.value) { form.series.value = saga.h; form.hero.value = saga.h; }
+        if (saga && !tags.length) { tags = saga.t.slice(); paintTags(); }
+        $('#lv-results').innerHTML = ''; paintCover(); form.seriesNo.focus();
+      }
+      return;
+    }
+    if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-lv-tab', st.tab); paint(); return; }
+    if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paintBiblioteca(); return; }
+    if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
+    if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }
+    if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paintKpis(); } return; }
+    if (b.dataset.gosto) { const t = b.dataset.gosto; gostos = gostos.includes(t) ? gostos.filter((x) => x !== t) : [...gostos, t]; await db.set('settings', 'livros-gostos', gostos); paintSugestoes(); return; }
+    if (b.dataset.nao) { nao = [...nao, b.dataset.nao]; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }
+    if (b.dataset.resetNao) { nao = []; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }
+    if (b.dataset.start) { const x = books.find((y) => y.id === b.dataset.start); if (x) { x.status = 'a-ler'; x.start = x.start || todayKey(); x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa leitura!'); paint(); } return; }
+    if (b.dataset.addsug) { openSug(b.dataset.addsug); return; }
+    if (b.dataset.sugdel) { if (!confirm('Apagar esta sugestão?')) return; await db.del('livros', 'sug:' + b.dataset.sugdel); sugs = sugs.filter((x) => x.id !== b.dataset.sugdel); paintSugestoes(); return; }
+    if (b.dataset.sugwant) {
+      const x = sugs.find((y) => y.id === b.dataset.sugwant); if (!x) return;
+      const c = curadores.find((y) => y.id === x.curator);
+      const nb = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title: x.title, author: x.author, series: '', seriesNo: null, hero: '', status: 'por-ler', tags: [], rating: 0, pages: x.pages || null, start: null, end: null, cover: x.cover || '', notes: 'Sugestão de ' + (c ? c.name : 'quem sigo') + (x.note ? ': ' + x.note : '') + '.', via: x.curator };
+      await db.set('livros', nb.id, nb); books.push(nb); toast(`«${x.title}» ficou na estante, em Por ler.`); paint(); return;
+    }
+    if (b.dataset.want) {
+      const s = SAGAS.find((x) => x.a === b.dataset.want); if (!s) return;
+      const nb = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title: s.first, author: s.a, series: s.h, seriesNo: 1, hero: s.h, status: 'por-ler', tags: s.t.slice(), rating: 0, pages: null, start: null, end: null, cover: '', notes: 'Título original. Procura a edição portuguesa na Wook.' };
+      await db.set('livros', nb.id, nb); books.push(nb);
+      toast(`«${s.first}» ficou na estante, em Por ler.`); paint();
+    }
+  };
+
+  // ---- sugestões de quem segues ----
+  const sdlg = $('#lv-sdlg'); const sform = $('#lv-sform'); let sCur = null; let sDocs = []; let sT = 0; let sCtl = null;
+  const paintSCover = () => { $('#lv-scover').innerHTML = coverHtml({ cover: sform.cover.value, title: sform.title.value || 'Título', author: sform.author.value }); };
+  function openSug(cid) {
+    sCur = curadores.find((c) => c.id === cid) || curadores[0];
+    $('#lv-sdlg-title').textContent = 'Sugestão de ' + sCur.name.replace(/ Reads$/, '');
+    sform.reset(); sform.cover.value = ''; $('#lv-sresults').innerHTML = ''; paintSCover();
+    sdlg.showModal(); $('#lv-sq').focus();
+  }
+  $('#lv-sq').addEventListener('input', (e) => {
+    clearTimeout(sT); const q = e.target.value;
+    if (q.trim().length < 3) { $('#lv-sresults').innerHTML = ''; return; }
+    sT = setTimeout(async () => {
+      if (sCtl) sCtl.abort(); sCtl = new AbortController();
+      $('#lv-sresults').innerHTML = '<p class="hint">A procurar…</p>';
+      try {
+        const r = await fetch('https://openlibrary.org/search.json?limit=8&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median&q=' + encodeURIComponent(q), { signal: sCtl.signal });
+        sDocs = ((await r.json()).docs || []).slice(0, 8);
+        $('#lv-sresults').innerHTML = sDocs.length ? sDocs.map((d, i) => `<button type="button" class="lv-res" data-sres="${i}">${d.cover_i ? `<img src="https://covers.openlibrary.org/b/id/${d.cover_i}-S.jpg" alt="" referrerpolicy="no-referrer">` : '<span class="lv-res-nc"></span>'}<span><b>${esc(d.title)}</b><em>${esc((d.author_name || []).join(', '))}${d.first_publish_year ? ' · ' + d.first_publish_year : ''}</em></span></button>`).join('') : '<p class="hint">Não encontrei. Escreve o título e o autor à mão.</p>';
+      } catch (err) { if (err.name !== 'AbortError') $('#lv-sresults').innerHTML = '<p class="hint">Sem ligação à pesquisa. Escreve o título e o autor à mão.</p>'; }
+    }, 450);
+  });
+  sdlg.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-sres]'); if (!r) return;
+    const d = sDocs[Number(r.dataset.sres)]; if (!d) return;
+    sform.title.value = d.title || ''; sform.author.value = (d.author_name || [])[0] || '';
+    sform.cover.value = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : '';
+    sform.dataset.pages = d.number_of_pages_median || '';
+    $('#lv-sresults').innerHTML = ''; paintSCover(); sform.note.focus();
+  });
+  sform.addEventListener('input', (e) => { if (e.target.name === 'title' || e.target.name === 'author') paintSCover(); });
+  $('#lv-scancel').addEventListener('click', () => sdlg.close());
+  sform.addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!sform.reportValidity()) return;
+    const x = { id: uid(), curator: sCur.id, title: sform.title.value.trim(), author: sform.author.value.trim(), cover: sform.cover.value, note: sform.note.value.trim(), pages: Number(sform.dataset.pages) || null, date: new Date().toISOString() };
+    await db.set('livros', 'sug:' + x.id, x); sugs.unshift(x); sdlg.close(); toast('Sugestão guardada.'); paintSugestoes();
+  });
+
+  $('#lv-cancel').addEventListener('click', () => dlg.close());
+  $('#lv-del').addEventListener('click', async () => {
+    if (!editing || !confirm('Apagar este livro?')) return;
+    await db.del('livros', editing.id); books = books.filter((x) => x.id !== editing.id); dlg.close(); paint();
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.reportValidity()) return;
+    const status = form.status.value;
+    const b = Object.assign(editing || { id: uid(), created: new Date().toISOString() }, {
+      title: form.title.value.trim(), author: form.author.value.trim(), series: form.series.value.trim(), seriesNo: form.seriesNo.value ? Number(form.seriesNo.value) : null,
+      hero: form.hero.value.trim(), status, pages: form.pages.value ? Number(form.pages.value) : null, start: form.start.value || null, end: form.end.value || null,
+      cover: form.cover.value.trim(), notes: form.notes.value, rating, tags, updated: new Date().toISOString()
+    });
+    if (status === 'lido' && !b.end) b.end = todayKey();
+    if (status === 'a-ler' && !b.start) b.start = todayKey();
+    await db.set('livros', b.id, b);
+    if (!editing) books.push(b);
+    dlg.close(); toast(editing ? 'Livro atualizado.' : 'Livro adicionado.'); paint();
+  });
+
+  main.addEventListener('click', onClick);
+  main.addEventListener('input', onInput);
+  load();
+  return () => {
+    disposed = true;
+    main.removeEventListener('click', onClick); main.removeEventListener('input', onInput);
+    if (searchCtl) searchCtl.abort();
+    if (sCtl) sCtl.abort();
+    if (dlg.open) dlg.close();
+    if (sdlg.open) sdlg.close();
+  };
+}
