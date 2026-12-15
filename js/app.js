@@ -1,6 +1,7 @@
 import { keepData, backup } from './db.js';
 import { initUpdates, applyUpdate, version } from './update.js';
 import { renderDiario } from './diario.js';
+import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
 import { renderFamilia, notifyBirthdays } from './familia.js';
@@ -11,10 +12,13 @@ export const THEMES = [
   ['vidro-escuro', 'Vidro escuro', '#050507'],
   ['atelier-claro', 'Atelier claro', '#f3eee5'],
   ['atelier-escuro', 'Atelier escuro', '#121317'],
-  ['nexus', 'Nexus noturno', '#03050b']
+  ['nexus', 'Nexus noturno', '#03050b'],
+  ['prata-claro', 'Prata claro', '#e7e7ea'],
+  ['prata-escuro', 'Prata escuro', '#0c0c0e']
 ];
 
 const ICONS = {
+  inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   diario: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M8 4v16',
   instagram: 'M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M17 7h.01',
   trabalho: 'M4 8h16v11H4z M9 8V5h6v3',
@@ -26,6 +30,7 @@ const ICONS = {
 };
 
 const SECTIONS = [
+  ['inicio', 'Início'],
   ['diario', 'Diário'],
   ['instagram', 'Instagram'],
   ['trabalho', 'Trabalho'],
@@ -87,8 +92,8 @@ function buildSettings(box, id) {
 let cleanup = null;
 
 function route() {
-  const id = (location.hash.replace(/^#\/?/, '') || 'diario').split('/')[0];
-  const section = SECTIONS.find((s) => s[0] === id) ? id : 'diario';
+  const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
+  const section = SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
   document.querySelectorAll('[data-id]').forEach((a) => {
     if (a.dataset.id === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -98,7 +103,9 @@ function route() {
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
   if (cleanup) { cleanup(); cleanup = null; }
-  if (section === 'diario') {
+  if (section === 'inicio') {
+    cleanup = renderInicio(main);
+  } else if (section === 'diario') {
     cleanup = renderDiario(main);
   } else if (section === 'instagram') {
     cleanup = renderInstagram(main);
