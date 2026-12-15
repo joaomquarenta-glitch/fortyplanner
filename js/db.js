@@ -1,6 +1,6 @@
 // Armazenamento local (IndexedDB): os dados ficam só neste aparelho, sem contas nem limites de um serviço externo.
 const DB_NAME = 'fortyplanner';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 let dbPromise;
 
 function open() {
@@ -13,6 +13,7 @@ function open() {
         if (!db.objectStoreNames.contains('diario')) db.createObjectStore('diario');
         if (!db.objectStoreNames.contains('instagram')) db.createObjectStore('instagram');
         if (!db.objectStoreNames.contains('trabalho')) db.createObjectStore('trabalho');
+        if (!db.objectStoreNames.contains('familia')) db.createObjectStore('familia');
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -54,6 +55,6 @@ export async function keepData() {
 
 export async function backup() {
   const out = { app: 'FortyPlanner', version: 1, created: new Date().toISOString(), stores: {} };
-  for (const store of ['settings', 'diario', 'instagram', 'trabalho']) out.stores[store] = await db.all(store);
+  for (const store of ['settings', 'diario', 'instagram', 'trabalho', 'familia']) out.stores[store] = await db.all(store);
   return out;
 }

@@ -3,6 +3,7 @@ import { initUpdates, applyUpdate, version } from './update.js';
 import { renderDiario } from './diario.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
+import { renderFamilia, notifyBirthdays } from './familia.js';
 
 export const THEMES = [
   ['vidro-claro', 'Vidro claro', '#eef0f6'],
@@ -35,7 +36,7 @@ const SECTIONS = [
 const SOON = {
   instagram: ['Agenda as publicações por dia ou por mês, com a legenda pronta.', 'Calendário do mês, linha do tempo do dia e lista das próximas publicações com a respetiva legenda.'],
   trabalho: ['Folhas diária, semanal, mensal e anual.', 'Quadro Tarefa / Em curso / Finalizada com datas de atribuição e de finalização, painel de resumo, prioridades, planeamento pela energia e exportação para Excel.'],
-  familia: ['Os contactos de quem mais importa.', 'Foto em ecrã inteiro, número de telemóvel, botões Ligar e WhatsApp, e aniversários que se repetem todos os anos com alarme.'],
+  
   herois: ['O livro de memórias dos meus Pais.', 'Capítulos, entrevistas em vídeo, citações com o minuto do vídeo e ajuda da IA para transcrever, escrever e rever.'],
   podcast: ['Tudo o que precisas para lançar o teu podcast.', 'Guia em 6 fases com listas de verificação, e o percurso de cada episódio da ideia à publicação.'],
   calendario: ['Todos os feriados portugueses.', 'Feriados nacionais, Carnaval opcional e Santo António (13 de junho), feriado de Lisboa.']
@@ -95,6 +96,8 @@ function route() {
     cleanup = renderInstagram(main);
   } else if (section === 'trabalho') {
     cleanup = renderTrabalho(main);
+  } else if (section === 'familia') {
+    cleanup = renderFamilia(main);
   } else {
     const [sub, what] = SOON[section];
     main.innerHTML = `
@@ -119,3 +122,5 @@ window.addEventListener('hashchange', route);
 route();
 keepData();
 initUpdates();
+notifyBirthdays();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) notifyBirthdays(); });
