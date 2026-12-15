@@ -6,6 +6,8 @@ O meu planner pessoal, feito de raiz. Funciona no computador (Windows) e no tele
 - 5 temas: Vidro claro, Vidro escuro, Atelier claro, Atelier escuro e Nexus noturno (escolhe-se no fundo do menu).
 - Menu com todas as secções: Diário, Instagram, Trabalho, Família, Heróis, Podcast e Calendário.
 - **Diário**: protegido por um código de 4 números, aspeto de livro aberto, data discreta no topo, páginas numeradas em baixo, e gravação automática enquanto escreves. Só escrita.
+- **Instagram**: agenda por mês e por dia, próximas publicações com legenda e estado.
+- **Trabalho**: folhas diária, semanal, mensal e anual; quadro Tarefa / Em curso / Finalizada com datas; painel de resumo; prioridades; energia do dia que passa tarefas para os dias mais leves; exportação para Excel.
 - Funciona sem internet depois da primeira visita.
 
 ## Onde ficam os dados

@@ -1,6 +1,7 @@
 import { keepData, backup } from './db.js';
 import { renderDiario } from './diario.js';
 import { renderInstagram } from './instagram.js';
+import { renderTrabalho } from './trabalho.js';
 
 export const THEMES = [
   ['vidro-claro', 'Vidro claro', '#eef0f6'],
@@ -74,6 +75,8 @@ function route() {
     cleanup = renderDiario(main);
   } else if (section === 'instagram') {
     cleanup = renderInstagram(main);
+  } else if (section === 'trabalho') {
+    cleanup = renderTrabalho(main);
   } else {
     const [sub, what] = SOON[section];
     main.innerHTML = `
