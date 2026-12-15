@@ -67,7 +67,7 @@ async function gather() {
   const feitasHoje = t.filter((x) => x.status === 'done' && x.doneDate === today).length;
   const atrasadas = open.filter((x) => x.due && x.due < today).length;
   const tarefasAno = t.filter((x) => x.status === 'done' && (x.doneDate || '').startsWith(year)).length;
-  const allPosts = posts.map(([, v]) => v);
+  const allPosts = posts.filter(([k]) => !String(k).includes(':')).map(([, v]) => v);
   const up = allPosts.filter((p) => p.date >= today && p.status !== 'Publicado').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const publicadosAno = allPosts.filter((p) => p.status === 'Publicado' && p.date.startsWith(year)).length;
   const bdays = fam.map(([, v]) => v).map((c) => ({ c, d: nextBirthday(c) })).filter((x) => x.d).sort((a, b) => a.d - b.d);
