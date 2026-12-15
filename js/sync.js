@@ -318,3 +318,12 @@ export async function initSync() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); else if (state.pending) syncNow(); });
   window.addEventListener('online', () => syncNow());
 }
+
+// Chama uma função do servidor (Supabase Edge Function) com a sessão da conta.
+export async function callFunction(name, body) {
+  if (!state.session) throw Object.assign(new Error('Primeiro entra na sincronização.'), { status: 401 });
+  try { return await api('/functions/v1/' + name, { method: 'POST', body }); } catch (e) {
+    if (e instanceof TypeError) throw new Error('Sem ligação à internet.');
+    throw e;
+  }
+}

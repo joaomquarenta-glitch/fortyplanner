@@ -1,5 +1,7 @@
 import { db } from './db.js';
 import { MAX_HASHTAGS, METRICAS, ETAPAS, hasMetrics, checkHtml, auditHtml, statsHtml, ideasHtml, tagsHtml, hashtagsOf, IDEA_HELP } from './ig-extra.js';
+import { onSyncState } from './sync.js';
+import { metaStatus, metaCardHtml, connectInstagram, disconnectInstagram, importFromInstagram } from './ig-meta.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -258,7 +260,7 @@ export function renderInstagram(main) {
     $('#ig-new').textContent = st.tab === 'ideias' ? 'Nova ideia' : st.tab === 'hashtags' ? 'Novo grupo' : 'Nova publicação';
     const other = $('#ig-other');
     other.hidden = st.tab === 'agenda';
-    if (st.tab === 'numeros') { other.innerHTML = statsHtml(posts, contas); return; }
+    if (st.tab === 'numeros') { other.innerHTML = metaCardHtml(meta.st, meta.last) + statsHtml(posts, contas); loadMeta(); return; }
     if (st.tab === 'ideias') { other.innerHTML = ideasHtml(ideas); return; }
     if (st.tab === 'hashtags') { other.innerHTML = tagsHtml(sets); return; }
     other.innerHTML = '';
@@ -327,6 +329,41 @@ export function renderInstagram(main) {
     paintCount(); form.caption.focus();
   });
 
+  // ---- ligação à Meta ----
+  const meta = { st: null, last: null, loading: false, auto: false };
+  async function loadMeta(force) {
+    if (meta.loading || (meta.st && !force)) return;
+    meta.loading = true;
+    meta.st = await metaStatus();
+    meta.last = await db.get('settings', 'ig-ultima');
+    meta.loading = false;
+    if (disposed) return;
+    if (meta.st.connected && !meta.auto && (!meta.last || Date.now() - new Date(meta.last.at).getTime() > 6 * 3600e3)) { meta.auto = true; runImport(true); return; }
+    if (st.tab === 'numeros') paint();
+  }
+  let wasSigned = null;
+  const unSync = onSyncState((ss) => {
+    if (wasSigned !== null && ss.signedIn !== wasSigned) { meta.st = null; if (st.tab === 'numeros') { paint(); } }
+    wasSigned = ss.signedIn;
+  });
+  async function runImport(quiet) {
+    const b = main.querySelector('[data-meta=importar]'); if (b) { b.disabled = true; b.textContent = 'A atualizar…'; }
+    try {
+      const r = await importFromInstagram();
+      if (!quiet || r.novos) toast(r.novos ? `${r.novos} publicações novas, ${r.atualizados} atualizadas` : 'Números atualizados');
+    } catch (e) { toast(e.message); }
+    meta.last = await db.get('settings', 'ig-ultima');
+    if (!disposed) load();
+  }
+  async function onMeta(act) {
+    try {
+      if (act === 'ligar') await connectInstagram();
+      else if (act === 'importar') await runImport(false);
+      else if (act === 'retry') { meta.st = null; paint(); await loadMeta(true); }
+      else if (act === 'desligar' && confirm('Desligar o Instagram? Os números já guardados ficam.')) { await disconnectInstagram(); meta.st = null; await loadMeta(true); }
+    } catch (e) { toast(e.message); }
+  }
+
   async function addFollowers() {
     const last = contas.slice().sort((a, b) => a.date.localeCompare(b.date)).pop();
     const v = prompt('Quantos seguidores tens hoje?', last ? last.followers : '');
@@ -347,6 +384,7 @@ export function renderInstagram(main) {
     if (t.dataset.ig === 'nova-ideia' || (t.id === 'ig-new' && st.tab === 'ideias')) { openIdea(null); return; }
     if (t.dataset.ig === 'novo-grupo' || (t.id === 'ig-new' && st.tab === 'hashtags')) { openSet(null); return; }
     if (t.dataset.ig === 'seguidores') { addFollowers(); return; }
+    if (t.dataset.meta) { onMeta(t.dataset.meta); return; }
     if (t.dataset.editset) { openSet(sets.find((x) => x.id === t.dataset.editset)); return; }
     if (t.dataset.copy) { const x = sets.find((s2) => s2.id === t.dataset.copy); navigator.clipboard?.writeText(x.tags.join(' ')).then(() => toast('Hashtags copiadas'), () => toast(x.tags.join(' '))); return; }
     if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'mes') st.month = st.day.slice(0, 7); paint(); return; }
@@ -394,5 +432,5 @@ export function renderInstagram(main) {
   });
 
   load();
-  return () => { disposed = true; main.removeEventListener('click', onClick); main.removeEventListener('keydown', onKey); [dlg, idlg, sdlg].forEach((d) => { if (d.open) d.close(); }); };
+  return () => { disposed = true; unSync(); main.removeEventListener('click', onClick); main.removeEventListener('keydown', onKey); [dlg, idlg, sdlg].forEach((d) => { if (d.open) d.close(); }); };
 }

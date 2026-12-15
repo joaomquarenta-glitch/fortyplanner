@@ -2,6 +2,7 @@ import { keepData, backup } from './db.js';
 import { initUpdates, applyUpdate, version } from './update.js';
 import { initSync, onSyncState } from './sync.js';
 import { openSyncDialog, syncLabel } from './sync-ui.js';
+import { handleInstagramRedirect } from './ig-meta.js';
 import { renderDiario } from './diario.js';
 import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
@@ -148,7 +149,14 @@ window.addEventListener('hashchange', route);
 route();
 keepData();
 initUpdates();
-initSync();
+initSync().then(() => handleInstagramRedirect()).then((r) => {
+  if (!r) return;
+  if (location.hash !== '#/instagram') location.hash = '#/instagram'; else route();
+  const t = document.createElement('div');
+  t.className = 'toast on'; t.setAttribute('role', 'status');
+  t.textContent = r.ok ? 'Instagram ligado: @' + r.username : r.error;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
+});
 // Chegaram dados de outro aparelho: volta a desenhar a secção aberta, sem interromper quem está a escrever.
 window.addEventListener('fp-sync', () => {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
