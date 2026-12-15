@@ -167,6 +167,11 @@ export async function responder(frase) {
   m = o.match(/^(?:lembra-me|lembra me|lembrar-me|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
   if (m) return novoPostit(m[1]);
 
+  if (/(modo ecra|ecra da tv|painel da tv|modo tv)/.test(n)) {
+    if (/(sai|fecha|desliga)/.test(n)) { document.querySelector('#ec-x')?.click(); return { text: 'Saí do modo Ecrã.', go: null }; }
+    import('./ecra.js').then((m) => m.openEcra());
+    return { text: 'Modo Ecrã ligado. Os ecrãs vão rodando sozinhos.', go: null };
+  }
   if (/(foco|temporizador|pomodoro|concentra)/.test(n)) {
     if (/(pausa|para\b|parar|pare|desliga|stop|acaba)/.test(n)) return { text: pauseFoco() ? 'Foco em pausa. Diz «continua o foco» quando quiseres.' : 'O temporizador não estava a correr.' };
     const min = numero(n.replace(/foco|temporizador|pomodoro/g, ''));

@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { saudeAlerts } from './saude.js';
+import { openEcra } from './ecra.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
@@ -283,7 +284,7 @@ export function renderInicio(main) {
         </div>
         <div class="in-head-actions">
           <div class="in-clock"><b id="in-time">${c.time}</b><span id="in-weather" class="in-weather"></span></div>
-          <button class="btn ${screen() ? '' : 'ghost'}" id="in-screen">${screen() ? 'Sair do modo Ecrã' : 'Modo Ecrã'}</button>
+          <button class="btn ghost" id="in-screen">Modo Ecrã</button>
         </div>
       </header>
       <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>
@@ -352,21 +353,8 @@ export function renderInicio(main) {
     data = fresh; paint();
   }
 
-  async function toggleScreen() {
-    const enter = !screen();
-    document.body.classList.toggle('screen-mode', enter);
-    if (enter) {
-      try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* sem ecrã inteiro */ }
-      try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) { wakeLock = null; }
-      refreshTimer = setInterval(load, 60 * 1000);
-    } else {
-      clearInterval(refreshTimer); refreshTimer = null;
-      try { await wakeLock?.release(); } catch (e) { /* já libertado */ }
-      wakeLock = null;
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    }
-    paint();
-  }
+  // Modo Ecrã: painel próprio para TV (js/ecra.js), em ecrã inteiro e com o ecrã sempre ligado.
+  function toggleScreen() { openEcra(); }
 
   // ---------- Editores ----------
   const actions = (canDelete) => `<div class="ig-dlg-actions">${canDelete ? '<button type="button" class="btn danger" id="in-del">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" id="in-cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`;
@@ -488,10 +476,8 @@ export function renderInicio(main) {
       await db.del('settings', 'nota:' + nt.id); data.notas = data.notas.filter((x) => x !== nt); paint();
     }
   });
-  on(document, 'keydown', (e) => { if (e.key === 'Escape' && screen() && !dlg.open) toggleScreen(); });
   on(document, 'visibilitychange', async () => {
     if (document.hidden) { flushNotes(); return; }
-    if (screen() && !wakeLock) { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (err) { /* ignora */ } }
     load();
   });
   on(window, 'fp-sync', () => load());
@@ -509,7 +495,7 @@ export function renderInicio(main) {
     disposed = true;
     offs.forEach((f) => f());
     clearInterval(clockTimer); clearInterval(refreshTimer); flushNotes();
-    if (screen()) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+    if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();
   };
 }
