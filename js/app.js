@@ -167,6 +167,17 @@ async function downloadBackup() {
 }
 
 buildNav();
+// Pesquisa em tudo: botão, tecla «/» ou Ctrl+F (fora de campos de texto).
+const abrirPesquisa = (q) => import('./pesquisa.js').then((m) => m.openPesquisa(q || ''));
+document.getElementById('pq-open-side').addEventListener('click', () => abrirPesquisa());
+document.getElementById('pq-open-mob').addEventListener('click', () => { document.getElementById('settings-sheet').close(); abrirPesquisa(); });
+window.addEventListener('fp-pesquisa', (e) => abrirPesquisa(e.detail));
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  if (typing) return;
+  if ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !document.querySelector('dialog[open]'))) { e.preventDefault(); abrirPesquisa(); }
+});
 initAspeto();
 initFoco();
 initVoz();

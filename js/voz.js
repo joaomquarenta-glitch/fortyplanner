@@ -393,6 +393,8 @@ export async function responder(frase) {
   if (!n) return { text: 'Sim? Diz o que precisas. Por exemplo: o que tenho hoje.' };
   OPTS = await calOpts();
 
+  const pq = o.match(/^(?:procura|pesquisa|encontra|procurar|pesquisar)(?:\s(?:por|o|a|os|as|pelo|pela))?\s+(.+)$/i);
+  if (pq) { const q = pq[1].replace(/[.!?]+$/, ''); setTimeout(() => window.dispatchEvent(new CustomEvent('fp-pesquisa', { detail: q })), 900); return { text: 'A procurar «' + q + '».' }; }
   if (/(\bajuda\b|ajuda-me|o que (e que )?(sabes|consegues|podes) fazer|que (comandos|coisas) (sabes|conheces|percebes)|como (e que )?funcionas|o que fazes|comandos)/.test(n)) return { text: AJUDA };
   if (/^(ola|bom dia|boa tarde|boa noite|ei|hey|oi|viva)\b/.test(n) && n.split(' ').length <= 3) {
     const nome = (await db.get('settings', 'nome')) || '';
