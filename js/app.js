@@ -9,6 +9,7 @@ import { initFoco } from './foco.js';
 import { initVoz } from './voz.js';
 import { initLembretes } from './eventos.js';
 import { transicao, initToque } from './toque.js';
+import { initIlustras } from './ilustra.js';
 
 // Cada secção só é carregada quando é aberta (arranque mais rápido); depois fica em memória.
 const LOADERS = {
@@ -195,6 +196,7 @@ initFoco();
 initVoz();
 initLembretes();
 initToque();
+initIlustras(document.getElementById('main'));
 initPush();
 import('./copias.js').then((m) => m.initCopias());
 if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());

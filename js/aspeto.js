@@ -203,6 +203,7 @@ export function renderPersonalizar(main) {
           <div class="ps-row"><span class="ps-lbl">Cantos</span><div class="seg" role="radiogroup" aria-label="Cantos">${CANTOS.map(([id, n]) => `<button role="radio" data-cantos="${id}" aria-checked="${a.cantos === id}" aria-selected="${a.cantos === id}">${n}</button>`).join('')}</div></div>
           <div class="ps-row"><span class="ps-lbl">Animações</span><div class="seg" role="radiogroup" aria-label="Animações entre ecrãs">${[['1', 'Ligadas'], ['0', 'Desligadas']].map(([v, n]) => `<button role="radio" data-anim="${v}" aria-checked="${animOn() === (v === '1')}" aria-selected="${animOn() === (v === '1')}">${n}</button>`).join('')}</div></div>
           <div class="ps-row"><span class="ps-lbl">Vibração</span><div class="seg" role="radiogroup" aria-label="Vibração ao tocar">${[['1', 'Ligada'], ['0', 'Desligada']].map(([v, n]) => `<button role="radio" data-vibra="${v}" aria-checked="${vibraOn() === (v === '1')}" aria-selected="${vibraOn() === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">Só no telemóvel: um toque leve nos botões e ao concluir tarefas.</span></div>
+          <div class="ps-row"><span class="ps-lbl">Ilustrações</span><div class="seg" role="radiogroup" aria-label="Ilustrações nos títulos">${[['1', 'Ligadas'], ['0', 'Desligadas']].map(([v, n]) => `<button role="radio" data-ilu="${v}" aria-checked="${(localStorage.getItem('fp-ilu') !== '0') === (v === '1')}" aria-selected="${(localStorage.getItem('fp-ilu') !== '0') === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">Desenhos ao lado do título de cada secção, que mudam com a estação e com as festas de Lisboa.</span></div>
         </section>
 
         <section class="card ps-sec"><div class="ps-sec-head"><h2 class="card-title">Paleta de cores</h2><span class="hint">${a.estilo === 'atelier' || a.estilo === 'prata' ? 'Neste estilo a paleta muda a cor de destaque.' : '30 paletas, cada uma em claro e escuro.'}</span></div>
@@ -226,6 +227,7 @@ export function renderPersonalizar(main) {
     else if (b.dataset.paleta !== undefined) a.paleta = b.dataset.paleta || null;
     else if (b.dataset.letra) a.letra = b.dataset.letra;
     else if (b.hasAttribute('data-reset')) a = { ...DEFAULT };
+    else if (b.dataset.ilu) { localStorage.setItem('fp-ilu', b.dataset.ilu); document.querySelectorAll('.ilu-box').forEach((x) => { x.parentNode.classList.remove('tem-ilu'); x.remove(); }); paint(); return; }
     else if (b.dataset.anim) { localStorage.setItem('fp-anim', b.dataset.anim); paint(); return; }
     else if (b.dataset.vibra) { localStorage.setItem('fp-vibra', b.dataset.vibra); if (b.dataset.vibra === '1') vibra('feito'); paint(); return; }
     else return;

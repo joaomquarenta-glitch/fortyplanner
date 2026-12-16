@@ -1,0 +1,84 @@
+// Ilustrações próprias de cada secção, ao lado do título. Desenhadas com as cores do tema
+// (seguem a paleta, claro/escuro) e mudam com a estação do ano e com as festas de Lisboa:
+// Natal em dezembro, Santos Populares em junho. Nada de castanho: o outono é vermelho e dourado.
+
+export function estacao(d = new Date()) {
+  const m = d.getMonth();
+  if (m === 11 || m <= 1) return 'inverno';
+  if (m <= 4) return 'primavera';
+  if (m <= 7) return 'verao';
+  return 'outono';
+}
+export function festa(d = new Date()) {
+  if (d.getMonth() === 11 && d.getDate() <= 26) return 'natal';
+  if (d.getMonth() === 5) return 'santos';
+  return '';
+}
+
+// Objetos (traço = cor de destaque; preenchimento suave = destaque misturado com o fundo).
+const OBJ = {
+  diario: `<path class="f" d="M42 72q19-9 38 0V40q-19-9-38 0z M80 72q19-9 38 0V40q-19-9-38 0z"/>
+    <path d="M42 72q19-9 38 0q19-9 38 0 M80 40v32 M50 48q11-4 22 0 M50 55q11-4 22 0 M50 62q11-4 18 0 M88 48q11-4 22 0 M88 55q11-4 22 0"/>
+    <path class="f2" d="M116 22q12-12 22-14-4 13-18 22z"/><path d="M120 30l-10 14"/>`,
+  instagram: `<rect class="f" x="50" y="32" width="60" height="44" rx="14"/><circle cx="80" cy="54" r="12"/><circle class="f2" cx="80" cy="54" r="5"/><path d="M100 40h.01"/>
+    <path class="s" d="M118 30l3-6 M124 38l6-2 M120 46l6 2"/>`,
+  trabalho: `<rect class="f" x="44" y="30" width="58" height="38" rx="5"/><path d="M36 72h74l-6 6H42z M54 42h26 M54 50h38 M54 58h18"/>
+    <rect class="f2" x="114" y="54" width="15" height="17" rx="3"/><path d="M129 58q6 0 6 5t-6 5 M118 48q-2-4 1-7 M124 48q-2-4 1-7"/>`,
+  familia: `<path class="f" d="M50 76V48l30-22 30 22v28z"/><path d="M44 52l36-27 36 27 M72 76V60h16v16"/>
+    <path class="f2" d="M122 34c-3-5-11-4-11 2 0 5 6 8 11 12 5-4 11-7 11-12 0-6-8-7-11-2z"/><path class="s" d="M60 58h6v6h-6z"/>`,
+  saude: `<path class="f" d="M80 78C60 64 48 54 48 42c0-9 7-15 15-15 7 0 12 4 17 10 5-6 10-10 17-10 8 0 15 6 15 15 0 12-12 22-32 36z"/>
+    <path d="M38 54h24l5-10 8 20 6-12h41"/><path class="f2" d="M118 24q10 2 12 12-10-1-12-12z"/>`,
+  livros: `<rect class="f" x="40" y="62" width="62" height="12" rx="2"/><rect class="f2" x="46" y="50" width="56" height="12" rx="2"/><rect class="f" x="42" y="38" width="52" height="12" rx="2"/>
+    <path d="M50 38v12 M56 50v12 M50 62v12"/><rect class="f2" x="110" y="28" width="13" height="46" rx="2" transform="rotate(8 116 51)"/><path d="M60 26l6 12 M66 26l-2 12"/>`,
+  dinheiro: `<ellipse class="f" cx="76" cy="72" rx="24" ry="6"/><path d="M52 72v-6c0 3 11 6 24 6s24-3 24-6v6"/><ellipse class="f2" cx="76" cy="62" rx="24" ry="6"/><path d="M52 62v-6c0 3 11 6 24 6s24-3 24-6v6"/><ellipse class="f" cx="76" cy="52" rx="24" ry="6"/>
+    <path d="M76 46V28"/><path class="f2" d="M76 36q-14-2-16-14 14 1 16 14z M76 32q12-2 16-12-14 0-16 12z"/>`,
+  calendario: `<rect class="f" x="50" y="26" width="60" height="54" rx="8"/><path d="M50 40h60 M64 20v12 M96 20v12"/>
+    <text x="80" y="70" text-anchor="middle" class="t">{DIA}</text>`,
+  herois: `<rect class="f" x="48" y="28" width="64" height="48" rx="6"/><path d="M56 68l14-16 10 10 8-8 16 14"/><circle class="f2" cx="96" cy="42" r="5"/>
+    <path class="f2" d="M122 30c-2-4-8-3-8 1 0 4 4 6 8 9 4-3 8-5 8-9 0-4-6-5-8-1z"/>`,
+  podcast: `<rect class="f" x="68" y="22" width="24" height="38" rx="12"/><path d="M60 46a20 20 0 0 0 40 0 M80 66v10 M68 78h24 M74 34h12 M74 42h12"/>
+    <path class="s" d="M108 34q6 8 0 16 M116 28q11 14 0 28"/>`,
+  personalizar: `<path class="f" d="M80 26a26 26 0 1 0 0 52c5 0 6-4 4-8-2-5 1-9 6-9h8a12 12 0 0 0 12-12c0-13-13-23-30-23z"/>
+    <circle class="f2" cx="66" cy="44" r="4"/><circle class="f2" cx="80" cy="36" r="4"/><circle class="f2" cx="95" cy="42" r="4"/><circle class="f2" cx="64" cy="60" r="4"/>`
+};
+
+// Partículas da estação: cada uma cai ou baloiça devagar (CSS), com atraso diferente.
+const P = {
+  inverno: '<path d="M0-4v8M-3.5-2l7 4M-3.5 2l7-4"/>',
+  primavera: '<path class="pf" d="M0-4q3 0 2 3 3 1 1 3-1 3-3 1-2 2-3-1-2-2 1-3-1-3 2-3z"/>',
+  verao: '<circle class="pf" r="2.2"/>',
+  outono: '<path class="pf" d="M0-5q5 3 0 10-5-7 0-10z"/><path d="M0-3v7"/>'
+};
+// O <g> de fora põe no sítio; o de dentro anima (o CSS não pode mexer no transform do de fora).
+const part = (est, x, y, i) => `<g transform="translate(${x} ${y})"><g class="p p-${est}" style="--i:${i}">${P[est]}</g></g>`;
+const PONTOS = [[22, 22], [140, 18], [30, 64], [146, 70], [128, 88], [16, 90]];
+
+const EXTRA = {
+  natal: `<path class="s" d="M4 8q38 14 76 4t76 4"/>${[18, 40, 62, 98, 120, 142].map((x, i) => `<circle class="luz" style="--i:${i}" cx="${x}" cy="${x < 80 ? 10 + x / 9 : 14 + (156 - x) / 12}" r="2.6"/>`).join('')}`,
+  santos: `<path class="s" d="M4 6q38 12 76 4t76 4"/>${[14, 30, 46, 62, 78, 94, 110, 126, 142].map((x, i) => `<path class="fita fita-${i % 3}" d="M${x - 6} ${8 + Math.sin(x / 26) * 3}h12l-6 9z"/>`).join('')}`,
+  verao: `<circle class="sol" cx="138" cy="22" r="9"/>`,
+  inverno: ''
+};
+
+export function ilustra(sec, d = new Date()) {
+  const obj = OBJ[sec]; if (!obj) return '';
+  const est = estacao(d), fe = festa(d);
+  const parts = PONTOS.map(([x, y], i) => part(est, x, y, i)).join('');
+  const extra = fe ? EXTRA[fe] : (EXTRA[est] || '');
+  return `<svg class="ilu ilu-${est}${fe ? ' ilu-' + fe : ''}" viewBox="0 0 160 100" aria-hidden="true" focusable="false">
+    <ellipse class="blob" cx="80" cy="56" rx="62" ry="38"/>${extra}${parts}<g class="obj">${obj.replace('{DIA}', d.getDate())}</g></svg>`;
+}
+
+// Mete a ilustração ao lado do título de cada secção, mesmo quando a secção se redesenha.
+export function initIlustras(main) {
+  const sec = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
+  const poe = () => {
+    const h = main.querySelector('.page-head h1.title:not(.tem-ilu)');
+    if (!h || localStorage.getItem('fp-ilu') === '0') return;
+    const svg = ilustra(sec()); if (!svg) return;
+    h.classList.add('tem-ilu');
+    h.insertAdjacentHTML('beforeend', `<span class="ilu-box">${svg}</span>`);
+  };
+  new MutationObserver(poe).observe(main, { childList: true, subtree: true });
+  poe();
+}

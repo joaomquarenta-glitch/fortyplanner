@@ -2172,3 +2172,34 @@ body.bento-on .voz-btn { display: none; }
   .bt-panel { background: color-mix(in srgb, var(--bg) 97%, transparent); }
   .bt-move button { width: 34px; height: 34px; }
 }
+
+/* Ilustrações das secções (js/ilustra.js): cores do tema + cor da estação; nunca castanho */
+h1.title.tem-ilu { display: flex; align-items: center; gap: .18em; }
+.ilu-box { display: inline-block; flex: none; width: 2.05em; height: 1.28em; margin: -.12em 0 -.1em; }
+.ilu { width: 100%; height: 100%; overflow: visible; --ink: var(--accent); --fill: color-mix(in srgb, var(--accent) 16%, transparent); --fill2: color-mix(in srgb, var(--accent) 34%, transparent); }
+.ilu-inverno { --est: #6fb8ff; } .ilu-primavera { --est: #ff7eb6; } .ilu-verao { --est: #ffb020; } .ilu-outono { --est: #e8433a; }
+.ilu path, .ilu rect, .ilu circle, .ilu ellipse { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ilu .f { fill: var(--fill); } .ilu .f2 { fill: var(--fill2); }
+.ilu .blob { fill: color-mix(in srgb, var(--est-blob, var(--est)) 13%, transparent); stroke: none; }
+/* Escuro: amarelo/laranja em pouca opacidade sobre preto fica castanho, por isso o fundo de verão passa a magenta */
+:is([data-theme$="escuro"], [data-theme="nexus"], [data-theme="brasa"]) .ilu { --fill: rgba(255, 255, 255, .05); --fill2: color-mix(in srgb, var(--accent) 40%, transparent); }
+:is([data-theme$="escuro"], [data-theme="nexus"], [data-theme="brasa"]) .ilu-verao { --est-blob: #ff3d7f; }
+[data-theme="brasa"] .ilu { --fill: rgba(255, 52, 60, .14); --fill2: rgba(255, 52, 60, .34); }
+.ilu .s { stroke: var(--est); stroke-width: 1.6; }
+.ilu .t { font-family: var(--display); font-weight: 700; font-size: 25px; fill: var(--ink); stroke: none; letter-spacing: 0; text-transform: none; }
+.ilu .p path, .ilu .p circle { stroke: var(--est); stroke-width: 1.4; }
+.ilu .pf { fill: color-mix(in srgb, var(--est) 65%, transparent); }
+.ilu .sol { fill: #ffc94d; stroke: none; opacity: .9; }
+.ilu .luz { stroke: none; fill: #ff4d5e; animation: iluLuz 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); }
+.ilu .luz:nth-of-type(3n+1) { fill: #ffd34d; } .ilu .luz:nth-of-type(3n+2) { fill: #43c47a; }
+.ilu .fita { stroke: none; } .ilu .fita-0 { fill: #ff4d6d; } .ilu .fita-1 { fill: #ffc94d; } .ilu .fita-2 { fill: #3fb6ff; }
+.ilu .p { transform-box: fill-box; transform-origin: center; animation: iluCai 5s linear infinite; animation-delay: calc(var(--i) * -.85s); }
+.ilu .p-primavera, .ilu .p-outono { animation-name: iluBaloica; animation-duration: 6s; }
+.ilu .p-verao { animation-name: iluBrilha; animation-duration: 3s; }
+@keyframes iluCai { 0% { transform: translateY(-6px); opacity: 0; } 15%, 75% { opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+@keyframes iluBaloica { 0% { transform: translate(-3px, -5px) rotate(-25deg); opacity: 0; } 20%, 70% { opacity: 1; } 50% { transform: translate(3px, 3px) rotate(20deg); } 100% { transform: translate(-2px, 10px) rotate(-15deg); opacity: 0; } }
+@keyframes iluBrilha { 0%, 100% { transform: scale(.6); opacity: .4; } 50% { transform: scale(1.2); opacity: 1; } }
+@keyframes iluLuz { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.ilu .obj { animation: iluEntra .6s cubic-bezier(.2, .8, .2, 1) both; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes iluEntra { from { opacity: 0; transform: translateY(6px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .ilu .p, .ilu .luz, .ilu .obj { animation: none; } }
