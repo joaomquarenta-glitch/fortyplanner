@@ -3,20 +3,25 @@ import { initUpdates, applyUpdate, version } from './update.js';
 import { initSync, onSyncState } from './sync.js';
 import { openSyncDialog, syncLabel } from './sync-ui.js';
 import { initPush } from './push.js';
-import { handleInstagramRedirect } from './ig-meta.js';
 import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } from './aspeto.js';
-import { renderDiario } from './diario.js';
-import { renderCalendario } from './calendario.js';
-import { renderLivros } from './livros.js';
-import { renderDinheiro } from './dinheiro.js';
 import { renderInicio } from './inicio.js';
-import { renderInstagram } from './instagram.js';
-import { renderTrabalho } from './trabalho.js';
 import { initFoco } from './foco.js';
 import { initVoz } from './voz.js';
 import { initLembretes } from './eventos.js';
-import { renderFamilia, notifyBirthdays } from './familia.js';
-import { renderSaude, notifySaude } from './saude.js';
+
+// Cada secção só é carregada quando é aberta (arranque mais rápido); depois fica em memória.
+const LOADERS = {
+  diario: () => import('./diario.js').then((m) => m.renderDiario),
+  instagram: () => import('./instagram.js').then((m) => m.renderInstagram),
+  trabalho: () => import('./trabalho.js').then((m) => m.renderTrabalho),
+  familia: () => import('./familia.js').then((m) => m.renderFamilia),
+  saude: () => import('./saude.js').then((m) => m.renderSaude),
+  livros: () => import('./livros.js').then((m) => m.renderLivros),
+  dinheiro: () => import('./dinheiro.js').then((m) => m.renderDinheiro),
+  calendario: () => import('./calendario.js').then((m) => m.renderCalendario)
+};
+const loaded = {};
+const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
 
 export const THEMES = [
   ['vidro-claro', 'Vidro claro', '#eef0f6'],
@@ -111,6 +116,7 @@ function buildSettings(box, id) {
 
 let cleanup = null;
 
+let routeToken = 0;
 function route() {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   const section = id === 'personalizar' ? id : SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
@@ -123,26 +129,24 @@ function route() {
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
   if (cleanup) { cleanup(); cleanup = null; }
+  const token = ++routeToken;
   if (section === 'personalizar') {
     cleanup = renderPersonalizar(main);
   } else if (section === 'inicio') {
     cleanup = renderInicio(main);
-  } else if (section === 'diario') {
-    cleanup = renderDiario(main);
-  } else if (section === 'instagram') {
-    cleanup = renderInstagram(main);
-  } else if (section === 'trabalho') {
-    cleanup = renderTrabalho(main);
-  } else if (section === 'familia') {
-    cleanup = renderFamilia(main);
-  } else if (section === 'saude') {
-    cleanup = renderSaude(main);
-  } else if (section === 'livros') {
-    cleanup = renderLivros(main);
-  } else if (section === 'dinheiro') {
-    cleanup = renderDinheiro(main);
-  } else if (section === 'calendario') {
-    cleanup = renderCalendario(main);
+  } else if (LOADERS[section]) {
+    const ready = loaded[section] && loaded[section].done;
+    if (!ready) main.innerHTML = `<div class="page-head"><div><h1 class="title">${label}</h1></div></div><div class="sec-loading" aria-busy="true"><span></span><span></span><span></span></div>`;
+    loadSection(section).then((render) => {
+      loaded[section].done = true;
+      if (token !== routeToken) return;
+      if (cleanup) { cleanup(); cleanup = null; }
+      cleanup = render(main);
+      main.dispatchEvent(new CustomEvent('fp-rendered', { bubbles: true, detail: section }));
+    }).catch(() => {
+      if (token !== routeToken) return;
+      main.innerHTML = `<section class="card placeholder"><h2>Não foi possível abrir ${label}</h2><p>Verifica a ligação à internet e tenta outra vez.</p><button class="btn" type="button" onclick="location.reload()">Tentar outra vez</button></section>`;
+    });
   } else {
     const [sub, what] = SOON[section];
     main.innerHTML = `
@@ -171,7 +175,7 @@ window.addEventListener('hashchange', route);
 route();
 keepData();
 initUpdates();
-initSync().then(() => handleInstagramRedirect()).then((r) => {
+initSync().then(() => (/[?&](code|error)=/.test(location.search) ? import('./ig-meta.js').then((m) => m.handleInstagramRedirect()) : null)).then((r) => {
   if (!r) return;
   if (location.hash !== '#/instagram') location.hash = '#/instagram'; else route();
   const t = document.createElement('div');
@@ -187,6 +191,9 @@ window.addEventListener('fp-sync', () => {
   if (document.querySelector('dialog[open]') || (a && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName)))) return;
   route();
 });
-const avisos = () => { notifyBirthdays(); notifySaude(); };
+const avisos = () => { import('./familia.js').then((m) => m.notifyBirthdays()).catch(() => {}); import('./saude.js').then((m) => m.notifySaude()).catch(() => {}); };
 avisos();
+// Com a app parada, vai buscando as outras secções em segundo plano: abrir depois é instantâneo.
+const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
+setTimeout(() => idle(async () => { for (const id of Object.keys(LOADERS)) { try { await loadSection(id); loaded[id].done = true; } catch (e) { /* sem rede */ } } }), 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisos(); });

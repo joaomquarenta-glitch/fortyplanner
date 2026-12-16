@@ -3,7 +3,7 @@
 // Saúde é privada: no ecrã só aparecem contagens, nunca nomes de medicamentos ou especialidades.
 import { db } from './db.js';
 import { saudeAlerts } from './saude.js';
-import { holidays } from './calendario.js';
+import { holidays } from './feriados.js';
 import { eventosDoDia } from './eventos.js';
 import { getFoco, remaining, startFoco, pauseFoco } from './foco.js';
 

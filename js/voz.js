@@ -2,7 +2,7 @@
 // do navegador, percebe comandos da app e responde por escrito e em voz (só com voz pt-PT).
 // Pensado para, mais tarde, mandar o que não perceber para o Claude (Edge Function).
 import { db } from './db.js';
-import { holidays } from './calendario.js';
+import { holidays } from './feriados.js';
 import { startFoco, pauseFoco } from './foco.js';
 import { getAspeto, applyAspeto } from './aspeto.js';
 import { saveEvento, loadEventos, eventosDoDia, EV_COLORS, LEMBRETES, lembreteLabel, repeteLabel } from './eventos.js';

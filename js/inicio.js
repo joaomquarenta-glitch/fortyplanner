@@ -1,7 +1,4 @@
 import { db } from './db.js';
-import { dinheiroScore } from './dinheiro.js';
-import { saudeAlerts } from './saude.js';
-import { openEcra } from './ecra.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
@@ -57,6 +54,11 @@ const goalPct = (g) => g.steps && g.steps.length ? Math.round(g.steps.filter((s)
 const habitOn = (h, k) => !h.days || h.days.length === 0 || h.days.includes(fromKey(k).getDay());
 
 async function gather() {
+  // Saúde e Dinheiro carregam em paralelo com o resto (só os números que o Painel precisa).
+  const extras = Promise.all([
+    import('./saude.js').then((m) => m.saudeAlerts()).catch(() => ({ consultas: [], late: [] })),
+    import('./dinheiro.js').then((m) => m.dinheiroScore()).catch(() => null)
+  ]);
   const today = keyOf(new Date());
   const year = today.slice(0, 4);
   const [tasks, posts, fam, diario, settings] = await Promise.all(['trabalho', 'instagram', 'familia', 'diario', 'settings'].map((s) => db.all(s).catch(() => [])));
@@ -83,9 +85,7 @@ async function gather() {
   const feitos = {};
   settings.forEach(([k, v]) => { if (String(k).startsWith('hfeito:')) feitos[k.slice(7)] = v; });
   const habitosAno = Object.entries(feitos).filter(([k, v]) => k.startsWith(year) && v).length;
-  let saude = { consultas: [], late: [] };
-  try { saude = await saudeAlerts(); } catch (e) { /* sem saúde */ }
-  const dinScore = await dinheiroScore().catch(() => null);
+  const [saude, dinScore] = await extras;
   return { dinScore, today, year, hoje, feitasHoje, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, notas, objetivos, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today) };
 }
 
@@ -357,7 +357,7 @@ export function renderInicio(main) {
   }
 
   // Modo Ecrã: painel próprio para TV (js/ecra.js), em ecrã inteiro e com o ecrã sempre ligado.
-  function toggleScreen() { openEcra(); }
+  function toggleScreen() { import('./ecra.js').then((m) => m.openEcra()); }
 
   // ---------- Editores ----------
   const actions = (canDelete) => `<div class="ig-dlg-actions">${canDelete ? '<button type="button" class="btn danger" id="in-del">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" id="in-cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`;
