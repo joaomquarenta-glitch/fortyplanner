@@ -24,7 +24,8 @@ const LOADERS = {
   podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
   fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia),
   cinema: () => import('./cinema.js').then((m) => m.renderCinema),
-  musica: () => import('./musica.js').then((m) => m.renderMusica)
+  musica: () => import('./musica.js').then((m) => m.renderMusica),
+  reunioes: () => import('./reunioes.js').then((m) => m.renderReunioes)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
@@ -54,6 +55,7 @@ const ICONS = {
   dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
   fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4',
+  reunioes: 'M3 12h1.5 M7 8v8 M10.5 5v14 M14 9v6 M17.5 6.5v11 M21 12h-.5',
   musica: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'
 };
 
@@ -62,6 +64,7 @@ const SECTIONS = [
   ['diario', 'Diário'],
   ['instagram', 'Instagram'],
   ['trabalho', 'Trabalho'],
+  ['reunioes', 'Reuniões'],
   ['familia', 'Família'],
   ['saude', 'Saúde'],
   ['livros', 'Livros'],

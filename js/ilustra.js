@@ -42,6 +42,8 @@ const OBJ = {
     <rect class="f2" x="114" y="20" width="22" height="18" rx="3" transform="rotate(10 125 29)"/>`,
   cinema: `<path class="f" d="M48 44h64v34H48z"/><path class="f2" d="M48 34l62-10 2 10-62 10z"/><path d="M60 32l6 8 M76 29l6 8 M92 27l6 8 M62 56h36 M62 64h24"/>
     <path class="f2" d="M118 52l14-6v24l-14-6z"/>`,
+  reunioes: `<rect class="f" x="58" y="22" width="30" height="50" rx="15"/><path d="M50 52a23 23 0 0 0 46 0 M73 75v10 M62 86h22"/>
+    <path class="s" d="M106 40v20 M114 32v36 M122 42v16 M130 36v28 M138 46v8"/>`,
   musica: `<circle class="f" cx="70" cy="52" r="28"/><circle class="f2" cx="70" cy="52" r="9"/><circle cx="70" cy="52" r="2"/><path d="M70 30a22 22 0 0 1 20 13 M70 74a22 22 0 0 1-20-13"/>
     <path class="s" d="M112 62V30l18-4v30 M112 62a5 5 0 1 1-10 0 5 5 0 0 1 10 0z M130 56a5 5 0 1 1-10 0 5 5 0 0 1 10 0z"/>`,
   personalizar: `<path class="f" d="M80 26a26 26 0 1 0 0 52c5 0 6-4 4-8-2-5 1-9 6-9h8a12 12 0 0 0 12-12c0-13-13-23-30-23z"/>

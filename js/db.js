@@ -1,7 +1,7 @@
 // Armazenamento local (IndexedDB): os dados vivem no aparelho. Com a sincronização ligada,
 // cada alteração é avisada a js/sync.js, que a envia (cifrada) para a conta.
 const DB_NAME = 'fortyplanner';
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 let dbPromise;
 
 function open() {
@@ -18,7 +18,7 @@ function open() {
         if (!db.objectStoreNames.contains('saude')) db.createObjectStore('saude');
         if (!db.objectStoreNames.contains('livros')) db.createObjectStore('livros');
         if (!db.objectStoreNames.contains('dinheiro')) db.createObjectStore('dinheiro');
-        for (const s of ['fotos', 'cinema', 'musica', 'festivais', 'viagens']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
+        for (const s of ['fotos', 'cinema', 'musica', 'festivais', 'viagens', 'reunioes', 'audio']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -41,7 +41,7 @@ function tx(store, mode, fn) {
 
 const wrap = (req) => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
 
-export const STORES = ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude', 'livros', 'dinheiro', 'fotos', 'cinema', 'musica', 'festivais', 'viagens'];
+export const STORES = ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude', 'livros', 'dinheiro', 'fotos', 'cinema', 'musica', 'festivais', 'viagens', 'reunioes'];
 let changeHook = null;
 export const onLocalChange = (fn) => { changeHook = fn; };
 const changed = (store, key) => { if (changeHook) try { changeHook(store, key); } catch (e) { /* a sincronização nunca bloqueia a escrita */ } };
