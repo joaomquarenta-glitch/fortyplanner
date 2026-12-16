@@ -38,6 +38,8 @@ const OBJ = {
     <path class="f2" d="M122 30c-2-4-8-3-8 1 0 4 4 6 8 9 4-3 8-5 8-9 0-4-6-5-8-1z"/>`,
   podcast: `<rect class="f" x="68" y="22" width="24" height="38" rx="12"/><path d="M60 46a20 20 0 0 0 40 0 M80 66v10 M68 78h24 M74 34h12 M74 42h12"/>
     <path class="s" d="M108 34q6 8 0 16 M116 28q11 14 0 28"/>`,
+  fotografia: `<rect class="f" x="44" y="34" width="72" height="44" rx="10"/><path d="M62 34l5-8h26l5 8"/><circle class="f2" cx="80" cy="56" r="13"/><circle cx="80" cy="56" r="6"/><path d="M104 44h4"/>
+    <rect class="f2" x="114" y="20" width="22" height="18" rx="3" transform="rotate(10 125 29)"/>`,
   personalizar: `<path class="f" d="M80 26a26 26 0 1 0 0 52c5 0 6-4 4-8-2-5 1-9 6-9h8a12 12 0 0 0 12-12c0-13-13-23-30-23z"/>
     <circle class="f2" cx="66" cy="44" r="4"/><circle class="f2" cx="80" cy="36" r="4"/><circle class="f2" cx="95" cy="42" r="4"/><circle class="f2" cx="64" cy="60" r="4"/>`
 };

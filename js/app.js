@@ -21,7 +21,8 @@ const LOADERS = {
   livros: () => import('./livros.js').then((m) => m.renderLivros),
   dinheiro: () => import('./dinheiro.js').then((m) => m.renderDinheiro),
   calendario: () => import('./calendario.js').then((m) => m.renderCalendario),
-  podcast: () => import('./podcast.js').then((m) => m.renderPodcast)
+  podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
+  fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
@@ -48,7 +49,8 @@ const ICONS = {
   podcast: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M9 21h6',
   calendario: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z',
-  dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5'
+  dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
+  fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
 };
 
 const SECTIONS = [
@@ -62,7 +64,8 @@ const SECTIONS = [
   ['dinheiro', 'Dinheiro'],
   ['herois', 'Heróis'],
   ['podcast', 'Podcast'],
-  ['calendario', 'Calendário']
+  ['calendario', 'Calendário'],
+  ['fotografia', 'Fotografia', 'lazer']
 ];
 
 const SOON = {
@@ -82,7 +85,7 @@ function setTheme(id) {
 
 function buildNav() {
   const links = SECTIONS.map(([id, label]) => `<a href="#/${id}" data-id="${id}">${svg(ICONS[id])}<span>${label}</span></a>`);
-  document.getElementById('nav').innerHTML = links.map((l) => `<li>${l}</li>`).join('');
+  document.getElementById('nav').innerHTML = links.map((l, i) => (SECTIONS[i][2] && SECTIONS[i][2] !== (SECTIONS[i - 1] || [])[2] ? '<li class="side-label nav-group">Lazer e memórias</li>' : '') + `<li>${l}</li>`).join('');
   const more = `<a href="#" id="tab-more" role="button">${svg('M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z')}<span>Mais</span></a>`;
   const TAB_MAIN = 4; // no telemóvel: 4 secções na barra, as restantes no separador Mais
   document.getElementById('tabbar').innerHTML = links.slice(0, TAB_MAIN).join('') + more;
