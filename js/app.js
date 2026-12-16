@@ -26,7 +26,8 @@ const LOADERS = {
   cinema: () => import('./cinema.js').then((m) => m.renderCinema),
   musica: () => import('./musica.js').then((m) => m.renderMusica),
   reunioes: () => import('./reunioes.js').then((m) => m.renderReunioes),
-  relaxar: () => import('./relaxar.js').then((m) => m.renderRelaxar)
+  relaxar: () => import('./relaxar.js').then((m) => m.renderRelaxar),
+  festivais: () => import('./festivais.js').then((m) => m.renderFestivais)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
@@ -56,6 +57,7 @@ const ICONS = {
   dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
   fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4',
+  festivais: 'M3 20h18 M5 20l7-15 7 15 M9 12h6 M12 5V2 M12 2l4 1.5-4 1.5',
   relaxar: 'M12 20c-4.5-2.5-7-6-7-10.5 3 .3 5.2 2 7 4.6 1.8-2.6 4-4.3 7-4.6 0 4.5-2.5 8-7 10.5z M12 14V5.5 M8.5 7.5C9.7 6 10.8 5 12 4.5c1.2.5 2.3 1.5 3.5 3',
   reunioes: 'M3 12h1.5 M7 8v8 M10.5 5v14 M14 9v6 M17.5 6.5v11 M21 12h-.5',
   musica: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'
@@ -77,7 +79,8 @@ const SECTIONS = [
   ['calendario', 'Calendário'],
   ['fotografia', 'Fotografia', 'lazer'],
   ['cinema', 'Cinema', 'lazer'],
-  ['musica', 'Música', 'lazer']
+  ['musica', 'Música', 'lazer'],
+  ['festivais', 'Festivais', 'lazer']
 ];
 
 const SOON = {
