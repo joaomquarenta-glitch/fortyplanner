@@ -6,10 +6,12 @@ export const ESTILOS = [
   ['vidro', 'Vidro', 'Vidro líquido, cores atrás do vidro'],
   ['atelier', 'Atelier', 'Papel creme e letra serifada'],
   ['prata', 'Prata', 'Monocromático, metal escovado'],
-  ['nexus', 'Nexus', 'Azul-noite com vidro escuro']
+  ['nexus', 'Nexus', 'Azul-noite com vidro escuro'],
+  ['brasa', 'Brasa', 'Preto com brilho vermelho e laranja']
 ];
-const THEME_OF = { vidro: ['vidro-claro', 'vidro-escuro'], atelier: ['atelier-claro', 'atelier-escuro'], prata: ['prata-claro', 'prata-escuro'], nexus: ['nexus', 'nexus'] };
-const BG_OF = { 'vidro-claro': '#eef0f6', 'vidro-escuro': '#050507', 'atelier-claro': '#f3eee5', 'atelier-escuro': '#121317', nexus: '#03050b', 'prata-claro': '#e7e7ea', 'prata-escuro': '#0c0c0e' };
+const THEME_OF = { vidro: ['vidro-claro', 'vidro-escuro'], atelier: ['atelier-claro', 'atelier-escuro'], prata: ['prata-claro', 'prata-escuro'], nexus: ['nexus', 'nexus'], brasa: ['brasa', 'brasa'] };
+const SO_ESCURO = ['nexus', 'brasa'];
+const BG_OF = { 'vidro-claro': '#eef0f6', 'vidro-escuro': '#050507', 'atelier-claro': '#f3eee5', 'atelier-escuro': '#121317', nexus: '#03050b', brasa: '#070708', 'prata-claro': '#e7e7ea', 'prata-escuro': '#0c0c0e' };
 
 // [id, nome, cor principal, três cores de fundo]
 export const PALETAS = [
@@ -74,7 +76,7 @@ export const loadAllFonts = () => LETRAS.forEach((f) => loadFont(f[7]));
 
 export function fromTheme(themeId) {
   for (const [est, [c, e]] of Object.entries(THEME_OF)) {
-    if (themeId === c) return { estilo: est, modo: est === 'nexus' ? 'escuro' : 'claro' };
+    if (themeId === c) return { estilo: est, modo: SO_ESCURO.includes(est) ? 'escuro' : 'claro' };
     if (themeId === e) return { estilo: est, modo: 'escuro' };
   }
   return { estilo: 'vidro', modo: 'claro' };
@@ -89,7 +91,7 @@ export function getAspeto() {
 }
 
 const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-const isDark = (a) => a.estilo === 'nexus' || (a.modo === 'auto' ? !!(media && media.matches) : a.modo === 'escuro');
+const isDark = (a) => SO_ESCURO.includes(a.estilo) || (a.modo === 'auto' ? !!(media && media.matches) : a.modo === 'escuro');
 export const themeOf = (a) => THEME_OF[a.estilo][isDark(a) ? 1 : 0];
 
 function lum(hex) {
@@ -115,7 +117,7 @@ function paletteCss(p, dark, estilo) {
   const accent = dark ? `color-mix(in srgb, ${acc} 72%, #fff)` : acc;
   const onAccent = dark ? (lum(acc) > 0.18 ? '#0b0b0f' : '#0b0b0f') : (lum(acc) > 0.42 ? '#111' : '#fff');
   let css = `--accent: ${accent}; --on-accent: ${onAccent};`;
-  if (estilo === 'vidro' || estilo === 'nexus') {
+  if (estilo === 'vidro' || estilo === 'nexus' || estilo === 'brasa') {
     const a = dark ? 38 : 58;
     const orb = (c, pos, size) => `radial-gradient(${size} at ${pos}, color-mix(in srgb, ${dark ? darkSafe(c) : c} ${a}%, transparent), transparent 62%)`;
     css += ` --bg: ${dark ? '#050507' : `color-mix(in srgb, ${acc} 6%, #f1f2f6)`};`;
@@ -129,13 +131,14 @@ function paletteCss(p, dark, estilo) {
 
 export function applyAspeto(a, { save = true } = {}) {
   a = { ...DEFAULT, ...a };
-  if (a.estilo === 'nexus') a.modo = 'escuro';
+  if (SO_ESCURO.includes(a.estilo)) a.modo = 'escuro';
   const theme = themeOf(a);
   const root = document.documentElement;
   root.dataset.theme = theme;
   let css = '';
   const p = a.paleta && PALETAS.find((x) => x[0] === a.paleta);
   if (p) css += paletteCss(p, theme !== 'vidro-claro' && theme !== 'atelier-claro' && theme !== 'prata-claro', a.estilo);
+  if (theme === 'brasa') loadFont('Oswald:wght@500;600;700');
   const f = LETRAS.find((x) => x[0] === a.letra);
   if (f && f[2]) {
     loadFont(f[7]);

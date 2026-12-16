@@ -29,6 +29,7 @@ export const THEMES = [
   ['atelier-claro', 'Atelier claro', '#f3eee5'],
   ['atelier-escuro', 'Atelier escuro', '#121317'],
   ['nexus', 'Nexus noturno', '#03050b'],
+  ['brasa', 'Brasa noturna', '#070708'],
   ['prata-claro', 'Prata claro', '#e7e7ea'],
   ['prata-escuro', 'Prata escuro', '#0c0c0e']
 ];

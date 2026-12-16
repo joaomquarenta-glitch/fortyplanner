@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { mountDia } from './dia.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
@@ -86,7 +87,7 @@ async function gather() {
   settings.forEach(([k, v]) => { if (String(k).startsWith('hfeito:')) feitos[k.slice(7)] = v; });
   const habitosAno = Object.entries(feitos).filter(([k, v]) => k.startsWith(year) && v).length;
   const [saude, dinScore] = await extras;
-  return { dinScore, today, year, hoje, feitasHoje, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, notas, objetivos, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today) };
+  return { dinScore, today, year, hoje, feitasHoje, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, notas, objetivos, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today), rodaEu: S.get('roda-eu') || null, rodaModo: S.get('roda-modo') || 'auto' };
 }
 
 // ---------- Gráficos (SVG feitos à mão, sem bibliotecas) ----------
@@ -148,6 +149,7 @@ export function renderInicio(main) {
   const $ = (s) => main.querySelector(s);
   const dlg = $('#in-dialog'); const form = $('#in-form');
   let editing = null;
+  let diaCards = null;
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
   const clockText = () => { const n = new Date(); return { time: pad(n.getHours()) + ':' + pad(n.getMinutes()), date: DIAS[n.getDay()] + ', ' + n.getDate() + ' de ' + MESES[n.getMonth()] }; };
@@ -165,6 +167,14 @@ export function renderInicio(main) {
       if (id === 'dinheiro' && data.dinScore != null) parts.push(data.dinScore);
       return [id, name, color, parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) : 0];
     });
+  }
+
+  // Roda preenchida à mão (0 a 10 por área), como no painel "2027": desliza a barra.
+  function rodaEu() {
+    const v = { ...Object.fromEntries(AREAS.map(([id]) => [id, 5])), ...(data.rodaEu || {}) };
+    const sc = AREAS.map(([id, name, color]) => [id, name, color, Math.round(Number(v[id]) * 10)]);
+    const low = sc.slice().sort((a, b) => a[3] - b[3])[0];
+    return balanceWheel(sc).replace(/<ul class="in-legend">[\s\S]*<\/ul>$/, '') + `<div class="in-roda-eu">${AREAS.map(([id, name, color]) => `<label style="--c:${color}"><span>${name}</span><input type="range" min="0" max="10" step="1" value="${v[id]}" data-rodaeu="${id}" aria-label="${name}: de 0 a 10"><b>${v[id]}</b></label>`).join('')}</div><p class="hint in-roda-low">Mais baixo agora: <b>${low[1]}</b>. Começa por aí.</p>`;
   }
 
   function yearNumbers() {
@@ -291,6 +301,7 @@ export function renderInicio(main) {
         </div>
       </header>
       <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>
+      <div class="dia-slot" id="dia-slot"></div>
       <div class="in-dash">
         <section class="card in-hero in-a" style="--d:2">
           <div class="in-blob" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -316,8 +327,8 @@ export function renderInicio(main) {
         </section>
         ${habitsCard()}
         <section class="card in-balance in-a" style="--d:5">
-          <div class="in-card-head"><span class="eyebrow">Equilíbrio de vida</span><span class="hint">últimos 7 dias</span></div>
-          ${balanceWheel(scores)}
+          <div class="in-card-head"><span class="eyebrow">Equilíbrio de vida</span><div class="seg seg-mini" role="tablist" aria-label="Como se calcula"><button role="tab" data-roda="auto" aria-selected="${data.rodaModo !== 'eu'}">Automático</button><button role="tab" data-roda="eu" aria-selected="${data.rodaModo === 'eu'}">Como me sinto</button></div></div>
+          ${data.rodaModo === 'eu' ? rodaEu() : balanceWheel(scores) + '<p class="hint">Dos teus hábitos e objetivos nos últimos 7 dias.</p>'}
         </section>
         <section class="card in-pulse in-a" style="--d:6">
           <div class="in-card-head"><span class="eyebrow">Diário · 30 dias</span><a href="#/diario" class="in-link">Escrever</a></div>
@@ -338,6 +349,8 @@ export function renderInicio(main) {
             </div>`).join('') : '<p class="empty small">Ideias rápidas, lembretes, listas de compras. Carrega em "Novo post-it".</p>'}</div>
         </section>
       </div>`;
+    if (!diaCards) diaCards = mountDia(main, { toast });
+    diaCards.attach($('#dia-slot'));
     paintWeather();
   }
 
@@ -438,7 +451,14 @@ export function renderInicio(main) {
   const saveNote = async (nt) => { await db.set('settings', 'nota:' + nt.id, nt); };
   const noteTimers = new Map(); // um temporizador por post-it, para não perder nenhum
   const flushNotes = () => { noteTimers.forEach((tm, id) => { clearTimeout(tm); const nt = data && data.notas.find((x) => x.id === id); if (nt) saveNote(nt); }); noteTimers.clear(); };
+  let rodaT = null;
   on(main, 'input', (e) => {
+    if (e.target.dataset && e.target.dataset.rodaeu) {
+      const r = { ...(data.rodaEu || {}) }; r[e.target.dataset.rodaeu] = Number(e.target.value); data.rodaEu = r;
+      e.target.nextElementSibling.textContent = e.target.value;
+      clearTimeout(rodaT); rodaT = setTimeout(async () => { await db.set('settings', 'roda-eu', data.rodaEu); paint(); }, 450);
+      return;
+    }
     const ta = e.target.closest('.in-note textarea');
     if (!ta) return;
     const id = ta.closest('.in-note').dataset.note;
@@ -459,6 +479,7 @@ export function renderInicio(main) {
     const t = e.target.closest('button');
     if (!t || dlg.contains(t)) return;
     if (t.id === 'in-screen') { toggleScreen(); return; }
+    if (t.dataset.roda) { data.rodaModo = t.dataset.roda; await db.set('settings', 'roda-modo', data.rodaModo); paint(); return; }
     if (t.id === 'in-name') { const nome = prompt('Como te devo chamar?', data.nome || ''); if (nome !== null) { await db.set('settings', 'nome', nome.trim().slice(0, 30)); load(); } return; }
     if (t.id === 'in-lema') { openEditor('lema'); return; }
     if (t.dataset.new) { openEditor(t.dataset.new); return; }
@@ -497,6 +518,7 @@ export function renderInicio(main) {
   return () => {
     disposed = true;
     offs.forEach((f) => f());
+    if (diaCards) diaCards.destroy();
     clearInterval(clockTimer); clearInterval(refreshTimer); flushNotes();
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();
