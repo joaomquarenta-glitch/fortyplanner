@@ -7,6 +7,7 @@ import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } fro
 import { renderDiario } from './diario.js';
 import { renderCalendario } from './calendario.js';
 import { renderLivros } from './livros.js';
+import { renderDinheiro } from './dinheiro.js';
 import { renderInicio } from './inicio.js';
 import { renderInstagram } from './instagram.js';
 import { renderTrabalho } from './trabalho.js';
@@ -36,7 +37,8 @@ const ICONS = {
   herois: 'M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4c0 5.2-7 9.6-7 9.6z M12 4v1.5',
   podcast: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M9 21h6',
   calendario: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
-  livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z'
+  livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z',
+  dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5'
 };
 
 const SECTIONS = [
@@ -47,6 +49,7 @@ const SECTIONS = [
   ['familia', 'Família'],
   ['saude', 'Saúde'],
   ['livros', 'Livros'],
+  ['dinheiro', 'Dinheiro'],
   ['herois', 'Heróis'],
   ['podcast', 'Podcast'],
   ['calendario', 'Calendário']
@@ -135,6 +138,8 @@ function route() {
     cleanup = renderSaude(main);
   } else if (section === 'livros') {
     cleanup = renderLivros(main);
+  } else if (section === 'dinheiro') {
+    cleanup = renderDinheiro(main);
   } else if (section === 'calendario') {
     cleanup = renderCalendario(main);
   } else {

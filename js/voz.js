@@ -13,7 +13,7 @@ const SECCOES = {
   inicio: ['inicio', 'Início'], painel: ['inicio', 'Início'], diario: ['diario', 'Diário'], instagram: ['instagram', 'Instagram'],
   trabalho: ['trabalho', 'Trabalho'], tarefas: ['trabalho', 'Trabalho'], familia: ['familia', 'Família'], contactos: ['familia', 'Família'],
   saude: ['saude', 'Saúde'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'],
-  personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros']
+  personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
 const EXEMPLOS = ['O que tenho hoje?', 'Nova tarefa ligar ao contabilista amanhã, prioridade alta', 'Lembra-me de comprar flores na sexta', 'Começa foco de 25 minutos', 'Qual é o próximo feriado?', 'Abre o calendário'];
 const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quinze: 15, dezasseis: 16, dezassete: 17, dezoito: 18, dezanove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60 };
@@ -256,6 +256,36 @@ async function novoEvento(original) {
   return { text: `Marquei na agenda: ${title}, ${quando}${horas}.${lemb}${rep}${d0.date || opc.weekday != null ? '' : ' Como não disseste o dia, ficou para hoje.'}` };
 }
 
+async function novoMovimento(verbo, resto) {
+  const { addMov, adivinhaCategoria, eur, DESPESAS, RECEITAS } = await import('./dinheiro.js');
+  const kind = /^(recebi|ganhei|entrou|entraram)/i.test(verbo) ? 'receita' : 'despesa';
+  let t = ' ' + resto + ' ';
+  let mm = t.match(/\s(\d+(?:[.,]\d{1,2})?)\s?(?:€|euros?)?(?:\s(?:e|com)\s(\d{1,2})\s?(?:c[eê]ntimos?|cent))?(?=[\s,.;!?])/i);
+  let v = null;
+  if (mm) { v = Number(mm[1].replace(',', '.')) + (mm[2] ? Number(mm[2]) / 100 : 0); t = t.replace(mm[0], ' '); }
+  else { mm = t.match(/\s((?:\w+\s(?:e\s)?){0,3}?\w+)\s(?:euros?|€)/i); const nn = mm ? numero(mm[1]) : null; if (nn) { v = nn; t = t.replace(mm[0], ' '); } }
+  if (!v) return null;
+  let ontem = 0; t = t.replace(/\s(anteontem|antes de ontem|ontem)(?=[\s,.;!?])/i, (x, w) => { ontem = /ante|antes/i.test(w) ? 2 : 1; return ' '; });
+  let { date, rest } = tiraData(t);
+  if (ontem) date = addDays(new Date(), -ontem);
+  const desc = cap1(rest.replace(/\b(euros?|€)\b/gi, ' ').replace(/^\s*(?:n[oa]s?|em|de|d[oa]s?|com|para|pel[oa]s?|num|numa)\s+/i, '').replace(/^\s*(?:um|uma|o|a|os|as)\s+/i, '').replace(/\s+/g, ' ').trim());
+  const cat = adivinhaCategoria(desc, kind);
+  const cats = kind === 'receita' ? RECEITAS : DESPESAS;
+  await addMov({ kind, amount: v, desc, cat, date: date ? keyOf(date) : keyOf(new Date()) });
+  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['dinheiro'] } }));
+  const c = cats.find((x) => x[0] === cat);
+  return { text: `${kind === 'receita' ? 'Registei a receita' : 'Registei a despesa'} de ${eur(v)}${desc ? ' em «' + desc + '»' : ''}, na categoria ${c ? c[1] : 'Outros'}.` };
+}
+async function dinheiroInfo() {
+  const { resumoMes, eur } = await import('./dinheiro.js');
+  const r = await resumoMes();
+  if (!r.des && !r.rec) return { text: 'Ainda não registaste nada este mês. Diz, por exemplo: «gastei 12 euros no almoço».', go: '#/dinheiro' };
+  let t = `Este mês gastaste ${eur(r.des)}`;
+  if (r.rec) t += ` e entraram ${eur(r.rec)}, por isso sobram ${eur(r.rec - r.des)}`;
+  if (r.orcTot) t += `. Já usaste ${Math.round(r.des / r.orcTot * 100)}% do orçamento`;
+  return { text: t + '.' };
+}
+
 async function concluirTarefa(txt) {
   const words = norm(txt).split(' ').filter((w) => w.length > 2 && !/^(tarefa|feita|feito|como|marca|conclui|terminei|acabei|esta|ja)$/.test(w));
   if (!words.length) return { text: 'Que tarefa terminaste? Diz, por exemplo: terminei a tarefa enviar faturas.' };
@@ -328,6 +358,11 @@ export async function responder(frase) {
   if (/(seguidor|proxima publicacao|proximo post|proxima foto|proximo reel|o que publico)/.test(n)) return igInfo(n);
   if (/(livro|livros|a ler)/.test(n) && /(quantos|li\b|lidos|estou a ler|a ler|meta)/.test(n) && !/(marca|tarefa)/.test(n)) return livrosInfo(n);
 
+  // Dinheiro: "gastei 12 euros no almoço", "paguei 45,30 de supermercado", "recebi 1200 do salário", "quanto gastei este mês"
+  if (/(quanto (e que )?gastei|quanto gastei|gastos do mes|quanto me sobra|como estao as contas|quanto ganhei)/.test(n)) return dinheiroInfo();
+  const mv = o.match(/^(gastei|paguei|comprei|recebi|ganhei|entrou|entraram)\b\s*(.*)$/i);
+  if (mv && /\d|\b(um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|vinte|trinta|cinquenta|cem)\b/i.test(mv[2])) { const r = await novoMovimento(mv[1], mv[2]); if (r) return r; }
+
   // Tarefas
   if (/^(terminei|acabei|conclui|ja fiz|fiz)\b|marca(r)? (a tarefa )?.*como feit[ao]|tarefa .*(feita|concluida)/.test(n)) return concluirTarefa(o);
   let m = o.match(/^(?:cria(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|nova|novo|p[õo]e|mete|regista(?:r)?)\s(?:uma\s|a\s|um\s)?(?:nova\s)?tarefa\s*(?:para\s|de\s|:)?\s*(.*)$/i) || o.match(/^tarefa\s*:?\s*(.+)$/i) || o.match(/^tenho de\s(.+)$/i);
@@ -354,7 +389,7 @@ export async function responder(frase) {
     const d = dd || (/depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date());
     return resumoDia(d);
   }
-  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|personalizar|livros|biblioteca)(?:\s|$)/);
+  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
   if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver|ver)/.test(n) || n.split(' ').length <= 2)) {
     const [r, label] = SECCOES[sec[1]];
     return { text: `A abrir ${label}.`, go: '#/' + r };

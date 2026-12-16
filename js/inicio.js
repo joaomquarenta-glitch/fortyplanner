@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { dinheiroScore } from './dinheiro.js';
 import { saudeAlerts } from './saude.js';
 import { openEcra } from './ecra.js';
 
@@ -84,7 +85,8 @@ async function gather() {
   const habitosAno = Object.entries(feitos).filter(([k, v]) => k.startsWith(year) && v).length;
   let saude = { consultas: [], late: [] };
   try { saude = await saudeAlerts(); } catch (e) { /* sem saúde */ }
-  return { today, year, hoje, feitasHoje, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, notas, objetivos, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today) };
+  const dinScore = await dinheiroScore().catch(() => null);
+  return { dinScore, today, year, hoje, feitasHoje, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, notas, objetivos, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today) };
 }
 
 // ---------- Gráficos (SVG feitos à mão, sem bibliotecas) ----------
@@ -160,6 +162,7 @@ export function renderInicio(main) {
       const parts = [];
       if (due) parts.push(done / due * 100);
       if (gs.length) parts.push(gs.reduce((s, g) => s + goalPct(g), 0) / gs.length);
+      if (id === 'dinheiro' && data.dinScore != null) parts.push(data.dinScore);
       return [id, name, color, parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) : 0];
     });
   }
