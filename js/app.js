@@ -22,7 +22,8 @@ const LOADERS = {
   dinheiro: () => import('./dinheiro.js').then((m) => m.renderDinheiro),
   calendario: () => import('./calendario.js').then((m) => m.renderCalendario),
   podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
-  fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia)
+  fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia),
+  cinema: () => import('./cinema.js').then((m) => m.renderCinema)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
@@ -50,7 +51,8 @@ const ICONS = {
   calendario: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z',
   dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
-  fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
+  fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4'
 };
 
 const SECTIONS = [
@@ -65,7 +67,8 @@ const SECTIONS = [
   ['herois', 'Heróis'],
   ['podcast', 'Podcast'],
   ['calendario', 'Calendário'],
-  ['fotografia', 'Fotografia', 'lazer']
+  ['fotografia', 'Fotografia', 'lazer'],
+  ['cinema', 'Cinema', 'lazer']
 ];
 
 const SOON = {

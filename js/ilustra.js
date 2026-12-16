@@ -40,6 +40,8 @@ const OBJ = {
     <path class="s" d="M108 34q6 8 0 16 M116 28q11 14 0 28"/>`,
   fotografia: `<rect class="f" x="44" y="34" width="72" height="44" rx="10"/><path d="M62 34l5-8h26l5 8"/><circle class="f2" cx="80" cy="56" r="13"/><circle cx="80" cy="56" r="6"/><path d="M104 44h4"/>
     <rect class="f2" x="114" y="20" width="22" height="18" rx="3" transform="rotate(10 125 29)"/>`,
+  cinema: `<path class="f" d="M48 44h64v34H48z"/><path class="f2" d="M48 34l62-10 2 10-62 10z"/><path d="M60 32l6 8 M76 29l6 8 M92 27l6 8 M62 56h36 M62 64h24"/>
+    <path class="f2" d="M118 52l14-6v24l-14-6z"/>`,
   personalizar: `<path class="f" d="M80 26a26 26 0 1 0 0 52c5 0 6-4 4-8-2-5 1-9 6-9h8a12 12 0 0 0 12-12c0-13-13-23-30-23z"/>
     <circle class="f2" cx="66" cy="44" r="4"/><circle class="f2" cx="80" cy="36" r="4"/><circle class="f2" cx="95" cy="42" r="4"/><circle class="f2" cx="64" cy="60" r="4"/>`
 };
