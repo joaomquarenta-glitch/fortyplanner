@@ -100,11 +100,11 @@ function buildSettings(box, id) {
     <button class="btn ghost small sync-btn" type="button"><span class="sync-dot"></span><span class="sync-txt">Sincronizar aparelhos</span></button>
     <button class="btn ghost small update-btn" type="button">Atualizar a app</button>
     <span class="update-status side-small" role="status" aria-live="polite"></span>
-    <button class="link-btn backup-btn" type="button">Guardar cópia de segurança</button>`;
+    <button class="link-btn backup-btn" type="button">Cópias de segurança</button>`;
   box.querySelector('select').addEventListener('change', (e) => setTheme(e.target.value));
   const status = box.querySelector('.update-status');
   box.querySelector('.update-btn').addEventListener('click', () => applyUpdate((t) => { status.textContent = t; }));
-  box.querySelector('.backup-btn').addEventListener('click', downloadBackup);
+  box.querySelector('.backup-btn').addEventListener('click', () => { document.getElementById('settings-sheet').close(); import('./copias.js').then((m) => m.openCopias(downloadBackup)); });
   box.querySelector('.ps-link').addEventListener('click', () => document.getElementById('settings-sheet').close());
   const sb = box.querySelector('.sync-btn');
   sb.addEventListener('click', () => { document.getElementById('settings-sheet').close(); openSyncDialog(); });
@@ -183,6 +183,7 @@ initFoco();
 initVoz();
 initLembretes();
 initPush();
+import('./copias.js').then((m) => m.initCopias());
 if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());
 window.addEventListener('hashchange', route);
 route();
