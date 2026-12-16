@@ -3,6 +3,7 @@
 // Pesquisa de capas e dados no Open Library (grátis, sem conta).
 import { db } from './db.js';
 import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
+import { morph } from './toque.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
 
 const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
@@ -252,15 +253,16 @@ export function renderLivros(main) {
 
   // ---- Ficha de leitura: o livro sai da estante e abre-se ----
   const rdlg = $('#lv-rdlg');
-  function openReport(id) {
+  function openReport(id, de) {
     const b = books.find((x) => x.id === id); if (!b) return;
+    if (de && !rdlg.open) { morph(de.querySelector('.lv-sq') || de, () => { openReport(id); return rdlg.querySelector('.lv-ob'); }, 'lv-livro'); return; }
     const est = { lido: 'Lido', 'a-ler': 'A ler', 'por-ler': 'Por ler' }[b.status];
     const datas = b.start || b.end ? [dlabel(b.start), dlabel(b.end)].filter(Boolean).join(' – ') : '';
     const box = (t, v, cls = '') => `<div class="lv-rb ${cls}"><span>${t}</span><p>${v ? esc(v) : '<em>Ainda por escrever.</em>'}</p></div>`;
     $('#lv-rbox').innerHTML = `
       <div class="lv-ob" style="--h:${hue(b.title + b.author)}">
         <div class="lv-ob-page"><b>${esc(b.title)}</b><em>${esc(b.author || '')}</em>${b.series ? `<small>${esc(b.series)}${b.seriesNo ? ' · nº ' + b.seriesNo : ''}</small>` : ''}</div>
-        <div class="lv-ob-cover"><div class="lv-ob-front">${coverHtml(b)}</div><div class="lv-ob-back"><span>Ficha de leitura</span><b>${nome ? esc(nome) : ""}</b><em>${b.end ? "Lido em " + dlabel(b.end) : b.status === "a-ler" ? "A ler" : "Por ler"}</em></div></div>
+        <div class="lv-ob-cover"><div class="lv-ob-front">${coverHtml(b)}</div><div class="lv-ob-back"><span>Ficha de leitura</span><b>${nome ? esc(nome) : ""}</b><em>${b.end ? "Lido em " + dlabel(b.end) : b.status === "lido" ? "Lido" : b.status === "a-ler" ? "A ler" : "Por ler"}</em></div></div>
       </div>
       <div class="lv-rp">
         <span class="lv-rp-k">Ficha de leitura</span>
@@ -469,7 +471,7 @@ export function renderLivros(main) {
     if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paintBiblioteca(); return; }
     if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
     if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista', st.vista); paintBiblioteca(); return; }
-    if (b.dataset.report) { openReport(b.dataset.report); return; }
+    if (b.dataset.report) { openReport(b.dataset.report, b); return; }
     if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }
     if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paintKpis(); } return; }
     if (b.dataset.gosto) { const t = b.dataset.gosto; gostos = gostos.includes(t) ? gostos.filter((x) => x !== t) : [...gostos, t]; await db.set('settings', 'livros-gostos', gostos); paintSugestoes(); return; }

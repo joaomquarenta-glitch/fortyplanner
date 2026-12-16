@@ -8,6 +8,7 @@ import { renderInicio } from './inicio.js';
 import { initFoco } from './foco.js';
 import { initVoz } from './voz.js';
 import { initLembretes } from './eventos.js';
+import { transicao, initToque } from './toque.js';
 
 // Cada secção só é carregada quando é aberta (arranque mais rápido); depois fica em memória.
 const LOADERS = {
@@ -118,6 +119,7 @@ function buildSettings(box, id) {
 let cleanup = null;
 
 let routeToken = 0;
+let lastSection = null;
 function route() {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   const section = id === 'personalizar' ? id : SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
@@ -129,8 +131,17 @@ function route() {
   const label = section === 'personalizar' ? 'Personalizar' : SECTIONS.find((s) => s[0] === section)[1];
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
-  if (cleanup) { cleanup(); cleanup = null; }
   const token = ++routeToken;
+  const mudou = lastSection !== null && lastSection !== section;
+  const ordem = (x) => { const i = SECTIONS.findIndex((t) => t[0] === x); return i < 0 ? 99 : i; };
+  const dir = mudou && ordem(section) < ordem(lastSection) ? 'back' : 'fwd';
+  lastSection = section;
+  const mudar = () => mostrar(section, label, main, token);
+  if (mudou) { transicao(mudar, { dir, alvo: main }); window.scrollTo(0, 0); } else mudar();
+}
+
+function mostrar(section, label, main, token) {
+  if (cleanup) { cleanup(); cleanup = null; }
   if (section === 'personalizar') {
     cleanup = renderPersonalizar(main);
   } else if (section === 'inicio') {
@@ -138,7 +149,7 @@ function route() {
   } else if (LOADERS[section]) {
     const ready = loaded[section] && loaded[section].done;
     if (!ready) main.innerHTML = `<div class="page-head"><div><h1 class="title">${label}</h1></div></div><div class="sec-loading" aria-busy="true"><span></span><span></span><span></span></div>`;
-    loadSection(section).then((render) => {
+    const p = loadSection(section).then((render) => {
       loaded[section].done = true;
       if (token !== routeToken) return;
       if (cleanup) { cleanup(); cleanup = null; }
@@ -148,6 +159,7 @@ function route() {
       if (token !== routeToken) return;
       main.innerHTML = `<section class="card placeholder"><h2>Não foi possível abrir ${label}</h2><p>Verifica a ligação à internet e tenta outra vez.</p><button class="btn" type="button" onclick="location.reload()">Tentar outra vez</button></section>`;
     });
+    if (ready) return p; // já em memória: a transição espera pelo ecrã novo
   } else {
     const [sub, what] = SOON[section];
     main.innerHTML = `
@@ -182,6 +194,7 @@ initAspeto();
 initFoco();
 initVoz();
 initLembretes();
+initToque();
 initPush();
 import('./copias.js').then((m) => m.initCopias());
 if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());

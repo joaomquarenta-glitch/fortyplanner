@@ -2107,3 +2107,22 @@ body.ec-open { overflow: hidden; }
 .wx .fg, .ec-wx .fg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .7; }
 .wx .rn { stroke: #3d9df5; stroke-width: 1.8; stroke-linecap: round; fill: none; }
 .wx .bt { stroke: #f5b400; stroke-width: 1.8; fill: none; stroke-linejoin: round; }
+
+/* Transições entre ecrãs (js/toque.js). A animação segue a taxa do ecrã (60/120/144 Hz). */
+#main { view-transition-name: fp-main; }
+::view-transition-old(fp-main) { animation: vt-out .16s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(fp-main) { animation: vt-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px) scale(.992); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(16px) scale(.992); } }
+@media (max-width: 860px) {
+  html[data-vt="fwd"]::view-transition-new(fp-main) { animation-name: vt-in-r; }
+  html[data-vt="back"]::view-transition-new(fp-main) { animation-name: vt-in-l; }
+  @keyframes vt-in-r { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes vt-in-l { from { opacity: 0; transform: translateX(-28px); } }
+}
+/* Livro: a capa sai da estante e transforma-se na ficha */
+::view-transition-group(lv-livro) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); z-index: 10; }
+::view-transition-old(lv-livro), ::view-transition-new(lv-livro) { height: 100%; object-fit: cover; }
+html[data-vt="morph"]::view-transition-old(fp-main), html[data-vt="morph"]::view-transition-new(fp-main) { animation: none; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

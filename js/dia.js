@@ -12,7 +12,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const DIAS1 = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const num = (v) => String(v).replace('.', ',');
-const vibra = (p = 12) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* sem vibração */ } };
+import { vibra as vib } from './toque.js';
+const vibra = (p = 12) => vib(p);
 
 const IC = {
   cabeca: 'M9 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h8v-3c1-1 2-2 2-4a5 5 0 0 0-5-5z M8 20h4',

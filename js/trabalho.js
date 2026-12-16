@@ -1,6 +1,7 @@
 import { mountFoco } from './foco.js';
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
+import { vibra } from './toque.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -251,6 +252,7 @@ export function renderTrabalho(main) {
     if (!t || t.status === to) return;
     t.status = to;
     t.doneDate = to === 'done' ? today : null;
+    if (to === 'done') vibra('feito');
     t.updated = new Date().toISOString();
     await db.set('trabalho', t.id, t);
     paint();

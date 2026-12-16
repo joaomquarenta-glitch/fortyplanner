@@ -1,6 +1,7 @@
 // Personalizar: estilo, modo claro/escuro, 30 paletas (nenhuma castanha) e pares de letras.
 // O aspeto fica neste aparelho (localStorage, para abrir já com as cores certas) e na conta (settings 'aspeto').
 import { db } from './db.js';
+import { vibra, vibraOn, animOn } from './toque.js';
 
 export const ESTILOS = [
   ['vidro', 'Vidro', 'Vidro líquido, cores atrás do vidro'],
@@ -200,6 +201,8 @@ export function renderPersonalizar(main) {
           <div class="ps-styles">${ESTILOS.map(([id, n, d]) => `<button class="ps-style ps-style-${id}" data-estilo="${id}" aria-pressed="${a.estilo === id}"><span class="ps-style-sw" aria-hidden="true"></span><b>${n}</b><span>${d}</span></button>`).join('')}</div>
           <div class="ps-row"><span class="ps-lbl">Modo</span><div class="seg" role="radiogroup" aria-label="Modo">${[['claro', 'Claro'], ['escuro', 'Escuro'], ['auto', 'Automático']].map(([id, n]) => `<button role="radio" data-modo="${id}" aria-checked="${a.modo === id}" aria-selected="${a.modo === id}" ${a.estilo === 'nexus' && id !== 'escuro' ? 'disabled' : ''}>${n}</button>`).join('')}</div>${a.modo === 'auto' ? '<span class="hint">Segue o modo do telemóvel ou do computador.</span>' : ''}${a.estilo === 'nexus' ? '<span class="hint">O Nexus é sempre escuro.</span>' : ''}</div>
           <div class="ps-row"><span class="ps-lbl">Cantos</span><div class="seg" role="radiogroup" aria-label="Cantos">${CANTOS.map(([id, n]) => `<button role="radio" data-cantos="${id}" aria-checked="${a.cantos === id}" aria-selected="${a.cantos === id}">${n}</button>`).join('')}</div></div>
+          <div class="ps-row"><span class="ps-lbl">Animações</span><div class="seg" role="radiogroup" aria-label="Animações entre ecrãs">${[['1', 'Ligadas'], ['0', 'Desligadas']].map(([v, n]) => `<button role="radio" data-anim="${v}" aria-checked="${animOn() === (v === '1')}" aria-selected="${animOn() === (v === '1')}">${n}</button>`).join('')}</div></div>
+          <div class="ps-row"><span class="ps-lbl">Vibração</span><div class="seg" role="radiogroup" aria-label="Vibração ao tocar">${[['1', 'Ligada'], ['0', 'Desligada']].map(([v, n]) => `<button role="radio" data-vibra="${v}" aria-checked="${vibraOn() === (v === '1')}" aria-selected="${vibraOn() === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">Só no telemóvel: um toque leve nos botões e ao concluir tarefas.</span></div>
         </section>
 
         <section class="card ps-sec"><div class="ps-sec-head"><h2 class="card-title">Paleta de cores</h2><span class="hint">${a.estilo === 'atelier' || a.estilo === 'prata' ? 'Neste estilo a paleta muda a cor de destaque.' : '30 paletas, cada uma em claro e escuro.'}</span></div>
@@ -223,6 +226,8 @@ export function renderPersonalizar(main) {
     else if (b.dataset.paleta !== undefined) a.paleta = b.dataset.paleta || null;
     else if (b.dataset.letra) a.letra = b.dataset.letra;
     else if (b.hasAttribute('data-reset')) a = { ...DEFAULT };
+    else if (b.dataset.anim) { localStorage.setItem('fp-anim', b.dataset.anim); paint(); return; }
+    else if (b.dataset.vibra) { localStorage.setItem('fp-vibra', b.dataset.vibra); if (b.dataset.vibra === '1') vibra('feito'); paint(); return; }
     else return;
     const y = window.scrollY, my = main.scrollTop;
     a = applyAspeto(a);

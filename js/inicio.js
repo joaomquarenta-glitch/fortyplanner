@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { mountDia } from './dia.js';
 import { icon, weatherSvg } from './icones.js';
+import { vibra } from './toque.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
@@ -471,7 +472,7 @@ export function renderInicio(main) {
   async function setHabit(id, value) {
     const k = 'hfeito:' + data.today + ':' + id;
     if (value) { await db.set('settings', k, value); data.feitos[data.today + ':' + id] = value; } else { await db.del('settings', k); delete data.feitos[data.today + ':' + id]; }
-    if (navigator.vibrate) navigator.vibrate(12);
+    vibra(value ? 'feito' : 'leve');
     data.habitosAno = Object.entries(data.feitos).filter(([kk, v]) => kk.startsWith(data.year) && v).length;
     paint();
   }
