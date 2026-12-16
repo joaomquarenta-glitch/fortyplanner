@@ -1511,3 +1511,29 @@ body.ec-open { overflow: hidden; }
 .ec-next li .ec-ic { color: var(--ec-acc); }
 .ec-next li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ec-next li em { font-style: normal; font-size: 12px; color: var(--ec-muted); flex: none; }
+
+/* ----- Livros: ler código de barras / foto da capa ----- */
+.lv-scanrow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.lv-scanrow .btn { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.lv-scanrow svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lv-scan-st { margin: 2px 0 6px; font-size: 12.5px; color: var(--muted); min-height: 0; }
+.lv-scan-st:empty { display: none; }
+.sc { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.sc-card { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: var(--bg); color: var(--text); border: 1px solid var(--line); box-shadow: 0 30px 70px rgba(0, 0, 0, .45); }
+.sc-view { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: #000; }
+.sc-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sc-frame { position: absolute; left: 12%; right: 12%; top: 32%; bottom: 32%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
+.sc-frame b { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: sc-line 1.6s ease-in-out infinite alternate; }
+@keyframes sc-line { from { transform: translateY(-28px); } to { transform: translateY(28px); } }
+.sc.hit .sc-frame { border-color: #34c38f; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35), 0 0 24px #34c38f; }
+.sc-msg { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 12px 14px; font-size: 13px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
+.sc-msg:empty { display: none; }
+.sc.no-cam .sc-view { aspect-ratio: auto; min-height: 110px; display: flex; align-items: center; }
+.sc.no-cam .sc-frame, .sc.no-cam video { display: none; }
+.sc.no-cam .sc-msg { position: static; background: none; }
+.sc-hint { margin: 0; }
+.sc-row { display: flex; gap: 8px; } .sc-row input { flex: 1; min-width: 0; } .sc-row.end { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .sc-frame b { animation: none; } }
+.lv-scanrow label.btn { flex-direction: row; font-size: inherit; color: inherit; margin: 0; }
+.sc.no-cam .sc-view { background: var(--surface2); border: 1px solid var(--line); }
+.sc.no-cam .sc-msg { color: var(--text); }

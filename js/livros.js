@@ -2,6 +2,7 @@
 // pelos teus gostos (sobretudo policiais com uma personagem principal que volta em cada livro).
 // Pesquisa de capas e dados no Open Library (grátis, sem conta).
 import { db } from './db.js';
+import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 
 const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
 const TAGS = ['policial', 'personagem recorrente', 'psicológico', 'assassino em série', 'investigação policial', 'nórdico', 'clássico', 'ação', 'humor', 'histórico', 'romance', 'fantasia', 'ficção científica', 'não ficção'];
@@ -85,7 +86,12 @@ export function renderLivros(main) {
       <form id="lv-form" autocomplete="off">
         <h2 id="lv-dlg-title">Novo livro</h2>
         <div class="lv-search">
-          <label>Procurar livro<input id="lv-q" placeholder="Título ou autor, ex.: Pensa Num Número"></label>
+          <div class="lv-scanrow">
+            <button type="button" class="btn small" id="lv-scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7.5 8v8M10.5 8v8M13 8v8M16.5 8v8"></path></svg>Ler código de barras</button>
+            <label class="btn ghost small lv-photo-b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>Foto da capa<input type="file" id="lv-photo" accept="image/*" capture="environment" hidden></label>
+          </div>
+          <p class="lv-scan-st" id="lv-scan-st" role="status" aria-live="polite"></p>
+          <label>Procurar livro<input id="lv-q" placeholder="Título ou autor, ex.: Pensa num Número"></label>
           <div class="lv-results" id="lv-results"></div>
         </div>
         <div class="lv-form-grid">
@@ -112,7 +118,7 @@ export function renderLivros(main) {
         </div>
         <fieldset class="lv-rate"><legend>Classificação</legend>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}">★</button>`).join('')}</fieldset>
         <fieldset class="lv-tags"><legend>Géneros</legend>${TAGS.map((t) => `<button type="button" class="foco-chip" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</fieldset>
-        <label>Capa (endereço da imagem)<input name="cover" maxlength="500" placeholder="Preenchida pela pesquisa"></label>
+        <label>Capa (endereço da imagem)<input name="cover" maxlength="500" placeholder="Preenchida pela pesquisa ou pela foto"></label>
         <label>Formato<select name="format">${FORMATOS.map((f) => `<option>${f}</option>`).join('')}</select></label>
         <fieldset class="lv-report-f"><legend>Ficha de leitura</legend>
           <div class="row2">
@@ -369,12 +375,15 @@ export function renderLivros(main) {
   // ---- editor ----
   const paintRate = () => form.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('on', Number(b.dataset.rate) <= rating));
   const paintTags = () => form.querySelectorAll('[data-tag]').forEach((b) => { const on = tags.includes(b.dataset.tag); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-  const paintCover = () => { const c = form.cover.value.trim(); $('#lv-cover-prev').innerHTML = coverHtml({ cover: c, title: form.title.value || 'Título', author: form.author.value }); };
+  let photo = ''; let isbn = '';
+  const paintCover = () => { const c = photo || form.cover.value.trim(); $('#lv-cover-prev').innerHTML = coverHtml({ cover: c, title: form.title.value || 'Título', author: form.author.value }); };
   function openEditor(b, preset) {
     editing = b || null;
     const v = b || { status: 'por-ler', tags: [], ...preset };
     $('#lv-dlg-title').textContent = b ? 'Editar livro' : 'Novo livro';
     for (const k of ['title', 'author', 'series', 'seriesNo', 'hero', 'status', 'pages', 'start', 'end', 'cover', 'notes', 'loved', 'disliked', 'recommend']) form[k].value = v[k] ?? '';
+    photo = String(v.cover || '').startsWith('data:') ? v.cover : ''; if (photo) form.cover.value = '';
+    isbn = v.isbn || ''; $('#lv-scan-st').textContent = '';
     form.format.value = v.format || 'Papel';
     if (!b) form.status.value = v.status || 'por-ler';
     rating = v.rating || 0; tags = (v.tags || []).slice();
@@ -408,6 +417,7 @@ export function renderLivros(main) {
   const onInput = (e) => {
     if (e.target.id === 'lv-q') searchOL(e.target.value);
     if (e.target.id === 'lv-find') { st.q = e.target.value; const pos = e.target.selectionStart; paintBiblioteca(); const f = $('#lv-find'); f.focus(); f.setSelectionRange(pos, pos); }
+    if (e.target.name === 'cover') photo = '';
     if (e.target.name === 'cover' || e.target.name === 'title' || e.target.name === 'author') paintCover();
   };
 
@@ -495,6 +505,40 @@ export function renderLivros(main) {
   });
 
   $('#lv-cancel').addEventListener('click', () => dlg.close());
+
+  // ---------- Adicionar por código de barras ou foto ----------
+  const scanSt = (t) => { $('#lv-scan-st').textContent = t; };
+  async function fillFromIsbn(code, fallbackPhoto) {
+    isbn = code; scanSt('ISBN ' + code + ': a procurar a edição…');
+    const r = await lookupIsbn(code);
+    if (!r) { scanSt('ISBN ' + code + ': não encontrei esta edição. Escreve o título e o autor em baixo.'); if (fallbackPhoto) { photo = fallbackPhoto; paintCover(); } form.title.focus(); return; }
+    form.title.value = r.title;
+    form.author.value = r.author;
+    if (r.pages) form.pages.value = r.pages;
+    if (r.cover) { form.cover.value = r.cover; photo = ''; } else if (fallbackPhoto) photo = fallbackPhoto;
+    const saga = SAGAS.find((s) => normA(s.a) === normA((r.author || '').split(',')[0]));
+    if (saga && !form.series.value) { form.series.value = saga.h; form.hero.value = saga.h; }
+    if (saga && !tags.length) { tags = saga.t.slice(); paintTags(); }
+    if (saga && saga.pt && normA(form.title.value) === normA(saga.pt)) form.seriesNo.value = 1;
+    paintCover(); scanSt('Encontrei: «' + r.title + '»' + (r.publisher ? ', ' + r.publisher : '') + '. Confirma e guarda.');
+    $('#lv-results').innerHTML = '';
+  }
+  $('#lv-scan').addEventListener('click', async () => {
+    const code = await scanIsbn(dlg);
+    if (code) fillFromIsbn(code);
+  });
+  $('#lv-photo').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    scanSt('A ler a foto…');
+    let pic = '';
+    try { pic = await photoToCover(f); } catch (err) { scanSt('Não consegui abrir essa foto.'); return; }
+    const code = await isbnFromImage(f);
+    if (code) { fillFromIsbn(code, pic); return; }
+    photo = pic; paintCover();
+    scanSt('Foto guardada como capa. Escreve o título para o encontrar, ou fotografa a contracapa com o código de barras.');
+    $('#lv-q').focus();
+  });
+  dlg.addEventListener('cancel', (e) => { const sc = dlg.querySelector('.sc'); if (sc) { e.preventDefault(); sc.querySelector('[data-sc="cancel"]').click(); } });
   $('#lv-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar este livro?')) return;
     await db.del('livros', editing.id); books = books.filter((x) => x.id !== editing.id); dlg.close(); paint();
@@ -506,7 +550,7 @@ export function renderLivros(main) {
     const b = Object.assign(editing || { id: uid(), created: new Date().toISOString() }, {
       title: form.title.value.trim(), author: form.author.value.trim(), series: form.series.value.trim(), seriesNo: form.seriesNo.value ? Number(form.seriesNo.value) : null,
       hero: form.hero.value.trim(), status, pages: form.pages.value ? Number(form.pages.value) : null, start: form.start.value || null, end: form.end.value || null,
-      cover: form.cover.value.trim(), notes: form.notes.value, format: form.format.value, loved: form.loved.value.trim(), disliked: form.disliked.value.trim(), recommend: form.recommend.value.trim(), rating, tags, updated: new Date().toISOString()
+      cover: photo || form.cover.value.trim(), isbn: isbn || (editing && editing.isbn) || '', notes: form.notes.value, format: form.format.value, loved: form.loved.value.trim(), disliked: form.disliked.value.trim(), recommend: form.recommend.value.trim(), rating, tags, updated: new Date().toISOString()
     });
     if (status === 'lido' && !b.end) b.end = todayKey();
     if (status === 'a-ler' && !b.start) b.start = todayKey();
