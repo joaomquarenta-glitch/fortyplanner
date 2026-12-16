@@ -1,8 +1,8 @@
 // Funciona sem internet: guarda a app no aparelho.
 // Muda VERSION a cada publicação: a app avisa que há uma versão nova.
-const VERSION = '2026.12.16-27';
+const VERSION = '2026.12.16-28';
 const CACHE = 'fortyplanner-' + VERSION;
-const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/saude.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'js/sync.js', 'js/ig-extra.js', 'js/ig-meta.js', 'js/aspeto.js', 'js/calendario.js', 'js/foco.js', 'js/voz.js', 'js/livros.js', 'js/livros-extra.js', 'js/dinheiro.js', 'js/ecra.js', 'js/scan.js', 'js/eventos.js', 'js/sync-ui.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/saude.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'js/sync.js', 'js/ig-extra.js', 'js/ig-meta.js', 'js/aspeto.js', 'js/calendario.js', 'js/foco.js', 'js/voz.js', 'js/livros.js', 'js/livros-extra.js', 'js/dinheiro.js', 'js/ecra.js', 'js/scan.js', 'js/eventos.js', 'js/sync-ui.js', 'js/push.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
@@ -34,4 +34,35 @@ self.addEventListener('notificationclick', (e) => {
     if (open) { open.navigate(url).catch(() => {}); return open.focus(); }
     return self.clients.openWindow(url);
   }));
+});
+
+// Avisos com a app fechada: o servidor manda um bloco cifrado; decifra-se aqui com a chave da conta.
+function syncKey() {
+  return new Promise((resolve) => {
+    const r = indexedDB.open('fortyplanner-sync');
+    r.onerror = () => resolve(null);
+    r.onsuccess = () => {
+      try {
+        const g = r.result.transaction('kv', 'readonly').objectStore('kv').get('cryptoKey');
+        g.onsuccess = () => resolve(g.result || null); g.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    };
+  });
+}
+async function openPush(data) {
+  let n = { t: 'FortyPlanner', b: 'Tens um lembrete. Abre a app para o veres.', u: './' };
+  try {
+    const key = await syncKey();
+    if (key && data && data.c) {
+      const bytes = Uint8Array.from(atob(data.c), (c) => c.charCodeAt(0));
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+      n = Object.assign(n, JSON.parse(new TextDecoder().decode(plain)));
+    }
+  } catch (e) { /* fica o texto genérico */ }
+  return self.registration.showNotification(n.t, { body: n.b, tag: (data && data.tag) || undefined, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', vibrate: [250, 120, 250], data: { url: n.u || './' } });
+}
+self.addEventListener('push', (e) => {
+  let data = null;
+  try { data = e.data ? e.data.json() : null; } catch (err) { data = null; }
+  e.waitUntil(openPush(data));
 });

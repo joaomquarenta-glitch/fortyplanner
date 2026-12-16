@@ -124,7 +124,7 @@ export function openEventoEditor(ev, opts = {}) {
     </div>
     <fieldset class="ev-colors"><legend>Cor</legend>${EV_COLORS.map((c) => `<label style="--c:${c}"><input type="radio" name="color" value="${c}" ${c === e.color ? 'checked' : ''}><span class="sr-only">${c}</span></label>`).join('')}</fieldset>
     <label>Notas<textarea name="notes" rows="2" maxlength="1000" placeholder="Morada, o que levar…">${esc(e.notes || '')}</textarea></label>
-    <p class="hint ev-hint">O lembrete toca na app enquanto estiver aberta. Para tocar mesmo com a app fechada, usa «Pôr no calendário do telemóvel».</p>
+    <p class="hint ev-hint">${localStorage.getItem('fp-push') === '1' ? 'O lembrete chega mesmo com a app fechada.' : 'O lembrete toca na app enquanto estiver aberta. Para chegar com a app fechada, liga «Avisos com a app fechada» na Sincronização.'}</p>
     <div class="ig-dlg-actions">
       ${isNew ? '' : '<button type="button" class="btn danger" data-ev="del">Apagar</button>'}
       <button type="button" class="btn ghost" data-ev="ics">Pôr no calendário do telemóvel</button>

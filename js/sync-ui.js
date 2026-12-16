@@ -1,5 +1,6 @@
 // Janela "Sincronização": entrar/criar conta, estado e sair.
 import { onSyncState, signIn, signUp, signOut, syncNow, syncState } from './sync.js';
+import { pushSupported, pushOn, enablePush, disablePush, pushInfo } from './push.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (d) => {
@@ -30,6 +31,21 @@ export function openSyncDialog() {
   let msg = '';
   let email = '';
   let unsub = null;
+  let pushMsg = '';
+  let pushBusy = false;
+  const pushBox = () => {
+    if (!pushSupported()) return `<section class="push-box"><h3>Avisos com a app fechada</h3><p class="side-small">Este navegador não deixa. No telemóvel, abre a app instalada no ecrã principal.</p></section>`;
+    const on = pushOn();
+    const info = pushInfo();
+    const estado = on ? (info.n != null ? 'Ligados neste aparelho · ' + info.n + ' avisos marcados para os próximos 14 dias.' : 'Ligados neste aparelho.') : 'Desligados neste aparelho.';
+    return `<section class="push-box">
+      <div class="push-row"><div><h3>Avisos com a app fechada</h3><p class="side-small">Eventos, aniversários, contas fixas, consultas, medicação e publicações. Chegam ao telemóvel mesmo com a app fechada.</p></div>
+      <button class="switch ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" aria-label="Avisos com a app fechada" data-act="push" ${pushBusy ? 'disabled' : ''}><i></i></button></div>
+      <p class="side-small push-state">${pushBusy ? 'A tratar…' : esc(estado)}</p>
+      ${pushMsg ? `<p class="sync-msg ${pushMsg.startsWith('✓') ? 'ok' : 'warn'}" role="alert">${esc(pushMsg)}</p>` : ''}
+      <p class="sync-note">🔒 O texto de cada aviso vai cifrado: o servidor só sabe a hora.</p>
+    </section>`;
+  };
   const paint = (st = syncState()) => {
     if (st.signedIn) {
       dlg.innerHTML = `
@@ -38,6 +54,7 @@ export function openSyncDialog() {
         <dl class="sync-facts"><div><dt>Última vez</dt><dd>${st.busy ? 'a sincronizar…' : when(st.last)}</dd></div><div><dt>Por enviar</dt><dd>${st.pending}</dd></div></dl>
         ${st.error ? `<p class="sync-msg warn" role="alert">${esc(st.error)}</p>` : ''}
         <p class="side-small">Tudo segue cifrado com a tua palavra-passe. Entra com a mesma conta no telemóvel, no PC e na TV.</p>
+        ${pushBox()}
         <div class="ig-dlg-actions"><button class="btn ghost" type="button" data-act="sair">Sair da conta</button><span class="spacer"></span><button class="btn ghost" type="button" data-act="fechar">Fechar</button><button class="btn" type="button" data-act="agora" ${st.busy ? 'disabled' : ''}>Sincronizar agora</button></div>`;
       return;
     }
@@ -59,6 +76,14 @@ export function openSyncDialog() {
     if (act === 'fechar') dlg.close();
     else if (act === 'trocar') { mode = mode === 'criar' ? 'entrar' : 'criar'; msg = ''; paint(); }
     else if (act === 'agora') syncNow();
+    else if (act === 'push') {
+      pushBusy = true; pushMsg = ''; paint();
+      try {
+        if (pushOn()) { await disablePush(); pushMsg = '✓ Avisos desligados neste aparelho.'; }
+        else { await enablePush(); pushMsg = '✓ Pronto. Os avisos chegam mesmo com a app fechada.'; }
+      } catch (err) { pushMsg = err.message || 'Não foi possível ligar os avisos.'; }
+      pushBusy = false; paint();
+    }
     else if (act === 'sair') {
       if (confirm('Sair da conta neste aparelho? Os dados ficam aqui; só deixam de sincronizar.')) await signOut();
     }

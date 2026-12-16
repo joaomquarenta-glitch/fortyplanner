@@ -319,6 +319,11 @@ export async function initSync() {
   window.addEventListener('online', () => syncNow());
 }
 
+// Para os avisos com a app fechada (js/push.js): cifra um texto com a chave da conta.
+export const pushReady = () => !!(state.session && state.key);
+export async function sealText(str) { return b64(await seal(enc.encode(str))); }
+export const syncApi = (path, opts) => api(path, opts);
+
 // Chama uma função do servidor (Supabase Edge Function) com a sessão da conta.
 export async function callFunction(name, body) {
   if (!state.session) throw Object.assign(new Error('Primeiro entra na sincronização.'), { status: 401 });
