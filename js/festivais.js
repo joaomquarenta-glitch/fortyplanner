@@ -8,7 +8,7 @@ import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
 import { saveEvento } from './eventos.js';
-import { edicoes, edicaoAtual, edicao, procura, posterEAA, wiki, carregaFotos } from './fs-net.js';
+import { edicoes, edicaoAtual, edicao, procura, carregaFotos } from './fs-net.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -22,22 +22,16 @@ const diasAte = (k) => Math.round((fromKey(k) - fromKey(hoje())) / 864e5);
 const intervalo = (a, b) => { if (!a) return 'Datas por definir'; const A = fromKey(a), B = fromKey(b || a); if (a === (b || a)) return `${A.getDate()} ${MES3[A.getMonth()]} ${A.getFullYear()}`; return A.getMonth() === B.getMonth() ? `${A.getDate()} a ${B.getDate()} ${MES3[A.getMonth()]} ${A.getFullYear()}` : `${A.getDate()} ${MES3[A.getMonth()]} a ${B.getDate()} ${MES3[B.getMonth()]} ${B.getFullYear()}`; };
 const diasDe = (f) => { const out = []; if (!f.inicio) return out; const d = fromKey(f.inicio); const fim = fromKey(f.fim || f.inicio); while (d <= fim && out.length < 15) { out.push(dkey(d)); d.setDate(d.getDate() + 1); } return out; };
 const eur = (n) => (Number(n) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const CORES = ['#ff375f', '#7c5cff', '#00b3a4', '#0a84ff', '#ff9f0a', '#e040fb'];
+const CORES = ['#ff375f', '#7c5cff', '#00b3a4', '#0a84ff', '#ff2d92', '#e040fb'];
 const ESTADOS = [['quero', 'Quero ir'], ['bilhete', 'Tenho bilhete'], ['fui', 'Já fui']];
 const MALA = ['Bilhete / pulseira', 'Cartão de cidadão', 'Carregador portátil', 'Protetor solar', 'Óculos de sol', 'Chapéu ou boné', 'Garrafa de água reutilizável', 'Tampões para os ouvidos', 'Casaco leve para a noite', 'Capa de chuva', 'Toalhitas', 'Dinheiro e cartão', 'Sapatilhas confortáveis', 'Medicação', 'Tenda e saco-cama (se for campismo)'];
 const CUSTOS = [['bilhete', 'Bilhete'], ['transporte', 'Transporte'], ['dormida', 'Dormida'], ['comida', 'Comida e bebida'], ['outros', 'Outros']];
-// Festivais habituais em Portugal (sem datas: confirma sempre no site oficial antes de comprar).
-const HABITUAIS = [
-  ['Primavera Sound Porto', 'Porto', 'junho'], ['NOS Alive', 'Oeiras', 'julho'], ['Super Bock Super Rock', 'Sesimbra', 'julho'], ['EDP Cool Jazz', 'Oeiras', 'julho'],
-  ['MEO Marés Vivas', 'Vila Nova de Gaia', 'julho'], ['Festival Músicas do Mundo', 'Sines', 'julho'], ['MEO Sudoeste', 'Zambujeira do Mar', 'agosto'],
-  ['Vodafone Paredes de Coura', 'Paredes de Coura', 'agosto'], ['O Sol da Caparica', 'Costa da Caparica', 'agosto'], ['MEO Kalorama', 'Lisboa', 'final do verão'], ['Festival F', 'Faro', 'setembro']
-];
 const pesquisa = (q) => 'https://www.google.com/search?q=' + encodeURIComponent(q);
 
 export function renderFestivais(main) {
   let disposed = false, lista = [], aberto = null;
   const st = { vista: 'proximos', dia: null, modo: sessionStorage.getItem('fp-fs-modo') || 'lista' };
-  const net = {}; let netIniciado = false; let resultados = null;
+  let curados = null; let resultados = null;
   main.innerHTML = `<div class="fs"><div id="fs-body"></div></div><div class="toast" id="fs-toast" role="status" aria-live="polite"></div>`;
   const $ = (s) => main.querySelector(s);
   const toast = (m) => { const t = $('#fs-toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
@@ -80,40 +74,37 @@ export function renderFestivais(main) {
       ${prox.length ? `<h2 class="mu-h2">Próximos</h2><div class="fs-grid">${prox.map(cartao).join('')}</div>` : ''}
       ${passados.length ? `<h2 class="mu-h2">Memórias</h2><div class="fs-grid">${passados.map(cartao).join('')}</div>` : ''}
       ${!lista.length ? '<section class="card lv-empty"><h2>Ainda sem festivais</h2><p>Junta o próximo festival: vês quantos dias faltam, escolhes os concertos, preparas a mala e contas o dinheiro.</p></section>' : ''}
-      <section class="fs-desc"><div class="fs-desc-h"><div><h2 class="mu-h2">Festivais em Portugal</h2><p class="hint">Datas, cartaz e imagens vêm da internet. Toca num cartaz para ver os artistas.</p></div>
+      <section class="fs-desc"><div class="fs-desc-h"><div><h2 class="mu-h2">Festivais em Portugal ${curados?.festivais?.[0] ? curados.festivais[0].ano : ''}</h2><p class="hint">Datas e nomes já anunciados${curados?.atualizado ? ', atualizados a ' + esc(dataCurta(curados.atualizado)) : ''}. Toca num cartaz para ver os artistas.</p></div>
         <form id="fs-procura" class="fs-inline" role="search"><input name="q" placeholder="Procurar outro festival" maxlength="60" aria-label="Procurar festival"><button class="btn ghost small">Procurar</button></form></div>
-        ${resultados ? `<div class="fs-res-h"><b>Resultados para «${esc(resultados.q)}»</b><button class="linkish" data-limpar="1">Limpar</button></div><div class="cn-grid fs-posters">${resultados.erro ? `<p class="hint">${esc(resultados.erro)}</p>` : resultados.l === null ? '<p class="hint">A procurar…</p>' : resultados.l.length ? resultados.l.map((e, i) => posterCard({ nome: e.nome, ed: e, local: '', img: '' }, 'res:' + i)).join('') : '<p class="hint">Não encontrei festivais com esse nome.</p>'}</div>` : ''}
-        <div class="cn-grid fs-posters" id="fs-posters">${postersHab()}</div></section>`;
+        ${resultados ? `<div class="fs-res-h"><b>Resultados para «${esc(resultados.q)}»</b><button class="linkish" data-limpar="1">Limpar</button></div><div class="cn-grid fs-posters">${resultados.erro ? `<p class="hint">${esc(resultados.erro)}</p>` : resultados.l === null ? '<p class="hint">A procurar…</p>' : resultados.l.length ? resultados.l.map((e, i) => posterCard({ nome: semAno(e.nome), ano: e.ano, local: '', inicio: e.inicio, fim: e.fim, artistas: [] }, 'res:' + i)).join('') : '<p class="hint">Não encontrei festivais com esse nome.</p>'}</div>` : ''}
+        <div class="cn-grid fs-posters" id="fs-posters">${curados === null ? '<p class="hint">A carregar os festivais…</p>' : curados.festivais.filter((c) => c.fim >= hoje()).map((c, i) => posterCard(c, 'cur:' + curados.festivais.indexOf(c))).join('')}</div>
+        ${curados?.porAnunciar?.length ? `<h3 class="fs-ver-h">Ainda sem datas</h3><div class="fs-anunciar">${curados.porAnunciar.map((x) => `<div><b>${esc(x.nome)}</b><small>${esc(x.local)} · ${esc(x.nota)}</small><a class="linkish" href="${pesquisa(x.nome + ' 2027')}" target="_blank" rel="noopener">Ver notícias</a></div>`).join('')}</div>` : ''}</section>`;
   }
-  // ---------- descobrir (internet) ----------
+  // ---------- descobrir: dados recolhidos (data/festivais.json) + pesquisa livre no MusicBrainz ----------
   const corDe = (t) => CORES[[...String(t)].reduce((a, c) => a + c.charCodeAt(0), 0) % CORES.length];
-  const dataTxt = (ed) => !ed ? '' : ed.futura === false ? `Edição ${ed.ano} · próxima por anunciar` : intervalo(ed.inicio, ed.fim);
-  function imgTag(mbid, alt) {
-    const a = mbid ? posterEAA(mbid) : alt; if (!a) return '';
-    const b = mbid ? (alt || '') : '';
-    return `<img src="${esc(a)}" data-alt="${esc(b)}" alt="" loading="lazy" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else{this.remove()}">`;
+  const dataCurta = (k) => { const D = fromKey(k); return `${D.getDate()} ${MES3[D.getMonth()]}`; };
+  const chaveCur = (c) => (c.nome + ' ' + c.ano).toLowerCase();
+  // Cartaz gerado (sem imagens de edições antigas): ano, nome, cabeças de cartaz, datas e local.
+  function posterGen(c) {
+    const tops = (c.artistas || []).filter((a) => a.top).slice(0, 3);
+    const outros = (c.artistas || []).filter((a) => !a.top).slice(0, 6);
+    return `<span class="fs-pgen" aria-hidden="true"><i></i><small>${esc(c.ano || '')}</small><b>${esc(c.nome)}</b>${tops.length ? `<span class="fs-pgen-a">${tops.map((a) => `<strong>${esc(a.nome)}</strong>`).join('')}</span>` : ''}${outros.length ? `<span class="fs-pgen-o">${outros.map((a) => esc(a.nome)).join(' · ')}</span>` : ''}<em>${c.inicio ? esc(intervalo(c.inicio, c.fim)) : ''}${c.local ? `<br>${esc(c.local.split(',').pop().trim())}` : ''}</em></span>`;
   }
-  function posterCard(h, ref) {
-    const ed = h.ed; const meu = lista.find((f) => (ed && f.mbid === ed.mbid) || f.nome.toLowerCase() === (ed?.nome || h.nome).toLowerCase());
-    return `<article class="cn-card"><button class="cn-poster fs-poster" data-ver="${ref}" style="--c:${corDe(h.nome)}" aria-label="${esc(h.nome)}">
-      <span class="fs-pgen" aria-hidden="true"><i></i><small>${ed?.ano || ''}</small><b>${esc(semAno(h.nome))}</b><em>${esc(h.local || '')}</em></span>${imgTag(ed?.mbid, h.img)}
-      ${meu ? '<span class="cn-tag">Nos meus</span>' : ''}</button><b>${esc(h.nome)}</b><small>${h.estado === 'carregar' ? 'A procurar datas…' : ed ? esc(dataTxt(ed)) : esc(h.mes ? 'Costuma ser em ' + h.mes : '')}</small></article>`;
+  function posterCard(c, ref) {
+    const meu = lista.find((f) => (f.cur && f.cur === chaveCur(c)) || f.nome.toLowerCase() === (c.nome + ' ' + c.ano).toLowerCase());
+    const n = (c.artistas || []).length;
+    return `<article class="cn-card"><button class="cn-poster fs-poster" data-ver="${ref}" style="--c:${esc(c.cor || corDe(c.nome))}" aria-label="${esc(c.nome)}">${posterGen(c)}${meu ? '<span class="cn-tag">Nos meus</span>' : ''}</button>
+      <b>${esc(c.nome)}</b><small>${c.inicio ? esc(intervalo(c.inicio, c.fim)) : ''}${n ? ` · ${n} ${n === 1 ? 'nome' : 'nomes'}` : ref.startsWith('cur') ? ' · nomes por anunciar' : ''}</small></article>`;
   }
-  function postersHab() {
-    return HABITUAIS.map(([n, l, m], i) => { const x = net[n] || {}; return posterCard({ nome: n, local: l, mes: m, ed: x.ed, img: x.img, estado: x.estado }, 'hab:' + i); }).join('');
-  }
-  const pintaPosters = () => { const g = $('#fs-posters'); if (g) g.innerHTML = postersHab(); };
-  async function iniciaNet() {
-    if (netIniciado) return; netIniciado = true;
-    for (const [n] of HABITUAIS) {
-      if (disposed) return;
-      net[n] = { estado: 'carregar' }; pintaPosters();
-      const [ed, w] = await Promise.all([edicaoAtual(n).catch(() => null), wiki(n).catch(() => null)]);
-      net[n] = { estado: 'ok', ed, img: w?.img || '', texto: w?.texto || '', wurl: w?.url || '' };
-      if (!disposed && !aberto) pintaPosters();
-    }
+  async function carregaCurados() {
+    if (curados) return curados;
+    try { const r = await fetch('data/festivais.json', { cache: 'no-cache' }); if (!r.ok) throw 0; curados = await r.json(); } catch { curados = { festivais: [], porAnunciar: [] }; }
+    curados.festivais.sort((a, b) => a.inicio.localeCompare(b.inicio));
+    return curados;
   }
   const semAno = (t) => String(t).replace(/\s*'?\b(19|20)?\d\d\b\s*$/, '').trim();
+  const curDe = (f) => curados?.festivais.find((c) => (f.cur && f.cur === chaveCur(c)) || (semAno(f.nome).toLowerCase() === c.nome.toLowerCase() && (!f.inicio || Math.abs(fromKey(c.inicio) - fromKey(f.inicio)) < 30 * 864e5)) || (c.antes && semAno(f.nome).toLowerCase() === c.antes.toLowerCase() && (!f.inicio || f.inicio.startsWith(String(c.ano)))));
+  const infoCur = (c) => ({ cur: chaveCur(c), mbid: '', nome: c.nome + ' ' + c.ano, inicio: c.inicio, fim: c.fim, local: c.local, site: c.site || '', nota: c.nota || '', fonte: c.fonte || '', artistas: (c.artistas || []).map((a, i) => ({ nome: a.nome, dia: a.dia || '', hora: '', peso: a.top ? 0 : 1, i })) });
 
   async function verEdicao(base) {
     // base: {nome, local, mbid?, img?}
@@ -121,11 +112,10 @@ export function renderFestivais(main) {
     d.innerHTML = '<div class="fs-ver-c"><p class="hint">A carregar o cartaz…</p></div><button class="icon-btn fs-ver-x" data-a="fechar" aria-label="Fechar">' + icon('fechar') + '</button>';
     document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
     const nomeBase = semAno(base.nome);
-    let eds = []; let mbid = base.mbid; let info = null;
-    const w = base.img !== undefined && base.texto !== undefined ? { img: base.img, texto: base.texto, url: base.wurl } : await wiki(nomeBase).catch(() => null);
+    let eds = []; let mbid = base.mbid; let info = base.cur ? infoCur(base.cur) : null; const w = null;
     async function carrega() {
       const c = d.querySelector('.fs-ver-c');
-      try {
+      if (!base.cur) try {
         if (!eds.length) eds = await edicoes(nomeBase).catch(() => []);
         if (!mbid) { const h = hoje(); mbid = (eds.find((e) => String(e['life-span'].end || e['life-span'].begin) >= h) || eds[eds.length - 1])?.id; }
         if (!mbid) { c.innerHTML = `<h2>${esc(base.nome)}</h2><p>Este festival ainda não está na base de dados aberta de música (MusicBrainz), por isso não consigo trazer o cartaz automaticamente.</p><div class="fs-ver-a"><a class="btn" href="${pesquisa(base.nome + ' cartaz')}" target="_blank" rel="noopener">Procurar cartaz</a><button class="btn ghost" data-a="juntar">Juntar mesmo assim</button></div>`; return; }
@@ -133,29 +123,29 @@ export function renderFestivais(main) {
         info = await edicao(mbid);
       } catch (e) { c.innerHTML = `<h2>${esc(base.nome)}</h2><p class="hint">${e.message === 'ocupado' ? 'O serviço está ocupado. Tenta daqui a um minuto.' : 'Sem ligação à internet.'}</p>`; return; }
       if (disposed || !d.open) return;
-      const meu = lista.find((f) => f.mbid === info.mbid);
+      const meu = lista.find((f) => (info.cur && f.cur === info.cur) || (info.mbid && f.mbid === info.mbid));
       const anoSel = String(info.inicio).slice(0, 4);
       const top = info.artistas.filter((a) => a.peso === 0); const resto = info.artistas.filter((a) => a.peso !== 0);
       const grandes = (top.length ? top : info.artistas).slice(0, 6); const outros = info.artistas.filter((a) => !grandes.includes(a));
-      c.innerHTML = `<div class="fs-ver-top"><div class="cn-poster fs-poster fs-ver-p" style="--c:${corDe(nomeBase)}"><span class="fs-pgen" aria-hidden="true"><i></i><small>${anoSel}</small><b>${esc(nomeBase)}</b><em>${esc(info.local || base.local || '')}</em></span>${imgTag(info.mbid, w?.img)}</div>
+      c.innerHTML = `<div class="fs-ver-top"><div class="cn-poster fs-poster fs-ver-p" style="--c:${esc(base.cur?.cor || corDe(nomeBase))}">${posterGen({ nome: nomeBase, ano: anoSel, inicio: info.inicio, fim: info.fim, local: info.local, artistas: info.artistas.map((a) => ({ nome: a.nome, top: a.peso === 0 })) })}</div>
         <div><h2>${esc(info.nome)}</h2><p class="fs-ver-d">${esc(intervalo(info.inicio, info.fim))}${info.local || base.local ? ' · ' + esc(info.local || base.local) : ''}${info.cancelado ? ' · <b>cancelado</b>' : ''}</p>
         ${eds.length > 1 ? `<div class="seg seg-mini fs-eds" role="tablist" aria-label="Edição">${eds.slice(-6).map((e) => `<button role="tab" data-ed="${esc(e.id)}" aria-selected="${e.id === info.mbid}">${String(e['life-span'].begin).slice(0, 4)}</button>`).join('')}</div>` : ''}
-        ${w?.texto ? `<p class="fs-ver-t">${esc(w.texto)}</p>` : ''}
+        ${info.nota ? `<p class="fs-ver-t">${esc(info.nota)}</p>` : ''}
         <div class="fs-ver-a">${meu ? '<button class="btn" data-a="abrir">Abrir nos meus</button>' : '<button class="btn" data-a="juntar">Juntar aos meus festivais</button>'}${info.site ? `<a class="btn ghost" href="${esc(info.site)}" target="_blank" rel="noopener">Site oficial</a>` : ''}<a class="btn ghost" href="${pesquisa(nomeBase + ' ' + anoSel + ' bilhetes')}" target="_blank" rel="noopener">Bilhetes</a></div></div></div>
         <h3 class="fs-ver-h">Cartaz${info.artistas.length ? ` · ${info.artistas.length} ${info.artistas.length === 1 ? 'artista' : 'artistas'}` : ''}</h3>
         ${info.artistas.length ? `<div class="fs-art-g">${grandes.map((a) => `<div class="fs-art grande"><i class="fs-av" data-artista="${esc(a.nome)}"><span>${esc(a.nome.slice(0, 1))}</span></i><b>${esc(a.nome)}</b>${a.dia ? `<small>${esc(SEM[fromKey(a.dia).getDay()] + ' ' + fromKey(a.dia).getDate())}</small>` : ''}</div>`).join('')}</div>
           ${outros.length ? `<div class="fs-art-g peq">${outros.slice(0, 60).map((a) => `<div class="fs-art"><i class="fs-av" data-artista="${esc(a.nome)}"><span>${esc(a.nome.slice(0, 1))}</span></i><b>${esc(a.nome)}</b></div>`).join('')}</div>${outros.length > 60 ? `<p class="hint">e mais ${outros.length - 60}.</p>` : ''}` : ''}`
         : `<p class="hint">${info.inicio >= hoje() ? 'O cartaz desta edição ainda não foi anunciado ou ainda não está na base de dados aberta.' : 'O cartaz desta edição não está na base de dados aberta.'}${eds.length > 1 ? ' Vê outra edição acima.' : ''}</p>`}
-        <p class="fs-fonte">Fontes: MusicBrainz, Event Art Archive, Wikipédia e Deezer.</p>`;
+        <p class="fs-fonte">${info.fonte ? `Fonte: <a href="${esc(info.fonte)}" target="_blank" rel="noopener">${esc(new URL(info.fonte).hostname.replace(/^www\./, ''))}</a> · fotos: Deezer` : 'Fontes: MusicBrainz e Deezer.'}</p>`;
       void resto; carregaFotos(c);
     }
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'fechar') d.close();
       if (b.dataset.ed) { mbid = b.dataset.ed; carrega(); }
-      if (b.dataset.a === 'abrir') { d.close(); abrir(lista.find((f) => f.mbid === info.mbid)); }
+      if (b.dataset.a === 'abrir') { d.close(); abrir(lista.find((f) => (info.cur && f.cur === info.cur) || (info.mbid && f.mbid === info.mbid))); }
       if (b.dataset.a === 'juntar') {
-        const nx = { id: uid(), nome: info ? info.nome : base.nome, local: info?.local || base.local || '', inicio: info?.inicio || '', fim: info?.fim || info?.inicio || '', estado: 'quero', cor: corDe(nomeBase), site: info?.site || '', mbid: info?.mbid || '', poster: w?.img || '', sync: Date.now(),
+        const nx = { id: uid(), nome: info ? info.nome : base.nome, local: info?.local || base.local || '', inicio: info?.inicio || '', fim: info?.fim || info?.inicio || '', estado: 'quero', site: info?.site || '', mbid: info?.mbid || '', cur: info?.cur || '', cor: base.cur?.cor || corDe(nomeBase), sync: Date.now(),
           cartaz: [], mala: MALA.map((t) => ({ t, ok: false })), custos: {}, created: new Date().toISOString() };
         if (info) junta(nx, info.artistas);
         await guarda(nx); vibra('feito'); d.close(); toast(info?.artistas.length ? `Juntei o festival com ${info.artistas.length} artistas.` : 'Juntei o festival.'); await load(); abrir(lista.find((f) => f.id === nx.id));
@@ -175,6 +165,15 @@ export function renderFestivais(main) {
   }
   async function atualiza(f, silencioso) {
     try {
+      await carregaCurados(); const c = curDe(f);
+      if (c) {
+        const info = infoCur(c); f.cur = info.cur;
+        if (!f.inicio || f.inicio !== c.inicio) { f.inicio = c.inicio; f.fim = c.fim; }
+        if (!f.local) f.local = c.local; if (!f.site && c.site) f.site = c.site;
+        const n = junta(f, info.artistas); f.sync = Date.now(); await guarda(f); if (!disposed && aberto?.id === f.id) paint();
+        if (n || !silencioso) toast(n ? `Cartaz atualizado: ${n} ${n === 1 ? 'artista novo' : 'artistas novos'}.` : 'O cartaz já está em dia.');
+        return;
+      }
       if (!f.mbid) {
         const ed = await edicaoAtual(semAno(f.nome)); if (!ed) { if (!silencioso) toast('Não encontrei este festival na base de dados aberta.'); return; }
         if (f.inicio && ed.inicio && Math.abs(fromKey(ed.inicio) - fromKey(f.inicio)) > 20 * 864e5) { if (!silencioso) toast(`Só encontrei a edição de ${ed.ano}. Vê em «Festivais em Portugal».`); return; }
@@ -191,7 +190,7 @@ export function renderFestivais(main) {
   }
   function abrir(f) {
     aberto = f || null; st.dia = null; paint(); window.scrollTo(0, 0);
-    if (f && f.estado !== 'fui' && (!f.inicio || diasAte(f.fim || f.inicio) >= 0) && (f.mbid || !f.sync) && Date.now() - (f.sync || 0) > 12 * 3600e3) { f.sync = Date.now(); atualiza(f, true); }
+    if (f && f.estado !== 'fui' && (!f.inicio || diasAte(f.fim || f.inicio) >= 0) && Date.now() - (f.sync || 0) > 6 * 3600e3) { f.sync = Date.now(); atualiza(f, true); }
   }
 
   // ---------- um festival ----------
@@ -205,7 +204,7 @@ export function renderFestivais(main) {
     const mala = f.mala || []; const ok = mala.filter((m) => m.ok).length;
     return `<div class="fs-hero" style="--c:${esc(f.cor || CORES[0])}"><span class="fs-card-bg" aria-hidden="true"><i></i><i></i></span>
         <button class="linkish fs-voltar" data-voltar="1">‹ Festivais</button>
-        ${f.mbid || f.poster ? `<div class="fs-hero-img" aria-hidden="true">${imgTag(f.mbid, f.poster)}</div>` : ''}<div class="fs-hero-g"><div><span class="fs-est fs-${esc(f.estado)}">${ESTADOS.find(([v]) => v === f.estado)?.[1] || ''}</span><h1 class="title">${esc(f.nome)}</h1><p>${esc(intervalo(f.inicio, f.fim))}${f.local ? ' · ' + esc(f.local) : ''}</p>
+        <div class="fs-hero-g"><div><span class="fs-est fs-${esc(f.estado)}">${ESTADOS.find(([v]) => v === f.estado)?.[1] || ''}</span><h1 class="title">${esc(f.nome)}</h1><p>${esc(intervalo(f.inicio, f.fim))}${f.local ? ' · ' + esc(f.local) : ''}</p>
           <div class="fs-hero-a"><button class="btn small" data-editar="1">Editar</button>${f.local ? `<a class="btn ghost small" href="https://www.google.com/maps/search/${encodeURIComponent(f.local)}" target="_blank" rel="noopener">Mapa</a>` : ''}${f.site ? `<a class="btn ghost small" href="${esc(f.site)}" target="_blank" rel="noopener">Site</a>` : `<a class="btn ghost small" href="${pesquisa(f.nome + ' cartaz')}" target="_blank" rel="noopener">Procurar cartaz</a>`}${f.estado !== 'fui' ? `<button class="btn ghost small" data-atualizar="1">${f.mbid ? 'Atualizar cartaz' : 'Cartaz da internet'}</button>` : ''}${f.inicio ? '<button class="btn ghost small" data-agenda="1">Pôr na agenda</button>' : ''}</div></div>
           ${n !== null && n > 0 ? `<div class="fs-big"><b>${n}</b><small>${n === 1 ? 'dia para o festival' : 'dias para o festival'}</small></div>` : f.estado === 'fui' || (n !== null && diasAte(f.fim || f.inicio) < 0) ? `<div class="fs-big"><div class="cn-stars" role="radiogroup" aria-label="Nota">${[1, 2, 3, 4, 5].map((k) => `<button type="button" role="radio" data-rate="${k}" aria-checked="${f.rating === k}">${k <= (f.rating || 0) ? '★' : '☆'}</button>`).join('')}</div><small>a minha nota</small></div>` : '<div class="fs-big"><b>Hoje</b><small>aproveita!</small></div>'}</div></div>
       <div class="fs-cols">
@@ -241,7 +240,7 @@ export function renderFestivais(main) {
     if (disposed) return;
     $('#fs-body').innerHTML = aberto ? vistaFestival(aberto) : vistaLista();
     carregaFotos(main);
-    if (!aberto) iniciaNet();
+    if (!aberto && curados === null) carregaCurados().then(() => { if (!disposed && !aberto) paint(); });
   }
 
   function editar(f) {
@@ -273,7 +272,7 @@ export function renderFestivais(main) {
     if (b.dataset.novo) { editar(null); return; }
     if (b.dataset.ver) {
       const [t, i] = b.dataset.ver.split(':');
-      if (t === 'hab') { const [n, l] = HABITUAIS[Number(i)]; const x = net[n] || {}; verEdicao({ nome: n, local: l, mbid: x.ed?.mbid, img: x.estado === 'ok' ? x.img : undefined, texto: x.estado === 'ok' ? x.texto : undefined, wurl: x.wurl }); }
+      if (t === 'cur') { const c = curados?.festivais[Number(i)]; if (c) verEdicao({ nome: c.nome, local: c.local, cur: c }); }
       else { const e = resultados?.l?.[Number(i)]; if (e) verEdicao({ nome: e.nome, local: '', mbid: e.mbid }); }
       return;
     }

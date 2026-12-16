@@ -2838,3 +2838,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .fs-poster .cn-tag { top: 10px; bottom: auto; left: 10px; }
 .fs-ver-a { display: flex; flex-wrap: wrap; gap: 8px; } .fs-ver-a a.btn { text-decoration: none; }
 .fs-pgen b { font-size: clamp(19px, 1.8vw, 24px); overflow-wrap: anywhere; hyphens: auto; }
+.fs-pgen { justify-content: flex-start; padding-top: 18px; }
+.fs-pgen em { margin-top: auto; line-height: 1.35; font-weight: 600; }
+.fs-pgen-a { display: grid; gap: 1px; margin-top: 10px; } .fs-pgen-a strong { font-family: var(--display); font-size: clamp(13px, 1.15vw, 16px); text-transform: uppercase; line-height: 1.15; letter-spacing: .01em; }
+.fs-pgen-o { font-size: 10.5px; line-height: 1.35; opacity: .8; text-transform: uppercase; letter-spacing: .03em; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fs-ver-p .fs-pgen-a strong { font-size: 16px; }
+.fs-anunciar { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.fs-anunciar > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px dashed var(--line); }
+.fs-anunciar small { color: var(--muted); font-size: 12px; } .fs-anunciar a { font-size: 12px; justify-self: start; }
+.fs-pgen b { hyphens: manual; overflow-wrap: break-word; }
+.fs-pgen { background: radial-gradient(120% 70% at 80% 0%, color-mix(in srgb, var(--c) 60%, #fff) 0%, transparent 55%), linear-gradient(165deg, var(--c) 0%, color-mix(in srgb, var(--c) 55%, #3a0a5e) 100%); }
+.fs-card, .fs-hero { background: linear-gradient(140deg, color-mix(in srgb, var(--c) 92%, #3a0a5e) 0%, color-mix(in srgb, var(--c) 55%, #3a0a5e) 100%); }
+.fs-pgen-a strong { font-size: clamp(12px, 1.05vw, 15px); }
+.fs-pgen-o { -webkit-line-clamp: 2; }
+.fs-poster .cn-tag { left: auto; right: 10px; }

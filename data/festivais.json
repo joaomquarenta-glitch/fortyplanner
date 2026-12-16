@@ -1,0 +1,529 @@
+{
+ "atualizado": "2026-12-16",
+ "festivais": [
+  {
+   "nome": "Coala Festival Portugal",
+   "ano": 2027,
+   "inicio": "2027-05-29",
+   "fim": "2027-05-30",
+   "local": "Hipódromo Manuel Possolo, Cascais",
+   "cor": "#00b3a4",
+   "artistas": [],
+   "fonte": "https://hrportugal.sapo.pt/se-ainda-nao-fez-a-lista-de-natal-veja-os-concertos-e-festivais-ja-agendados-para-o-ano/"
+  },
+  {
+   "nome": "Moga Caparica",
+   "ano": 2027,
+   "inicio": "2027-06-02",
+   "fim": "2027-06-06",
+   "local": "Costa da Caparica",
+   "cor": "#e040fb",
+   "artistas": [],
+   "nota": "Música eletrónica; nomes por anunciar.",
+   "fonte": "https://hrportugal.sapo.pt/se-ainda-nao-fez-a-lista-de-natal-veja-os-concertos-e-festivais-ja-agendados-para-o-ano/"
+  },
+  {
+   "nome": "Afro Nation Portugal",
+   "ano": 2027,
+   "inicio": "2027-06-09",
+   "fim": "2027-06-11",
+   "local": "Praia da Rocha, Portimão",
+   "cor": "#ff2d92",
+   "artistas": [
+    {
+     "nome": "Davido",
+     "top": true
+    },
+    {
+     "nome": "Rema",
+     "top": true
+    },
+    {
+     "nome": "Fally Ipupa"
+    },
+    {
+     "nome": "Omah Lay"
+    },
+    {
+     "nome": "Shenseea"
+    },
+    {
+     "nome": "Caiiro"
+    },
+    {
+     "nome": "Djeff"
+    }
+   ],
+   "fonte": "https://hrportugal.sapo.pt/se-ainda-nao-fez-a-lista-de-natal-veja-os-concertos-e-festivais-ja-agendados-para-o-ano/"
+  },
+  {
+   "nome": "Primavera Sound Porto",
+   "ano": 2027,
+   "inicio": "2027-06-10",
+   "fim": "2027-06-13",
+   "local": "Parque da Cidade, Porto",
+   "site": "https://www.primaverasound.com/pt/porto",
+   "cor": "#ff375f",
+   "artistas": [
+    {
+     "nome": "Fontaines D.C.",
+     "top": true
+    },
+    {
+     "nome": "The Chemical Brothers",
+     "top": true
+    },
+    {
+     "nome": "Hayley Williams",
+     "top": true
+    },
+    {
+     "nome": "FKA Twigs",
+     "top": true
+    },
+    {
+     "nome": "Lola Young",
+     "top": true
+    },
+    {
+     "nome": "Wilco",
+     "top": true
+    },
+    {
+     "nome": "Kim Petras"
+    },
+    {
+     "nome": "Anohni"
+    },
+    {
+     "nome": "Beabadoobee"
+    },
+    {
+     "nome": "Bleachers"
+    },
+    {
+     "nome": "Bonnie \"Prince\" Billy"
+    },
+    {
+     "nome": "Christine and the Queens"
+    },
+    {
+     "nome": "Chvrches"
+    },
+    {
+     "nome": "Converge"
+    },
+    {
+     "nome": "DIIV"
+    },
+    {
+     "nome": "Dinosaur Jr."
+    },
+    {
+     "nome": "Metronomy"
+    },
+    {
+     "nome": "Shygirl"
+    },
+    {
+     "nome": "Tinashe"
+    },
+    {
+     "nome": "Julien Baker"
+    },
+    {
+     "nome": "English Teacher"
+    },
+    {
+     "nome": "Friko"
+    },
+    {
+     "nome": "Gurriers"
+    },
+    {
+     "nome": "Juana Molina"
+    },
+    {
+     "nome": "Simian Mobile Disco"
+    },
+    {
+     "nome": "Underscores"
+    },
+    {
+     "nome": "Westside Cowboy"
+    },
+    {
+     "nome": "Racing Mount Pleasant"
+    },
+    {
+     "nome": "Don Caballero"
+    },
+    {
+     "nome": "Marina Sena"
+    },
+    {
+     "nome": "Maruja"
+    },
+    {
+     "nome": "Theodora"
+    },
+    {
+     "nome": "Twisted Teens"
+    },
+    {
+     "nome": "Piss"
+    },
+    {
+     "nome": "Pablopablo"
+    },
+    {
+     "nome": "Santiago Motorizado"
+    },
+    {
+     "nome": "Tristán!"
+    },
+    {
+     "nome": "Ibsxjaur"
+    },
+    {
+     "nome": "Akriila"
+    },
+    {
+     "nome": "Ear"
+    },
+    {
+     "nome": "Branko"
+    },
+    {
+     "nome": "Clã"
+    },
+    {
+     "nome": "PZ"
+    },
+    {
+     "nome": "Cassete Pirata"
+    },
+    {
+     "nome": "Mães Solteiras"
+    },
+    {
+     "nome": "Bia Soull"
+    },
+    {
+     "nome": "800 Gondomar"
+    },
+    {
+     "nome": "A Sul"
+    },
+    {
+     "nome": "Maquina."
+    },
+    {
+     "nome": "Sophia Stel"
+    },
+    {
+     "nome": "Carlita",
+     "dia": "2027-06-13"
+    },
+    {
+     "nome": "Cloonee",
+     "dia": "2027-06-13"
+    },
+    {
+     "nome": "Josh Baker",
+     "dia": "2027-06-13"
+    },
+    {
+     "nome": "Trikk",
+     "dia": "2027-06-13"
+    }
+   ],
+   "nota": "Dia 13 dedicado à música eletrónica. Divisão por dias dos outros nomes ainda por anunciar.",
+   "fonte": "https://www.timeout.pt/porto/pt/noticias/primavera-sound-porto-anuncia-cartaz-para-2027-de-fontaines-d-c-the-chemical-brothers-a-hayley-williams-102926"
+  },
+  {
+   "nome": "NOS Alive",
+   "ano": 2027,
+   "inicio": "2027-07-08",
+   "fim": "2027-07-10",
+   "local": "Passeio Marítimo de Algés, Oeiras",
+   "site": "https://nosalive.com/",
+   "cor": "#7c5cff",
+   "artistas": [
+    {
+     "nome": "The Strokes",
+     "dia": "2027-07-08",
+     "top": true
+    },
+    {
+     "nome": "The Neighbourhood",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Beirut",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Jungle",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Tom Misch",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Noga Erez",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Alta Avenue",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Dream Boat",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "TRINIX",
+     "dia": "2027-07-08"
+    },
+    {
+     "nome": "Faith No More",
+     "dia": "2027-07-09",
+     "top": true
+    },
+    {
+     "nome": "The xx",
+     "dia": "2027-07-09",
+     "top": true
+    },
+    {
+     "nome": "Placebo",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "Leon Bridges",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "Spoon",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "Gang of Youths",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "Balu Brigada",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "5 Seconds of Summer",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "Violet Grohl",
+     "dia": "2027-07-09"
+    },
+    {
+     "nome": "Tame Impala",
+     "dia": "2027-07-10",
+     "top": true
+    },
+    {
+     "nome": "sombr",
+     "dia": "2027-07-10"
+    },
+    {
+     "nome": "James Blake",
+     "dia": "2027-07-10"
+    },
+    {
+     "nome": "Myles Smith",
+     "dia": "2027-07-10"
+    },
+    {
+     "nome": "Sofia Isella",
+     "dia": "2027-07-10"
+    },
+    {
+     "nome": "Pond",
+     "dia": "2027-07-10"
+    },
+    {
+     "nome": "Seu Jorge",
+     "dia": "2027-07-10"
+    },
+    {
+     "nome": "Branko",
+     "dia": "2027-07-10"
+    }
+   ],
+   "fonte": "https://festapp.io/festivals/nos-alive/2027"
+  },
+  {
+   "nome": "RFM Somnii",
+   "ano": 2027,
+   "inicio": "2027-07-09",
+   "fim": "2027-07-11",
+   "local": "Praia do Relógio, Figueira da Foz",
+   "cor": "#0a84ff",
+   "artistas": [],
+   "fonte": "https://hrportugal.sapo.pt/se-ainda-nao-fez-a-lista-de-natal-veja-os-concertos-e-festivais-ja-agendados-para-o-ano/"
+  },
+  {
+   "nome": "Ageas Cooljazz",
+   "ano": 2027,
+   "inicio": "2027-07-15",
+   "fim": "2027-07-31",
+   "local": "Hipódromo Manuel Possolo, Cascais",
+   "site": "https://www.cooljazz.pt/",
+   "cor": "#00b3a4",
+   "antes": "EDP Cool Jazz",
+   "artistas": [
+    {
+     "nome": "Jack Johnson",
+     "dia": "2027-07-15",
+     "top": true
+    },
+    {
+     "nome": "Donavon Frankenreiter",
+     "dia": "2027-07-15"
+    },
+    {
+     "nome": "John Legend",
+     "dia": "2027-07-17",
+     "top": true
+    },
+    {
+     "nome": "alt-J",
+     "dia": "2027-07-24"
+    },
+    {
+     "nome": "Gregory Porter",
+     "dia": "2027-07-27"
+    },
+    {
+     "nome": "Feist",
+     "dia": "2027-07-28"
+    },
+    {
+     "nome": "Da Weasel",
+     "dia": "2027-07-31"
+    }
+   ],
+   "nota": "Concertos em noites separadas ao longo de julho.",
+   "fonte": "https://www.timeout.pt/cascais/pt/noticias/gregory-porter-regressa-ao-ageas-cooljazz-em-2027-120726"
+  },
+  {
+   "nome": "Festival MEO Marés",
+   "ano": 2027,
+   "inicio": "2027-07-16",
+   "fim": "2027-07-18",
+   "local": "Praia do Aterro, Leça da Palmeira, Matosinhos",
+   "cor": "#0a84ff",
+   "antes": "MEO Marés Vivas",
+   "artistas": [
+    {
+     "nome": "Rod Stewart",
+     "top": true
+    },
+    {
+     "nome": "Buraka Som Sistema"
+    }
+   ],
+   "nota": "Mudou de Vila Nova de Gaia para Matosinhos.",
+   "fonte": "https://hrportugal.sapo.pt/se-ainda-nao-fez-a-lista-de-natal-veja-os-concertos-e-festivais-ja-agendados-para-o-ano/"
+  },
+  {
+   "nome": "Boom Festival",
+   "ano": 2027,
+   "inicio": "2027-07-18",
+   "fim": "2027-07-25",
+   "local": "Herdade da Granja, Idanha-a-Nova",
+   "cor": "#e040fb",
+   "artistas": [],
+   "nota": "Edição dos 30 anos.",
+   "fonte": "https://hrportugal.sapo.pt/se-ainda-nao-fez-a-lista-de-natal-veja-os-concertos-e-festivais-ja-agendados-para-o-ano/"
+  },
+  {
+   "nome": "Vodafone Paredes de Coura",
+   "ano": 2027,
+   "inicio": "2027-08-18",
+   "fim": "2027-08-21",
+   "local": "Praia Fluvial do Taboão, Paredes de Coura",
+   "site": "https://www.paredesdecoura.com/",
+   "cor": "#ff375f",
+   "artistas": [
+    {
+     "nome": "Foals",
+     "top": true
+    },
+    {
+     "nome": "Hot Chip",
+     "top": true
+    },
+    {
+     "nome": "Yung Lean",
+     "top": true
+    },
+    {
+     "nome": "Fat Dog"
+    },
+    {
+     "nome": "Gilla Band"
+    },
+    {
+     "nome": "The Womack Sisters"
+    },
+    {
+     "nome": "Chalk"
+    },
+    {
+     "nome": "Parts & Labor"
+    },
+    {
+     "nome": "femtanyl"
+    },
+    {
+     "nome": "Sensible Soccers"
+    }
+   ],
+   "fonte": "https://echoboomer.pt/foals-no-vodafone-paredes-de-coura-2027/"
+  },
+  {
+   "nome": "MEO Kalorama",
+   "ano": 2027,
+   "inicio": "2027-08-26",
+   "fim": "2027-08-28",
+   "local": "Parque da Bela Vista, Lisboa",
+   "site": "https://meokalorama.pt/",
+   "cor": "#ff2d92",
+   "artistas": [],
+   "nota": "Primeiros nomes anunciados em breve.",
+   "fonte": "https://rfm.pt/atualidade/24268/meo-kalorama-2027-ja-tem-datas-descobre-quando-regressa-e-como-ter-acesso-a-pre-venda"
+  }
+ ],
+ "porAnunciar": [
+  {
+   "nome": "O Sol da Caparica",
+   "local": "Costa da Caparica",
+   "nota": "Costuma ser em agosto; datas de 2027 por anunciar."
+  },
+  {
+   "nome": "Festival F",
+   "local": "Faro",
+   "nota": "Costuma ser em setembro; datas de 2027 por anunciar."
+  },
+  {
+   "nome": "Festival Músicas do Mundo",
+   "local": "Sines",
+   "nota": "Datas de 2027 ainda por definir."
+  },
+  {
+   "nome": "MEO Sudoeste",
+   "local": "Zambujeira do Mar",
+   "nota": "Não houve edição em 2026; o regresso em 2027 ainda não está confirmado."
+  }
+ ]
+}
