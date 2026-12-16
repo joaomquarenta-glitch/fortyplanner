@@ -47,15 +47,20 @@ function tiraData(original, base = new Date()) {
     [/\s(?:para\s|de\s)?depois de amanh[ãa](?=[\s,.;!?])/i, () => addDays(base, 2)],
     [/\s(?:para\s|de\s)?amanh[ãa](?=[\s,.;!?])/i, () => addDays(base, 1)],
     [/\s(?:para\s|de\s)?hoje(?=[\s,.;!?])/i, () => addDays(base, 0)],
-    [/\s(?:na|para|no|para a|para o|até)\s(segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo)(?:-feira)?(?:\sfeira)?(?=[\s,.;!?])/i, (m) => {
+    [/\s(?:daqui a|dentro de)\s(\d+|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s(dias?|semanas?)(?=[\s,.;!?])/i, (m) => { const q = /^\d+$/.test(m[1]) ? Number(m[1]) : NUM[m[1].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()]; return addDays(base, q * (/semana/i.test(m[2]) ? 7 : 1)); }],
+    [/\s(?:na\s|para a\s|para\s)?(?:pr[óo]xima\s)?semana que vem(?=[\s,.;!?])|\s(?:para a|na)\s(?:pr[óo]xima\s)?semana(?=[\s,.;!?])/i, () => { let n = (1 - base.getDay() + 7) % 7; if (n === 0) n = 7; return addDays(base, n); }],
+    [/\s(?:(?:na|para|no|para a|para o|até|até à|até ao|esta|este|nesta|neste|na próxima|no próximo|na proxima|no proximo|pr[óo]xima|pr[óo]ximo)\s)?(segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo)(?:-feira|\sfeira)?(?=[\s,.;!?])/i, (m) => {
       const g = { domingo: 0, segunda: 1, terça: 2, terca: 2, quarta: 3, quinta: 4, sexta: 5, sábado: 6, sabado: 6 }[m[1].toLowerCase()];
       let n = (g - base.getDay() + 7) % 7; if (n === 0) n = 7; return addDays(base, n);
     }],
-    [/\s(?:no\s|para o\s|até ao\s)?dia\s(\d{1,2})(?:\sde\s(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))?(?=[\s,.;!?])/i, (m) => {
+    [/\s(?:(?:no\s|para o\s|até ao\s|a\s)?dia\s|(?:no|a|para|em)\s)?(\d{1,2})(?:\sde\s|\s)(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?=[\s,.;!?])/i, (m) => {
+      const day = Number(m[1]); const mon = MESES.indexOf(m[2].toLowerCase().replace('marco', 'março'));
+      let d = new Date(base.getFullYear(), mon, day); if (d < addDays(base, 0)) d = new Date(base.getFullYear() + 1, mon, day); return d;
+    }],
+    [/\s(?:no\s|para o\s|até ao\s|até\s|a\s)?dia\s(\d{1,2})(?=[\s,.;!?])/i, (m) => {
       const day = Number(m[1]);
-      let mon = m[2] ? MESES.indexOf(m[2].toLowerCase().replace('marco', 'março')) : base.getMonth();
-      let d = new Date(base.getFullYear(), mon, day);
-      if (d < addDays(base, 0)) d = m[2] ? new Date(base.getFullYear() + 1, mon, day) : new Date(base.getFullYear(), mon + 1, day);
+      let d = new Date(base.getFullYear(), base.getMonth(), day);
+      if (d < addDays(base, 0)) d = new Date(base.getFullYear(), base.getMonth() + 1, day);
       return d;
     }]
   ];
@@ -80,7 +85,9 @@ async function resumoDia(dia) {
   const cons = (await db.all('saude')).filter(([kk]) => String(kk).startsWith('consulta:')).map(([, v]) => v).filter((c) => c && c.date === k && !c.done);
   if (cons.length) parts.push(`${plural(cons.length, 'consulta', 'consultas')}, às ${lista(cons.map((c) => c.time))}`);
   const notas = (await db.get('settings', 'cal:' + k)) || [];
-  if (notas.length) parts.push(`${plural(notas.length, 'post-it', 'post-its')}: ${lista(notas.slice(0, 3).map((n) => n.text))}`);
+  const comHora = notas.filter((x) => x.time); const semHora = notas.filter((x) => !x.time);
+  if (comHora.length) parts.push(`na agenda ${lista(comHora.slice(0, 4).map((x) => String(x.text).replace(/^\d{2}:\d{2}\s·\s/, '') + ' às ' + x.time))}`);
+  if (semHora.length) parts.push(`${plural(semHora.length, 'post-it', 'post-its')}: ${lista(semHora.slice(0, 3).map((x) => x.text))}`);
   const fer = feriadoDe(dia);
   const quando = k === hojeK ? 'Hoje' : (k === keyOf(addDays(new Date(), 1)) ? 'Amanhã' : cap1(nice(dia)));
   let txt = fer ? `${quando} é feriado: ${fer.name}. ` : '';
@@ -115,7 +122,8 @@ async function aniversarios() {
 }
 
 async function novaTarefa(original) {
-  let { date, rest } = tiraData(original);
+  const ate = /\bat[ée]\s(?:ao\s|à\s)?(?:dia|amanh|hoje|segunda|ter|quarta|quinta|sexta|s[áa]bado|domingo|\d)/i.test(original);
+  let { date, rest } = tiraData(original.replace(/\bat[ée]\s(?=(?:ao\s|à\s)?(?:dia|amanh|hoje|segunda|ter|quarta|quinta|sexta|s[áa]bado|domingo|\d))/i, ''));
   let priority = 'Média';
   const pm = rest.match(/,?\s*(?:com\s)?prioridade\s(alta|m[ée]dia|baixa)/i);
   if (pm) { priority = { alta: 'Alta', media: 'Média', média: 'Média', baixa: 'Baixa' }[pm[1].toLowerCase()]; rest = rest.replace(pm[0], ' '); }
@@ -123,10 +131,10 @@ async function novaTarefa(original) {
   const title = cap1(rest.replace(/^[\s,:-]+|[\s,:-]+$/g, '').replace(/\s+/g, ' '));
   if (!title) return { text: 'Qual é a tarefa? Diz, por exemplo: nova tarefa enviar o orçamento amanhã.' };
   const hoje = keyOf(new Date());
-  const t = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title, tag: '', priority, status: 'todo', assigned: hoje, plan: date ? keyOf(date) : hoje, due: null, notes: 'Criada por voz.' };
+  const t = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title, tag: '', priority, status: 'todo', assigned: hoje, plan: ate ? hoje : (date ? keyOf(date) : hoje), due: ate && date ? keyOf(date) : null, notes: 'Criada por voz.' };
   await db.set('trabalho', t.id, t);
   window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['trabalho'] } }));
-  return { text: `Feito. Tarefa “${title}” para ${date ? (keyOf(date) === hoje ? 'hoje' : nice(date)) : 'hoje'}, prioridade ${priority.toLowerCase()}.`, go: null };
+  return { text: `Feito. Tarefa “${title}” ${ate && date ? 'com prazo até ' + nice(date) : 'para ' + (date ? (keyOf(date) === hoje ? 'hoje' : nice(date)) : 'hoje')}, prioridade ${priority.toLowerCase()}.`, go: null };
 }
 
 async function novoPostit(original) {
@@ -141,37 +149,146 @@ async function novoPostit(original) {
   return { text: `Colei um post-it no calendário para ${keyOf(d) === keyOf(new Date()) ? 'hoje' : nice(d)}: “${text}”.` };
 }
 
+// Hora dita por palavras ou números: "às 15h", "às 15:30", "às três da tarde", "ao meio-dia", "às 9 e meia".
+const HNUM = { uma: 1, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quinze: 15, dezasseis: 16, dezassete: 17, dezoito: 18, dezanove: 19, vinte: 20, 'vinte e uma': 21, 'vinte e duas': 22, 'vinte e tres': 23 };
+function tiraHora(original) {
+  let t = ' ' + original + ' ';
+  const sem = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let m = t.match(/\s(?:ao\s|a\s|à\s|as\s|às\s)?(meio[\s-]dia|meia[\s-]noite)(?=[\s,.;!?])/i);
+  if (m) { const time = /dia/i.test(m[1]) ? '12:00' : '00:00'; return { time, rest: t.replace(m[0], ' ').replace(/\s+/g, ' ').trim() }; }
+  m = t.match(/\s(?:às|as|a|à|pelas|pela)\s(\d{1,2}|vinte e (?:uma|duas|tr[eê]s)|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quinze|dezasseis|dezassete|dezoito|dezanove|vinte)(?:\s?(?:[:h.]\s?(\d{2})|h(?:oras?)?|horas?))?(?:\s(?:e\s)?(meia|um quarto|quarto|\d{1,2}(?:\sminutos)?))?(?:\s(?:da|de)\s(manh[ãa]|tarde|noite|madrugada))?(?=[\s,.;!?])/i);
+  if (!m) m = t.match(/\s(\d{1,2})[:h](\d{2})?(?:\s(?:da|de)\s(manh[ãa]|tarde|noite))?(?=[\s,.;!?])/i) && (() => { const x = t.match(/\s(\d{1,2})[:h](\d{2})?(?:\s(?:da|de)\s(manh[ãa]|tarde|noite))?(?=[\s,.;!?])/i); return [x[0], x[1], x[2], undefined, x[3]]; })();
+  if (!m) return { time: null, rest: original.trim() };
+  let h = /^\d+$/.test(m[1]) ? Number(m[1]) : HNUM[sem(m[1])];
+  let min = m[2] ? Number(m[2]) : 0;
+  if (m[3]) { const e = sem(m[3]); min = e === 'meia' ? 30 : /quarto/.test(e) ? 15 : (Number(e.match(/\d+/)?.[0]) || min); }
+  const per = m[4] ? sem(m[4]) : '';
+  if ((per === 'tarde' || per === 'noite') && h < 12) h += 12;
+  if (h > 23 || min > 59 || h == null || Number.isNaN(h)) return { time: null, rest: original.trim() };
+  return { time: pad(h) + ':' + pad(min), rest: t.replace(m[0], ' ').replace(/\s+/g, ' ').trim() };
+}
+
+// Tira o nome da Angel, saudações e pedidos de cortesia do início ("Angel, podes marcar…" -> "marcar…").
+function limpa(o) {
+  let t = String(o || '').trim();
+  for (let i = 0; i < 4; i++) {
+    const before = t;
+    t = t.replace(/^(?:ol[áa]|hey|hei|ei|oi|ok|hello)?\s*,?\s*(?:[aâ]n[gj]el[aoes]?|[eé]n[gj]el|angie|anjo)\b\s*[,.!?]*\s*/i, '')
+      .replace(/^(?:por favor|se faz favor|olha|ouve|diz-me|diz me|sabes|podes|pode|consegues|consegue|queria|quero que|gostava que|preciso que|preciso de|preciso)\s*,?\s+/i, '')
+      .replace(/\s*,?\s*(?:por favor|se faz favor|obrigad[oa])\s*[.!]*$/i, '').trim();
+    if (t === before) break;
+  }
+  return t || String(o || '').trim();
+}
+
+const VERBO_AGENDA = /^(?:marca(?:r|-me)?|agenda(?:r)?|regista(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|p[õo]e|p[õo]r|mete(?:r)?|cria(?:r)?|guarda(?:r)?|anota(?:r)?|aponta(?:r)?)\b/i;
+const PALAVRA_AGENDA = /\b(agenda|calend[aá]rio|evento|compromisso|reuni[ãa]o|consulta|jantar|almo[cç]o|encontro|marca[cç][ãa]o|entrevista|anivers[aá]rio|festa|viagem|voo|dentista|m[ée]dico|cabeleireiro|ginásio|ginasio)\b/i;
+
+async function novoEvento(original) {
+  const d0 = tiraData(original);
+  const h0 = tiraHora(d0.rest);
+  let title = h0.rest
+    .replace(VERBO_AGENDA, ' ')
+    .replace(/\b(?:n[ao]s?|para\s[ao]s?|à|a|ao)\s+(?:minha\s|meu\s)?(?:agenda|calend[aá]rio)\b/gi, ' ')
+    .replace(/^\s*(?:um|uma)\s+(?:evento|compromisso|lembrete|marca[cç][ãa]o)\b/i, ' ')
+    .replace(/^\s*(?:de|que|para|com)\s+/i, ' ')
+    .replace(/\s+/g, ' ').replace(/^[\s,:-]+|[\s,:-]+$/g, '').trim();
+  title = title.replace(/^(?:um|uma)\s+/i, '');
+  if (!title) return { text: 'O que queres que marque? Diz, por exemplo: marca dentista amanhã às 15h.' };
+  title = cap1(title);
+  const d = d0.date || new Date(); const k = keyOf(d);
+  const list = (await db.get('settings', 'cal:' + k)) || [];
+  list.push({ id: uid(), text: (h0.time ? h0.time + ' · ' : '') + title.slice(0, 220), time: h0.time || undefined, color: NOTE_COLORS[list.length % NOTE_COLORS.length] });
+  list.sort((x, y) => (x.time || '99').localeCompare(y.time || '99'));
+  await db.set('settings', 'cal:' + k, list);
+  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
+  const quando = k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
+  return { text: `Marquei na agenda: ${title}, ${quando}${h0.time ? ' às ' + h0.time : ''}.${d0.date ? '' : ' Como não disseste o dia, ficou para hoje.'}` };
+}
+
+async function concluirTarefa(txt) {
+  const words = norm(txt).split(' ').filter((w) => w.length > 2 && !/^(tarefa|feita|feito|como|marca|conclui|terminei|acabei|esta|ja)$/.test(w));
+  if (!words.length) return { text: 'Que tarefa terminaste? Diz, por exemplo: terminei a tarefa enviar faturas.' };
+  const open = (await db.all('trabalho')).map(([, v]) => v).filter((t) => t.status !== 'done');
+  const scored = open.map((t) => ({ t, s: words.filter((w) => norm(t.title).includes(w)).length })).filter((x) => x.s).sort((a, b) => b.s - a.s);
+  if (!scored.length) return { text: 'Não encontrei essa tarefa nas tarefas por fazer.' };
+  const t = scored[0].t; t.status = 'done'; t.doneDate = keyOf(new Date()); t.updated = new Date().toISOString();
+  await db.set('trabalho', t.id, t);
+  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['trabalho'] } }));
+  return { text: `Boa! Marquei como feita: ${t.title}.` };
+}
+
+async function tempo(n) {
+  const amanha = /amanha/.test(n);
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=Europe%2FLisbon&forecast_days=2');
+    const j = await r.json(); const i = amanha ? 1 : 0;
+    const TX = { 0: 'céu limpo', 1: 'pouco nublado', 2: 'parcialmente nublado', 3: 'nublado', 45: 'nevoeiro', 48: 'nevoeiro', 51: 'chuvisco', 53: 'chuvisco', 55: 'chuvisco', 61: 'chuva fraca', 63: 'chuva', 65: 'chuva forte', 80: 'aguaceiros', 81: 'aguaceiros', 82: 'aguaceiros fortes', 95: 'trovoada' };
+    const c = TX[j.daily.weather_code[i]] || 'tempo variável';
+    const chuva = j.daily.precipitation_probability_max[i];
+    return { text: `${amanha ? 'Amanhã' : 'Hoje'} em Lisboa: ${c}, entre ${Math.round(j.daily.temperature_2m_min[i])} e ${Math.round(j.daily.temperature_2m_max[i])} graus${chuva != null ? ', ' + chuva + '% de probabilidade de chuva' : ''}.${amanha ? '' : ' Agora estão ' + Math.round(j.current.temperature_2m) + ' graus.'}` };
+  } catch (e) { return { text: 'Não consegui ver o tempo agora. Precisa de internet.' }; }
+}
+
+async function livrosInfo(n) {
+  const books = (await db.all('livros')).filter(([k]) => !String(k).includes(':')).map(([, v]) => v);
+  const y = String(new Date().getFullYear());
+  if (/(a ler|estou a ler|leitura atual)/.test(n)) { const a = books.filter((b) => b.status === 'a-ler'); return { text: a.length ? `Estás a ler ${lista(a.map((b) => '«' + b.title + '»'))}.` : 'Não tens nenhum livro em leitura. Escolhe o próximo na Biblioteca.' }; }
+  const lidos = books.filter((b) => b.status === 'lido' && (b.end || '').startsWith(y)).length;
+  const meta = Number(await db.get('settings', 'livros-meta')) || 12;
+  return { text: `Este ano leste ${plural(lidos, 'livro', 'livros')} de ${meta}. ${lidos >= meta ? 'Meta cumprida! 🎉' : 'Faltam ' + (meta - lidos) + '.'}` };
+}
+
+async function igInfo(n) {
+  const all = await db.all('instagram');
+  if (/seguidor/.test(n)) { const c = all.filter(([k]) => String(k).startsWith('conta:')).map(([, v]) => v).sort((a, b) => a.date.localeCompare(b.date)); const l = c[c.length - 1]; return { text: l ? `Tens ${Number(l.followers).toLocaleString('pt-PT')} seguidores, segundo o último registo (${fromKey(l.date).getDate()} de ${MESES[fromKey(l.date).getMonth()]}).` : 'Ainda não registaste seguidores. Faz isso no Instagram, separador Números.' }; }
+  const hoje = keyOf(new Date());
+  const up = all.filter(([k]) => !String(k).includes(':')).map(([, v]) => v).filter((p) => p.date >= hoje && p.status !== 'Publicado').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!up.length) return { text: 'Não tens publicações agendadas.' };
+  const p = up[0]; const d = fromKey(p.date);
+  return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
+}
+
+const AJUDA = 'Sou a Angel. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+
 export async function responder(frase) {
-  const o = String(frase || '').trim();
+  const o = limpa(frase);
   const n = norm(o);
-  if (!n) return { text: 'Não ouvi nada. Tenta outra vez.' };
+  if (!n) return { text: 'Sim? Diz o que precisas. Por exemplo: o que tenho hoje.' };
   OPTS = await calOpts();
 
-  if (/^(ajuda|o que (sabes|consegues|podes) fazer|comandos)/.test(n)) {
-    return { text: 'Sou a Angel. Já sei: dizer o que tens hoje ou amanhã, criar tarefas, colar post-its no calendário, começar ou pausar o foco, dizer o próximo feriado e os próximos aniversários, abrir secções e mudar para modo claro ou escuro.', help: true };
-  }
-  if (/^(ola|bom dia|boa tarde|boa noite|ei|hey)\b/.test(n) && n.split(' ').length <= 3) {
+  if (/(\bajuda\b|ajuda-me|o que (e que )?(sabes|consegues|podes) fazer|que (comandos|coisas) (sabes|conheces|percebes)|como (e que )?funcionas|o que fazes|comandos)/.test(n)) return { text: AJUDA };
+  if (/^(ola|bom dia|boa tarde|boa noite|ei|hey|oi|viva)\b/.test(n) && n.split(' ').length <= 3) {
     const nome = (await db.get('settings', 'nome')) || '';
     const h = new Date().getHours();
-    return { text: `${h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'}${nome ? ', ' + nome : ''}! Sou a Angel. Em que posso ajudar?` };
+    return { text: `${h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'}${nome ? ', ' + nome : ''}! Em que posso ajudar?` };
   }
   if (/(como te chamas|quem es tu|qual e o teu nome)/.test(n)) return { text: 'Chamo-me Angel. Sou a tua assistente no FortyPlanner.' };
-  if (/^(obrigad|valeu|fixe|perfeito)/.test(n)) return { text: 'De nada. Estou aqui quando precisares. É só dizeres «Olá Angel».' };
-  if (/que horas/.test(n)) { const d = new Date(); return { text: `São ${d.getHours()}:${pad(d.getMinutes())}.` }; }
-  if (/(que dia e hoje|que data|dia e hoje|em que dia estamos)/.test(n)) return { text: `Hoje é ${nice(new Date())} de ${new Date().getFullYear()}.` };
-  if (/feriado/.test(n) && !/(tarefa|post|lembra)/.test(n)) return { text: proximoFeriado(), go: null };
-  if (/(aniversario|faz anos|fazem anos|anos de)/.test(n) && !/(tarefa|lembra)/.test(n)) return { text: await aniversarios() };
-
-  let m = o.match(/^(?:cria(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|nova|novo|p[õo]e|mete)\s(?:uma\s|a\s)?(?:nova\s)?tarefa\s*(?:para\s|de\s|:)?\s*(.*)$/i) || o.match(/^tarefa\s*:?\s*(.+)$/i);
-  if (m) return novaTarefa(m[1]);
-  m = o.match(/^(?:lembra-me|lembra me|lembrar-me|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
-  if (m) return novoPostit(m[1]);
-
+  if (/^(obrigad|valeu|fixe|perfeito|esta bem|ok obrigad)/.test(n)) return { text: 'De nada. Estou aqui quando precisares. É só dizeres «Olá Angel».' };
+  if (/(que horas|horas sao)/.test(n)) { const d = new Date(); return { text: `São ${pad(d.getHours())}:${pad(d.getMinutes())}.` }; }
+  if (/(que dia e hoje|que data|dia e hoje|em que dia estamos|que dia e amanha)/.test(n)) return { text: /amanha/.test(n) ? `Amanhã é ${nice(addDays(new Date(), 1))}.` : `Hoje é ${nice(new Date())} de ${new Date().getFullYear()}.` };
   if (/(modo ecra|ecra da tv|painel da tv|modo tv)/.test(n)) {
     if (/(sai|fecha|desliga)/.test(n)) { document.querySelector('#ec-x')?.click(); return { text: 'Saí do modo Ecrã.', go: null }; }
     import('./ecra.js').then((m) => m.openEcra());
     return { text: 'Modo Ecrã ligado. Os ecrãs vão rodando sozinhos.', go: null };
   }
+  if (/(tempo|chover|chuva|chove|temperatura|calor|frio|graus|meteorologia)/.test(n) && !/(foco|temporizador|minutos de)/.test(n)) return tempo(n);
+  if (/feriado/.test(n) && !/(tarefa|lembra|marca)/.test(n)) return { text: proximoFeriado(), go: null };
+  if (/(aniversario|faz anos|fazem anos)/.test(n) && !/(tarefa|lembra|marca|agenda)/.test(n)) return { text: await aniversarios() };
+  if (/(seguidor|proxima publicacao|proximo post|proxima foto|proximo reel|o que publico)/.test(n)) return igInfo(n);
+  if (/(livro|livros|a ler)/.test(n) && /(quantos|li\b|lidos|estou a ler|a ler|meta)/.test(n) && !/(marca|tarefa)/.test(n)) return livrosInfo(n);
+
+  // Tarefas
+  if (/^(terminei|acabei|conclui|ja fiz|fiz)\b|marca(r)? (a tarefa )?.*como feit[ao]|tarefa .*(feita|concluida)/.test(n)) return concluirTarefa(o);
+  let m = o.match(/^(?:cria(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|nova|novo|p[õo]e|mete|regista(?:r)?)\s(?:uma\s|a\s|um\s)?(?:nova\s)?tarefa\s*(?:para\s|de\s|:)?\s*(.*)$/i) || o.match(/^tarefa\s*:?\s*(.+)$/i) || o.match(/^tenho de\s(.+)$/i);
+  if (m) return novaTarefa(m[1]);
+
+  // Agenda: "marca na minha agenda dentista amanhã às 15h", "agenda reunião com o Rui na sexta às 10"
+  const temHora = !!tiraHora(o).time;
+  if ((VERBO_AGENDA.test(o) && (PALAVRA_AGENDA.test(n) || temHora || tiraData(o).date)) || /^(marca|marcar|agenda|agendar)\b/i.test(o)) return novoEvento(o);
+  m = o.match(/^(?:lembra-me|lembra me|lembrar-me|lembra|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
+  if (m) return tiraHora(m[1]).time ? novoEvento(m[1]) : novoPostit(m[1]);
+
   if (/(foco|temporizador|pomodoro|concentra)/.test(n)) {
     if (/(pausa|para\b|parar|pare|desliga|stop|acaba)/.test(n)) return { text: pauseFoco() ? 'Foco em pausa. Diz «continua o foco» quando quiseres.' : 'O temporizador não estava a correr.' };
     const min = numero(n.replace(/foco|temporizador|pomodoro/g, ''));
@@ -182,16 +299,19 @@ export async function responder(frase) {
   if (/modo (claro|dia)/.test(n)) { const a = getAspeto(); if (a.estilo === 'nexus') return { text: 'O estilo Nexus só existe em escuro. Muda o estilo no Personalizar.' }; applyAspeto({ ...a, modo: 'claro' }); return { text: 'Modo claro ligado.' }; }
   if (/modo automatico/.test(n)) { applyAspeto({ ...getAspeto(), modo: 'auto' }); return { text: 'O modo segue agora o do aparelho.' }; }
 
-  if (/(o que tenho|que tenho|resumo|agenda|o meu dia|planos)/.test(n)) {
-    const d = /depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date();
+  if (/(o que tenho|que tenho|resumo|agenda|o meu dia|planos|tenho alguma coisa|tenho algo|o que ha|o que se passa)/.test(n)) {
+    const dd = tiraData(o).date;
+    const d = dd || (/depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date());
     return resumoDia(d);
   }
   const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|personalizar|livros|biblioteca)(?:\s|$)/);
-  if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver)/.test(n) || n.split(' ').length <= 2)) {
+  if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver|ver)/.test(n) || n.split(' ').length <= 2)) {
     const [r, label] = SECCOES[sec[1]];
     return { text: `A abrir ${label}.`, go: '#/' + r };
   }
-  return { text: 'Ainda não sei fazer isso. Diz «ajuda» para ouvires o que já sei. Quando ligares o Claude, vou conseguir responder a perguntas de tudo.', unknown: true };
+  // Uma frase com hora marcada é quase sempre um compromisso: "reunião com o Rui amanhã às 10".
+  if (temHora) return novoEvento(o);
+  return { text: `Ainda não sei responder a «${o}». Experimenta: «o que tenho hoje», «marca dentista amanhã às 15h» ou «nova tarefa enviar faturas». Diz «ajuda» para a lista toda.`, unknown: true };
 }
 
 // ---------- interface ----------
@@ -364,8 +484,9 @@ export function initVoz() {
   let rec = null; let listening = false;
   let byWake = false; let autoClose = 0;
   // ---- Ativar com a voz («Olá Angel»): ouve em contínuo só enquanto a app está aberta e visível ----
-  const WAKE_RX = /^[\s\S]*?(?:^|[\s,.!?])(?:(?:(?:ol[áa]|ol[ée]|hey|hei|ei|oi|ok)\s*,?\s*)?(?:[aâ]n[gj]el(?:a|e|s)?|[eé]n[gj]el|angie)|(?:ol[áa]|hey|ei|oi)\s*,?\s*anjo)(?=$|[\s,.!?])[\s,.!?]*/i;
-  let wakeOn = !!SR && localStorage.getItem('fp-voz-wake') === '1';
+  const WAKE_RX = /^[\s\S]*?(?:^|[\s,.!?])(?:(?:(?:ol[áa]|ol[ée]|hey|hei|ei|oi|ok|hello|al[ôo])\s*,?\s*)?(?:[aâ]n[gj]el(?:a|e|o|s)?|[eé]n[gj]el|[aâ]nj[ae]l|angie)|(?:ol[áa]|hey|ei|oi|hello)\s*,?\s*anjo)(?=$|[\s,.!?])[\s,.!?]*/i;
+  // Ligado de origem (pedido do utilizador): só fica desligado se ele o desligar.
+  let wakeOn = !!SR && localStorage.getItem('fp-voz-wake') !== '0';
   let wakeRec = null; let wakeTimer = 0;
   const wakeStop = () => {
     clearTimeout(wakeTimer);
@@ -374,24 +495,25 @@ export function initVoz() {
   };
   const wakeStart = () => {
     if (!wakeOn || wakeRec || dlg.open || document.hidden) return;
-    const r = new SR(); r.lang = 'pt-PT'; r.continuous = true; r.interimResults = false;
+    const r = new SR(); r.lang = 'pt-PT'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
     wakeRec = r;
+    let pend = 0;
     r.onstart = () => btn.classList.add('wake');
+    const go = (resto) => { clearTimeout(pend); wakeStop(); byWake = true; abrir('wake'); if (resto) tratar(resto); else setTimeout(ouvir, 300); };
     r.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        const txt = e.results[i][0].transcript;
-        const m = txt.match(WAKE_RX);
-        if (!m) continue;
-        const resto = txt.slice(m[0].length).trim();
-        wakeStop(); byWake = true;
-        abrir('wake');
-        if (resto) tratar(resto);
-        else setTimeout(ouvir, 350);
+        const res = e.results[i];
+        let hit = null;
+        for (let a = 0; a < res.length && !hit; a++) { const txt = res[a].transcript; const m = txt.match(WAKE_RX); if (m) hit = txt.slice(m[0].length).trim(); }
+        if (hit === null) continue;
+        if (res.isFinal) { go(hit); return; }
+        // Ouviu o nome mas a frase ainda não acabou: espera um pouco pelo resto, senão abre e ouve.
+        clearTimeout(pend); pend = setTimeout(() => go(''), 1400);
         return;
       }
     };
     r.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { wakeOn = false; localStorage.setItem('fp-voz-wake', '0'); wakeBox.checked = false; }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { wakeOn = false; wakeBox.checked = false; }
     };
     r.onend = () => { if (wakeRec !== r) return; wakeRec = null; btn.classList.remove('wake'); if (wakeOn) wakeTimer = setTimeout(wakeStart, 500); };
     try { r.start(); } catch { wakeRec = null; }

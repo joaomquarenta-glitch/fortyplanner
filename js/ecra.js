@@ -232,7 +232,8 @@ export function openEcra() {
     const ev = [];
     d.up.filter((p) => p.date === d.today && p.time).forEach((p) => ev.push({ t: p.time, k: 'post', title: (p.kind || 'Publicação') + (p.caption ? ': ' + p.caption.slice(0, 40) : ''), sub: p.status }));
     d.saude.consultas.filter((c) => c.date === d.today).forEach((c) => ev.push({ t: c.time, k: 'heart', title: 'Consulta', sub: 'Saúde' }));
-    const top = [d.fer ? `<span class="ec-allday fer">${ic('flag')}${esc(d.fer.name)}</span>` : '', ...d.anosHoje.map((c) => `<span class="ec-allday">${ic('cake')}${esc(c.name)} faz anos</span>`), ...d.calNotes.map((x) => `<span class="ec-allday note">${ic('pin')}${esc(x.text)}</span>`)].join('');
+    d.calNotes.filter((x) => x.time).forEach((x) => ev.push({ t: x.time, k: 'pin', title: String(x.text || '').replace(/^\d{2}:\d{2}\s·\s/, ''), sub: 'Agenda' }));
+    const top = [d.fer ? `<span class="ec-allday fer">${ic('flag')}${esc(d.fer.name)}</span>` : '', ...d.anosHoje.map((c) => `<span class="ec-allday">${ic('cake')}${esc(c.name)} faz anos</span>`), ...d.calNotes.filter((x) => !x.time).map((x) => `<span class="ec-allday note">${ic('pin')}${esc(x.text)}</span>`)].join('');
     const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
     const H0 = 7, H1 = 24, SPAN = (H1 - H0) * 60;
     const evHtml = ev.sort((a, b) => a.t.localeCompare(b.t)).map((e) => { const [h, m] = e.t.split(':').map(Number); const at = Math.max(0, Math.min(SPAN - 30, h * 60 + m - H0 * 60)); return `<div class="ec-ev k-${e.k}" style="top:${(at / SPAN * 100).toFixed(2)}%">${ic(e.k)}<span><b>${esc(e.t)} · ${esc(e.title)}</b><em>${esc(e.sub)}</em></span></div>`; }).join('');

@@ -1537,3 +1537,4 @@ body.ec-open { overflow: hidden; }
 .lv-scanrow label.btn { flex-direction: row; font-size: inherit; color: inherit; margin: 0; }
 .sc.no-cam .sc-view { background: var(--surface2); border: 1px solid var(--line); }
 .sc.no-cam .sc-msg { color: var(--text); }
+.ec-ev.k-pin { --ec-acc: #c9b8ff; }
