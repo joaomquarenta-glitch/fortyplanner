@@ -1,6 +1,7 @@
 // Calendário: folha do dia para arrancar (com ilustração do mês), mês com todos os feriados
 // portugueses, Carnaval opcional, Santo António (Lisboa), post-its nos dias e a agenda do dia.
 import { db } from './db.js';
+import { loadEventos, eventosDoDia, openEventoEditor, horaTxt, lembreteLabel, repeteLabel, migratePostits } from './eventos.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -77,7 +78,7 @@ export function renderCalendario(main) {
   let disposed = false;
   const todayK = keyOf(new Date());
   const st = { day: todayK, month: todayK.slice(0, 7), opts: { carnaval: true, lisboa: true } };
-  let notes = {};
+  let eventos = [];
   let agenda = {};
   const hol = {};
   const holOf = (k) => { const y = Number(k.slice(0, 4)); if (!hol[y]) hol[y] = holidays(y, st.opts); return hol[y][k]; };
@@ -85,7 +86,7 @@ export function renderCalendario(main) {
   main.innerHTML = `
     <div class="cal">
       <div class="page-head">
-        <div><h1 class="title">Calendário</h1><div class="subtitle">Feriados de Portugal e de Lisboa, post-its nos dias e tudo o que tens marcado.</div></div>
+        <div><h1 class="title">Calendário</h1><div class="subtitle">Feriados de Portugal e de Lisboa, os teus eventos com lembrete e tudo o que tens marcado.</div></div>
         <div class="cal-head-actions">
           <label class="cal-opt"><input type="checkbox" id="cal-carnaval"> Carnaval</label>
           <label class="cal-opt"><input type="checkbox" id="cal-lisboa"> Santo António (Lisboa)</label>
@@ -109,8 +110,8 @@ export function renderCalendario(main) {
     const sget = (k) => (settings.find(([kk]) => kk === k) || [])[1];
     st.opts = { carnaval: sget('cal-carnaval') !== false, lisboa: sget('cal-lisboa') !== false };
     for (const y of Object.keys(hol)) delete hol[y];
-    notes = {};
-    settings.forEach(([k, v]) => { if (String(k).startsWith('cal:') && Array.isArray(v) && v.length) notes[k.slice(4)] = v; });
+    if (settings.some(([k]) => String(k).startsWith('cal:'))) { await migratePostits(); }
+    eventos = await loadEventos();
     agenda = {};
     const add = (k, item) => { if (k) (agenda[k] = agenda[k] || []).push(item); };
     tasks.forEach(([, t]) => { if (t && t.status !== 'done') add(t.due || t.plan, { kind: 'tarefa', t: t.title, sub: t.due ? 'Prazo' : 'Planeada', href: '#/trabalho', pr: t.priority }); });
@@ -158,34 +159,34 @@ export function renderCalendario(main) {
       const h = holOf(k);
       if (h) monthHols.push([k, h]);
       const ag = agenda[k] || [];
-      const n = notes[k] || [];
+      const n = eventosDoDia(eventos, k);
       const wd = new Date(y, m - 1, d).getDay();
-      cells += `<button class="cal-cell${k === todayK ? ' today' : ''}${k === st.day ? ' sel' : ''}${h ? ' hol ' + h.kind : ''}${wd === 0 || wd === 6 ? ' we' : ''}" data-day="${k}" aria-label="${d} de ${MESES[m - 1]}${h ? ', ' + h.name : ''}${n.length ? ', ' + n.length + ' post-its' : ''}${ag.length ? ', ' + ag.length + ' marcações' : ''}">
+      cells += `<button class="cal-cell${k === todayK ? ' today' : ''}${k === st.day ? ' sel' : ''}${h ? ' hol ' + h.kind : ''}${wd === 0 || wd === 6 ? ' we' : ''}" data-day="${k}" aria-label="${d} de ${MESES[m - 1]}${h ? ', ' + h.name : ''}${n.length ? ', ' + n.length + (n.length === 1 ? ' evento' : ' eventos') : ''}${ag.length ? ', ' + ag.length + ' marcações' : ''}">
         <span class="cal-n">${d}</span>
-        ${n.length ? `<span class="cal-postit" style="--c:${n[0].color}" aria-hidden="true"></span>` : ''}
-        <span class="cal-dots" aria-hidden="true">${ag.slice(0, 4).map((a) => `<i class="k-${a.kind}"></i>`).join('')}${st.diario && st.diario.has(k) ? '<i class="k-diario"></i>' : ''}</span>
+        <span class="cal-dots" aria-hidden="true">${n.slice(0, 3).map((e) => `<i class="k-evento" style="--c:${esc(e.color || '#3d8bff')}"></i>`).join('')}${ag.slice(0, 4).map((a) => `<i class="k-${a.kind}"></i>`).join('')}${st.diario && st.diario.has(k) ? '<i class="k-diario"></i>' : ''}</span>
       </button>`;
     }
     $('#cal-month').innerHTML = `
       <div class="cal-bar"><button class="icon-btn" data-mnav="-1" aria-label="Mês anterior">‹</button><h2 class="card-title">${cap(MESES[m - 1])} ${y}</h2><button class="icon-btn" data-mnav="1" aria-label="Mês seguinte">›</button></div>
       <div class="cal-wk"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
       <div class="cal-days">${cells}</div>
-      <div class="cal-legend"><span><i class="lg-hol"></i>Feriado</span><span><i class="k-tarefa"></i>Tarefa</span><span><i class="k-post"></i>Instagram</span><span><i class="k-anos"></i>Aniversário</span><span><i class="k-consulta"></i>Consulta</span><span><i class="k-diario"></i>Diário</span></div>
+      <div class="cal-legend"><span><i class="lg-hol"></i>Feriado</span><span><i class="k-evento"></i>Evento</span><span><i class="k-tarefa"></i>Tarefa</span><span><i class="k-post"></i>Instagram</span><span><i class="k-anos"></i>Aniversário</span><span><i class="k-consulta"></i>Consulta</span><span><i class="k-diario"></i>Diário</span></div>
       ${monthHols.length ? `<ul class="cal-hols">${monthHols.map(([k, h]) => `<li><button data-day="${k}"><b>${Number(k.slice(8))}</b><span>${esc(h.name)}</span>${h.kind !== 'nacional' ? `<em>${h.kind === 'facultativo' ? 'facultativo' : 'Lisboa'}</em>` : ''}</button></li>`).join('')}</ul>` : '<p class="hint">Sem feriados este mês.</p>'}`;
   }
 
   function paintDay() {
     const d = fromKey(st.day);
     const ag = agenda[st.day] || [];
-    const n = notes[st.day] || [];
-    const focusId = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.note;
+    const evs = eventosDoDia(eventos, st.day);
     $('#cal-day').innerHTML = `
       <div class="cal-bar"><h2 class="card-title">${cap(DIAS[d.getDay()])}, ${d.getDate()} de ${MESES[d.getMonth()]}</h2></div>
-      <span class="eyebrow">Marcado</span>
-      ${ag.length || (st.diario && st.diario.has(st.day)) ? `<ul class="cal-agenda">${ag.map((a) => `<li><a href="${a.href}"><i class="k-${a.kind}"></i><span><b>${esc(a.t)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ''}</span></a></li>`).join('')}${st.diario && st.diario.has(st.day) ? '<li><a href="#/diario"><i class="k-diario"></i><span><b>Escreveste no Diário</b></span></a></li>' : ''}</ul>` : '<p class="hint">Nada marcado para este dia.</p>'}
-      <div class="cal-notes-head"><span class="eyebrow">Post-its</span><button class="btn ghost small" id="cal-note-new">Novo post-it</button></div>
-      <div class="cal-notes">${n.map((x, i) => `<div class="cal-note" style="--c:${x.color};--rot:${(i % 3 - 1) * 1.6}deg"><textarea data-note="${x.id}" rows="3" maxlength="240" aria-label="Post-it" placeholder="Escreve aqui…">${esc(x.text)}</textarea><div class="cal-note-tools">${NOTE_COLORS.map((c) => `<button class="cal-sw${c === x.color ? ' on' : ''}" style="--c:${c}" data-color="${c}" data-for="${x.id}" aria-label="Mudar cor"></button>`).join('')}<button class="icon-btn sm" data-delnote="${x.id}" aria-label="Apagar post-it">✕</button></div></div>`).join('') || '<p class="hint">Cola aqui lembretes para este dia.</p>'}</div>`;
-    if (focusId) { const el = main.querySelector(`[data-note="${focusId}"]`); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+      <div class="cal-notes-head"><span class="eyebrow">Eventos</span><button class="btn small" id="cal-ev-new">Novo evento</button></div>
+      ${evs.length ? `<ul class="ev-list">${evs.map((e) => `<li><button class="ev-item" data-ev-open="${esc(e.id)}" style="--c:${esc(e.color || '#3d8bff')}">
+        <span class="ev-time">${e.allDay || !e.start ? '<b>Dia</b><small>inteiro</small>' : `<b>${esc(e.start)}</b>${e.end ? `<small>${esc(e.end)}</small>` : ''}`}</span>
+        <span class="ev-body"><b>${esc(e.title)}</b><small>${Number(e.remind) >= 0 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"></path></svg>' + esc(lembreteLabel(e.remind)) + (e.sound !== false ? ' · com som' : '') : 'Sem lembrete'}${e.repeat && e.repeat !== 'none' ? ' · ' + esc(repeteLabel(e.repeat)) : ''}</small></span>
+      </button></li>`).join('')}</ul>` : '<p class="hint">Sem eventos. Toca em «Novo evento» ou diz à Angel: «marca dentista amanhã às 15h».</p>'}
+      <span class="eyebrow">Marcado noutras secções</span>
+      ${ag.length || (st.diario && st.diario.has(st.day)) ? `<ul class="cal-agenda">${ag.map((a) => `<li><a href="${a.href}"><i class="k-${a.kind}"></i><span><b>${esc(a.t)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ''}</span></a></li>`).join('')}${st.diario && st.diario.has(st.day) ? '<li><a href="#/diario"><i class="k-diario"></i><span><b>Escreveste no Diário</b></span></a></li>' : ''}</ul>` : '<p class="hint">Nada.</p>'}`;
   }
 
   function paint(tear) {
@@ -194,18 +195,7 @@ export function renderCalendario(main) {
     paintPad(tear); paintMonth(); paintDay();
   }
 
-  const saveNotes = async (k) => { const list = (notes[k] || []).filter((x) => x.text.trim()); if (list.length) await db.set('settings', 'cal:' + k, list.map(({ fresh, ...x }) => x)); else await db.del('settings', 'cal:' + k); };
-  const timers = new Map();
-  const onInput = (e) => {
-    const id = e.target.dataset && e.target.dataset.note;
-    if (!id) return;
-    const x = (notes[st.day] || []).find((n) => n.id === id);
-    if (!x) return;
-    x.text = e.target.value;
-    const k = st.day;
-    clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => { timers.delete(id); saveNotes(k); }, 500));
-  };
-  const flush = () => { if (timers.size) { timers.forEach((t) => clearTimeout(t)); timers.clear(); saveNotes(st.day); } };
+  const flush = () => {};
 
   const go = (k, tear) => { flush(); const dir = tear ?? (k > st.day ? 1 : -1); st.day = k; st.month = k.slice(0, 7); paint(dir); };
   const onClick = async (e) => {
@@ -219,16 +209,8 @@ export function renderCalendario(main) {
     if (b.dataset.day) { if (b.dataset.day !== st.day) go(b.dataset.day); return; }
     if (b.dataset.mnav) { const [y, m] = st.month.split('-').map(Number); st.month = keyOf(new Date(y, m - 1 + Number(b.dataset.mnav), 1)).slice(0, 7); paintMonth(); return; }
     if (b.id === 'cal-today') { go(todayK); return; }
-    if (b.id === 'cal-note-new') {
-      const list = notes[st.day] = notes[st.day] || [];
-      const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-      list.push({ id, text: '', color: NOTE_COLORS[list.length % NOTE_COLORS.length], fresh: true });
-      paintDay(); paintMonth();
-      const el = main.querySelector(`[data-note="${id}"]`); if (el) el.focus();
-      return;
-    }
-    if (b.dataset.color) { const x = (notes[st.day] || []).find((n) => n.id === b.dataset.for); if (x) { x.color = b.dataset.color; await saveNotes(st.day); paintDay(); paintMonth(); } return; }
-    if (b.dataset.delnote) { notes[st.day] = (notes[st.day] || []).filter((n) => n.id !== b.dataset.delnote); await saveNotes(st.day); paintDay(); paintMonth(); }
+    if (b.id === 'cal-ev-new') { openEventoEditor(null, { date: st.day, onSaved: load }); return; }
+    if (b.dataset.evOpen) { const ev = eventos.find((x) => x.id === b.dataset.evOpen); if (ev) openEventoEditor(ev, { date: st.day, onSaved: load }); }
   };
   const onChange = async (e) => {
     if (e.target.id === 'cal-carnaval' || e.target.id === 'cal-lisboa') {
@@ -246,17 +228,19 @@ export function renderCalendario(main) {
   const onTs = (e) => { if (e.target.closest('.cal-sheet')) sx = e.touches[0].clientX; };
   const onTe = (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) { e.preventDefault(); go(keyOf(addDays(fromKey(st.day), dx < 0 ? 1 : -1)), dx < 0 ? 1 : -1); } };
   main.addEventListener('click', onClick);
-  main.addEventListener('input', onInput);
   main.addEventListener('change', onChange);
   main.addEventListener('touchstart', onTs, { passive: true });
   main.addEventListener('touchend', onTe);
   document.addEventListener('keydown', onKey);
   const onHide = () => { if (document.hidden) flush(); };
   document.addEventListener('visibilitychange', onHide);
+  const onEv = () => load();
+  window.addEventListener('fp-eventos', onEv);
   load();
   return () => {
+    window.removeEventListener('fp-eventos', onEv);
     disposed = true; flush();
-    main.removeEventListener('click', onClick); main.removeEventListener('input', onInput); main.removeEventListener('change', onChange);
+    main.removeEventListener('click', onClick); main.removeEventListener('change', onChange);
     main.removeEventListener('touchstart', onTs); main.removeEventListener('touchend', onTe);
     document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide);
   };

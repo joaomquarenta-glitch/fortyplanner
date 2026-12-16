@@ -5,10 +5,10 @@ import { db } from './db.js';
 import { holidays } from './calendario.js';
 import { startFoco, pauseFoco } from './foco.js';
 import { getAspeto, applyAspeto } from './aspeto.js';
+import { saveEvento, loadEventos, eventosDoDia, EV_COLORS, LEMBRETES, lembreteLabel, repeteLabel } from './eventos.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const NOTE_COLORS = ['#ffe58a', '#ffc4d6', '#bfe6ff', '#c9f2d0', '#e3d4ff'];
 const SECCOES = {
   inicio: ['inicio', 'Início'], painel: ['inicio', 'Início'], diario: ['diario', 'Diário'], instagram: ['instagram', 'Instagram'],
   trabalho: ['trabalho', 'Trabalho'], tarefas: ['trabalho', 'Trabalho'], familia: ['familia', 'Família'], contactos: ['familia', 'Família'],
@@ -84,10 +84,10 @@ async function resumoDia(dia) {
   if (fam.length) parts.push(`${fam.length === 1 ? 'faz anos' : 'fazem anos'} ${lista(fam.map((c) => c.name))}`);
   const cons = (await db.all('saude')).filter(([kk]) => String(kk).startsWith('consulta:')).map(([, v]) => v).filter((c) => c && c.date === k && !c.done);
   if (cons.length) parts.push(`${plural(cons.length, 'consulta', 'consultas')}, às ${lista(cons.map((c) => c.time))}`);
-  const notas = (await db.get('settings', 'cal:' + k)) || [];
-  const comHora = notas.filter((x) => x.time); const semHora = notas.filter((x) => !x.time);
-  if (comHora.length) parts.push(`na agenda ${lista(comHora.slice(0, 4).map((x) => String(x.text).replace(/^\d{2}:\d{2}\s·\s/, '') + ' às ' + x.time))}`);
-  if (semHora.length) parts.push(`${plural(semHora.length, 'post-it', 'post-its')}: ${lista(semHora.slice(0, 3).map((x) => x.text))}`);
+  const evs = eventosDoDia(await loadEventos(), k);
+  const comHora = evs.filter((x) => !x.allDay && x.start); const semHora = evs.filter((x) => x.allDay || !x.start);
+  if (comHora.length) parts.push(`na agenda ${lista(comHora.slice(0, 4).map((x) => x.title + ' às ' + x.start + (x.end ? ' até às ' + x.end : '')))}`);
+  if (semHora.length) parts.push(`${semHora.length === 1 ? 'o evento' : 'os eventos'} ${lista(semHora.slice(0, 3).map((x) => x.title))}`);
   const fer = feriadoDe(dia);
   const quando = k === hojeK ? 'Hoje' : (k === keyOf(addDays(new Date(), 1)) ? 'Amanhã' : cap1(nice(dia)));
   let txt = fer ? `${quando} é feriado: ${fer.name}. ` : '';
@@ -138,15 +138,60 @@ async function novaTarefa(original) {
 }
 
 async function novoPostit(original) {
-  const { date, rest } = tiraData(original);
+  const opc = tiraOpcoes(original);
+  const { date, rest } = tiraData(opc.rest);
   const text = cap1(rest.replace(/^(de|que)\s/i, '').trim());
-  if (!text) return { text: 'O que queres que fique no post-it?' };
+  if (!text) return { text: 'Do que queres que te lembre?' };
   const d = date || new Date(); const k = keyOf(d);
-  const list = (await db.get('settings', 'cal:' + k)) || [];
-  list.push({ id: uid(), text: text.slice(0, 240), color: NOTE_COLORS[list.length % NOTE_COLORS.length] });
-  await db.set('settings', 'cal:' + k, list);
+  const ev = await saveEvento({ title: text.slice(0, 160), date: k, start: '', end: '', allDay: true, remind: opc.remind ?? 0, sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' });
   window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
-  return { text: `Colei um post-it no calendário para ${keyOf(d) === keyOf(new Date()) ? 'hoje' : nice(d)}: “${text}”.` };
+  const quando = k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
+  return { text: `Ficou na agenda para ${quando}, o dia inteiro: “${text}”.${ev.remind >= 0 ? ' Aviso-te às 9h' + (ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : '') + '.' : ''}${ev.repeat !== 'none' ? ' Repete: ' + repeteLabel(ev.repeat).toLowerCase() + '.' : ''}` };
+}
+
+// Repetição e lembrete ditos na frase: "todas as semanas", "lembra-me 1 hora antes", "com lembrete de 30 minutos", "sem lembrete".
+const DSEM = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+function tiraOpcoes(original) {
+  let t = ' ' + original + ' ';
+  let repeat = null, remind = null, weekday = null;
+  const sem = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let m = t.match(/\s(todos os dias|diariamente|todos os dias [úu]teis|nos dias [úu]teis|dias [úu]teis|de segunda a sexta|todas as semanas|semanalmente|todos os meses|mensalmente|todos os anos|anualmente|todas as (segunda|ter[çc]a|quarta|quinta|sexta)s?(?:-feiras?)?|todos os (s[áa]bado|domingo)s?)(?=[\s,.;!?])/i);
+  if (m) {
+    const x = sem(m[1]);
+    repeat = /uteis|segunda a sexta/.test(x) ? 'weekdays' : /dias|diariamente/.test(x) ? 'daily' : /semana/.test(x) ? 'weekly' : /mes|mensal/.test(x) ? 'monthly' : /ano|anual/.test(x) ? 'yearly' : 'weekly';
+    if (m[2] || m[3]) { weekday = DSEM[sem(m[2] || m[3])]; repeat = 'weekly'; }
+    t = t.replace(m[0], ' ');
+  }
+  if (/\ssem (lembrete|aviso|alarme)(?=[\s,.;!?])/i.test(t)) { remind = -1; t = t.replace(/,?\s(?:e\s)?sem (lembrete|aviso|alarme)/i, ' '); }
+  const QTD = '(\\d+|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|dez|quinze|vinte|trinta|quarenta e cinco|meia)';
+  const UN = '(minutos?|min|horas?|dias?|semanas?)';
+  m = t.match(new RegExp(',?\\s(?:e\\s)?(?:(?:com\\s)?(?:um\\s)?(?:lembrete|aviso|alarme)|avisa-me|avisa me|lembra-me|lembra me)\\s(?:de\\s|com\\s)?' + QTD + '\\s' + UN + '(?:\\s(?:antes|de antecedência))?(?=[\\s,.;!?])', 'i'))
+    || t.match(new RegExp(',?\\s(?:e\\s)?(?:com\\s)?' + QTD + '\\s' + UN + '\\s(?:antes|de antecedência)(?=[\\s,.;!?])', 'i'));
+  if (m) {
+    const q = sem(m[1]); const n = q === 'meia' ? 0.5 : q === 'um' || q === 'uma' ? 1 : (numero(q) || 1);
+    const u = sem(m[2]); const mins = Math.round(n * (/^h/.test(u) ? 60 : /^d/.test(u) ? 1440 : /^s/.test(u) ? 10080 : 1));
+    remind = LEMBRETES.map((x) => x[0]).filter((v) => v >= 0).reduce((best, v) => Math.abs(v - mins) < Math.abs(best - mins) ? v : best, 60);
+    t = t.replace(m[0], ' ');
+  }
+  return { rest: t.replace(/\s+/g, ' ').trim(), repeat, remind, weekday };
+}
+
+// Intervalo de horas: "das 12 às 14", "das 12h às 14h", "entre as 9 e as 10 e meia", "das 3 às 5 da tarde".
+const HTOK = '(?=(?:\\d{1,2}|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quinze|dezasseis|dezassete|dezoito|dezanove|vinte|meio)\\b)';
+function tiraIntervalo(original) {
+  const re = new RegExp('(^|\\s)(?:das|da|entre\\s(?:as|às|a)|entre|desde\\s(?:as|às|a))\\s' + HTOK, 'i');
+  if (!re.test(original)) { const h = tiraHora(original); return { start: h.time, end: null, rest: h.rest }; }
+  const h1 = tiraHora(original.replace(re, '$1às '));
+  if (!h1.time) { const h = tiraHora(original); return { start: h.time, end: null, rest: h.rest }; }
+  const r1 = h1.rest.replace(new RegExp('(^|\\s)(?:at[ée]\\s(?:às|as|à|a|ao)|e\\s(?:as|às|a|ao)|a)\\s' + HTOK, 'i'), '$1às ');
+  const h2 = tiraHora(r1);
+  let start = h1.time, end = h2.time, rest = h2.time ? h2.rest : h1.rest;
+  if (end) {
+    const [sh, sm] = start.split(':').map(Number); const eh = Number(end.slice(0, 2));
+    if (eh >= 12 && sh < 12 && sh + 12 < eh + (Number(end.slice(3)) > sm ? 1 : 0) && sh !== 0) start = pad(sh + 12) + ':' + pad(sm);
+    if (end <= start) end = null;
+  }
+  return { start, end, rest };
 }
 
 // Hora dita por palavras ou números: "às 15h", "às 15:30", "às três da tarde", "ao meio-dia", "às 9 e meia".
@@ -185,25 +230,30 @@ const VERBO_AGENDA = /^(?:marca(?:r|-me)?|agenda(?:r)?|regista(?:r)?|adiciona(?:
 const PALAVRA_AGENDA = /\b(agenda|calend[aá]rio|evento|compromisso|reuni[ãa]o|consulta|jantar|almo[cç]o|encontro|marca[cç][ãa]o|entrevista|anivers[aá]rio|festa|viagem|voo|dentista|m[ée]dico|cabeleireiro|ginásio|ginasio)\b/i;
 
 async function novoEvento(original) {
-  const d0 = tiraData(original);
-  const h0 = tiraHora(d0.rest);
+  const opc = tiraOpcoes(original);
+  const d0 = tiraData(opc.rest);
+  const h0 = tiraIntervalo(d0.rest);
   let title = h0.rest
     .replace(VERBO_AGENDA, ' ')
     .replace(/\b(?:n[ao]s?|para\s[ao]s?|à|a|ao)\s+(?:minha\s|meu\s)?(?:agenda|calend[aá]rio)\b/gi, ' ')
     .replace(/^\s*(?:um|uma)\s+(?:evento|compromisso|lembrete|marca[cç][ãa]o)\b/i, ' ')
-    .replace(/^\s*(?:de|que|para|com)\s+/i, ' ')
+    .replace(/^\s*(?:de|do|da|dos|das|que|para|com)\s+/i, ' ')
+    .replace(/\s+(?:e|,)\s*$/i, ' ')
     .replace(/\s+/g, ' ').replace(/^[\s,:-]+|[\s,:-]+$/g, '').trim();
   title = title.replace(/^(?:um|uma)\s+/i, '');
-  if (!title) return { text: 'O que queres que marque? Diz, por exemplo: marca dentista amanhã às 15h.' };
+  if (!title) return { text: 'O que queres que marque? Diz, por exemplo: marca dentista amanhã das 15h às 16h.' };
   title = cap1(title);
-  const d = d0.date || new Date(); const k = keyOf(d);
-  const list = (await db.get('settings', 'cal:' + k)) || [];
-  list.push({ id: uid(), text: (h0.time ? h0.time + ' · ' : '') + title.slice(0, 220), time: h0.time || undefined, color: NOTE_COLORS[list.length % NOTE_COLORS.length] });
-  list.sort((x, y) => (x.time || '99').localeCompare(y.time || '99'));
-  await db.set('settings', 'cal:' + k, list);
+  let d = d0.date;
+  if (!d && opc.weekday != null) { d = new Date(); while (d.getDay() !== opc.weekday) d = addDays(d, 1); }
+  d = d || new Date(); const k = keyOf(d);
+  const timed = !!h0.start;
+  const ev = await saveEvento({ title: title.slice(0, 160), date: k, start: h0.start || '', end: h0.end || '', allDay: !timed, remind: opc.remind ?? (timed ? 60 : 0), sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' });
   window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
   const quando = k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
-  return { text: `Marquei na agenda: ${title}, ${quando}${h0.time ? ' às ' + h0.time : ''}.${d0.date ? '' : ' Como não disseste o dia, ficou para hoje.'}` };
+  const horas = timed ? (h0.end ? ` das ${h0.start} às ${h0.end}` : ` às ${h0.start}`) : ', o dia inteiro';
+  const lemb = ev.remind < 0 ? ' Sem lembrete.' : timed ? ` Lembrete ${lembreteLabel(ev.remind).toLowerCase()}, com som.` : ` Aviso-te às 9h${ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : ''}.`;
+  const rep = ev.repeat !== 'none' ? ` Repete: ${repeteLabel(ev.repeat).toLowerCase()}.` : '';
+  return { text: `Marquei na agenda: ${title}, ${quando}${horas}.${lemb}${rep}${d0.date || opc.weekday != null ? '' : ' Como não disseste o dia, ficou para hoje.'}` };
 }
 
 async function concluirTarefa(txt) {
@@ -284,10 +334,10 @@ export async function responder(frase) {
   if (m) return novaTarefa(m[1]);
 
   // Agenda: "marca na minha agenda dentista amanhã às 15h", "agenda reunião com o Rui na sexta às 10"
-  const temHora = !!tiraHora(o).time;
+  const temHora = !!tiraIntervalo(o).start;
   if ((VERBO_AGENDA.test(o) && (PALAVRA_AGENDA.test(n) || temHora || tiraData(o).date)) || /^(marca|marcar|agenda|agendar)\b/i.test(o)) return novoEvento(o);
   m = o.match(/^(?:lembra-me|lembra me|lembrar-me|lembra|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
-  if (m) return tiraHora(m[1]).time ? novoEvento(m[1]) : novoPostit(m[1]);
+  if (m) return tiraIntervalo(m[1]).start ? novoEvento(m[1]) : novoPostit(m[1]);
 
   if (/(foco|temporizador|pomodoro|concentra)/.test(n)) {
     if (/(pausa|para\b|parar|pare|desliga|stop|acaba)/.test(n)) return { text: pauseFoco() ? 'Foco em pausa. Diz «continua o foco» quando quiseres.' : 'O temporizador não estava a correr.' };

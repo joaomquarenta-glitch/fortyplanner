@@ -4,6 +4,7 @@
 import { db } from './db.js';
 import { saudeAlerts } from './saude.js';
 import { holidays } from './calendario.js';
+import { eventosDoDia } from './eventos.js';
 import { getFoco, remaining, startFoco, pauseFoco } from './foco.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -109,13 +110,16 @@ async function gather() {
   const habitos = pick('habito:');
   const feitos = {};
   setR.forEach(([k, v]) => { if (String(k).startsWith('hfeito:')) feitos[k.slice(7)] = v; });
-  const calNotes = S.get('cal:' + today) || [];
+  const evAll = pick('evento:').filter((e) => e && e.date);
+  const calNotes = eventosDoDia(evAll, today);
+  const evProx = [];
+  for (let i = 1; i <= 14 && evProx.length < 4; i++) { const k = addDays(today, i); eventosDoDia(evAll, k).forEach((e) => evProx.push({ e, k })); }
   const fer = holidays(Number(year), { carnaval: S.get('cal-carnaval') !== false, lisboa: S.get('cal-lisboa') !== false })[today] || null;
   let saude = { consultas: [], late: [] };
   try { saude = await saudeAlerts(); } catch (e) { /* sem saúde */ }
   const books = livR.filter(([k]) => !String(k).includes(':')).map(([, v]) => v);
   const focoHoje = S.get('foco:' + today) || { min: 0, n: 0 };
-  return { today, year, tasks, open, hoje, atrasadas, feitas7, up, pub30, contas, anosHoje, proxAnos, words, objetivos, habitos, feitos, calNotes, fer, saude, books, focoHoje, nome: S.get('nome') || '', livrosMeta: Number(S.get('livros-meta')) || 12, igMeta: Number(S.get('ig-meta-seguidores')) || 0 };
+  return { today, year, tasks, open, hoje, atrasadas, feitas7, up, pub30, contas, anosHoje, proxAnos, words, objetivos, habitos, feitos, calNotes, evProx, fer, saude, books, focoHoje, nome: S.get('nome') || '', livrosMeta: Number(S.get('livros-meta')) || 12, igMeta: Number(S.get('ig-meta-seguidores')) || 0 };
 }
 
 const goalPct = (g) => g.steps && g.steps.length ? Math.round(g.steps.filter((s) => s.done).length / g.steps.length * 100) : (g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0);
@@ -232,8 +236,8 @@ export function openEcra() {
     const ev = [];
     d.up.filter((p) => p.date === d.today && p.time).forEach((p) => ev.push({ t: p.time, k: 'post', title: (p.kind || 'Publicação') + (p.caption ? ': ' + p.caption.slice(0, 40) : ''), sub: p.status }));
     d.saude.consultas.filter((c) => c.date === d.today).forEach((c) => ev.push({ t: c.time, k: 'heart', title: 'Consulta', sub: 'Saúde' }));
-    d.calNotes.filter((x) => x.time).forEach((x) => ev.push({ t: x.time, k: 'pin', title: String(x.text || '').replace(/^\d{2}:\d{2}\s·\s/, ''), sub: 'Agenda' }));
-    const top = [d.fer ? `<span class="ec-allday fer">${ic('flag')}${esc(d.fer.name)}</span>` : '', ...d.anosHoje.map((c) => `<span class="ec-allday">${ic('cake')}${esc(c.name)} faz anos</span>`), ...d.calNotes.filter((x) => !x.time).map((x) => `<span class="ec-allday note">${ic('pin')}${esc(x.text)}</span>`)].join('');
+    d.calNotes.filter((x) => !x.allDay && x.start).forEach((x) => ev.push({ t: x.start, k: 'pin', title: x.title, sub: x.end ? 'até às ' + x.end : 'Agenda' }));
+    const top = [d.fer ? `<span class="ec-allday fer">${ic('flag')}${esc(d.fer.name)}</span>` : '', ...d.anosHoje.map((c) => `<span class="ec-allday">${ic('cake')}${esc(c.name)} faz anos</span>`), ...d.calNotes.filter((x) => x.allDay || !x.start).map((x) => `<span class="ec-allday note">${ic('pin')}${esc(x.title)}</span>`)].join('');
     const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
     const H0 = 7, H1 = 24, SPAN = (H1 - H0) * 60;
     const evHtml = ev.sort((a, b) => a.t.localeCompare(b.t)).map((e) => { const [h, m] = e.t.split(':').map(Number); const at = Math.max(0, Math.min(SPAN - 30, h * 60 + m - H0 * 60)); return `<div class="ec-ev k-${e.k}" style="top:${(at / SPAN * 100).toFixed(2)}%">${ic(e.k)}<span><b>${esc(e.t)} · ${esc(e.title)}</b><em>${esc(e.sub)}</em></span></div>`; }).join('');
@@ -296,6 +300,7 @@ export function openEcra() {
     d.proxAnos.filter((x) => x.k !== d.today).forEach((x) => out.push([x.k, 'cake', esc(x.c.name) + ' faz anos', quando(x.k)]));
     d.up.filter((p) => p.date > d.today).slice(0, 2).forEach((p) => out.push([p.date, 'post', esc(p.kind || 'Publicação') + ' às ' + esc(p.time || ''), quando(p.date)]));
     d.saude.consultas.filter((c) => c.date > d.today).forEach((c) => out.push([c.date, 'heart', 'Consulta às ' + esc(c.time), quando(c.date)]));
+    d.evProx.forEach(({ e, k }) => out.push([k + (e.start || ''), 'pin', esc(e.title) + (e.start && !e.allDay ? ' às ' + esc(e.start) : ''), quando(k)]));
     return out.sort((a, b) => a[0].localeCompare(b[0])).slice(0, 4).map((x) => x.slice(1));
   }
 

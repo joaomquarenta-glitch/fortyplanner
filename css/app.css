@@ -1538,3 +1538,56 @@ body.ec-open { overflow: hidden; }
 .sc.no-cam .sc-view { background: var(--surface2); border: 1px solid var(--line); }
 .sc.no-cam .sc-msg { color: var(--text); }
 .ec-ev.k-pin { --ec-acc: #c9b8ff; }
+
+/* ---------- Eventos (agenda com lembrete) ---------- */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cal-dots i.k-evento, .cal-legend i.k-evento { background: var(--c, var(--accent)); border-radius: 2px; transform: rotate(45deg) scale(.9); }
+.ev-dialog { width: min(520px, calc(100vw - 24px)); }
+.ev-dialog .ev-form { gap: 16px; }
+.ev-dialog label.ev-big input { min-height: 52px; font-size: 20px; font-weight: 600; border-radius: 14px; }
+.ev-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.ev-when .ev-t.off { opacity: .4; }
+.ev-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface2); overflow: hidden; }
+.ig-dialog label.ev-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; min-height: 54px; font-size: 15px; font-weight: 500; color: var(--text); }
+.ev-row + .ev-row { border-top: 1px solid var(--line); }
+.ev-row select { min-height: 38px !important; max-width: 62%; border: 0 !important; background: transparent !important; text-align: right; color: var(--muted) !important; font-size: 14px !important; cursor: pointer; }
+.ig-dialog input.ev-switch { appearance: none; -webkit-appearance: none; width: 50px; min-height: 0; height: 30px; padding: 0; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--text) 22%, transparent); position: relative; cursor: pointer; transition: background .2s var(--ease, ease); flex: none; }
+.ev-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .2s var(--ease, ease); }
+.ig-dialog input.ev-switch:checked { background: var(--accent); }
+.ev-switch:checked::after { transform: translateX(20px); }
+.ev-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ig-dialog fieldset.ev-colors { margin: 0; padding: 0; border: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ev-colors legend { font-size: 12px; font-weight: 600; color: var(--muted); float: left; margin-right: 6px; }
+.ig-dialog .ev-colors label { width: 30px; height: 30px; border-radius: 50%; background: var(--c); cursor: pointer; display: block; position: relative; }
+.ev-colors input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; min-height: 0 !important; }
+.ev-colors label:has(input:checked) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+.ev-colors label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+.ev-hint { margin: -4px 0 0; }
+.ev-dialog .ig-dlg-actions { flex-wrap: wrap; }
+@media (max-width: 520px) { .ev-when { grid-template-columns: 1fr 1fr; } .ev-when label:first-child { grid-column: 1 / -1; } }
+
+.ev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ev-item { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: stretch; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--line); cursor: pointer; position: relative; overflow: hidden; transition: transform .15s var(--ease, ease), border-color .15s; }
+.ev-item::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.ev-item:hover { border-color: var(--c); transform: translateY(-1px); }
+.ev-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-time { display: flex; flex-direction: column; justify-content: center; min-width: 50px; font-variant-numeric: tabular-nums; }
+.ev-time b { font-size: 15px; color: var(--ink, var(--text)); }
+.ev-time small { font-size: 12px; color: var(--muted); }
+.ev-body { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding-left: 12px; border-left: 1px solid var(--line); }
+.ev-body b { font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-body small { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ev-body svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.ev-toast { position: fixed; z-index: 9999; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translate(-50%, -140%); width: min(460px, calc(100vw - 24px)); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 20px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0,0,0,.28); color: var(--text); transition: transform .45s var(--ease, cubic-bezier(.2,.8,.2,1)); }
+.ev-toast.on { transform: translate(-50%, 0); }
+.ev-toast > i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); animation: ev-pulse 1.2s ease-in-out infinite; }
+.ev-toast > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ev-toast b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-toast span { font-size: 13px; color: var(--muted); }
+@keyframes ev-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--c) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .ev-toast { transition: none; } .ev-toast > i { animation: none; } }
+.ev-dialog .ig-dlg-actions [data-ev=ics] { flex: 1 1 100%; order: -1; }
+.ev-body small { display: block; line-height: 1.45; }
+.ev-body small svg { vertical-align: -2px; margin-right: 3px; }
+.ev-dialog { max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
