@@ -2,6 +2,7 @@ import { db } from './db.js';
 import { mountDia } from './dia.js';
 import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
+import { initBento } from './bento.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
@@ -152,6 +153,7 @@ export function renderInicio(main) {
   const dlg = $('#in-dialog'); const form = $('#in-form');
   let editing = null;
   let diaCards = null;
+  const bento = initBento(main);
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
   const clockText = () => { const n = new Date(); return { time: pad(n.getHours()) + ':' + pad(n.getMinutes()), date: DIAS[n.getDay()] + ', ' + n.getDate() + ' de ' + MESES[n.getMonth()] }; };
@@ -299,12 +301,13 @@ export function renderInicio(main) {
         </div>
         <div class="in-head-actions">
           <div class="in-clock"><b id="in-time">${c.time}</b><span id="in-weather" class="in-weather"></span></div>
+          <button class="btn ghost in-org" id="in-org" title="Organizar o Início">${icon('grelha')}<span>Organizar</span></button>
           <button class="btn ghost" id="in-screen">Modo Ecrã</button>
         </div>
       </header>
       <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>
-      <div class="dia-slot" id="dia-slot"></div>
       <div class="in-dash">
+        <div class="dia-slot" id="dia-slot"></div>
         <section class="card in-hero in-a" style="--d:2">
           <div class="in-blob" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="in-hero-text">
@@ -337,9 +340,9 @@ export function renderInicio(main) {
           <div class="in-pulse-num"><b data-count="${chart.total}">${chart.total.toLocaleString('pt-PT')}</b><span>palavras em ${chart.written} ${chart.written === 1 ? 'dia' : 'dias'}${chart.streak > 1 ? ' · ' + icon('fogo', 'ic-inline') + chart.streak + ' seguidos' : ''}</span></div>
           ${chart.svg}
         </section>
-        <a class="card in-kpi in-a" style="--d:7" href="#/instagram"><span class="in-kpi-k">Instagram</span><b>${nextPost ? nextPost.time + ' · ' + whenLabel(dayDiff(nextPost.date)) : 'Nada agendado'}</b><span>${nextPost ? esc(nextPost.kind) + ' · ' + esc((nextPost.caption || 'sem legenda').slice(0, 60)) : 'Agenda a próxima publicação'}</span></a>
-        <a class="card in-kpi in-kpi-invert in-a" style="--d:7.5" href="#/familia"><span class="in-kpi-k">Próximo aniversário</span><b>${nextB ? esc(nextB.c.name) : 'Sem aniversários'}</b><span>${nextB ? nextB.d.getDate() + ' de ' + MESES[nextB.d.getMonth()] + ' · ' + whenLabel(dayDiff(keyOf(nextB.d))) : 'Junta a família'}</span></a>
-        <a class="card in-kpi in-a" style="--d:8" href="#/saude"><span class="in-kpi-k">Saúde</span><b>${sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma por marcar' : ' tomas por marcar') : 'Medicação em dia'}</b><span>${nextCons ? 'Consulta ' + whenLabel(dayDiff(nextCons.date)) + ' às ' + nextCons.time : 'Sem consultas nos próximos dias'}</span></a>
+        <a class="card in-kpi in-kpi-ig in-a" style="--d:7" href="#/instagram"><span class="in-kpi-k">Instagram</span><b>${nextPost ? nextPost.time + ' · ' + whenLabel(dayDiff(nextPost.date)) : 'Nada agendado'}</b><span>${nextPost ? esc(nextPost.kind) + ' · ' + esc((nextPost.caption || 'sem legenda').slice(0, 60)) : 'Agenda a próxima publicação'}</span></a>
+        <a class="card in-kpi in-kpi-fam in-kpi-invert in-a" style="--d:7.5" href="#/familia"><span class="in-kpi-k">Próximo aniversário</span><b>${nextB ? esc(nextB.c.name) : 'Sem aniversários'}</b><span>${nextB ? nextB.d.getDate() + ' de ' + MESES[nextB.d.getMonth()] + ' · ' + whenLabel(dayDiff(keyOf(nextB.d))) : 'Junta a família'}</span></a>
+        <a class="card in-kpi in-kpi-sd in-a" style="--d:8" href="#/saude"><span class="in-kpi-k">Saúde</span><b>${sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma por marcar' : ' tomas por marcar') : 'Medicação em dia'}</b><span>${nextCons ? 'Consulta ' + whenLabel(dayDiff(nextCons.date)) + ' às ' + nextCons.time : 'Sem consultas nos próximos dias'}</span></a>
         ${goalsCard()}
         <section class="card in-board in-a" style="--d:10">
           <div class="in-card-head"><span class="eyebrow">Post-its</span><button class="btn ghost small" id="in-note-new">Novo post-it</button></div>
@@ -481,6 +484,7 @@ export function renderInicio(main) {
     const t = e.target.closest('button');
     if (!t || dlg.contains(t)) return;
     if (t.id === 'in-screen') { toggleScreen(); return; }
+    if (t.id === 'in-org') { bento.aberto() ? bento.fecha() : bento.abre(); return; }
     if (t.dataset.roda) { data.rodaModo = t.dataset.roda; await db.set('settings', 'roda-modo', data.rodaModo); paint(); return; }
     if (t.id === 'in-name') { const nome = prompt('Como te devo chamar?', data.nome || ''); if (nome !== null) { await db.set('settings', 'nome', nome.trim().slice(0, 30)); load(); } return; }
     if (t.id === 'in-lema') { openEditor('lema'); return; }
@@ -521,6 +525,7 @@ export function renderInicio(main) {
     disposed = true;
     offs.forEach((f) => f());
     if (diaCards) diaCards.destroy();
+    bento.destroy();
     clearInterval(clockTimer); clearInterval(refreshTimer); flushNotes();
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();
