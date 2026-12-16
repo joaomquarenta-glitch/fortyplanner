@@ -2852,3 +2852,37 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .fs-pgen-a strong { font-size: clamp(12px, 1.05vw, 15px); }
 .fs-pgen-o { -webkit-line-clamp: 2; }
 .fs-poster .cn-tag { left: auto; right: 10px; }
+
+/* ---------- Viagens: planear por orçamento ---------- */
+.vg-plan-f { display: grid; grid-template-columns: 2fr 1.1fr .7fr .7fr 1.1fr; gap: 10px 12px; align-items: end; padding: 18px; margin-bottom: 18px; }
+.vg-plan-f label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.vg-plan-f input { min-width: 0; }
+.vg-pf-eur { display: flex; align-items: center; gap: 6px; } .vg-pf-eur input { flex: 1; } .vg-pf-eur em { font-style: normal; }
+.vg-pf-ck { grid-column: 1 / 4; display: flex !important; align-items: center; gap: 8px; font-weight: 500 !important; color: var(--text) !important; font-size: 14px !important; }
+.vg-pf-ck input { width: 18px; height: 18px; accent-color: var(--accent); }
+.vg-plan-f > .btn { grid-column: 4 / 6; justify-self: end; min-width: 160px; }
+.vg-pr-res { padding: 22px; display: grid; gap: 12px; margin-bottom: 16px; }
+.vg-pr-res h2 { margin: 2px 0 6px; font-family: var(--display); font-size: clamp(22px, 3vw, 30px); } .vg-pr-res p { margin: 0; }
+.vg-pr-res.nao h2 { color: #ff375f; }
+.vg-pr-top { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.vg-pr-tot { display: grid; justify-items: end; text-align: right; } .vg-pr-tot b { font-family: var(--display); font-size: clamp(34px, 5vw, 48px); line-height: 1; } .vg-pr-tot small { color: var(--muted); }
+.vg-pb { height: 14px; }
+.vg-pr-a { display: flex; flex-wrap: wrap; gap: 8px; } .vg-pr-a a.btn { text-decoration: none; }
+.vg-pr-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; align-items: start; }
+.vg-pr-c { padding: 18px; } .vg-pr-c h3, .vg-pr-dias h3 { margin: 0 0 4px; font-size: 17px; } .vg-pr-c .hint { margin: 0 0 8px; }
+.vg-pr-c ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vg-pr-c li { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); } .vg-pr-c li:last-child { border: 0; }
+.vg-pr-c li > a:first-child { color: var(--text); text-decoration: none; } .vg-pr-c li > a:first-child:hover b { text-decoration: underline; }
+.vg-pr-c small { color: var(--muted); font-size: 12px; } .vg-pr-c p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.vg-preco { font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); }
+.vg-pr-dias { padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; } .vg-pr-dias h3 { grid-column: 1 / -1; }
+.vg-pr-dia h4 { margin: 8px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.vg-pr-dia .vg-plano li { grid-template-columns: 50px 1fr 0; }
+.vg-sugs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.vg-sug { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font: inherit; color: var(--text); padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.vg-sug:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, .1); }
+.vg-sug span { display: grid; } .vg-sug small { color: var(--muted); font-size: 12px; } .vg-sug-n { justify-items: end; text-align: right; } .vg-sug-n b { font-family: var(--display); font-size: 20px; }
+@media (max-width: 860px) {
+  .vg-plan-f { grid-template-columns: 1fr 1fr; } .vg-pf-dest { grid-column: 1 / -1; } .vg-pf-ck { grid-column: 1 / -1; } .vg-plan-f > .btn { grid-column: 1 / -1; justify-self: stretch; }
+  .vg-pr-cols { grid-template-columns: 1fr; }
+}

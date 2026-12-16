@@ -7,6 +7,7 @@ import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon, weatherSvg } from './icones.js';
 import { saveEvento } from './eventos.js';
+import { DESTINOS, destinoDe, calcula, sugestoes, guiaDe, traduz, montaPlano, linkVoos, linkAlojamento, linkMapa, ESC } from './vg-plano.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -20,7 +21,7 @@ const intervalo = (a, b) => { if (!a) return 'Datas por definir'; const A = from
 const diasDe = (v) => { const out = []; if (!v.inicio) return out; const d = fromKey(v.inicio); const fim = fromKey(v.fim || v.inicio); while (d <= fim && out.length < 60) { out.push(dkey(d)); d.setDate(d.getDate() + 1); } return out; };
 const eur = (n) => (Number(n) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const diaCurto = (k) => { const D = fromKey(k); return `${SEM[D.getDay()]} ${D.getDate()} ${MES3[D.getMonth()]}`; };
-const CORES = ['#0a84ff', '#00b3a4', '#7c5cff', '#ff375f', '#ff9f0a', '#e040fb'];
+const CORES = ['#0a84ff', '#00b3a4', '#7c5cff', '#ff375f', '#ff2d92', '#e040fb'];
 const ESTADOS = [['sonho', 'Quero ir um dia'], ['marcada', 'Marcada'], ['feita', 'Já fui']];
 const TIPOS = [['visita', 'Visitar', '#0a84ff'], ['comida', 'Comer', '#ff9f0a'], ['transporte', 'Transporte', '#7c5cff'], ['dormida', 'Dormida', '#00b3a4'], ['outro', 'Outro', '#e040fb']];
 const RESERVAS = ['Voo', 'Alojamento', 'Comboio', 'Autocarro', 'Carro', 'Bilhete', 'Seguro', 'Outro'];
@@ -32,7 +33,7 @@ const mapa = (q) => 'https://www.google.com/maps/search/' + encodeURIComponent(q
 
 export function renderViagens(main) {
   let disposed = false, lista = [], aberto = null;
-  const st = { dia: null, tempo: null };
+  const st = { dia: null, tempo: null, vista: sessionStorage.getItem('fp-vg-vista') || 'lista', plan: { f: JSON.parse(sessionStorage.getItem('fp-vg-planf') || 'null') || { destino: '', orcamento: 1000, dias: 3, pessoas: 2, partida: '', comViagem: true }, ok: false, guia: null, aCarregar: false, erro: '', trad: null } };
   main.innerHTML = `<div class="fs vg"><div id="vg-body"></div></div><div class="toast" id="vg-toast" role="status" aria-live="polite"></div>`;
   const $ = (s) => main.querySelector(s);
   const toast = (m) => { const t = $('#vg-toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
@@ -76,7 +77,7 @@ export function renderViagens(main) {
     const doAno = lista.filter((v) => v.estado !== 'sonho' && v.inicio && pos(v.fim || v.inicio) >= 0 && pos(v.inicio) < 1);
     const meses = Array.from({ length: 12 }, (_, i) => MES3[(ini0.getMonth() + i) % 12]);
     const linha = doAno.length ? `<section class="card fs-ano"><h2 class="card-title">Os próximos 12 meses</h2><div class="fs-meses">${meses.map((m) => `<span>${m}</span>`).join('')}</div><div class="fs-linha">${doAno.map((v) => { const a = Math.max(0, pos(v.inicio)); const b = Math.min(1, pos(v.fim || v.inicio) + 1 / 365); return `<button class="fs-pin" data-abrir="${esc(v.id)}" style="left:${(a * 100).toFixed(2)}%;width:max(10px, ${((b - a) * 100).toFixed(2)}%);--c:${esc(v.cor)}" title="${esc(v.destino)}"><span>${esc(v.destino)}</span></button>`; }).join('')}<i class="fs-hoje" style="left:${(pos(hoje()) * 100).toFixed(2)}%"></i></div></section>` : '';
-    return `<div class="page-head"><div><h1 class="title">Viagens</h1><div class="subtitle">Para onde vou, o que quero ver e as memórias de onde já estive.</div></div><div class="wk-head-actions"><button class="btn ghost" data-novo="sonho">Juntar sonho</button><button class="btn" data-novo="marcada">Nova viagem</button></div></div>
+    return `<div class="page-head"><div><h1 class="title">Viagens</h1><div class="subtitle">Para onde vou, o que quero ver e as memórias de onde já estive.</div></div><div class="wk-head-actions"><button class="btn ghost" data-planear="1">Planear por orçamento</button><button class="btn ghost" data-novo="sonho">Juntar sonho</button><button class="btn" data-novo="marcada">Nova viagem</button></div></div>
       ${lista.length ? `<div class="rn-kpis"><div class="card"><small>Próxima viagem</small><b>${p0 && p0.inicio ? (diasAte(p0.inicio) > 0 ? diasAte(p0.inicio) + ' dias' : 'Agora') : '—'}</b></div><div class="card"><small>Viagens em ${ano}</small><b>${desteAno.length}</b></div><div class="card"><small>Dias fora em ${ano}</small><b>${diasFora}</b></div><div class="card"><small>Países visitados</small><b>${paises.length}</b></div></div>` : ''}
       ${linha}
       ${prox.length ? `<h2 class="mu-h2">Próximas</h2><div class="fs-grid">${prox.map(cartao).join('')}</div>` : ''}
@@ -154,9 +155,97 @@ export function renderViagens(main) {
         </div></div>`;
   }
 
+  // ---------- planear por orçamento ----------
+  const GENERICO = (nome) => [nome, '', nome, [70, 120, 220], [28, 45, 85], 6, 15, 200];
+  const CORES_P = { viagem: '#7c5cff', dormida: '#0a84ff', comida: '#ff2d92', transporte: '#00b3a4', visitas: '#e040fb' };
+  const NOMES_P = { viagem: 'Viagem desde Lisboa', dormida: 'Dormida', comida: 'Comida', transporte: 'Transporte local', visitas: 'Visitas e entradas' };
+  const precoPT = (t) => String(t).replace(/\bfree\b/gi, 'grátis').replace(/^grátis/, 'Grátis').replace(/\badults?\b/gi, 'adultos').replace(/\bchildren\b/gi, 'crianças');
+  function vistaPlanear() {
+    const P = st.plan, f = P.f;
+    const form = `<form id="vg-plan" class="card vg-plan-f" autocomplete="off">
+      <label class="vg-pf-dest">Destino<input name="destino" list="vg-dest" maxlength="60" value="${esc(f.destino)}" placeholder="Deixa vazio para ver sugestões"></label>
+      <datalist id="vg-dest">${DESTINOS.map((d) => `<option value="${esc(d[0])}">${esc(d[1])}</option>`).join('')}</datalist>
+      <label>Orçamento total<span class="vg-pf-eur"><input name="orcamento" type="number" min="50" step="10" inputmode="numeric" required value="${esc(f.orcamento)}"><em>€</em></span></label>
+      <label>Dias<input name="dias" type="number" min="1" max="21" required value="${esc(f.dias)}"></label>
+      <label>Pessoas<input name="pessoas" type="number" min="1" max="8" required value="${esc(f.pessoas)}"></label>
+      <label>Partida<input name="partida" type="date" value="${esc(f.partida)}"></label>
+      <label class="vg-pf-ck"><input type="checkbox" name="comViagem"${f.comViagem ? ' checked' : ''}><span>Inclui a viagem desde Lisboa</span></label>
+      <button class="btn">Planear</button></form>`;
+    return `<div class="page-head"><div><button class="linkish" data-sairplan="1">‹ Viagens</button><h1 class="title">Planear por orçamento</h1><div class="subtitle">Diz quanto tens e quantos dias. A app mostra o que cabe, onde ficar, o que ver e onde comer.</div></div></div>${form}${P.ok ? resultadoPlano() : ''}`;
+  }
+  function barra(p) {
+    const ks = Object.keys(NOMES_P).filter((k) => p[k] > 0);
+    return `<div class="fs-barra vg-pb">${ks.map((k) => `<i style="flex:${p[k]};background:${CORES_P[k]}" title="${NOMES_P[k]}: ${eur(p[k])}"></i>`).join('')}</div><div class="vg-leg">${ks.map((k) => `<span><i style="background:${CORES_P[k]}"></i>${NOMES_P[k]} <b>${eur(p[k])}</b></span>`).join('')}</div>`;
+  }
+  function cartaoSugestao(x, f) {
+    const c = x.r.cabe;
+    return `<button class="vg-sug" data-usardest="${esc(x.d[0])}"><span><b>${esc(x.d[0])}</b><small>${esc(x.d[1])}</small></span><span class="vg-sug-n"><b>${eur(c.total)}</b><small>dormida ${['económica', 'média', 'confortável'][c.eh]} · sobram ${eur(f.orcamento - c.total)}</small></span></button>`;
+  }
+  function resultadoPlano() {
+    const P = st.plan, f = P.f;
+    if (!f.destino) {
+      const l = sugestoes(f);
+      return `<section class="vg-plan-r"><h2 class="mu-h2">Para onde podes ir com ${eur(f.orcamento)} e ${f.dias} ${f.dias === 1 ? 'dia' : 'dias'}${f.pessoas > 1 ? ` (${f.pessoas} pessoas)` : ''}</h2>${l.length ? `<div class="vg-sugs">${l.slice(0, 18).map((x) => cartaoSugestao(x, f)).join('')}</div>` : '<p class="hint">Com este orçamento não encontrei destinos. Experimenta menos dias ou sem a viagem incluída.</p>'}<p class="hint">Estimativas médias de 2026 (viagem, dormida, comida, transporte e visitas), já com 10% de folga para imprevistos. Toca num destino para veres o plano.</p></section>`;
+    }
+    const d = destinoDe(f.destino) || GENERICO(f.destino); const conhecido = !!destinoDe(f.destino);
+    const r = calcula(d, f);
+    if (!r.cabe) {
+      let maxDias = 0; for (let k = f.dias - 1; k >= 1; k--) if (calcula(d, { ...f, dias: k }).cabe) { maxDias = k; break; }
+      const alt = sugestoes(f).slice(0, 6);
+      return `<section class="vg-plan-r"><div class="card vg-pr-res nao"><h2>${esc(d[0])} não cabe em ${eur(f.orcamento)}</h2><p>O plano mais económico custa cerca de <b>${eur(r.minimo.total)}</b>. Faltam uns <b>${eur(r.falta)}</b>.${maxDias ? ` Com ${maxDias} ${maxDias === 1 ? 'dia' : 'dias'} já cabe.` : ''}</p>${barra(r.minimo)}${maxDias ? `<button class="btn small" data-diasplan="${maxDias}">Planear ${maxDias} ${maxDias === 1 ? 'dia' : 'dias'}</button>` : ''}</div>
+        ${alt.length ? `<h2 class="mu-h2">Cabem no teu orçamento</h2><div class="vg-sugs">${alt.map((x) => cartaoSugestao(x, f)).join('')}</div>` : ''}</section>`;
+    }
+    const c = r.cabe; const noiteMax = Math.floor(c.dormida / r.noites / r.quartos);
+    const ida = f.partida; let volta = ''; if (ida) { const D = fromKey(ida); D.setDate(D.getDate() + Math.max(1, f.dias - 1)); volta = dkey(D); }
+    const g = P.guia; const pl = g && g !== 'erro' ? montaPlano(g, c, f.dias) : null; const tr = P.trad || {};
+    const ficha = (x, tipo) => `<li><a href="${linkMapa(x, d[0])}" target="_blank" rel="noopener"><b>${esc(x.nome)}</b></a>${x.preco ? `<em class="vg-preco">${esc(precoPT(x.preco))}</em>` : ''}${x.bairro ? `<small>${esc(x.bairro)}</small>` : ''}${tr[x.nome] ? `<p>${esc(tr[x.nome])}</p>` : ''}${tipo === 'sleep' && x.url ? `<a class="linkish" href="${esc(x.url)}" target="_blank" rel="noopener">Site</a>` : ''}</li>`;
+    return `<section class="vg-plan-r">
+      <div class="card vg-pr-res"><div class="vg-pr-top"><div><span class="eyebrow">Cabe no orçamento</span><h2>${esc(d[0])}, ${f.dias} ${f.dias === 1 ? 'dia' : 'dias'} · ${r.noites} ${r.noites === 1 ? 'noite' : 'noites'}</h2><p>Dormida <b>${['económica', 'média', 'confortável'][c.eh]}</b> e comida <b>${['económica', 'média', 'confortável'][c.ec]}</b>${f.pessoas > 1 ? ` para ${f.pessoas} pessoas` : ''}. Procura alojamento até <b>${eur(noiteMax)} por noite</b>${r.quartos > 1 ? ' por quarto' : ''}.</p></div><div class="vg-pr-tot"><b>${eur(c.total)}</b><small>de ${eur(f.orcamento)} · sobram ${eur(r.folga)}</small></div></div>
+        ${barra(c)}${conhecido ? '' : '<p class="hint">Não tenho custos médios para este destino: usei uma estimativa genérica europeia.</p>'}
+        <div class="vg-pr-a"><button class="btn" data-usarplano="1"${pl ? '' : ' disabled'}>Usar este plano</button><a class="btn ghost" href="${linkVoos(d[0], ida, volta)}" target="_blank" rel="noopener">Ver voos</a><a class="btn ghost" href="${linkAlojamento(d[0], ida, volta, f.pessoas)}" target="_blank" rel="noopener">Ver alojamento</a>${g && g !== 'erro' ? `<a class="btn ghost" href="${esc(g.url)}" target="_blank" rel="noopener">Guia completo</a>` : ''}</div></div>
+      ${P.aCarregar ? '<p class="hint">A procurar sítios para ficar, visitar e comer…</p>' : g === 'erro' ? '<p class="hint">Não consegui ir buscar sugestões agora (sem ligação). O orçamento acima continua válido.</p>' : !pl || (!pl.visitas.length && !pl.comer.length) ? `<p class="hint">Não encontrei sugestões para «${esc(f.destino)}» no Wikivoyage.</p>` : `
+      <div class="vg-pr-cols">
+        <section class="card vg-pr-c"><h3>Onde ficar</h3><p class="hint">Escalão ${ESC[c.eh].toLowerCase()}, até ${eur(noiteMax)}/noite.</p><ul>${pl.dormir.map((x) => ficha(x, 'sleep')).join('') || '<li class="hint">Sem sugestões; usa «Ver alojamento».</li>'}</ul></section>
+        <section class="card vg-pr-c"><h3>O que visitar</h3>${pl.gratis ? `<p class="hint">${pl.gratis} ${pl.gratis === 1 ? 'é grátis' : 'são grátis'}.</p>` : ''}<ul>${pl.visitas.map((x) => ficha(x, 'see')).join('')}</ul></section>
+        <section class="card vg-pr-c"><h3>Onde comer</h3><p class="hint">Escalão ${ESC[c.ec].toLowerCase()}, cerca de ${eur(d[4][c.ec])} por pessoa e dia.</p><ul>${pl.comer.map((x) => ficha(x, 'eat')).join('')}</ul></section>
+      </div>
+      <section class="card vg-pr-dias"><h3>Plano dia a dia</h3>${pl.plano.map((p) => `<div class="vg-pr-dia"><h4>Dia ${p.dia}${ida ? ' · ' + (() => { const D = fromKey(ida); D.setDate(D.getDate() + p.dia - 1); return SEM[D.getDay()] + ' ' + D.getDate() + ' ' + MES3[D.getMonth()]; })() : ''}</h4><ol class="vg-plano">${p.itens.map((it) => { const [, tl, tc] = TIPOS.find(([k]) => k === it.tipo) || TIPOS[4]; return `<li style="--t:${tc}"><time>${esc(it.hora)}</time><span><b>${esc(it.f.nome)}</b><small>${tl}${it.f.preco ? ' · ' + esc(precoPT(it.f.preco)) : ''}</small></span><i></i></li>`; }).join('')}</ol></div>`).join('')}</section>
+      <p class="fs-fonte">Sugestões: Wikivoyage (licença CC BY-SA). Preços: estimativas médias de 2026; confirma antes de reservar.</p>`}
+    </section>`;
+  }
+  async function planear() {
+    const P = st.plan; P.ok = true; P.guia = null; P.trad = null; P.erro = '';
+    sessionStorage.setItem('fp-vg-planf', JSON.stringify(P.f));
+    if (P.f.destino) { const d = destinoDe(P.f.destino) || GENERICO(P.f.destino); P.aCarregar = !!calcula(d, P.f).cabe; } else P.aCarregar = false;
+    paint();
+    if (!P.aCarregar) return;
+    const alvo = P.f.destino;
+    try { P.guia = await guiaDe(alvo) || null; } catch { P.guia = 'erro'; }
+    if (disposed || P.f.destino !== alvo) return;
+    P.aCarregar = false; paint();
+    if (P.guia && P.guia !== 'erro') {
+      const c = calcula(destinoDe(alvo) || GENERICO(alvo), P.f).cabe; const pl = montaPlano(P.guia, c, P.f.dias);
+      const todos = [...pl.dormir, ...pl.visitas, ...pl.comer].filter((x) => x.texto);
+      const t = await traduz(todos.map((x) => x.texto));
+      if (t && !disposed && P.f.destino === alvo) { P.trad = Object.fromEntries(todos.map((x, i) => [x.nome, t[i]])); paint(); }
+    }
+  }
+  async function usarPlano() {
+    const P = st.plan, f = P.f; const d = destinoDe(f.destino) || GENERICO(f.destino); const r = calcula(d, f); if (!r.cabe || !P.guia || P.guia === 'erro') return;
+    const pl = montaPlano(P.guia, r.cabe, f.dias);
+    let inicio = f.partida, fim = ''; if (inicio) { const D = fromKey(inicio); D.setDate(D.getDate() + f.dias - 1); fim = dkey(D); }
+    const v = { id: uid(), destino: d[0], pais: d[1], inicio, fim: fim || inicio, estado: inicio ? 'marcada' : 'sonho', cor: CORES[lista.length % CORES.length], quem: '', roteiro: [], reservas: [], mala: MALA.map((t) => ({ t, ok: false })), despesas: [], orcamento: f.orcamento, created: new Date().toISOString(),
+      notas: `Plano por orçamento (${f.pessoas} ${f.pessoas === 1 ? 'pessoa' : 'pessoas'}): ` + Object.keys(NOMES_P).filter((k) => r.cabe[k]).map((k) => `${NOMES_P[k]} ${eur(r.cabe[k])}`).join(', ') + `. Alojamento até ${eur(Math.floor(r.cabe.dormida / r.noites / r.quartos))}/noite.` + (pl.dormir.length ? '\nOnde ficar: ' + pl.dormir.slice(0, 4).map((x) => x.nome).join(', ') + '.' : '') };
+    for (const p of pl.plano) {
+      let dia = ''; if (inicio) { const D = fromKey(inicio); D.setDate(D.getDate() + p.dia - 1); dia = dkey(D); }
+      for (const it of p.itens) v.roteiro.push({ id: uid(), dia, hora: it.hora, t: (inicio ? '' : `Dia ${p.dia} · `) + it.f.nome, tipo: it.tipo, local: it.tipo === 'dormida' ? '' : [it.f.nome, it.f.morada].filter(Boolean).join(', ').slice(0, 100) });
+    }
+    await guarda(v); vibra('feito'); st.vista = 'lista'; sessionStorage.setItem('fp-vg-vista', 'lista'); toast('Viagem criada com o plano.'); await load(); abrir(lista.find((x) => x.id === v.id));
+  }
+
   function paint() {
     if (disposed) return;
-    $('#vg-body').innerHTML = aberto ? vistaViagem(aberto) : vistaLista();
+    $('#vg-body').innerHTML = aberto ? vistaViagem(aberto) : st.vista === 'planear' ? vistaPlanear() : vistaLista();
   }
   async function abrir(v) {
     aberto = v; st.dia = null; paint(); window.scrollTo(0, 0);
@@ -190,6 +279,11 @@ export function renderViagens(main) {
   const onClick = async (e) => {
     const b = e.target.closest('button'); if (!b || !main.contains(b)) return;
     if (b.dataset.novo) { editar(null, b.dataset.novo); return; }
+    if (b.dataset.planear) { st.vista = 'planear'; sessionStorage.setItem('fp-vg-vista', 'planear'); paint(); window.scrollTo(0, 0); return; }
+    if (b.dataset.sairplan) { st.vista = 'lista'; sessionStorage.setItem('fp-vg-vista', 'lista'); paint(); return; }
+    if (b.dataset.usardest) { st.plan.f.destino = b.dataset.usardest; planear(); window.scrollTo(0, 0); return; }
+    if (b.dataset.diasplan) { st.plan.f.dias = Number(b.dataset.diasplan); planear(); return; }
+    if (b.dataset.usarplano) { b.disabled = true; usarPlano(); return; }
     if (b.dataset.abrir) { abrir(lista.find((x) => x.id === b.dataset.abrir)); return; }
     if (b.dataset.voltar) { aberto = null; paint(); return; }
     const v = aberto; if (!v) return;
@@ -214,6 +308,11 @@ export function renderViagens(main) {
     }
   };
   const onSubmit = async (e) => {
+    if (e.target.id === 'vg-plan') {
+      e.preventDefault(); const fm = e.target;
+      st.plan.f = { destino: fm.destino.value.trim(), orcamento: Math.max(50, Number(fm.orcamento.value) || 0), dias: Math.min(21, Math.max(1, Number(fm.dias.value) || 1)), pessoas: Math.min(8, Math.max(1, Number(fm.pessoas.value) || 1)), partida: fm.partida.value, comViagem: fm.comViagem.checked };
+      planear(); return;
+    }
     const v = aberto; if (!v) return; const fm = e.target;
     if (fm.id === 'vg-addrot') {
       e.preventDefault(); const dias = diasDe(v); const dia = st.dia !== null && (st.dia === '' || dias.includes(st.dia)) ? st.dia : (dias[0] || '');
