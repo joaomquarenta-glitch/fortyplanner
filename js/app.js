@@ -172,6 +172,7 @@ initFoco();
 initVoz();
 initLembretes();
 initPush();
+if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());
 window.addEventListener('hashchange', route);
 route();
 keepData();

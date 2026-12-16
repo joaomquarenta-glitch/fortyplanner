@@ -2033,3 +2033,18 @@ body.ec-open { overflow: hidden; }
 .in-balance .in-card-head { flex-wrap: wrap; gap: 8px; }
 .seg.seg-mini button { white-space: nowrap; }
 .dia-ta::placeholder { color: var(--muted); opacity: .6; font-style: italic; }
+
+/* Partilhar com o FortyPlanner */
+.share-dialog { width: min(480px, calc(100vw - 24px)); padding: 22px; background: var(--surface); display: none; flex-direction: column; gap: 12px; max-height: calc(100dvh - 24px); overflow: auto; }
+.share-dialog[open] { display: flex; }
+.share-dialog h2 { margin: 0; font-family: var(--display); font-weight: var(--dw); letter-spacing: var(--dls); }
+.share-txt { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.share-txt textarea { border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); padding: 10px 12px; color: var(--text); font-weight: 400; resize: vertical; }
+.share-link { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.share-link a { color: var(--accent); }
+.share-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.share-opt { text-align: left; border: 1px solid var(--line); background: var(--surface2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px; color: var(--text); min-height: 64px; }
+.share-opt b { font-size: 14px; }
+.share-opt span { font-size: 12px; color: var(--muted); }
+.share-opt:hover, .share-opt:focus-visible { border-color: var(--accent); }
+@media (max-width: 480px) { .share-opts { grid-template-columns: 1fr; } }
