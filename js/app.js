@@ -20,7 +20,8 @@ const LOADERS = {
   saude: () => import('./saude.js').then((m) => m.renderSaude),
   livros: () => import('./livros.js').then((m) => m.renderLivros),
   dinheiro: () => import('./dinheiro.js').then((m) => m.renderDinheiro),
-  calendario: () => import('./calendario.js').then((m) => m.renderCalendario)
+  calendario: () => import('./calendario.js').then((m) => m.renderCalendario),
+  podcast: () => import('./podcast.js').then((m) => m.renderPodcast)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
