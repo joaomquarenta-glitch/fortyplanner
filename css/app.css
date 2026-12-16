@@ -2539,3 +2539,16 @@ h1.title.tem-ilu { display: flex; align-items: center; gap: .18em; }
   .rn-lista { grid-template-columns: 1fr; }
   .rn-bloco li { grid-template-columns: auto 1fr; } .rn-bloco li > .btn { grid-column: 2; justify-self: start; }
 }
+.mu-pl { position: relative; }
+.mu-pl-b { display: grid; gap: 3px; width: 100%; text-align: left; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.mu-pl-b small { color: var(--muted); font-size: 12px; }
+.mu-pl:hover .mu-pl-img, .mu-pl.on .mu-pl-img { transform: translateY(-3px); }
+.mu-pl-img.redondo { border-radius: 50%; }
+.mu-pl-img > i { display: grid; place-items: center; height: 100%; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); } .mu-pl-img > i .ic { width: 40%; height: 40%; }
+.mu-pl-x { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; opacity: 0; transition: opacity .2s; }
+.mu-pl-x .ic { width: 14px; height: 14px; } .mu-pl:hover .mu-pl-x, .mu-pl-x:focus-visible { opacity: 1; }
+@media (hover: none) { .mu-pl-x { opacity: .85; } }
+.mu-h2 { font-size: 15px; margin: 22px 0 12px; }
+.mu-addlink { padding: 16px 18px; margin-bottom: 6px; } .mu-addlink .cn-key { margin: 0 0 6px; } .mu-addlink .hint { margin: 0; }
+details.mu-ligar { margin-top: 22px; } details.mu-ligar summary { cursor: pointer; font-weight: 700; }
+.mu-player-h a.btn { text-decoration: none; } .mu-player-h > span { display: flex; gap: 6px; }

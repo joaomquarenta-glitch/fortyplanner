@@ -56,7 +56,7 @@ export async function handleSpotifyRedirect() {
   ['fp-sp-state', 'fp-sp-ver', 'fp-sp-client'].forEach((k) => localStorage.removeItem(k));
   if (q.has('error')) { clean(); return { error: 'Ligação ao Spotify cancelada.' }; }
   if (!expected || q.get('state') !== expected || !ver || !client) { clean(); return { error: 'O pedido de ligação não veio desta app. Tenta outra vez.' }; }
-  const code = q.get('code'); clean();
+  const code = q.get('code'); clean(); sessionStorage.setItem('fp-mu-tab', 'agora');
   try { await pedeToken({ grant_type: 'authorization_code', code, redirect_uri: spRedirect(), client_id: client, code_verifier: ver }); return { ok: true, msg: 'Spotify ligado.' }; } catch (e) { return { error: 'O Spotify recusou a ligação. Confirma o Client ID e o endereço de redirecionamento.' }; }
 }
 
@@ -90,19 +90,20 @@ const ERROS = {
 const errMsg = (e) => ERROS[e?.message] || ERROS.rede;
 const img = (arr, min = 64) => { const a = (arr || []).slice().sort((x, y) => (x.width || 0) - (y.width || 0)); return (a.find((i) => (i.width || 999) >= min) || a[a.length - 1] || {}).url || ''; };
 const faixa = (t) => t && ({ title: t.name, artist: (t.artists || []).map((a) => a.name).join(', '), cover: img(t.album?.images, 300), spotify: t.id, album: t.album?.name, url: t.external_urls?.spotify || 'https://open.spotify.com/track/' + t.id, dur: t.duration_ms });
-const spId = (s) => { const m = String(s || '').match(/(track|album|playlist)[/:]([A-Za-z0-9]{22})/); return m ? { tipo: m[1], id: m[2] } : null; };
+const spId = (s) => { const m = String(s || '').match(/(track|album|playlist|artist|episode|show)[/:]([A-Za-z0-9]{22})/); return m ? { tipo: m[1], id: m[2] } : null; };
 const embed = (tipo, id, h = 152) => `<iframe class="mu-embed" title="Leitor Spotify" src="https://open.spotify.com/embed/${tipo}/${esc(id)}?utm_source=generator" height="${h}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`;
 
 export function renderMusica(main) {
   let disposed = false;
-  let client = '', discos = [], dias = [], agora = null, recentes = null, top = null, playlists = null, erro = '', aberta = null;
-  const st = { tab: sessionStorage.getItem('fp-mu-tab') || 'agora', periodo: sessionStorage.getItem('fp-mu-per') || 'short_term', tipoTop: 'tracks', filtro: 'quero' };
-  const TABS = [['agora', 'Agora'], ['top', 'O meu top'], ['playlists', 'Playlists'], ['discos', 'Discos'], ['dias', 'Canção do dia']];
+  let client = '', guardadas = [], discos = [], dias = [], agora = null, recentes = null, top = null, playlists = null, erro = '', aberta = null;
+  const st = { tab: sessionStorage.getItem('fp-mu-tab') || 'playlists', periodo: sessionStorage.getItem('fp-mu-per') || 'short_term', tipoTop: 'tracks', filtro: 'quero' };
+  const TABS = () => [...(spLigado() ? [['agora', 'Agora'], ['top', 'O meu top']] : []), ['playlists', 'Playlists'], ['discos', 'Discos'], ['dias', 'Canção do dia']];
+  const TIPO = { playlist: 'Playlist', album: 'Álbum', artist: 'Artista', track: 'Canção', episode: 'Episódio', show: 'Podcast' };
   main.innerHTML = `<div class="mu">
     <div class="page-head cn-head">
       <div><h1 class="title">Música</h1><div class="subtitle">O que estou a ouvir, o que gosto e o que quero descobrir.</div></div>
       <div class="wk-head-actions">
-        <div class="seg" role="tablist" aria-label="Vista">${TABS.map(([v, l]) => `<button role="tab" data-tab="${v}">${l}</button>`).join('')}</div>
+        <div class="seg" role="tablist" aria-label="Vista" id="mu-tabs"></div>
       </div>
     </div>
     <div id="mu-body"></div>
@@ -114,6 +115,7 @@ export function renderMusica(main) {
   async function load() {
     const all = await db.all('musica').catch(() => []);
     client = (await db.get('settings', 'spotify-client').catch(() => '')) || '';
+    guardadas = all.filter(([k]) => String(k).startsWith('pl:')).map(([, v]) => v).filter((v) => v && v.sid).sort((a, b) => String(b.created).localeCompare(String(a.created)));
     discos = all.filter(([k]) => String(k).startsWith('disco:')).map(([, v]) => v).filter((v) => v && v.id);
     dias = all.filter(([k]) => String(k).startsWith('dia:')).map(([k, v]) => ({ ...v, dia: String(k).slice(4) })).filter((x) => x.title).sort((a, b) => b.dia.localeCompare(a.dia));
     if (disposed) return;
@@ -141,9 +143,8 @@ export function renderMusica(main) {
 
   // ---- vistas ----
   function ligar() {
-    return `<section class="card cn-ligar mu-ligar">
-      <h2>Ligar ao Spotify</h2>
-      <p>Assim vês aqui o que estás a ouvir, comandas a música, e tens o teu top e as tuas playlists. É gratuito, mas o Spotify pede que a conta que cria a ligação seja <b>Premium</b>.</p>
+    return `<details class="card cn-ligar mu-ligar"><summary>Ligação completa ao Spotify (só para contas Premium)</summary>
+      <p>O Spotify só deixa fazer esta ligação a contas <b>Premium</b>. Com ela vês aqui o que está a tocar, comandas a música e tens o teu top. Sem Premium, tudo o resto desta página funciona na mesma.</p>
       <ol>
         <li>Entra em <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> com a tua conta Spotify e carrega em <b>Create app</b>.</li>
         <li>Nome: <b>FortyPlanner</b>. Em <b>Redirect URIs</b> cola exatamente: <code class="mu-uri">${esc(spRedirect())}</code> <button type="button" class="btn ghost small" data-copiar="1">Copiar</button></li>
@@ -151,8 +152,8 @@ export function renderMusica(main) {
         <li>Abre a app criada, copia o <b>Client ID</b> (não é preciso o «Client secret») e cola-o aqui.</li>
       </ol>
       <form class="cn-key" id="mu-key"><input name="k" placeholder="Client ID" value="${esc(client)}" autocomplete="off" spellcheck="false" maxlength="64" aria-label="Client ID do Spotify"><button class="btn">Ligar</button></form>
-      <p class="hint">O Client ID não é secreto. A chave de acesso fica só neste aparelho. Discos e Canção do dia funcionam sem ligação.</p>
-    </section>`;
+      <p class="hint">O Client ID não é secreto. A chave de acesso fica só neste aparelho.</p>
+    </details>`;
   }
   const linha = (t, extra = '') => `<div class="mu-row">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="mu-nocover"></span>'}<div class="mu-row-t"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div>${extra}</div>`;
   const acoesFaixa = (t) => `<span class="mu-row-a"><button class="icon-btn" data-dia="${esc(t.spotify)}" title="Canção do dia" aria-label="Guardar como canção do dia">${icon('nota')}</button><a class="icon-btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="Abrir no Spotify" aria-label="Abrir no Spotify">${icon('externo')}</a></span>`;
@@ -183,11 +184,24 @@ export function renderMusica(main) {
   }
 
   function vistaPlaylists() {
-    if (!spLigado()) return ligar();
-    if (!playlists) return msgErro() || '<p class="hint">A carregar…</p>';
-    const ab = aberta && playlists.find((p) => p.id === aberta);
-    return msgErro() + (ab ? `<section class="card mu-player"><div class="mu-player-h"><b>${esc(ab.name)}</b><button class="btn ghost small" data-fechar="1">Fechar</button></div>${embed('playlist', ab.id, 380)}</section>` : '') +
-      (playlists.length ? `<div class="mu-pls">${playlists.map((p) => `<button class="mu-pl${p.id === aberta ? ' on' : ''}" data-pl="${esc(p.id)}"><span class="mu-pl-img">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span><b>${esc(p.name)}</b><small>${p.n !== '' ? p.n + ' músicas' : ''}${p.dono ? ' · ' + esc(p.dono) : ''}</small></button>`).join('')}</div>` : '<section class="card cn-msg"><p>Ainda não tens playlists.</p></section>');
+    const doSp = (playlists || []).map((p) => ({ id: 'sp-' + p.id, tipo: 'playlist', sid: p.id, nome: p.name, capa: p.cover, n: p.n }));
+    const ab = aberta && [...guardadas, ...doSp].find((x) => x.id === aberta);
+    const cartao = (x, apagar) => `<div class="mu-pl${x.id === aberta ? ' on' : ''}"><button class="mu-pl-b" data-pl="${esc(x.id)}"><span class="mu-pl-img${x.tipo === 'artist' ? ' redondo' : ''}">${x.capa ? `<img src="${esc(x.capa)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<i>${icon('nota')}</i>`}</span><b>${esc(x.nome)}</b><small>${TIPO[x.tipo] || ''}${x.n ? ' · ' + x.n + ' músicas' : ''}</small></button>${apagar ? `<button class="mu-pl-x" data-delpl="${esc(x.id)}" aria-label="Tirar ${esc(x.nome)}">${icon('fechar')}</button>` : ''}</div>`;
+    return (ab ? `<section class="card mu-player"><div class="mu-player-h"><b>${esc(ab.nome)}</b><span><a class="btn ghost small" href="https://open.spotify.com/${esc(ab.tipo)}/${esc(ab.sid)}" target="_blank" rel="noopener">Abrir no Spotify</a> <button class="btn ghost small" data-fechar="1">Fechar</button></span></div>${embed(ab.tipo, ab.sid, ab.tipo === 'track' || ab.tipo === 'episode' ? 152 : 380)}</section>` : '') +
+      `<section class="card mu-addlink"><form id="mu-link" class="cn-key"><input name="u" placeholder="Cola aqui o link de uma playlist, álbum, artista ou canção" autocomplete="off" aria-label="Link do Spotify"><button class="btn">Guardar</button></form>
+        <p class="hint">No Spotify (conta grátis serve): toca em ⋯, depois Partilhar e Copiar link. Se tiveres sessão iniciada no Spotify neste navegador, ouves aqui as músicas; sem sessão, o leitor toca excertos.</p></section>` +
+      (guardadas.length ? `<h2 class="mu-h2">As minhas</h2><div class="mu-pls">${guardadas.map((x) => cartao(x, true)).join('')}</div>` : '<section class="card lv-empty"><h2>Ainda sem playlists guardadas</h2><p>Guarda aqui as playlists que ouves para estudar, treinar, relaxar ou conduzir, e toca-as sem sair da app.</p></section>') +
+      (spLigado() ? `<h2 class="mu-h2">Do teu Spotify</h2>${msgErro()}${playlists ? `<div class="mu-pls">${doSp.map((x) => cartao(x, false)).join('')}</div>` : '<p class="hint">A carregar…</p>'}` : ligar());
+  }
+
+  async function guardaLink(u) {
+    const id = spId(u);
+    if (!id) { toast('Esse link não é do Spotify. Copia-o em Partilhar, Copiar link.'); return false; }
+    if (guardadas.some((x) => x.sid === id.id)) { toast('Já está guardada.'); aberta = guardadas.find((x) => x.sid === id.id).id; paint(); return true; }
+    let nome = TIPO[id.tipo], capa = '';
+    try { const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent(`https://open.spotify.com/${id.tipo}/${id.id}`)); if (r.ok) { const d = await r.json(); nome = d.title || nome; capa = d.thumbnail_url || ''; } } catch (e) { /* sem nome: fica o tipo */ }
+    const x = { id: uid(), tipo: id.tipo, sid: id.id, nome, capa, created: new Date().toISOString() };
+    await db.set('musica', 'pl:' + x.id, x); vibra('leve'); toast('Guardada.'); aberta = x.id; await load(); return true;
   }
 
   function vistaDiscos() {
@@ -209,9 +223,10 @@ export function renderMusica(main) {
 
   function paint() {
     if (disposed) return;
-    main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
+    if (!spLigado() && (st.tab === 'agora' || st.tab === 'top')) st.tab = 'playlists';
+    $('#mu-tabs').innerHTML = TABS().map(([v, l]) => `<button role="tab" data-tab="${v}" aria-selected="${v === st.tab}">${l}</button>`).join('');
     const V = { agora: vistaAgora, top: vistaTop, playlists: vistaPlaylists, discos: vistaDiscos, dias: vistaDias };
-    $('#mu-body').innerHTML = (V[st.tab] || vistaAgora)();
+    $('#mu-body').innerHTML = (V[st.tab] || vistaPlaylists)();
   }
 
   // ---- janelas ----
@@ -298,6 +313,7 @@ export function renderMusica(main) {
       return;
     }
     if (b.dataset.dia) { const t = todasFaixas().find((x) => x.spotify === b.dataset.dia); if (t) { await guardaDia(t); load(); } return; }
+    if (b.dataset.delpl) { if (confirm('Tirar esta playlist da lista?')) { await db.del('musica', 'pl:' + b.dataset.delpl); if (aberta === b.dataset.delpl) aberta = null; load(); } return; }
     if (b.dataset.pl) { aberta = aberta === b.dataset.pl ? null : b.dataset.pl; paint(); $('.mu-player')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     if (b.dataset.fechar) { aberta = null; paint(); return; }
     if (b.dataset.sair) { if (confirm('Desligar o Spotify neste aparelho?')) { setTok(null); agora = recentes = top = playlists = null; paint(); } return; }
@@ -308,6 +324,7 @@ export function renderMusica(main) {
     if (b.dataset.deldia) { if (confirm('Apagar esta canção do dia?')) { await db.del('musica', 'dia:' + b.dataset.deldia); load(); } }
   };
   const onSubmit = async (e) => {
+    if (e.target.id === 'mu-link') { e.preventDefault(); const u = e.target.u.value.trim(); if (u && await guardaLink(u)) e.target.reset?.(); return; }
     if (e.target.id !== 'mu-key') return;
     e.preventDefault(); const k = e.target.k.value.trim();
     if (!/^[A-Za-z0-9]{20,64}$/.test(k)) { toast('Esse Client ID não parece certo: são 32 letras e números.'); return; }
