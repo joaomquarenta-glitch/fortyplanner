@@ -7,6 +7,7 @@ import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon, weatherSvg } from './icones.js';
 import { saveEvento } from './eventos.js';
+import { PRIORIDADES, TRANSPORTES, procurarLocal, locaisPerto, comerPerto, tempoEm, planear as planearDias, linkPercurso, linkLocal, nomeCat, nomeCozinha } from './vg-assist.js';
 import { DESTINOS, destinoDe, calcula, sugestoes, guiaDe, traduz, montaPlano, linkVoos, linkAlojamento, linkMapa, ESC } from './vg-plano.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,7 +128,7 @@ export function renderViagens(main) {
     return `<div class="fs-hero" style="--c:${esc(v.cor || CORES[0])}"><span class="fs-card-bg" aria-hidden="true"><i></i><i></i></span>
         <button class="linkish fs-voltar" data-voltar="1">‹ Viagens</button>
         <div class="fs-hero-g"><div><span class="fs-est${v.estado === 'marcada' ? ' fs-bilhete' : ''}">${ESTADOS.find(([e]) => e === v.estado)?.[1] || ''}</span><h1 class="title">${esc(v.destino)}</h1><p>${esc(intervalo(v.inicio, v.fim))}${v.pais && v.pais !== v.destino ? ' · ' + esc(v.pais) : ''}${v.quem ? ' · com ' + esc(v.quem) : ''}</p>
-          <div class="fs-hero-a"><button class="btn small" data-editar="1">Editar</button><a class="btn ghost small" href="${mapa(nome(v))}" target="_blank" rel="noopener">Mapa</a><a class="btn ghost small" href="${pesquisa('o que visitar em ' + v.destino)}" target="_blank" rel="noopener">Ideias</a>${v.inicio && !feita ? '<button class="btn ghost small" data-agenda="1">Pôr na agenda</button>' : ''}</div></div>
+          <div class="fs-hero-a"><button class="btn small" data-editar="1">Editar</button>${!feita ? '<button class="btn small" data-assist="1">Assistente</button>' : ''}<a class="btn ghost small" href="${mapa(nome(v))}" target="_blank" rel="noopener">Mapa</a><a class="btn ghost small" href="${pesquisa('o que visitar em ' + v.destino)}" target="_blank" rel="noopener">Ideias</a>${v.inicio && !feita ? '<button class="btn ghost small" data-agenda="1">Pôr na agenda</button>' : ''}</div></div>
           ${n !== null && n > 0 ? `<div class="fs-big"><b>${n}</b><small>${n === 1 ? 'dia para partir' : 'dias para partir'}</small></div>` : feita ? `<div class="fs-big"><div class="cn-stars" role="radiogroup" aria-label="Nota">${[1, 2, 3, 4, 5].map((k) => `<button type="button" role="radio" data-rate="${k}" aria-checked="${v.rating === k}">${k <= (v.rating || 0) ? '★' : '☆'}</button>`).join('')}</div><small>a minha nota</small></div>` : n !== null ? '<div class="fs-big"><b>Já!</b><small>boa viagem</small></div>' : ''}</div></div>
       <div class="fs-cols">
         <div class="fs-side">
@@ -243,9 +244,100 @@ export function renderViagens(main) {
     await guarda(v); vibra('feito'); st.vista = 'lista'; sessionStorage.setItem('fp-vg-vista', 'lista'); toast('Viagem criada com o plano.'); await load(); abrir(lista.find((x) => x.id === v.id));
   }
 
+  // ---------- assistente de viagem ----------
+  function abreAssist(v) {
+    const a = v.assist || {};
+    const n = diasDe(v).length;
+    st.as = { id: v.id, f: { base: a.base || null, baseQ: a.base?.nome || v.destino, dias: n || a.dias || 3, pessoas: a.pessoas || 2, orcamento: a.orcamento ?? (Number(v.orcamento) || 0), transporte: a.transporte || 'carro', prios: a.prios || ['cultura', 'natureza'], quero: a.quero || [], fora: a.fora || [] }, res: null, locais: null, comida: [], tempo: null, aCarregar: '', erro: '', bases: null, procura: null };
+    paint(); window.scrollTo(0, 0);
+  }
+  function vistaAssist(v) {
+    const A = st.as, f = A.f; const dias = diasDe(v);
+    const datasTxt = dias.length ? `${diaCurto(dias[0])} a ${diaCurto(dias[dias.length - 1])} · ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}` : '';
+    return `<div class="page-head"><div><button class="linkish" data-fecharassist="1">‹ ${esc(v.destino)}</button><h1 class="title">Assistente de viagem</h1><div class="subtitle">Diz onde ficas, o que queres ver e o que é mais importante para ti. Eu organizo os dias.</div></div></div>
+      <div class="vg-as">
+      <form class="card vg-as-f" id="vg-as-f" autocomplete="off">
+        <div class="vg-as-g">
+          <label class="vg-as-base">Onde vou ficar<span class="fs-inline"><input name="baseQ" value="${esc(f.baseQ)}" placeholder="Ex.: Caniço, Madeira" maxlength="80"><button type="button" class="btn ghost small" data-procbase="1">Procurar</button></span>
+            ${f.base ? `<small class="vg-as-ok">✓ ${esc(f.base.nome)}${f.base.sub ? ' · ' + esc(f.base.sub) : ''}</small>` : '<small>Escolhe a vila, o hotel ou a morada onde vais dormir.</small>'}</label>
+          ${A.bases ? `<div class="vg-as-res">${A.bases.length ? A.bases.map((b, i) => `<button type="button" data-base="${i}"><b>${esc(b.nome)}</b><small>${esc(b.sub)}</small></button>`).join('') : '<p class="hint">Não encontrei. Escreve de outra forma (ex.: «Caniço, Santa Cruz»).</p>'}</div>` : ''}
+          ${dias.length ? `<div class="vg-as-datas"><span class="lbl">Datas</span><b>${datasTxt}</b></div>` : `<label>Dias<input name="dias" type="number" min="1" max="21" value="${esc(f.dias)}"></label>`}
+          <label>Pessoas<input name="pessoas" type="number" min="1" max="10" value="${esc(f.pessoas)}"></label>
+          <label>Para gastar lá<span class="vg-pf-eur"><input name="orcamento" type="number" min="0" step="10" value="${esc(f.orcamento || '')}" placeholder="0"><em>€</em></span><small>Comida, entradas e transporte (sem voo nem alojamento).</small></label>
+          <div class="vg-as-tr"><span class="lbl">Como te vais deslocar</span><div class="seg seg-mini" role="radiogroup">${TRANSPORTES.map(([k, l]) => `<button type="button" role="radio" data-transp="${k}" aria-checked="${f.transporte === k}">${l}</button>`).join('')}</div></div>
+        </div>
+        <div class="vg-as-pr"><span class="lbl">O que é mais importante para ti</span><div class="vg-as-chips">${PRIORIDADES.map(([k, l, d]) => `<button type="button" class="vg-as-chip" data-prio="${k}" aria-pressed="${f.prios.includes(k)}"><b>${l}</b><small>${d}</small></button>`).join('')}</div></div>
+        <div class="vg-as-q"><span class="lbl">Locais que quero mesmo visitar</span>
+          <span class="fs-inline"><input name="localQ" placeholder="Ex.: Pico do Arieiro, Mercado dos Lavradores" maxlength="80"><button type="button" class="btn ghost small" data-proclocal="1">Procurar</button></span>
+          ${A.procura ? `<div class="vg-as-res">${A.procura.length ? A.procura.map((b, i) => `<button type="button" data-juntalocal="${i}"><b>${esc(b.nome)}</b><small>${esc(b.sub)}</small></button>`).join('') : '<p class="hint">Não encontrei esse local.</p>'}</div>` : ''}
+          ${f.quero.length ? `<div class="vg-as-quero">${f.quero.map((q, i) => `<span class="chip">${esc(q.nome)}<button type="button" class="icon-btn" data-tiraquero="${i}" aria-label="Tirar">${icon('fechar')}</button></span>`).join('')}</div>` : '<small class="hint">Opcional. O resto eu sugiro, conforme as tuas prioridades.</small>'}
+        </div>
+        <div class="vg-as-go"><button class="btn" ${A.aCarregar ? 'disabled' : ''}>${A.aCarregar ? esc(A.aCarregar) : A.res ? 'Planear de novo' : 'Planear os dias'}</button></div>
+      </form>
+      ${A.erro ? `<p class="hint vg-as-erro">${esc(A.erro)}</p>` : ''}
+      ${A.res ? resultadoAssist(v) : ''}</div>`;
+  }
+  function resultadoAssist(v) {
+    const A = st.as, R = A.res, f = A.f; const orc = Number(f.orcamento) || 0;
+    const T = R.totais; const nVis = R.plano.reduce((a, p) => a + p.linhas.filter((l) => l.tipo === 'visita').length, 0); const kmT = R.plano.reduce((a, p) => a + p.km, 0);
+    const meio = { carro: 'de carro', publico: 'de transporte', pe: 'a pé' }[f.transporte];
+    const linha = (l) => {
+      if (l.tipo === 'transporte') return `<li class="vg-as-tr-l"><span>${l.min} min ${meio}${l.km >= 1 ? ' · ' + Math.round(l.km) + ' km' : ''}${l.fim ? ' · ' + esc(l.txt) : ''}</span></li>`;
+      if (l.tipo === 'livre') return `<li class="vg-as-livre"><time>${l.hora}</time><span><b>Tempo livre</b><small>${Math.round(l.dur)} min para descansar ou passear</small></span></li>`;
+      if (l.tipo === 'comida') return `<li class="vg-as-c" style="--t:#ff2d92"><time>${l.hora}</time><span><b>${esc(l.ref)} · ${esc(l.nome)}</b><small>${l.c?.cozinha ? esc(nomeCozinha(l.c.cozinha)) + ' · ' : ''}cerca de ${eur(l.custo)} por pessoa${l.c ? ` · <a href="${linkLocal(l.c)}" target="_blank" rel="noopener">mapa</a>` : ''}</small></span></li>`;
+      const x = l.l; return `<li class="vg-as-v${x.quero ? ' quero' : ''}" style="--t:${x.cat === 'praia' ? '#00b3a4' : x.cat === 'miradouro' || x.cat === 'natureza' || x.cat === 'trilho' ? '#34c759' : '#0a84ff'}"><time>${l.hora}</time><span><b>${esc(x.nome)}</b><small>${nomeCat(x.cat)} · ${l.dur >= 60 ? Math.floor(l.dur / 60) + ' h' + (l.dur % 60 ? ' ' + (l.dur % 60) + ' min' : '') : l.dur + ' min'} · ${l.custo ? 'cerca de ' + eur(l.custo) : 'grátis'}${l.sol ? ' · pôr do sol às ' + l.sol : ''}${x.horario ? ' · horário: ' + esc(x.horario.slice(0, 40)) : ''} · <a href="${linkLocal(x)}" target="_blank" rel="noopener">mapa</a></small></span><button type="button" class="icon-btn" data-tiravis="${esc(x.id)}" aria-label="Tirar do plano" title="Tirar do plano">${icon('fechar')}</button></li>`;
+    };
+    const dia = (p) => { const D = p.d ? fromKey(p.d) : null; const custo = p.custo.comida + p.custo.entradas + p.custo.transporte; const perc = linkPercurso(f.base, p.linhas);
+      return `<section class="card vg-as-dia"><div class="vg-as-dh"><div><h3>Dia ${p.n}${D ? ` · ${SEM[D.getDay()]} ${D.getDate()} ${MES3[D.getMonth()]}` : ''}</h3><small>${p.linhas.filter((l) => l.tipo === 'visita').length} visitas · ${p.km} km · cerca de ${eur(custo)}</small></div>${p.tempo ? `<span class="vg-as-wx">${weatherSvg(p.tempo.code)}<b>${Math.round(p.tempo.max)}°</b><small>${p.tempo.chuva}% chuva</small></span>` : ''}</div>
+        <ol class="vg-plano vg-as-l"><li class="vg-as-base-l"><time>${p.linhas[0]?.hora || ''}</time><span><b>Saída de ${esc(f.base.nome)}</b></span></li>${p.linhas.map(linha).join('')}</ol>
+        ${perc ? `<a class="btn ghost small" href="${perc}" target="_blank" rel="noopener">Abrir o percurso no Google Maps</a>` : ''}</section>`; };
+    const NOM = { comida: 'Refeições', entradas: 'Entradas', transporte: f.transporte === 'carro' ? 'Carro (aluguer e combustível)' : 'Transportes' }; const COR = { comida: '#ff2d92', entradas: '#7c5cff', transporte: '#00b3a4' };
+    return `<section class="card vg-as-sum"><div class="vg-pr-top"><div><span class="eyebrow">O teu plano</span><h2>${R.plano.length} ${R.plano.length === 1 ? 'dia' : 'dias'} · ${nVis} visitas · ${kmT} km</h2><p>Ritmo ${R.ritmo === 'calmo' ? 'calmo' : R.ritmo === 'maximo' ? 'intenso' : 'equilibrado'}, refeições em restaurantes ${['económicos', 'médios', 'mais cuidados'][R.tier]}.</p></div><div class="vg-pr-tot"><b>${eur(T.total)}</b><small>${orc ? (T.total > orc ? `passa ${eur(T.total - orc)} do orçamento` : `de ${eur(orc)} · sobram ${eur(orc - T.total)}`) : 'estimativa para o grupo'}</small></div></div>
+        <div class="fs-barra vg-pb">${['comida', 'entradas', 'transporte'].filter((k) => T[k]).map((k) => `<i style="flex:${T[k]};background:${COR[k]}"></i>`).join('')}</div><div class="vg-leg">${['comida', 'entradas', 'transporte'].filter((k) => T[k]).map((k) => `<span><i style="background:${COR[k]}"></i>${NOM[k]} <b>${eur(T[k])}</b></span>`).join('')}</div>
+        <div class="vg-pr-a"><button class="btn" data-guardaassist="1">Guardar no roteiro</button></div></section>
+      ${R.dicas.length ? `<section class="card vg-as-dicas"><h3>Dicas para aproveitar e poupar</h3><ul>${R.dicas.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></section>` : ''}
+      <div class="vg-as-dias">${R.plano.map(dia).join('')}</div>
+      ${R.naoCoube.length ? `<section class="card vg-as-mais"><h3>Não couberam</h3><p class="hint">Junta mais um dia ou tira outras visitas para caberem.</p><div>${R.naoCoube.map((x) => `<span class="chip">${esc(x.nome)}</span>`).join('')}</div></section>` : ''}
+      ${R.extra.length ? `<section class="card vg-as-mais"><h3>Mais ideias perto de ti</h3><div class="vg-as-extra">${R.extra.map((x) => `<button type="button" data-juntaextra="${esc(x.id)}"><b>${esc(x.nome)}</b><small>${nomeCat(x.cat)} · ${x.gratis ? 'grátis' : 'pago'}</small><em>Juntar</em></button>`).join('')}</div></section>` : ''}
+      <p class="fs-fonte">Mapas e locais: OpenStreetMap. Tempo: Open-Meteo. Durações, deslocações e preços são estimativas; confirma horários antes de ir.</p>`;
+  }
+  async function correAssist(buscar) {
+    const A = st.as, f = A.f, v = aberto; if (!f.base) { A.erro = 'Primeiro escolhe onde vais ficar (carrega em «Procurar» e escolhe da lista).'; paint(); return; }
+    A.erro = ''; const dias = diasDe(v); const nDias = dias.length || f.dias; const datas = dias.length ? dias : Array.from({ length: nDias }, () => '');
+    try {
+      if (buscar || !A.locais) { A.aCarregar = 'A procurar locais…'; paint(); const raio = { carro: 45, publico: 20, pe: 3.5 }[f.transporte]; A.locais = await locaisPerto(f.base, raio); A.comida = []; }
+      const fora = new Set(f.fora);
+      const args = () => ({ base: f.base, dias: nDias, datas, pessoas: f.pessoas, orcamento: Number(f.orcamento) || 0, transporte: f.transporte, prios: f.prios, quero: f.quero.map((q) => ({ ...q, cat: q.cat || 'atracao', gratis: q.gratis ?? false, nota: 5 })), locais: A.locais.filter((l) => !fora.has(l.id)), comida: A.comida, tempo: A.tempo });
+      let R = planearDias(args());
+      if (buscar || !A.comida.length) {
+        A.aCarregar = 'A escolher onde comer…'; paint();
+        const pts = [f.base, ...R.plano.flatMap((p) => p.linhas.filter((l) => l.tipo === 'visita').map((l) => l.l))];
+        const sel = []; for (const p of pts) if (!sel.some((q) => Math.hypot(q.lat - p.lat, q.lon - p.lon) < 0.012)) sel.push(p);
+        try { A.comida = await comerPerto(sel.slice(0, 14)); } catch { A.comida = []; }
+        if (dias.length && !A.tempo) A.tempo = await tempoEm(f.base, dias[0], dias[dias.length - 1]);
+        R = planearDias(args());
+      }
+      A.res = R;
+    } catch (e) { A.erro = e.message === 'ocupado' ? 'O serviço de mapas está ocupado. Tenta daqui a um minuto.' : 'Sem ligação à internet para ir buscar os locais.'; }
+    A.aCarregar = ''; if (!disposed) paint();
+  }
+  async function guardaAssist() {
+    const A = st.as, v = aberto, f = A.f; if (!A.res) return;
+    v.roteiro = (v.roteiro || []).filter((r) => !r.ass);
+    const dias = diasDe(v);
+    for (const p of A.res.plano) for (const l of p.linhas) {
+      if (l.tipo !== 'visita' && l.tipo !== 'comida') continue;
+      const nome = l.tipo === 'visita' ? l.l.nome : `${l.ref}: ${l.nome}`; const pt = l.l || l.c;
+      v.roteiro.push({ id: uid(), ass: true, dia: dias.length ? p.d : '', hora: l.hora, t: (dias.length ? '' : `Dia ${p.n} · `) + nome, tipo: l.tipo, local: pt ? `${pt.nome}` : '' });
+    }
+    v.assist = { base: f.base, dias: f.dias, pessoas: f.pessoas, orcamento: f.orcamento, transporte: f.transporte, prios: f.prios, quero: f.quero, fora: f.fora };
+    if (!v.orcamento && f.orcamento) v.orcamento = f.orcamento;
+    await guarda(v); vibra('feito'); toast('Plano guardado no roteiro.'); st.as = null; paint(); window.scrollTo(0, 0);
+  }
+
   function paint() {
     if (disposed) return;
-    $('#vg-body').innerHTML = aberto ? vistaViagem(aberto) : st.vista === 'planear' ? vistaPlanear() : vistaLista();
+    $('#vg-body').innerHTML = aberto ? (st.as && st.as.id === aberto.id ? vistaAssist(aberto) : vistaViagem(aberto)) : st.vista === 'planear' ? vistaPlanear() : vistaLista();
   }
   async function abrir(v) {
     aberto = v; st.dia = null; paint(); window.scrollTo(0, 0);
@@ -285,9 +377,25 @@ export function renderViagens(main) {
     if (b.dataset.diasplan) { st.plan.f.dias = Number(b.dataset.diasplan); planear(); return; }
     if (b.dataset.usarplano) { b.disabled = true; usarPlano(); return; }
     if (b.dataset.abrir) { abrir(lista.find((x) => x.id === b.dataset.abrir)); return; }
-    if (b.dataset.voltar) { aberto = null; paint(); return; }
+    if (b.dataset.voltar) { aberto = null; st.as = null; paint(); return; }
     const v = aberto; if (!v) return;
     if (b.dataset.editar) { editar(v); return; }
+    if (b.dataset.assist) { abreAssist(v); return; }
+    if (st.as) {
+      const A = st.as, f = A.f; const fm = $('#vg-as-f');
+      const leForm = () => { if (!fm) return; f.baseQ = fm.baseQ.value; if (fm.dias) f.dias = Math.min(21, Math.max(1, Number(fm.dias.value) || 1)); f.pessoas = Math.min(10, Math.max(1, Number(fm.pessoas.value) || 1)); f.orcamento = Math.max(0, Number(fm.orcamento.value) || 0); };
+      if (b.dataset.fecharassist) { st.as = null; paint(); return; }
+      if (b.dataset.procbase) { leForm(); const q = f.baseQ.trim(); if (!q) return; b.disabled = true; try { A.bases = await procurarLocal(q); } catch { A.bases = []; A.erro = 'Sem ligação para procurar.'; } paint(); return; }
+      if (b.dataset.base !== undefined) { leForm(); const x = A.bases[Number(b.dataset.base)]; f.base = { nome: x.nome, sub: x.sub, lat: x.lat, lon: x.lon }; f.baseQ = x.nome; A.bases = null; A.locais = null; paint(); return; }
+      if (b.dataset.proclocal) { leForm(); const q = fm.localQ.value.trim(); if (!q) return; b.disabled = true; try { A.procura = await procurarLocal(q, f.base); } catch { A.procura = []; } paint(); return; }
+      if (b.dataset.juntalocal !== undefined) { leForm(); const x = A.procura[Number(b.dataset.juntalocal)]; const cat = ({ beach: 'praia', viewpoint: 'miradouro', museum: 'museu', peak: 'natureza', marketplace: 'mercado', church: 'igreja', place_of_worship: 'igreja' })[Object.values(x.t)[0]] || 'atracao'; f.quero.push({ id: 'q' + uid(), nome: x.nome, lat: x.lat, lon: x.lon, cat, gratis: ['praia', 'miradouro', 'natureza', 'igreja', 'mercado'].includes(cat) }); A.procura = null; paint(); return; }
+      if (b.dataset.tiraquero !== undefined) { leForm(); f.quero.splice(Number(b.dataset.tiraquero), 1); paint(); return; }
+      if (b.dataset.transp) { leForm(); if (f.transporte !== b.dataset.transp) { f.transporte = b.dataset.transp; A.locais = null; } paint(); return; }
+      if (b.dataset.prio) { leForm(); const k = b.dataset.prio; f.prios = f.prios.includes(k) ? f.prios.filter((x) => x !== k) : [...f.prios, k]; paint(); return; }
+      if (b.dataset.tiravis) { const id = b.dataset.tiravis; const qi = f.quero.findIndex((q) => q.id === id); if (qi >= 0) f.quero.splice(qi, 1); else f.fora.push(id); correAssist(false); return; }
+      if (b.dataset.juntaextra) { const x = A.locais.find((l) => l.id === b.dataset.juntaextra); if (x) f.quero.push({ ...x }); correAssist(false); return; }
+      if (b.dataset.guardaassist) { guardaAssist(); return; }
+    }
     if (b.dataset.dia !== undefined) { st.dia = b.dataset.dia; paint(); return; }
     if (b.dataset.delrot) { v.roteiro = v.roteiro.filter((x) => x.id !== b.dataset.delrot); await guarda(v); paint(); return; }
     if (b.dataset.delres) { v.reservas = v.reservas.filter((x) => x.id !== b.dataset.delres); await guarda(v); paint(); return; }
@@ -308,6 +416,11 @@ export function renderViagens(main) {
     }
   };
   const onSubmit = async (e) => {
+    if (e.target.id === 'vg-as-f') {
+      e.preventDefault(); const fm = e.target, f = st.as.f;
+      const foco = document.activeElement?.name; if (foco === 'baseQ' || foco === 'localQ') { fm.querySelector(foco === 'baseQ' ? '[data-procbase]' : '[data-proclocal]')?.click(); return; } f.baseQ = fm.baseQ.value; if (fm.dias) f.dias = Math.min(21, Math.max(1, Number(fm.dias.value) || 1)); f.pessoas = Math.min(10, Math.max(1, Number(fm.pessoas.value) || 1)); f.orcamento = Math.max(0, Number(fm.orcamento.value) || 0);
+      correAssist(!st.as.locais); return;
+    }
     if (e.target.id === 'vg-plan') {
       e.preventDefault(); const fm = e.target;
       st.plan.f = { destino: fm.destino.value.trim(), orcamento: Math.max(50, Number(fm.orcamento.value) || 0), dias: Math.min(21, Math.max(1, Number(fm.dias.value) || 1)), pessoas: Math.min(8, Math.max(1, Number(fm.pessoas.value) || 1)), partida: fm.partida.value, comViagem: fm.comViagem.checked };
