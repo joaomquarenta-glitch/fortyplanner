@@ -23,7 +23,8 @@ const LOADERS = {
   calendario: () => import('./calendario.js').then((m) => m.renderCalendario),
   podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
   fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia),
-  cinema: () => import('./cinema.js').then((m) => m.renderCinema)
+  cinema: () => import('./cinema.js').then((m) => m.renderCinema),
+  musica: () => import('./musica.js').then((m) => m.renderMusica)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
@@ -52,7 +53,8 @@ const ICONS = {
   livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z',
   dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
   fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
-  cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4'
+  cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4',
+  musica: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'
 };
 
 const SECTIONS = [
@@ -68,7 +70,8 @@ const SECTIONS = [
   ['podcast', 'Podcast'],
   ['calendario', 'Calendário'],
   ['fotografia', 'Fotografia', 'lazer'],
-  ['cinema', 'Cinema', 'lazer']
+  ['cinema', 'Cinema', 'lazer'],
+  ['musica', 'Música', 'lazer']
 ];
 
 const SOON = {
@@ -211,12 +214,19 @@ window.addEventListener('hashchange', route);
 route();
 keepData();
 initUpdates();
-initSync().then(() => (/[?&](code|error)=/.test(location.search) ? import('./ig-meta.js').then((m) => m.handleInstagramRedirect()) : null)).then((r) => {
+// Volta de uma ligação OAuth: o «state» começado por «sp.» é do Spotify; o resto é do Instagram.
+const voltaOAuth = () => {
+  if (!/[?&](code|error)=/.test(location.search)) return null;
+  const spot = (new URLSearchParams(location.search).get('state') || '').startsWith('sp.');
+  return spot ? import('./musica.js').then((m) => m.handleSpotifyRedirect()).then((r) => r && { ...r, sec: 'musica' })
+    : import('./ig-meta.js').then((m) => m.handleInstagramRedirect()).then((r) => r && { ...r, sec: 'instagram', msg: r.ok ? 'Instagram ligado: @' + r.username : '' });
+};
+initSync().then(voltaOAuth).then((r) => {
   if (!r) return;
-  if (location.hash !== '#/instagram') location.hash = '#/instagram'; else route();
+  if (location.hash !== '#/' + r.sec) location.hash = '#/' + r.sec; else route();
   const t = document.createElement('div');
   t.className = 'toast on'; t.setAttribute('role', 'status');
-  t.textContent = r.ok ? 'Instagram ligado: @' + r.username : r.error;
+  t.textContent = r.ok ? r.msg : r.error;
   document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
 });
 // Chegaram dados de outro aparelho: volta a desenhar a secção aberta, sem interromper quem está a escrever.

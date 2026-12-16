@@ -1,6 +1,13 @@
 // Ícones próprios da app (traço de 1,8 px, caixa de 24): substituem os emojis da interface,
 // para terem o mesmo desenho em todos os aparelhos e seguirem a cor do tema.
 export const PATHS = {
+  play: 'M7 4.5l12.5 7.5L7 19.5z',
+  pausa: 'M8 5v14 M16 5v14',
+  anterior: 'M18 5.5L9 12l9 6.5z M6 5v14',
+  seguinte: 'M6 5.5L15 12l-9 6.5z M18 5v14',
+  nota: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  externo: 'M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6',
+  fechar: 'M6 6l12 12 M18 6L6 18',
   casa: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   carrinho: 'M3 4h2l2.4 11h10.2L20 7H6.2 M9 20a1 1 0 1 0 0 .01 M17 20a1 1 0 1 0 0 .01',
   talheres: 'M7 3v8 M5 3v5a2 2 0 0 0 4 0V3 M7 11v10 M16 3c-2 1.5-2 5 0 7v11 M16 3v18',
