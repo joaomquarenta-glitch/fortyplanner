@@ -44,6 +44,8 @@ const OBJ = {
     <path class="f2" d="M118 52l14-6v24l-14-6z"/>`,
   festivais: `<path class="f" d="M40 82l40-56 40 56z"/><path class="f2" d="M66 82V64a14 14 0 0 1 28 0v18z"/><path d="M80 26V14 M80 14l12 4-12 4 M30 82h100"/>
     <path class="s" d="M118 34l4 -6 M126 42l7-3 M112 26l-1-7"/>`,
+  viagens: `<circle class="f2" cx="80" cy="52" r="30"/><path d="M52 44h56 M52 60h56 M80 22c-12 14-12 46 0 60 M80 22c12 14 12 46 0 60"/><path class="f" d="M112 30l20-8-6 10 6 4-8 2-4 8-2-8z"/>
+    <path class="s" d="M30 84h100 M40 78q8-8 16 0"/>`,
   relaxar: `<circle class="f2" cx="80" cy="50" r="30"/><path class="f" d="M80 80c-14-8-22-19-22-33 9 1 16 6 22 14 6-8 13-13 22-14 0 14-8 25-22 33z"/><path d="M80 61V34 M58 84h44"/>
     <path class="s" d="M114 30q6 6 0 12 M122 24q10 12 0 24"/>`,
   reunioes: `<rect class="f" x="58" y="22" width="30" height="50" rx="15"/><path d="M50 52a23 23 0 0 0 46 0 M73 75v10 M62 86h22"/>
