@@ -1,4 +1,5 @@
 // Instagram: números (estatísticas e auditoria), ideias (do gancho à legenda) e grupos de hashtags.
+import { icon } from './icones.js';
 export const MAX_HASHTAGS = 5; // limite do Instagram desde dezembro de 2025
 export const METRICAS = [['views', 'Visualizações'], ['reach', 'Contas alcançadas'], ['likes', 'Gostos'], ['comments', 'Comentários'], ['shares', 'Partilhas'], ['saves', 'Guardados'], ['follows', 'Novos seguidores']];
 export const ETAPAS = [['ideia', 'Ideia'], ['gancho', 'Gancho'], ['guiao', 'Guião'], ['legenda', 'Legenda'], ['pronto', 'Pronto']];
@@ -87,7 +88,7 @@ export function statsHtml(posts, contas) {
       <div class="card ig-kpi"><span class="eyebrow">Publicações · 30 dias</span><b>${last30.length}</b><span>${m30.length} com resultados</span></div>
       <div class="card ig-kpi"><span class="eyebrow">Visualizações médias</span><b>${m30.length ? fmt(avg(m30, (p) => n0(p.m.views))) : '—'}</b><span>por publicação</span></div>
       <div class="card ig-kpi inv"><span class="eyebrow">Envolvimento médio</span><b>${m30.length ? pct(avg(m30, engagement)) : '—'}</b><span>gostos, comentários, partilhas e guardados</span></div>
-      <div class="card ig-kpi"><span class="eyebrow">Consistência</span><b>${weeks.size}/8</b><span>semanas com publicações${streak > 1 ? ' · 🔥 ' + streak + ' seguidas' : ''}</span></div>
+      <div class="card ig-kpi"><span class="eyebrow">Consistência</span><b>${weeks.size}/8</b><span>semanas com publicações${streak > 1 ? ' · ' + icon('fogo', 'ic-inline') + streak + ' seguidas' : ''}</span></div>
     </div>`;
 
   if (!withM.length) {

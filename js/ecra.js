@@ -2,6 +2,7 @@
 // a rodar sozinho. Topo com saudação, a Angel ao centro, «precisam de ti», tempo com qualidade do ar e relógio.
 // Saúde é privada: no ecrã só aparecem contagens, nunca nomes de medicamentos ou especialidades.
 import { db } from './db.js';
+import { weatherSvg } from './icones.js';
 import { saudeAlerts } from './saude.js';
 import { holidays } from './feriados.js';
 import { eventosDoDia } from './eventos.js';
@@ -42,21 +43,6 @@ const P = {
 };
 const ic = (k, cls = '') => `<svg class="ec-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"></path></svg>`;
 
-// Tempo: ícone próprio a partir do código WMO.
-function weatherIcon(code) {
-  const sun = '<circle cx="16" cy="13" r="5" class="sun"></circle>';
-  const cloud = '<path class="cl" d="M9 26h15.5a5.5 5.5 0 0 0 0-11 7.5 7.5 0 0 0-14.3 2A4.5 4.5 0 0 0 9 26z"></path>';
-  const rain = '<path class="rn" d="M12 29l-1.5 3M17.5 29L16 32M23 29l-1.5 3"></path>';
-  const snow = '<path class="rn" d="M12 30.5v.1M17.5 31v.1M23 30.5v.1"></path>';
-  const bolt = '<path class="bt" d="M18 26l-3 5h4l-2 4"></path>';
-  let inner = sun;
-  if (code === 1 || code === 2) inner = sun + cloud;
-  else if (code === 3 || code === 45 || code === 48) inner = cloud;
-  else if (code >= 51 && code <= 67 || code >= 80 && code <= 82) inner = cloud + rain;
-  else if (code >= 71 && code <= 77) inner = cloud + snow;
-  else if (code >= 95) inner = cloud + bolt;
-  return `<svg class="ec-wx" viewBox="0 0 36 36" aria-hidden="true">${inner}</svg>`;
-}
 const TEMPO = { 0: 'Céu limpo', 1: 'Pouco nublado', 2: 'Parcialmente nublado', 3: 'Nublado', 45: 'Nevoeiro', 48: 'Nevoeiro', 51: 'Chuvisco', 53: 'Chuvisco', 55: 'Chuvisco', 61: 'Chuva fraca', 63: 'Chuva', 65: 'Chuva forte', 80: 'Aguaceiros', 81: 'Aguaceiros', 82: 'Aguaceiros fortes', 95: 'Trovoada', 96: 'Trovoada', 99: 'Trovoada', 71: 'Neve', 73: 'Neve', 75: 'Neve' };
 
 // Tempo e qualidade do ar em Lisboa (Open-Meteo, grátis e sem conta). Guardado 30 minutos.
@@ -200,7 +186,7 @@ export function openEcra() {
   }
   function wxHtml() {
     if (!wx) return '';
-    return `${weatherIcon(wx.code)}<span class="ec-wx-t"><b>${wx.t}°</b><em>${esc(TEMPO[wx.code] || '')}${wx.aqi != null ? ' · AQI ' + wx.aqi : ''}</em></span>`;
+    return `${weatherSvg(wx.code, 'ec-wx')}<span class="ec-wx-t"><b>${wx.t}°</b><em>${esc(TEMPO[wx.code] || '')}${wx.aqi != null ? ' · AQI ' + wx.aqi : ''}</em></span>`;
   }
 
   function focoPill() {
@@ -284,7 +270,7 @@ export function openEcra() {
         </section>
         <section class="ec-card ec-todo">
           <div class="ec-ch"><h2>Por fazer <small>${d.hoje.length ? d.hoje.length + ' hoje' : ''}</small></h2></div>
-          <ul>${d.hoje.slice(0, 5).map((t) => `<li><button data-done="${esc(t.id)}" aria-label="Marcar como feita: ${esc(t.title)}"><i class="p-${(t.priority || 'Média').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}"></i></button><span>${esc(t.title)}${t.due && t.due < d.today ? ' <em class="late">atrasada</em>' : ''}</span></li>`).join('') || '<li class="ec-muted">Tudo em dia. 🎉</li>'}</ul>
+          <ul>${d.hoje.slice(0, 5).map((t) => `<li><button data-done="${esc(t.id)}" aria-label="Marcar como feita: ${esc(t.title)}"><i class="p-${(t.priority || 'Média').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}"></i></button><span>${esc(t.title)}${t.due && t.due < d.today ? ' <em class="late">atrasada</em>' : ''}</span></li>`).join('') || '<li class="ec-muted">Tudo em dia.</li>'}</ul>
         </section>
         <section class="ec-card ec-next">
           <div class="ec-ch"><h2>A seguir</h2></div>

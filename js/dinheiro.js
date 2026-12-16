@@ -3,6 +3,7 @@
 // Store 'dinheiro': mov:<id>, fixa:<id>, pago:YYYY-MM:<fixaId> = movId, 'orcamento' {cat: valor}.
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
+import { icon } from './icones.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -17,25 +18,25 @@ export const eur = (v, dec = true) => Number(v || 0).toLocaleString('pt-PT', { s
 
 // Categorias (cores sem castanho). [id, nome, emoji, cor, palavras para adivinhar a categoria]
 export const DESPESAS = [
-  ['casa', 'Casa', '🏠', '#3d8bff', /renda|casa|luz|eletricidade|água|agua|g[áa]s\b|condom|internet|net\b|meo|nos\b|vodafone|seguro da casa|empregada|limpeza/],
-  ['super', 'Supermercado', '🛒', '#34c38f', /supermercado|continente|pingo|lidl|aldi|mercadona|minipreço|intermarch|auchan|compras da semana|mercearia|talho|frutaria/],
-  ['restaurantes', 'Restaurantes e cafés', '🍽️', '#ff6b8b', /almoço|almoco|jantar|restaurante|café|cafe|pastelaria|lanche|pequeno-almoço|uber eats|glovo|bolt food|bar\b|copos|sushi|pizza/],
-  ['transportes', 'Transportes', '🚗', '#22c3d6', /gasolina|gasóleo|gasoleo|combustível|combustivel|uber|bolt|táxi|taxi|metro|comboio|cp\b|autocarro|carris|portagem|via verde|estacionamento|passe|carro|oficina|pneus/],
-  ['saude', 'Saúde', '💊', '#7bd88f', /farmácia|farmacia|médico|medico|consulta|dentista|exame|análises|analises|acupuntura|fisioterapia|óculos|oculos|seguro de saúde|ginásio|ginasio/],
-  ['lazer', 'Lazer', '🎟️', '#8b6cff', /cinema|concerto|festival|teatro|museu|bilhete|jogo|livro|livros|spotify|netflix|hbo|disney|playstation|xbox/],
-  ['compras', 'Compras', '🛍️', '#ff8fd1', /roupa|sapatos|zara|primark|fnac|worten|amazon|ikea|loja|compras\b|presente|prenda/],
-  ['subscricoes', 'Subscrições', '🔁', '#5aa9ff', /subscrição|subscricao|assinatura|mensalidade|icloud|google one|chatgpt|claude|adobe|canva/],
-  ['viagens', 'Viagens', '✈️', '#2fc4b2', /viagem|hotel|voo|avião|aviao|airbnb|booking|férias|ferias/],
-  ['educacao', 'Educação', '🎓', '#f2b632', /curso|formação|formacao|escola|propinas|explicações/],
-  ['impostos', 'Impostos e taxas', '🧾', '#9aa4b2', /iva|irs|imi|iuc|imposto|taxa|multa|segurança social|seguranca social|finanças|financas/],
-  ['poupanca', 'Poupança', '🐷', '#f2b632', /poupança|poupanca|mealheiro/],
-  ['outros', 'Outros', '•', '#b8b8c4', /./]
+  ['casa', 'Casa', 'casa', '#3d8bff', /renda|casa|luz|eletricidade|água|agua|g[áa]s\b|condom|internet|net\b|meo|nos\b|vodafone|seguro da casa|empregada|limpeza/],
+  ['super', 'Supermercado', 'carrinho', '#34c38f', /supermercado|continente|pingo|lidl|aldi|mercadona|minipreço|intermarch|auchan|compras da semana|mercearia|talho|frutaria/],
+  ['restaurantes', 'Restaurantes e cafés', 'talheres', '#ff6b8b', /almoço|almoco|jantar|restaurante|café|cafe|pastelaria|lanche|pequeno-almoço|uber eats|glovo|bolt food|bar\b|copos|sushi|pizza/],
+  ['transportes', 'Transportes', 'carro', '#22c3d6', /gasolina|gasóleo|gasoleo|combustível|combustivel|uber|bolt|táxi|taxi|metro|comboio|cp\b|autocarro|carris|portagem|via verde|estacionamento|passe|carro|oficina|pneus/],
+  ['saude', 'Saúde', 'cruz', '#7bd88f', /farmácia|farmacia|médico|medico|consulta|dentista|exame|análises|analises|acupuntura|fisioterapia|óculos|oculos|seguro de saúde|ginásio|ginasio/],
+  ['lazer', 'Lazer', 'bilhete', '#8b6cff', /cinema|concerto|festival|teatro|museu|bilhete|jogo|livro|livros|spotify|netflix|hbo|disney|playstation|xbox/],
+  ['compras', 'Compras', 'saco', '#ff8fd1', /roupa|sapatos|zara|primark|fnac|worten|amazon|ikea|loja|compras\b|presente|prenda/],
+  ['subscricoes', 'Subscrições', 'repetir', '#5aa9ff', /subscrição|subscricao|assinatura|mensalidade|icloud|google one|chatgpt|claude|adobe|canva/],
+  ['viagens', 'Viagens', 'aviao', '#2fc4b2', /viagem|hotel|voo|avião|aviao|airbnb|booking|férias|ferias/],
+  ['educacao', 'Educação', 'formatura', '#f2b632', /curso|formação|formacao|escola|propinas|explicações/],
+  ['impostos', 'Impostos e taxas', 'recibo', '#9aa4b2', /iva|irs|imi|iuc|imposto|taxa|multa|segurança social|seguranca social|finanças|financas/],
+  ['poupanca', 'Poupança', 'mealheiro', '#f2b632', /poupança|poupanca|mealheiro/],
+  ['outros', 'Outros', 'etiqueta', '#b8b8c4', /./]
 ];
 export const RECEITAS = [
-  ['salario', 'Salário', '💼', '#34c38f', /salário|salario|ordenado/],
-  ['extra', 'Trabalhos extra', '✨', '#3d8bff', /extra|freelance|recibo|fatura|biscate|instagram|parceria|publicidade/],
-  ['reembolso', 'Reembolsos', '↩️', '#22c3d6', /reembolso|devolução|devolucao|irs/],
-  ['outros-r', 'Outras receitas', '•', '#8b6cff', /./]
+  ['salario', 'Salário', 'pasta', '#34c38f', /salário|salario|ordenado/],
+  ['extra', 'Trabalhos extra', 'brilho', '#3d8bff', /extra|freelance|recibo|fatura|biscate|instagram|parceria|publicidade/],
+  ['reembolso', 'Reembolsos', 'voltar', '#22c3d6', /reembolso|devolução|devolucao|irs/],
+  ['outros-r', 'Outras receitas', 'etiqueta', '#8b6cff', /./]
 ];
 const catOf = (id) => [...DESPESAS, ...RECEITAS].find((c) => c[0] === id) || DESPESAS[DESPESAS.length - 1];
 export function adivinhaCategoria(txt, kind = 'despesa') {
@@ -89,7 +90,7 @@ export function renderDinheiro(main) {
       <div><h1 class="title">Dinheiro</h1><div class="subtitle">O que entra, o que sai, as contas do mês e o que estás a juntar.</div></div>
       <div class="wk-head-actions">
         <div class="seg" role="tablist" aria-label="Vista">${[['mes', 'Mês'], ['orcamento', 'Orçamento'], ['contas', 'Contas fixas'], ['poupancas', 'Poupanças'], ['ano', 'Ano']].map(([v, l]) => `<button role="tab" data-tab="${v}">${l}</button>`).join('')}</div>
-        <button class="btn ghost din-eye" id="din-eye" aria-pressed="${st.hide}" title="Esconder os valores">${st.hide ? '🙈' : '👁️'}<span class="sr-only">Esconder os valores</span></button>
+        <button class="btn ghost din-eye" id="din-eye" aria-pressed="${st.hide}" title="Esconder os valores">${icon(st.hide ? 'olhoFechado' : 'olho')}<span class="sr-only">Esconder os valores</span></button>
         <button class="btn" id="din-add">Novo movimento</button>
       </div>
     </div>
@@ -115,7 +116,7 @@ export function renderDinheiro(main) {
     if (!tot) return '<p class="hint">Sem despesas neste mês.</p>';
     let a = 0; const R = 42, C = 2 * Math.PI * R;
     const arcs = entries.map(([c, v]) => { const len = v / tot * C; const s = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${catOf(c)[3]}" stroke-width="16" stroke-dasharray="${Math.max(0, len - 1.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-a).toFixed(2)}" transform="rotate(-90 60 60)"/>`; a += len; return s; }).join('');
-    return `<div class="lx-donut din-donut"><svg viewBox="0 0 120 120" aria-hidden="true"><circle r="${R}" cx="60" cy="60" fill="none" stroke="var(--line)" stroke-width="16"/>${arcs}<text x="60" y="58" text-anchor="middle" class="lx-dn-v din-v">${esc(eur(tot, false))}</text><text x="60" y="74" text-anchor="middle" class="lx-dn-s">gastos</text></svg><ul>${entries.slice(0, 7).map(([c, v]) => `<li><i style="background:${catOf(c)[3]}"></i>${catOf(c)[2]} ${esc(catOf(c)[1])}<b class="din-v">${eur(v, false)}</b></li>`).join('')}</ul></div>`;
+    return `<div class="lx-donut din-donut"><svg viewBox="0 0 120 120" aria-hidden="true"><circle r="${R}" cx="60" cy="60" fill="none" stroke="var(--line)" stroke-width="16"/>${arcs}<text x="60" y="58" text-anchor="middle" class="lx-dn-v din-v">${esc(eur(tot, false))}</text><text x="60" y="74" text-anchor="middle" class="lx-dn-s">gastos</text></svg><ul>${entries.slice(0, 7).map(([c, v]) => `<li><i style="background:${catOf(c)[3]}"></i>${esc(catOf(c)[1])}<b class="din-v">${eur(v, false)}</b></li>`).join('')}</ul></div>`;
   }
 
   // Gráfico do mês: gasto acumulado dia a dia, com a linha do orçamento e o ritmo do mês anterior.
@@ -138,7 +139,7 @@ export function renderDinheiro(main) {
     </svg><div class="din-curve-lg"><span><i class="c"></i>este mês</span><span><i class="p"></i>mês anterior</span>${orcTot ? `<span><i class="o"></i>orçamento <b class="din-v">${eur(orcTot, false)}</b></span>` : ''}</div>`;
   }
 
-  const movRow = (m) => { const c = catOf(m.cat); const [, mm, dd] = m.date.split('-'); return `<li><button class="din-mov" data-mov="${m.id}"><span class="din-ic" style="--c:${c[3]}">${c[2]}</span><span class="din-mt"><b>${esc(m.desc || c[1])}</b><small>${Number(dd)} ${MES3[Number(mm) - 1]} · ${esc(c[1])}${m.fixa ? ' · conta fixa' : ''}</small></span><span class="din-amt ${m.kind}">${m.kind === 'receita' ? '+' : '−'}${money(m.amount)}</span></button></li>`; };
+  const movRow = (m) => { const c = catOf(m.cat); const [, mm, dd] = m.date.split('-'); return `<li><button class="din-mov" data-mov="${m.id}"><span class="din-ic" style="--c:${c[3]}">${icon(c[2])}</span><span class="din-mt"><b>${esc(m.desc || c[1])}</b><small>${Number(dd)} ${MES3[Number(mm) - 1]} · ${esc(c[1])}${m.fixa ? ' · conta fixa' : ''}</small></span><span class="din-amt ${m.kind}">${m.kind === 'receita' ? '+' : '−'}${money(m.amount)}</span></button></li>`; };
 
   function paintMes() {
     const xs = doMes(st.ym); const rec = soma(xs, 'receita'), des = soma(xs, 'despesa'); const saldo = rec - des;
@@ -161,7 +162,7 @@ export function renderDinheiro(main) {
         <section class="card din-c-curve"><h2 class="card-title">Gasto ao longo do mês</h2>${curva(st.ym)}</section>
         <section class="card"><h2 class="card-title">Para onde foi</h2>${donut(porCat(xs))}</section>
       </div>
-      ${fixasPorPagar.length ? `<section class="card din-due"><h2 class="card-title">Contas fixas por pagar este mês <span class="lv-count">${fixasPorPagar.length}</span></h2><div class="din-due-row">${fixasPorPagar.map((f) => `<button class="din-chipbill" data-pay="${f.id}" title="Marcar como paga"><span>${catOf(f.cat)[2]}</span><b>${esc(f.name)}</b><em>dia ${f.day || 1} · <span class="din-v">${eur(f.amount)}</span></em><i>Paga</i></button>`).join('')}</div></section>` : ''}
+      ${fixasPorPagar.length ? `<section class="card din-due"><h2 class="card-title">Contas fixas por pagar este mês <span class="lv-count">${fixasPorPagar.length}</span></h2><div class="din-due-row">${fixasPorPagar.map((f) => `<button class="din-chipbill" data-pay="${f.id}" title="Marcar como paga"><span class="din-ic sm" style="--c:${catOf(f.cat)[3]}">${icon(catOf(f.cat)[2])}</span><b>${esc(f.name)}</b><em>dia ${f.day || 1} · <span class="din-v">${eur(f.amount)}</span></em><i>Paga</i></button>`).join('')}</div></section>` : ''}
       <section class="card din-list-c">
         <div class="lx-sec-h"><h2 class="card-title">Movimentos <span class="lv-count">${xs.length}</span></h2><div class="seg small" role="tablist">${[['todos', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']].map(([v, l]) => `<button role="tab" data-filtro="${v}" aria-selected="${st.filtro === v}">${l}</button>`).join('')}</div></div>
         <form class="din-quick" id="din-quick" autocomplete="off"><select name="kind" aria-label="Tipo"><option value="despesa">− Despesa</option><option value="receita">+ Receita</option></select><input name="desc" placeholder="Ex.: almoço com o Rui" aria-label="Descrição" maxlength="120"><input name="amount" inputmode="decimal" placeholder="0,00 €" aria-label="Valor" required><button class="btn small">Juntar</button></form>
@@ -177,7 +178,7 @@ export function renderDinheiro(main) {
     $('#din-body').innerHTML = `
       <div class="din-month"><button class="btn ghost small" data-ym="-1" aria-label="Mês anterior">‹</button><h2>${ymLabel(st.ym)}</h2><button class="btn ghost small" data-ym="1" aria-label="Mês seguinte">›</button></div>
       <section class="card din-orc-top"><div><span class="lv-rp-k">Orçamento mensal</span><b>${money(orcTot, false)}</b><p class="hint">Gastaste <span class="din-v">${eur(des, false)}</span>${orcTot ? ` (${Math.round(des / orcTot * 100)}%)` : ''}. Escreve quanto queres gastar em cada categoria por mês: serve para todos os meses.</p></div><div class="din-pbar big${des > orcTot && orcTot ? ' over' : ''}"><i style="--p:${orcTot ? Math.min(100, des / orcTot * 100) : 0}%"></i></div></section>
-      <div class="din-orc">${DESPESAS.map(([id, nome, ic, cor]) => { const lim = Number(D.orc[id]) || 0; const g = gasto[id] || 0; const pct = lim ? g / lim * 100 : 0; const md = media3(id); return `<div class="card din-orc-row ${lim && g > lim ? 'over' : ''}" style="--c:${cor}"><span class="din-ic" style="--c:${cor}">${ic}</span><div class="din-orc-m"><div class="din-orc-h"><b>${esc(nome)}</b><span><span class="din-v">${eur(g, false)}</span>${lim ? ` de <span class="din-v">${eur(lim, false)}</span>` : ''}</span></div><div class="din-pbar"><i style="--p:${Math.min(100, pct)}%"></i></div><small>${lim ? (g > lim ? `Passaste <span class="din-v">${eur(g - lim, false)}</span>` : `Ainda tens <span class="din-v">${eur(lim - g, false)}</span>`) : 'Sem limite'}${md ? ` · média dos últimos 3 meses: <span class="din-v">${eur(md, false)}</span>` : ''}</small></div><label class="din-orc-in"><span class="sr-only">Limite para ${esc(nome)}</span><input inputmode="decimal" data-orc="${id}" value="${lim || ''}" placeholder="limite €"></label></div>`; }).join('')}</div>`;
+      <div class="din-orc">${DESPESAS.map(([id, nome, ic, cor]) => { const lim = Number(D.orc[id]) || 0; const g = gasto[id] || 0; const pct = lim ? g / lim * 100 : 0; const md = media3(id); return `<div class="card din-orc-row ${lim && g > lim ? 'over' : ''}" style="--c:${cor}"><span class="din-ic" style="--c:${cor}">${icon(ic)}</span><div class="din-orc-m"><div class="din-orc-h"><b>${esc(nome)}</b><span><span class="din-v">${eur(g, false)}</span>${lim ? ` de <span class="din-v">${eur(lim, false)}</span>` : ''}</span></div><div class="din-pbar"><i style="--p:${Math.min(100, pct)}%"></i></div><small>${lim ? (g > lim ? `Passaste <span class="din-v">${eur(g - lim, false)}</span>` : `Ainda tens <span class="din-v">${eur(lim - g, false)}</span>`) : 'Sem limite'}${md ? ` · média dos últimos 3 meses: <span class="din-v">${eur(md, false)}</span>` : ''}</small></div><label class="din-orc-in"><span class="sr-only">Limite para ${esc(nome)}</span><input inputmode="decimal" data-orc="${id}" value="${lim || ''}" placeholder="limite €"></label></div>`; }).join('')}</div>`;
   }
 
   function paintContas() {
@@ -191,14 +192,14 @@ export function renderDinheiro(main) {
         <div class="card din-kpi"><span>Pagas em ${MESES[Number(ym.slice(5)) - 1]}</span><b>${ativas.filter((f) => D.pagos[ym + ':' + f.id]).length} de ${ativas.filter((f) => f.every !== 'anual' || Number(f.month) === Number(ym.slice(5))).length}</b><em>toca em «Paga» quando pagares</em></div>
       </div>
       <section class="card"><div class="lx-sec-h"><h2 class="card-title">Renda, luz, internet, subscrições…</h2><button class="btn small" data-fixa-new="1">Nova conta fixa</button></div>
-        ${D.fixas.length ? `<ul class="din-fixas">${D.fixas.map((f) => { const doMesAtual = f.every !== 'anual' || Number(f.month) === Number(ym.slice(5)); const paga = D.pagos[ym + ':' + f.id]; return `<li class="${f.active === false ? 'off' : ''}"><span class="din-ic" style="--c:${catOf(f.cat)[3]}">${catOf(f.cat)[2]}</span><button class="din-mt" data-fixa="${f.id}"><b>${esc(f.name)}</b><small>${f.every === 'anual' ? 'Anual, em ' + MESES[(Number(f.month) || 1) - 1] : 'Todos os meses'}, dia ${f.day || 1}${f.active === false ? ' · cancelada' : ''}</small></button><span class="din-amt"><span class="din-v">${eur(f.amount)}</span></span>${f.active === false || !doMesAtual ? '' : paga ? '<span class="din-paid">✓ Paga</span>' : `<button class="btn small" data-pay="${f.id}">Paga</button>`}</li>`; }).join('')}</ul>` : '<p class="hint">Junta aqui o que pagas todos os meses ou todos os anos (renda, luz, água, internet, telemóvel, Netflix, seguro…). Ficas a saber quanto te custam por ano, e cada mês marcas o que já pagaste.</p>'}
+        ${D.fixas.length ? `<ul class="din-fixas">${D.fixas.map((f) => { const doMesAtual = f.every !== 'anual' || Number(f.month) === Number(ym.slice(5)); const paga = D.pagos[ym + ':' + f.id]; return `<li class="${f.active === false ? 'off' : ''}"><span class="din-ic" style="--c:${catOf(f.cat)[3]}">${icon(catOf(f.cat)[2])}</span><button class="din-mt" data-fixa="${f.id}"><b>${esc(f.name)}</b><small>${f.every === 'anual' ? 'Anual, em ' + MESES[(Number(f.month) || 1) - 1] : 'Todos os meses'}, dia ${f.day || 1}${f.active === false ? ' · cancelada' : ''}</small></button><span class="din-amt"><span class="din-v">${eur(f.amount)}</span></span>${f.active === false || !doMesAtual ? '' : paga ? '<span class="din-paid">✓ Paga</span>' : `<button class="btn small" data-pay="${f.id}">Paga</button>`}</li>`; }).join('')}</ul>` : '<p class="hint">Junta aqui o que pagas todos os meses ou todos os anos (renda, luz, água, internet, telemóvel, Netflix, seguro…). Ficas a saber quanto te custam por ano, e cada mês marcas o que já pagaste.</p>'}
       </section>`;
   }
 
   function paintPoupancas() {
     $('#din-body').innerHTML = `
       <div class="lx-clubs-head"><p class="hint">As poupanças são os objetivos da área Dinheiro do Início: aparecem lá e enchem a roda «Equilíbrio de vida».</p><button class="btn" data-goal-new="1">Nova poupança</button></div>
-      ${goals.length ? `<div class="din-goals">${goals.map((g) => { const pct = g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0; const R = 46, C = 2 * Math.PI * R; return `<article class="card din-goal"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="${R}" class="ring-bg"/><circle cx="55" cy="55" r="${R}" class="din-goal-fg" stroke-dasharray="${(pct / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle">${pct}%</text></svg><div><b>${esc(g.title)}</b><p><span class="din-v">${eur(g.current || 0, false)}</span> de <span class="din-v">${eur(g.target || 0, false)}</span></p>${g.target && pct < 100 ? `<small>Faltam <span class="din-v">${eur(g.target - (g.current || 0), false)}</span>${g.by ? ` · até ${esc(g.by.split('-').reverse().join('/'))}: <span class="din-v">${eur(Math.max(0, g.target - (g.current || 0)) / Math.max(1, (new Date(g.by) - new Date()) / (30.4 * 864e5)), false)}</span> por mês` : ''}</small>` : pct >= 100 ? '<small>Conseguiste! 🎉</small>' : ''}<div class="din-goal-act"><button class="btn small" data-dep="${g.id}">Pôr dinheiro</button><button class="btn ghost small" data-goal-edit="${g.id}">Editar</button></div></div></article>`; }).join('')}</div>` : '<section class="card lv-empty"><h2>Para que estás a juntar?</h2><p>Uma viagem, um fundo de emergência, um carro… Cria a poupança e vai pondo dinheiro. Vês quanto falta e quanto precisas por mês.</p><button class="btn" data-goal-new="1">Criar a primeira poupança</button></section>'}`;
+      ${goals.length ? `<div class="din-goals">${goals.map((g) => { const pct = g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0; const R = 46, C = 2 * Math.PI * R; return `<article class="card din-goal"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="${R}" class="ring-bg"/><circle cx="55" cy="55" r="${R}" class="din-goal-fg" stroke-dasharray="${(pct / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle">${pct}%</text></svg><div><b>${esc(g.title)}</b><p><span class="din-v">${eur(g.current || 0, false)}</span> de <span class="din-v">${eur(g.target || 0, false)}</span></p>${g.target && pct < 100 ? `<small>Faltam <span class="din-v">${eur(g.target - (g.current || 0), false)}</span>${g.by ? ` · até ${esc(g.by.split('-').reverse().join('/'))}: <span class="din-v">${eur(Math.max(0, g.target - (g.current || 0)) / Math.max(1, (new Date(g.by) - new Date()) / (30.4 * 864e5)), false)}</span> por mês` : ''}</small>` : pct >= 100 ? '<small>Conseguiste!</small>' : ''}<div class="din-goal-act"><button class="btn small" data-dep="${g.id}">Pôr dinheiro</button><button class="btn ghost small" data-goal-edit="${g.id}">Editar</button></div></div></article>`; }).join('')}</div>` : '<section class="card lv-empty"><h2>Para que estás a juntar?</h2><p>Uma viagem, um fundo de emergência, um carro… Cria a poupança e vai pondo dinheiro. Vês quanto falta e quanto precisas por mês.</p><button class="btn" data-goal-new="1">Criar a primeira poupança</button></section>'}`;
   }
 
   function paintAno() {
@@ -234,7 +235,7 @@ export function renderDinheiro(main) {
     d.innerHTML = `<form method="dialog" class="lx-cf" autocomplete="off"><h2>${esc(title)}</h2>${body}</form>`;
     document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal(); return d;
   }
-  const catSelect = (kind, v) => `<label>Categoria<select name="cat">${(kind === 'receita' ? RECEITAS : DESPESAS).map(([id, n, ic]) => `<option value="${id}"${id === v ? ' selected' : ''}>${ic} ${esc(n)}</option>`).join('')}</select></label>`;
+  const catSelect = (kind, v) => `<label>Categoria<select name="cat">${(kind === 'receita' ? RECEITAS : DESPESAS).map(([id, n, ic]) => `<option value="${id}"${id === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   const parseVal = (s) => Number(String(s).replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
 
   function openMov(m) {
@@ -287,7 +288,7 @@ export function renderDinheiro(main) {
     if (deposit) {
       const d = shell('Pôr dinheiro em «' + g.title + '»', `<div class="din-big"><input name="v" inputmode="decimal" required placeholder="0,00" aria-label="Valor"><span>€</span></div><label class="ig-inline"><input type="checkbox" name="mov" checked> Registar também como despesa «Poupança» no mês</label><div class="ig-dlg-actions"><button type="button" class="btn ghost" data-a="tirar">Tirar este valor</button><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel">Cancelar</button><button type="submit" class="btn">Pôr</button></div>`);
       const f = d.querySelector('form'); f.v.focus();
-      const go = async (sign) => { const v = parseVal(f.v.value); if (!(v > 0)) return; g.current = Math.max(0, Math.round(((g.current || 0) + sign * v) * 100) / 100); await db.set('settings', 'objetivo:' + g.id, g); if (f.mov.checked && sign > 0) await addMov({ kind: 'despesa', amount: v, cat: 'poupanca', desc: 'Poupança: ' + g.title, poupanca: g.id }); d.close(); toast(g.target && g.current >= g.target ? 'Poupança cumprida! 🎉' : 'Feito.'); load(); };
+      const go = async (sign) => { const v = parseVal(f.v.value); if (!(v > 0)) return; g.current = Math.max(0, Math.round(((g.current || 0) + sign * v) * 100) / 100); await db.set('settings', 'objetivo:' + g.id, g); if (f.mov.checked && sign > 0) await addMov({ kind: 'despesa', amount: v, cat: 'poupanca', desc: 'Poupança: ' + g.title, poupanca: g.id }); d.close(); toast(g.target && g.current >= g.target ? 'Poupança cumprida!' : 'Feito.'); load(); };
       d.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'tirar') go(-1); });
       f.addEventListener('submit', (e) => { e.preventDefault(); go(1); });
       return;
@@ -327,7 +328,7 @@ export function renderDinheiro(main) {
     const b = e.target.closest('button'); if (!b || !main.contains(b)) return;
     if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-din-tab', st.tab); paint(); return; }
     if (b.id === 'din-add') { openMov(null); return; }
-    if (b.id === 'din-eye') { st.hide = !st.hide; localStorage.setItem('fp-din-hide', st.hide ? '1' : '0'); main.querySelector('.din').classList.toggle('din-hide', st.hide); b.setAttribute('aria-pressed', String(st.hide)); b.firstChild.textContent = st.hide ? '🙈' : '👁️'; return; }
+    if (b.id === 'din-eye') { st.hide = !st.hide; localStorage.setItem('fp-din-hide', st.hide ? '1' : '0'); main.querySelector('.din').classList.toggle('din-hide', st.hide); b.setAttribute('aria-pressed', String(st.hide)); b.innerHTML = icon(st.hide ? 'olhoFechado' : 'olho') + '<span class="sr-only">Esconder os valores</span>'; return; }
     if (b.id === 'din-xlsx') { exportXlsx(); return; }
     if (b.dataset.ym) { st.ym = b.dataset.ym === '0' ? todayKey().slice(0, 7) : shiftYm(st.ym, Number(b.dataset.ym)); paint(); return; }
     if (b.dataset.yy) { st.ym = shiftYm(st.ym, 12 * Number(b.dataset.yy)); paint(); return; }

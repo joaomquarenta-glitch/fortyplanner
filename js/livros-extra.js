@@ -232,7 +232,7 @@ export function numerosHtml(books, meta, y) {
   return `<div class="lx-num">
     <div class="lx-num-bar"><div class="seg small" role="tablist" aria-label="Ano">${anos.map((a) => `<button role="tab" data-lxano="${a}" aria-selected="${a === y}">${a}</button>`).join('')}</div></div>
     <div class="lx-hero">
-      <div class="card lx-goal"><svg viewBox="0 0 120 120" class="lx-flower" aria-hidden="true">${petal}<circle cx="60" cy="60" r="18" class="lx-fc"/></svg><div><b>${lidos.length} de ${meta}</b><span>meta de ${y}${pct >= 100 ? ' · cumprida! 🎉' : ''}</span></div></div>
+      <div class="card lx-goal"><svg viewBox="0 0 120 120" class="lx-flower" aria-hidden="true">${petal}<circle cx="60" cy="60" r="18" class="lx-fc"/></svg><div><b>${lidos.length} de ${meta}</b><span>meta de ${y}${pct >= 100 ? ' · cumprida!' : ''}</span></div></div>
       <div class="card lx-big"><span>Páginas lidas</span><b>${fmt(pags)}</b><em>em ${y}</em></div>
       <div class="card lx-big"><span>Em média, cada livro leva</span><b>${mediaDias ? mediaDias.toFixed(1).replace('.', ',') + ' dias' : '—'}</b><em>do início ao fim</em></div>
       <div class="card lx-big"><span>Em média, cada livro tem</span><b>${mediaPag ? fmt(mediaPag) + ' pág.' : '—'}</b><em>${diasLidos ? diasLidos + ' dias com leitura' : 'regista onde vais para veres mais'}</em></div>
@@ -278,7 +278,7 @@ export function clubesHtml(clubes, books, openId) {
     <section class="card lx-club-hero">
       <span class="lx-club-cv big">${b?.cover ? `<img src="${esc(b.cover)}" alt="" referrerpolicy="no-referrer">` : '📚'}</span>
       <div><span class="lv-rp-k">${esc(c.name)}</span><h2>${esc(b?.title || c.bookTitle || 'Escolhe o livro')}</h2><p class="hint">${esc(b?.author || '')}${c.members ? ' · com ' + esc(c.members) : ''}</p>
-      ${next ? `<p class="lx-club-next">A seguir: <b>${esc(next.label)}</b>${next.date ? ' até ' + dlabel(next.date) : ''}</p>` : plan.length ? '<p class="lx-club-next">Plano concluído 🎉 Hora de votar o próximo.</p>' : ''}</div>
+      ${next ? `<p class="lx-club-next">A seguir: <b>${esc(next.label)}</b>${next.date ? ' até ' + dlabel(next.date) : ''}</p>` : plan.length ? '<p class="lx-club-next">Plano concluído. Hora de votar o próximo.</p>' : ''}</div>
     </section>
     <div class="lx-grid two">
       <section class="card"><div class="lx-sec-h"><h2 class="card-title">Plano de leitura</h2><button class="btn ghost small" data-club-plan="${c.id}">${plan.length ? 'Refazer plano' : 'Criar plano'}</button></div>

@@ -1,4 +1,5 @@
 // Janela "Sincronização": entrar/criar conta, estado e sair.
+import { icon } from './icones.js';
 import { onSyncState, signIn, signUp, signOut, syncNow, syncState } from './sync.js';
 import { pushSupported, pushOn, enablePush, disablePush, pushInfo } from './push.js';
 
@@ -43,7 +44,7 @@ export function openSyncDialog() {
       <button class="switch ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" aria-label="Avisos com a app fechada" data-act="push" ${pushBusy ? 'disabled' : ''}><i></i></button></div>
       <p class="side-small push-state">${pushBusy ? 'A tratar…' : esc(estado)}</p>
       ${pushMsg ? `<p class="sync-msg ${pushMsg.startsWith('✓') ? 'ok' : 'warn'}" role="alert">${esc(pushMsg)}</p>` : ''}
-      <p class="sync-note">🔒 O texto de cada aviso vai cifrado: o servidor só sabe a hora.</p>
+      <p class="sync-note">${icon('cadeado', 'ic-inline')}O texto de cada aviso vai cifrado: o servidor só sabe a hora.</p>
     </section>`;
   };
   const paint = (st = syncState()) => {
@@ -64,7 +65,7 @@ export function openSyncDialog() {
       <form id="sync-form" class="sync-form">
         <label>Email<input name="email" type="email" autocomplete="username" required value="${esc(email)}"></label>
         <label>Palavra-passe<input name="password" type="password" autocomplete="${mode === 'criar' ? 'new-password' : 'current-password'}" minlength="8" required></label>
-        <p class="sync-note">🔒 A palavra-passe também tranca os teus dados: vão cifrados e ninguém os consegue ler, nem o servidor. Guarda-a bem, porque não há forma de a recuperar.</p>
+        <p class="sync-note">${icon('cadeado', 'ic-inline')}A palavra-passe também tranca os teus dados: vão cifrados e ninguém os consegue ler, nem o servidor. Guarda-a bem, porque não há forma de a recuperar.</p>
         ${msg ? `<p class="sync-msg ${msg.startsWith('✓') ? 'ok' : 'warn'}" role="alert">${esc(msg)}</p>` : ''}
         <div class="ig-dlg-actions"><button class="link-btn" type="button" data-act="trocar">${mode === 'criar' ? 'Já tenho conta' : 'Criar conta nova'}</button><span class="spacer"></span><button class="btn ghost" type="button" data-act="fechar">Fechar</button><button class="btn" type="submit">${mode === 'criar' ? 'Criar conta' : 'Entrar'}</button></div>
       </form>`;

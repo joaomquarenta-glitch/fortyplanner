@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { mountDia } from './dia.js';
+import { icon, weatherSvg } from './icones.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
@@ -16,7 +17,7 @@ export const AREAS = [
   ['viagens', 'Viagens', '#22c3d6']
 ];
 const areaOf = (id) => AREAS.find((a) => a[0] === id) || AREAS[3];
-const TEMPO = { 0: ['Céu limpo', '☀️'], 1: ['Pouco nublado', '🌤️'], 2: ['Parcialmente nublado', '⛅'], 3: ['Nublado', '☁️'], 45: ['Nevoeiro', '🌫️'], 48: ['Nevoeiro', '🌫️'], 51: ['Chuvisco', '🌦️'], 53: ['Chuvisco', '🌦️'], 55: ['Chuvisco', '🌦️'], 61: ['Chuva fraca', '🌧️'], 63: ['Chuva', '🌧️'], 65: ['Chuva forte', '🌧️'], 80: ['Aguaceiros', '🌦️'], 81: ['Aguaceiros', '🌦️'], 82: ['Aguaceiros fortes', '⛈️'], 95: ['Trovoada', '⛈️'], 96: ['Trovoada', '⛈️'], 99: ['Trovoada', '⛈️'], 71: ['Neve', '🌨️'], 73: ['Neve', '🌨️'], 75: ['Neve', '🌨️'] };
+const TEMPO = { 0: 'Céu limpo', 1: 'Pouco nublado', 2: 'Parcialmente nublado', 3: 'Nublado', 45: 'Nevoeiro', 48: 'Nevoeiro', 51: 'Chuvisco', 53: 'Chuvisco', 55: 'Chuvisco', 61: 'Chuva fraca', 63: 'Chuva', 65: 'Chuva forte', 80: 'Aguaceiros', 81: 'Aguaceiros', 82: 'Aguaceiros fortes', 95: 'Trovoada', 96: 'Trovoada', 99: 'Trovoada', 71: 'Neve', 73: 'Neve', 75: 'Neve' };
 
 const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -214,7 +215,7 @@ export function renderInicio(main) {
         : `<button class="in-check${ok ? ' on' : ''}" data-htoggle="${h.id}" aria-pressed="${ok}" aria-label="Marcar ${esc(h.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>`;
       return `<div class="in-habit${ok ? ' done' : ''}${g > 1 ? ' multi' : ''}" style="--ac:${ac}">
         <span class="in-habit-ic" aria-hidden="true">${esc(h.icon || '•')}</span>
-        <button class="in-habit-name" data-hedit="${h.id}"><b>${esc(h.name)}</b><span>${an}${g > 1 ? ' · ' + v + '/' + g : ''}${st > 1 ? ' · 🔥 ' + st + ' dias' : ''}</span></button>
+        <button class="in-habit-name" data-hedit="${h.id}"><b>${esc(h.name)}</b><span>${an}${g > 1 ? ' · ' + v + '/' + g : ''}${st > 1 ? ' · ' + icon('fogo', 'ic-inline') + st + ' dias' : ''}</span></button>
         <span class="in-week" aria-hidden="true">${week.map((d) => `<i class="${(data.feitos[d + ':' + h.id] || 0) >= g ? 'on' : ''}${habitOn(h, d) ? '' : ' off'}${d === k ? ' now' : ''}"></i>`).join('')}</span>
         ${ctrl}
       </div>`;
@@ -235,7 +236,7 @@ export function renderInicio(main) {
       <div class="in-goal-list">${list.length ? list.map((g) => {
         const pct = goalPct(g); const [, an, ac] = areaOf(g.area); const next = g.steps && g.steps.find((s) => !s.done);
         const sub = g.steps && g.steps.length
-          ? (pct >= 100 ? 'Cumprido! 🎉' : 'Próximo passo: ' + esc(next ? next.t : '')) + ' · ' + g.steps.filter((s) => s.done).length + '/' + g.steps.length
+          ? (pct >= 100 ? 'Cumprido!' : 'Próximo passo: ' + esc(next ? next.t : '')) + ' · ' + g.steps.filter((s) => s.done).length + '/' + g.steps.length
           : num(g.current) + ' de ' + num(g.target) + ' ' + esc(g.unit || '');
         return `
         <button class="in-goal" data-goal="${g.id}" style="--ac:${ac}">
@@ -281,7 +282,7 @@ export function renderInicio(main) {
     const yn = yearNumbers();
     const scores = areaScores();
     const resumo = [
-      n ? `${n} ${n === 1 ? 'tarefa' : 'tarefas'}` : 'nenhuma tarefa pendente',
+      n ? `${n} ${n === 1 ? 'tarefa' : 'tarefas'}` : '',
       nextPost && dayDiff(nextPost.date) === 0 ? 'uma publicação às ' + nextPost.time : '',
       nextB && dayDiff(keyOf(nextB.d)) === 0 ? esc(nextB.c.name) + ' faz anos' : '',
       sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma' : ' tomas') + ' por marcar' : ''
@@ -293,7 +294,7 @@ export function renderInicio(main) {
         <div class="in-head-main">
           <div class="eyebrow">${c.date} · semana ${isoWeek(fromKey(data.today))}</div>
           <h1 class="title"><button class="in-name" id="in-name" title="Mudar o nome">${greet(h)}${data.nome ? ', ' + esc(data.nome) : ''}.</button></h1>
-          <div class="subtitle">Hoje tens ${resumo.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</div>
+          <div class="subtitle">${resumo.length ? 'Hoje tens ' + resumo.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : 'Hoje não tens tarefas pendentes.'}</div>
         </div>
         <div class="in-head-actions">
           <div class="in-clock"><b id="in-time">${c.time}</b><span id="in-weather" class="in-weather"></span></div>
@@ -332,7 +333,7 @@ export function renderInicio(main) {
         </section>
         <section class="card in-pulse in-a" style="--d:6">
           <div class="in-card-head"><span class="eyebrow">Diário · 30 dias</span><a href="#/diario" class="in-link">Escrever</a></div>
-          <div class="in-pulse-num"><b data-count="${chart.total}">${chart.total.toLocaleString('pt-PT')}</b><span>palavras em ${chart.written} ${chart.written === 1 ? 'dia' : 'dias'}${chart.streak > 1 ? ' · 🔥 ' + chart.streak + ' seguidos' : ''}</span></div>
+          <div class="in-pulse-num"><b data-count="${chart.total}">${chart.total.toLocaleString('pt-PT')}</b><span>palavras em ${chart.written} ${chart.written === 1 ? 'dia' : 'dias'}${chart.streak > 1 ? ' · ' + icon('fogo', 'ic-inline') + chart.streak + ' seguidos' : ''}</span></div>
           ${chart.svg}
         </section>
         <a class="card in-kpi in-a" style="--d:7" href="#/instagram"><span class="in-kpi-k">Instagram</span><b>${nextPost ? nextPost.time + ' · ' + whenLabel(dayDiff(nextPost.date)) : 'Nada agendado'}</b><span>${nextPost ? esc(nextPost.kind) + ' · ' + esc((nextPost.caption || 'sem legenda').slice(0, 60)) : 'Agenda a próxima publicação'}</span></a>
@@ -359,8 +360,8 @@ export function renderInicio(main) {
     const el = $('#in-weather');
     if (!el) return;
     if (!w) { el.textContent = ''; return; }
-    const [txt, ic] = TEMPO[w.code] || ['', '🌡️'];
-    el.innerHTML = `<span aria-hidden="true">${ic}</span> ${w.t}° <small>Lisboa · ${esc(txt)} · ${w.min}°/${w.max}°</small>`;
+    const txt = TEMPO[w.code] || '';
+    el.innerHTML = `${weatherSvg(w.code, 'wx in-wx')} ${w.t}° <small>Lisboa · ${esc(txt)} · ${w.min}°/${w.max}°</small>`;
   }
 
   async function load() {
@@ -441,7 +442,7 @@ export function renderInicio(main) {
         if (!g.target) { alert('Escreve o valor a atingir.'); return; }
       }
       await db.set('settings', 'objetivo:' + id, g);
-      toast(goalPct(g) >= 100 ? 'Objetivo cumprido! 🎉' : 'Objetivo guardado.');
+      toast(goalPct(g) >= 100 ? 'Objetivo cumprido!' : 'Objetivo guardado.');
     } else {
       await db.set('settings', 'lema', form.lema.value.trim());
     }

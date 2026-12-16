@@ -316,7 +316,7 @@ async function livrosInfo(n) {
   if (/(a ler|estou a ler|leitura atual)/.test(n)) { const a = books.filter((b) => b.status === 'a-ler'); return { text: a.length ? `Estás a ler ${lista(a.map((b) => '«' + b.title + '»'))}.` : 'Não tens nenhum livro em leitura. Escolhe o próximo na Biblioteca.' }; }
   const lidos = books.filter((b) => b.status === 'lido' && (b.end || '').startsWith(y)).length;
   const meta = Number(await db.get('settings', 'livros-meta')) || 12;
-  return { text: `Este ano leste ${plural(lidos, 'livro', 'livros')} de ${meta}. ${lidos >= meta ? 'Meta cumprida! 🎉' : 'Faltam ' + (meta - lidos) + '.'}` };
+  return { text: `Este ano leste ${plural(lidos, 'livro', 'livros')} de ${meta}. ${lidos >= meta ? 'Meta cumprida!' : 'Faltam ' + (meta - lidos) + '.'}` };
 }
 
 async function igInfo(n) {

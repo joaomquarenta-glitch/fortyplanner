@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { icon } from './icones.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const AVISOS = [['0', 'No próprio dia'], ['1', 'Na véspera e no dia'], ['7', 'Uma semana antes e no dia'], ['off', 'Sem aviso']];
@@ -220,7 +221,7 @@ export function renderFamilia(main) {
     const box = $('#fam-today');
     if (!today.length && !soon.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="card fam-alert">
-      <span class="fam-alert-icon" aria-hidden="true">🎂</span>
+      <span class="fam-alert-icon" aria-hidden="true">${icon('bolo')}</span>
       <div class="fam-alert-text">
         ${today.map((c) => `<b>${esc(c.name)} faz ${turning(c) ? turning(c) + ' anos' : 'anos'} hoje.</b>`).join(' ')}
         ${soon.length ? `<span>Esta semana: ${soon.map((c) => esc(c.name) + ' (' + inDaysLabel(daysTo(c)) + ')').join(', ')}.</span>` : ''}

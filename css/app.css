@@ -2091,3 +2091,19 @@ body.ec-open { overflow: hidden; }
 .cp-file { display: inline-flex; align-items: center; cursor: pointer; }
 .cp-dialog .ig-dlg-actions { flex-wrap: wrap; gap: 8px; }
 .cp-dialog .btn, .cp-file { white-space: nowrap; }
+
+/* Ícones próprios (js/icones.js): traço fino que segue a cor do tema */
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic-inline { width: 1.05em; height: 1.05em; margin: -.15em .2em 0 0; color: var(--accent); }
+.din-ic .ic { width: 21px; height: 21px; }
+.din-ic.sm .ic { width: 16px; height: 16px; }
+.din-eye .ic { width: 20px; height: 20px; }
+.fam-alert-icon .ic { width: 28px; height: 28px; color: var(--accent); }
+.sync-note .ic-inline { color: var(--muted); }
+.wx { width: 28px; height: 28px; vertical-align: -8px; margin-right: 2px; }
+.wx .sun { fill: #ffc94d; }
+.wx .sun-r, .ec-wx .sun-r { stroke: #ffc94d; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.wx .cl { fill: color-mix(in srgb, var(--text) 16%, var(--surface, #fff)); stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 1.2; }
+.wx .fg, .ec-wx .fg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .7; }
+.wx .rn { stroke: #3d9df5; stroke-width: 1.8; stroke-linecap: round; fill: none; }
+.wx .bt { stroke: #f5b400; stroke-width: 1.8; fill: none; stroke-linejoin: round; }
