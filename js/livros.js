@@ -7,7 +7,7 @@ import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 import { morph } from './toque.js';
 import { painelHtml, desejosHtml, faixaHtml } from './livros-painel.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
-const CAPA_V = 2; // subir quando a procura de capas melhora: os livros sem capa voltam a ser procurados
+const CAPA_V = 3; // subir quando a procura de capas melhora: os livros sem capa voltam a ser procurados
 
 const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
 const TAGS = ['policial', 'personagem recorrente', 'psicológico', 'assassino em série', 'investigação policial', 'nórdico', 'clássico', 'ação', 'humor', 'histórico', 'romance', 'fantasia', 'ficção científica', 'não ficção'];
@@ -204,7 +204,7 @@ export function renderLivros(main) {
   // Capas automáticas: procura a capa verdadeira (Open Library, depois Google Books) para livros sem imagem.
   let capasBusy = false;
   async function procuraCapa(b) {
-    const t = String(b.title || '').trim(), a = String(b.author || '').trim(), nt = semAcentos(t);
+    const t = String(b.title || '').replace(/[\s.…]+$/, '').trim(), a = String(b.author || '').trim(), nt = semAcentos(t);
     const json = async (u) => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; } };
     const boa = async (lista) => { for (const u of lista) if (u && await abreImagem(u)) return u; return ''; };
     let u = await boa([capaPT(t, a), b.isbn && `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(b.isbn)}-L.jpg?default=false`]);
@@ -221,14 +221,17 @@ export function renderLivros(main) {
   async function capasAuto() {
     if (capasBusy || !navigator.onLine) return; capasBusy = true;
     const hojeK = new Date().toISOString().slice(0, 10);
-    const sem = books.filter((b) => !b.cover && b.title && (!b.coverTry || b.coverTryV !== CAPA_V || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 30 * 864e5)).slice(0, 10);
+    // Volta a procurar se o título ou o autor mudaram, passados 7 dias, ou sempre que a capa já é conhecida (a rede pode ter falhado).
+    const chave = (b) => semAcentos((b.title || '') + ' ' + (b.author || ''));
+    const sem = books.filter((b) => !b.cover && b.title && (!b.coverTry || b.coverTryV !== CAPA_V || b.coverTryT !== chave(b) || capaPT(b.title, b.author) || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 7 * 864e5))
+      .sort((x, y) => !!capaPT(y.title, y.author) - !!capaPT(x.title, x.author)).slice(0, 10);
     let mudou = false;
     for (const b of sem) {
       if (disposed) break;
       const u = await procuraCapa(b);
       const fresh = (await db.get('livros', b.id)) || b;
       if (fresh.cover) continue;
-      if (u) { fresh.cover = u; fresh.coverAuto = true; delete fresh.coverTry; delete fresh.coverTryV; } else { fresh.coverTry = hojeK; fresh.coverTryV = CAPA_V; }
+      if (u) { fresh.cover = u; fresh.coverAuto = true; delete fresh.coverTry; delete fresh.coverTryV; delete fresh.coverTryT; } else { fresh.coverTry = hojeK; fresh.coverTryV = CAPA_V; fresh.coverTryT = chave(b); }
       await db.set('livros', fresh.id, fresh);
       const i = books.findIndex((x) => x.id === fresh.id); if (i >= 0) books[i] = fresh;
       if (u) mudou = true;
