@@ -3240,33 +3240,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 html[data-anim="0"] .pz * { animation: none !important; }
 @media (max-width: 860px) { .in-head.com-cena { min-height: 260px; padding: 20px 18px 22px; } }
 
-/* ---------- Floresta do foco + gratidão ---------- */
-.dia-arvore { grid-column: span 5; }
-.dia-arv-body { display: flex; align-items: center; gap: 14px; }
-.dia-arv { width: 150px; height: 150px; flex: none; }
-.dia-arv .a-chao { fill: color-mix(in srgb, #4fae62 30%, transparent); }
-.dia-arv .a-tronco, .dia-arv .a-caule, .dia-arv .a-ramo { stroke: #6e5c82; fill: none; stroke-linecap: round; }
-.dia-arv .a-caule { stroke: #4fae62; stroke-width: 2.5; }
-.dia-arv .a-ramo { stroke-width: 3; }
-.dia-arv .a-folha { fill: #5cc46e; }
-.dia-arv .a-copa { fill: #4fae62; }
-.dia-arv .a-copa.b { fill: #77c97a; }
-.dia-arv .a-flor { fill: #ff8fb8; }
-.dia-arv .a-flor.b { fill: #ffd1e3; }
-.dia-arv .a-copa-g { transform-origin: 80px 150px; animation: a-vento 6s ease-in-out infinite; }
-@keyframes a-vento { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
-.dia-arv.flor > circle.a-flor { animation: a-cai 4s ease-in infinite; animation-delay: var(--dl); }
-@keyframes a-cai { 0% { transform: translateY(-50px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(0); opacity: .9; } }
-.dia-arv-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
-.dia-arv-side .dia-hint { margin: 0; }
-.dia-arv-sem { display: flex; align-items: flex-end; gap: 4px; height: 38px; }
-.dia-arv-sem i { flex: 1; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--text) 14%, transparent); }
-.dia-arv-sem i.ok { background: #4fae62; }
-.dia-arv-sem i.now { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* ---------- Gratidão ---------- */
 .dia-grato { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .dia-grato .dia-in { width: 100%; box-sizing: border-box; }
-@media (prefers-reduced-motion: reduce) { .dia-arv * { animation: none !important; } }
-@media (max-width: 860px) { .dia-arvore { grid-column: span 12; } .dia-arv { width: 120px; height: 120px; } }
 
 /* ---------- Sonhos ---------- */
 .sn { display: flex; flex-direction: column; gap: 16px; }
@@ -3684,6 +3660,12 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
 .dia-mais { white-space: nowrap; flex: 1; justify-content: center; max-width: 200px; }
 .dia-agua .dia-mais svg { width: 16px !important; height: 16px !important; flex: none; }
 .dia-agua-info { flex: 1; }
+/* O botão adapta-se à largura do cartão: texto inteiro, só «Copo», ou só o +. */
+.dia-agua { container-type: inline-size; }
+.dia-agua .dia-round { flex: none; } .dia-agua .dia-mais { flex: 1 1 auto; min-width: 42px; }
+.dia-mais .m-c { display: none; }
+@container (max-width: 430px) { .dia-mais .m-l { display: none; } .dia-mais .m-c { display: inline; } }
+@container (max-width: 330px) { .dia-mais .m-c { display: none; } .dia-mais { padding: 0 !important; } .dia-agua .dia-glass { width: 112px; height: 124px; } .dia-agua .dia-agua-body { gap: 10px; } }
 
 /* ---------- Livros · "Book Tracker" (como no vídeo, com as cores do tema) ---------- */
 .lv { --c1: #f7b6c8; --c2: #cdb8f2; --c3: #a9d2f5; --c4: #b2e4cb; --c5: #f6a9b4; --c6: #b9c3f6; --mx: 42%; --bt-fio: color-mix(in srgb, var(--o2) 40%, var(--line)); }
