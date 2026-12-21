@@ -3,6 +3,7 @@ import { MAX_HASHTAGS, METRICAS, ETAPAS, hasMetrics, checkHtml, auditHtml, stats
 import { onSyncState } from './sync.js';
 import { feedHtml, marcaHtml, leMarca, marcaDe, bancoDialog } from './ig-estudio.js';
 import { quadroHtml } from './ig-quadro.js';
+import { semanaHtml, ritmoDialog, planeia, segundaDe, RITMO_BASE } from './ig-semana.js';
 import { metaStatus, metaCardHtml, connectInstagram, disconnectInstagram, importFromInstagram } from './ig-meta.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -50,8 +51,9 @@ export function renderInstagram(main) {
   const today = keyOf(new Date());
   const st = { tab: sessionStorage.getItem('fp-ig-tab') || 'quadro', view: 'mes', month: today.slice(0, 7), day: today };
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-  const TABS = [['quadro', 'Quadro'], ['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
+  const TABS = [['quadro', 'Quadro'], ['semana', 'Semana'], ['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
   let marca = null; let pilFiltro = ''; let nome = '';
+  let ritmo = RITMO_BASE; let campanhas = {}; let novos = new Set(); st.wk = segundaDe(today);
 
   main.innerHTML = `
     <div class="ig">
@@ -149,6 +151,8 @@ export function renderInstagram(main) {
     contas = all.filter(([k]) => String(k).startsWith('conta:')).map(([, v]) => v);
     marca = (all.find(([k]) => k === 'cfg:marca') || [])[1] || null;
     nome = (await db.get('settings', 'nome')) || '';
+    ritmo = (all.find(([k]) => k === 'cfg:ritmo') || [])[1] || RITMO_BASE;
+    campanhas = Object.fromEntries(all.filter(([k]) => String(k).startsWith('cfg:campanha:')).map(([k, v]) => [k.slice(13), v.texto || '']));
     if (!disposed) paint();
   }
   let toastT;
@@ -260,7 +264,7 @@ export function renderInstagram(main) {
       </button>`).join('') : '<p class="empty">Ainda não tens publicações agendadas. Carrega em "Nova publicação" para começar.</p>';
   }
 
-  const SUBS = { quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
+  const SUBS = { semana: 'A semana inteira de conteúdo num quadro: um lugar para cada publicação do teu ritmo.', quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     main.querySelectorAll('.ig-agenda-only').forEach((el) => { el.hidden = st.tab !== 'agenda'; });
@@ -270,6 +274,7 @@ export function renderInstagram(main) {
     other.hidden = st.tab === 'agenda';
     if (st.tab === 'numeros') { other.innerHTML = metaCardHtml(meta.st, meta.last) + statsHtml(posts, contas); loadMeta(); return; }
     if (st.tab === 'ideias') { other.innerHTML = '<div class="ig-banco-bar"><button class="btn ghost small" data-banco="1">Banco de ideias</button><span class="hint">Mais de 70 ideias prontas a adaptar.</span></div>' + ideasHtml(ideas); return; }
+    if (st.tab === 'semana') { other.innerHTML = semanaHtml(posts, ritmo, st.wk, today, campanhas[st.wk], novos); novos = new Set(); return; }
     if (st.tab === 'quadro') { other.innerHTML = quadroHtml(posts, ideas, marca, today, nome); return; }
     if (st.tab === 'feed') { other.innerHTML = feedHtml(posts, marca, today, pilFiltro); return; }
     if (st.tab === 'marca') { other.innerHTML = marcaHtml(marca); return; }
@@ -384,6 +389,21 @@ export function renderInstagram(main) {
     await db.set('instagram', 'conta:' + today, { date: today, followers: n }); load();
   }
 
+  async function planearSemana() {
+    const { out, faltam } = planeia(posts, ritmo, st.wk, ideas, today);
+    if (!out.length) { toast(ideas.some((x) => !x.usada) ? 'Não há lugares livres a partir de hoje.' : 'Não tens ideias livres. Junta algumas em Ideias ou no Banco de ideias.'); return; }
+    novos = new Set();
+    for (const { lugar, idea } of out) {
+      const id = newId();
+      const cap = idea.caption || [idea.hook, idea.script].filter(Boolean).join('\n\n') || idea.title || '';
+      await db.set('instagram', id, { id, date: lugar.date, time: lugar.time, kind: lugar.kind, status: 'Rascunho', caption: cap, image: null, ideia: idea.id });
+      await db.set('instagram', 'ideia:' + idea.id, { ...idea, usada: id });
+      novos.add(id);
+    }
+    const guarda = novos; await load(); novos = guarda; paint();
+    toast(`${out.length} ${out.length === 1 ? 'publicação colocada' : 'publicações colocadas'}${faltam ? ` · faltam ideias para ${faltam}` : ''}`);
+  }
+
   async function novaIdeiaQ() {
     const inp = main.querySelector('#iq-txt'); const title = inp ? inp.value.trim() : ''; if (!title) { inp && inp.focus(); return; }
     const kind = main.querySelector('[data-qkind].on')?.dataset.qkind || 'Reel'; const id = newId();
@@ -395,6 +415,10 @@ export function renderInstagram(main) {
     const card = e.target.closest('[data-idea]');
     if (card && !t) { openIdea(ideas.find((x) => x.id === card.dataset.idea)); return; }
     if (!t || !main.contains(t) || dlg.contains(t) || idlg.contains(t) || sdlg.contains(t)) return;
+    if (t.dataset.snav) { const n = Number(t.dataset.snav); st.wk = n ? (() => { const d = fromKey(st.wk); d.setDate(d.getDate() + n); return keyOf(d); })() : segundaDe(today); paint(); return; }
+    if (t.dataset.sritmo) { ritmoDialog(ritmo, async (r2) => { ritmo = r2.length ? r2 : RITMO_BASE; await db.set('instagram', 'cfg:ritmo', ritmo); toast('Ritmo guardado'); paint(); }); return; }
+    if (t.dataset.splan) { planearSemana(); return; }
+    if (t.dataset.sslot) { const [d, k, h] = t.dataset.sslot.split('|'); openEditor(null, d); form.kind.value = k; form.time.value = h; return; }
     if (t.dataset.qday) { openEditor(null, t.dataset.qday); return; }
     if (t.dataset.qidea) { openIdea(ideas.find((x) => x.id === t.dataset.qidea)); return; }
     if (t.dataset.qkind) { main.querySelectorAll('[data-qkind]').forEach((b) => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return; }
@@ -426,12 +450,25 @@ export function renderInstagram(main) {
   let marcaT = null;
   const onMarca = (e) => { const root = main.querySelector('.ig-marca'); if (!root || !root.contains(e.target)) return; const bc = root.querySelector('[data-bioc]'); if (bc && e.target.dataset.mk === 'bio') bc.textContent = e.target.value.length + '/150'; clearTimeout(marcaT); marcaT = setTimeout(() => { marca = leMarca(root, marca); db.set('instagram', 'cfg:marca', marca); }, 500); };
   main.addEventListener('input', onMarca); main.addEventListener('change', onMarca);
+  let campT = null;
+  const onCamp = (e) => { const wk = e.target.dataset && e.target.dataset.scamp; if (!wk) return; campanhas[wk] = e.target.value; clearTimeout(campT); campT = setTimeout(() => db.set('instagram', 'cfg:campanha:' + wk, { texto: e.target.value.trim() }), 600); };
+  main.addEventListener('input', onCamp);
   // arrastar na grelha do Feed troca os dias das duas publicações
   let arrasto = null;
-  const onDS = (e) => { const g = e.target.closest('.ig-g[data-drag]'); if (g) { arrasto = g.dataset.drag; e.dataTransfer.effectAllowed = 'move'; g.classList.add('dragging'); } };
-  const onDO = (e) => { if (arrasto && e.target.closest('.ig-g[data-drag]')) e.preventDefault(); };
-  const onDE = () => { arrasto = null; main.querySelectorAll('.ig-g.dragging').forEach((x) => x.classList.remove('dragging')); };
-  const onDrop = async (e) => { const g = e.target.closest('.ig-g[data-drag]'); if (!arrasto || !g || g.dataset.drag === arrasto) { arrasto = null; return; } e.preventDefault(); const a = posts.find((p) => p.id === arrasto), b = posts.find((p) => p.id === g.dataset.drag); arrasto = null; if (!a || !b) return; [a.date, b.date] = [b.date, a.date]; [a.time, b.time] = [b.time, a.time]; await db.set('instagram', a.id, a); await db.set('instagram', b.id, b); toast('Trocaste os dias'); load(); };
+  let arrastoS = null;
+  const onDS = (e) => { const sp = e.target.closest && e.target.closest('[data-sdrag]'); if (sp) { arrastoS = sp.dataset.sdrag; e.dataTransfer.effectAllowed = 'move'; sp.classList.add('dragging'); return; } const g = e.target.closest('.ig-g[data-drag]'); if (g) { arrasto = g.dataset.drag; e.dataTransfer.effectAllowed = 'move'; g.classList.add('dragging'); } };
+  const onDO = (e) => { if (arrastoS) { const z = e.target.closest('[data-sdrop]'); if (z) { e.preventDefault(); main.querySelectorAll('.isw-alvo').forEach((x) => x !== z && x.classList.remove('isw-alvo')); z.classList.add('isw-alvo'); } return; } if (arrasto && e.target.closest('.ig-g[data-drag]')) e.preventDefault(); };
+  const onDE = () => { arrastoS = null; main.querySelectorAll('.isw-alvo, [data-sdrag].dragging').forEach((x) => x.classList.remove('isw-alvo', 'dragging')); arrasto = null; main.querySelectorAll('.ig-g.dragging').forEach((x) => x.classList.remove('dragging')); };
+  const onDrop = async (e) => {
+    if (arrastoS) {
+      const z = e.target.closest('[data-sdrop]'); const id = arrastoS; arrastoS = null; if (!z) return; e.preventDefault();
+      const a = posts.find((p) => p.id === id); if (!a) return;
+      const [d, h] = z.dataset.sdrop.split('|'); const b = z.dataset.sdrag ? posts.find((p) => p.id === z.dataset.sdrag) : null;
+      if (b && b.id === a.id) return;
+      if (b) { b.date = a.date; b.time = a.time; await db.set('instagram', b.id, b); }
+      a.date = d; a.time = h; if (z.dataset.sslot) a.kind = z.dataset.sslot.split('|')[1];
+      await db.set('instagram', a.id, a); toast(b ? 'Trocaste as duas publicações' : 'Publicação mudada'); load(); return;
+    } const g = e.target.closest('.ig-g[data-drag]'); if (!arrasto || !g || g.dataset.drag === arrasto) { arrasto = null; return; } e.preventDefault(); const a = posts.find((p) => p.id === arrasto), b = posts.find((p) => p.id === g.dataset.drag); arrasto = null; if (!a || !b) return; [a.date, b.date] = [b.date, a.date]; [a.time, b.time] = [b.time, a.time]; await db.set('instagram', a.id, a); await db.set('instagram', b.id, b); toast('Trocaste os dias'); load(); };
   main.addEventListener('dragstart', onDS); main.addEventListener('dragover', onDO); main.addEventListener('drop', onDrop); main.addEventListener('dragend', onDE);
 
   $('#ig-file').addEventListener('change', async (e) => {
