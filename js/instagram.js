@@ -4,6 +4,8 @@ import { onSyncState } from './sync.js';
 import { feedHtml, marcaHtml, leMarca, marcaDe, bancoDialog } from './ig-estudio.js';
 import { quadroHtml } from './ig-quadro.js';
 import { semanaHtml, ritmoDialog, planeia, segundaDe, RITMO_BASE } from './ig-semana.js';
+import { analisa, missoesDaSemana, mentorHtml, conversaHtml, perguntaMentor, resumo, brief, usaProjeto } from './ig-mentor.js';
+import { importaProjeto, projetoHtml, feitosHoje } from './ig-projeto.js';
 import { metaStatus, metaCardHtml, connectInstagram, disconnectInstagram, importFromInstagram } from './ig-meta.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -49,11 +51,14 @@ export function renderInstagram(main) {
   let sets = [];
   let contas = [];
   const today = keyOf(new Date());
-  const st = { tab: sessionStorage.getItem('fp-ig-tab') || 'quadro', view: 'mes', month: today.slice(0, 7), day: today };
+  const st = { tab: sessionStorage.getItem('fp-ig-tab') || 'mentor', view: 'mes', month: today.slice(0, 7), day: today };
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-  const TABS = [['quadro', 'Quadro'], ['semana', 'Semana'], ['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
+  const TABS = [['mentor', 'Mentor'], ['projeto', 'Projeto'], ['quadro', 'Quadro'], ['semana', 'Semana'], ['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
   let marca = null; let pilFiltro = ''; let nome = '';
   let ritmo = RITMO_BASE; let campanhas = {}; let novos = new Set(); st.wk = segundaDe(today);
+
+  let proj = null, projE = {}, projV = sessionStorage.getItem('fp-ig-proj') || 'plano', projF = '';
+  let plano = null, licoes = null, conversa = [], aPensar = false;
 
   main.innerHTML = `
     <div class="ig">
@@ -153,7 +158,64 @@ export function renderInstagram(main) {
     nome = (await db.get('settings', 'nome')) || '';
     ritmo = (all.find(([k]) => k === 'cfg:ritmo') || [])[1] || RITMO_BASE;
     campanhas = Object.fromEntries(all.filter(([k]) => String(k).startsWith('cfg:campanha:')).map(([k, v]) => [k.slice(13), v.texto || '']));
+    proj = (all.find(([k]) => k === 'cfg:projeto') || [])[1] || null; usaProjeto(proj && proj.d);
+    projE = (all.find(([k]) => k === 'cfg:projeto-estado') || [])[1] || {};
+    licoes = (all.find(([k]) => k === 'cfg:mentor-licoes') || [])[1] || { feitas: [] };
+    if (!aPensar) conversa = ((all.find(([k]) => k === 'cfg:mentor-conversa') || [])[1] || { msgs: [] }).msgs;
+    plano = (all.find(([k]) => k === 'cfg:mentor:' + segundaDe(today)) || [])[1] || null;
+    if (!meta.last) meta.last = (await db.get('settings', 'ig-ultima')) || null;
     if (!disposed) paint();
+  }
+  // As tarefas da semana ficam fixas assim que há números: só mudam na segunda-feira seguinte.
+  function planoDaSemana(A) {
+    // Refaz-se só se o projeto chegou depois e ainda não há nenhuma feita.
+    if (plano && plano.missoes.every((m) => brief(m.id)) && (!proj || plano.proj || plano.feitas.length)) return plano;
+    const ocupados = new Set(posts.filter((p) => p.date > today && p.kind !== 'Story' && p.status !== 'Ideia').map((p) => p.date));
+    const novo = { missoes: missoesDaSemana(A, segundaDe(today), today, ocupados), feitas: [], proj: !!proj };
+    if (A.comNumeros) { plano = novo; db.set('instagram', 'cfg:mentor:' + segundaDe(today), plano); }
+    return novo;
+  }
+  function paintMentor(other) {
+    const txt = $('#im-txt'), escrito = txt ? txt.value : '', foco = txt && document.activeElement === txt;
+    const A = analisa(posts, contas, today);
+    other.innerHTML = mentorHtml(A, planoDaSemana(A), licoes, conversa, meta.last && (meta.last.dados || meta.last.at), aPensar, { proj, estado: projE, posts, today });
+    const n = $('#im-txt'); n.value = escrito; if (foco) n.focus();
+    const c = $('#im-msgs'); c.scrollTop = c.scrollHeight;
+    loadMeta();
+  }
+  function paintConversa() {
+    const c = $('#im-msgs'); if (!c) return;
+    c.innerHTML = conversaHtml(conversa, aPensar); c.scrollTop = c.scrollHeight;
+  }
+  async function perguntar(q) {
+    q = String(q || '').trim(); if (!q || aPensar) return;
+    const antes = conversa.slice(); const A = analisa(posts, contas, today);
+    conversa = conversa.concat({ r: 'u', t: q }).slice(-20); aPensar = true; paintConversa();
+    const resp = await perguntaMentor(q, antes, resumo(A, posts, marca, planoDaSemana(A), proj, projE, today));
+    aPensar = false; conversa = conversa.concat(resp).slice(-20);
+    await db.set('instagram', 'cfg:mentor-conversa', { msgs: conversa.filter((m) => !m.erro) });
+    if (!disposed) paintConversa();
+  }
+  function prepararMissao(id) {
+    const b = brief(id); if (!b) return;
+    const ja = ideas.find((x) => x.missao === id + '@' + segundaDe(today));
+    if (ja) { openIdea(ja); return; }
+    openIdea(null);
+    iform.title.value = b.t; iform.kind.value = b.kind; iform.stage.value = 'guiao'; iform.hook.value = b.g; iform.script.value = b.s; iform.caption.value = b.l;
+    novaMissao = id + '@' + segundaDe(today);
+    $('#ig-idea-check').innerHTML = b.l ? checkHtml(b.l) : '';
+  }
+  function paintProjeto(other) {
+    const seg = contas.slice().sort((a, b) => a.date.localeCompare(b.date)).pop();
+    other.innerHTML = projetoHtml({ proj, estado: projE, posts, ideas, seguidores: seg && seg.followers, vista: projV, filtro: projF, today, comSessao: !meta.st || meta.st.signedIn });
+    loadMeta();
+  }
+  const guardaProjE = (x) => { projE = { ...projE, ...x }; return db.set('instagram', 'cfg:projeto-estado', projE).then(() => { const b = document.activeElement && Object.entries(document.activeElement.dataset || {})[0]; paint(); if (b) main.querySelector(`[data-${b[0]}="${CSS.escape(b[1])}"]`)?.focus({ preventScroll: true }); }); };
+  function usarIdeiaProjeto(id) {
+    const ja = ideas.find((x) => x.proj === id); if (ja) { openIdea(ja); return; }
+    const x = proj.d.ideias.find((i) => i.id === id); if (!x) return;
+    openIdea(null); novaProj = id;
+    iform.title.value = x.t; iform.kind.value = x.kind; iform.stage.value = x.hook ? 'gancho' : 'ideia'; iform.hook.value = x.hook || ''; iform.script.value = [x.d, x.falta].filter(Boolean).join('\n');
   }
   let toastT;
   const toast = (t) => { const el = $('#ig-toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200); };
@@ -264,7 +326,7 @@ export function renderInstagram(main) {
       </button>`).join('') : '<p class="empty">Ainda não tens publicações agendadas. Carrega em "Nova publicação" para começar.</p>';
   }
 
-  const SUBS = { semana: 'A semana inteira de conteúdo num quadro: um lugar para cada publicação do teu ritmo.', quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
+  const SUBS = { projeto: 'O teu plano, ideias, ganchos, rotina e regras, num só sítio.', mentor: 'O que fazer agora para crescer, a partir dos teus números.', semana: 'A semana inteira de conteúdo num quadro: um lugar para cada publicação do teu ritmo.', quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     main.querySelectorAll('.ig-agenda-only').forEach((el) => { el.hidden = st.tab !== 'agenda'; });
@@ -272,6 +334,8 @@ export function renderInstagram(main) {
     $('#ig-new').textContent = st.tab === 'ideias' ? 'Nova ideia' : st.tab === 'hashtags' ? 'Novo grupo' : 'Nova publicação';
     const other = $('#ig-other');
     other.hidden = st.tab === 'agenda';
+    if (st.tab === 'mentor') { paintMentor(other); return; }
+    if (st.tab === 'projeto') { paintProjeto(other); return; }
     if (st.tab === 'numeros') { other.innerHTML = metaCardHtml(meta.st, meta.last) + statsHtml(posts, contas); loadMeta(); return; }
     if (st.tab === 'ideias') { other.innerHTML = '<div class="ig-banco-bar"><button class="btn ghost small" data-banco="1">Banco de ideias</button><span class="hint">Mais de 70 ideias prontas a adaptar.</span></div>' + ideasHtml(ideas); return; }
     if (st.tab === 'semana') { other.innerHTML = semanaHtml(posts, ritmo, st.wk, today, campanhas[st.wk], novos); novos = new Set(); return; }
@@ -287,9 +351,9 @@ export function renderInstagram(main) {
 
   // ---- ideias ----
   const idlg = $('#ig-idea-dlg'), iform = $('#ig-idea-form');
-  let editingIdea = null;
+  let editingIdea = null, novaMissao = null, novaProj = null;
   function openIdea(x) {
-    editingIdea = x || null;
+    editingIdea = x || null; novaMissao = null; novaProj = null;
     $('#ig-idea-title').textContent = x ? 'Editar ideia' : 'Nova ideia';
     iform.title.value = x ? x.title : ''; iform.kind.value = x ? x.kind : 'Reel'; iform.stage.value = x ? x.stage || 'ideia' : 'ideia';
     iform.hook.value = x ? x.hook || '' : ''; iform.script.value = x ? x.script || '' : ''; iform.caption.value = x ? x.caption || '' : '';
@@ -304,7 +368,9 @@ export function renderInstagram(main) {
     e.preventDefault();
     if (!iform.reportValidity()) return;
     const x = { ...(editingIdea || { id: newId(), created: new Date().toISOString() }), title: iform.title.value.trim(), kind: iform.kind.value, stage: iform.stage.value, hook: iform.hook.value.trim(), script: iform.script.value, caption: iform.caption.value };
-    await db.set('instagram', 'ideia:' + x.id, x); idlg.close(); load();
+    if (novaMissao) x.missao = novaMissao;
+    if (novaProj) x.proj = novaProj;
+    await db.set('instagram', 'ideia:' + x.id, x); idlg.close(); if (novaMissao || novaProj) toast('Guardada em Ideias'); load();
   });
   async function scheduleIdea(x) {
     const cap = x.caption || [x.hook, x.script].filter(Boolean).join('\n\n');
@@ -354,8 +420,9 @@ export function renderInstagram(main) {
     meta.last = await db.get('settings', 'ig-ultima');
     meta.loading = false;
     if (disposed) return;
+    if (meta.st.projeto_de && (!proj || proj.at !== meta.st.projeto_de)) { try { if (await importaProjeto(meta.st.projeto_de) && !disposed) await load(); } catch (e) { console.warn('projeto', e.message); } if (disposed) return; }
     if (meta.st.connected && !meta.auto && (!meta.last || (meta.st.via === 'metricool' ? meta.last.dados !== meta.st.dados_de : Date.now() - new Date(meta.last.at).getTime() > 6 * 3600e3))) { meta.auto = true; runImport(true); return; }
-    if (st.tab === 'numeros') paint();
+    if (st.tab === 'numeros' || (st.tab === 'projeto' && !proj)) paint();
   }
   let wasSigned = null;
   const unSync = onSyncState((ss) => {
@@ -425,6 +492,19 @@ export function renderInstagram(main) {
     if (t.dataset.qidea) { openIdea(ideas.find((x) => x.id === t.dataset.qidea)); return; }
     if (t.dataset.qkind) { main.querySelectorAll('[data-qkind]').forEach((b) => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return; }
     if (t.dataset.qnova) { novaIdeiaQ(); return; }
+    if (t.dataset.pvista) { projV = t.dataset.pvista; sessionStorage.setItem('fp-ig-proj', projV); paint(); main.querySelector(`[data-pvista="${projV}"]`)?.focus({ preventScroll: true }); return; }
+    if (t.dataset.pfiltro !== undefined) { projF = t.dataset.pfiltro; paint(); return; }
+    if (t.dataset.pideia) { usarIdeiaProjeto(t.dataset.pideia); return; }
+    if (t.dataset.pgancho) { const g = proj.d.ganchos.find((x) => String(x.n) === t.dataset.pgancho); openIdea(null); iform.stage.value = 'gancho'; iform.hook.value = g.t; if (/^Stories/.test(g.g)) iform.kind.value = 'Story'; else if (/^Carross/.test(g.g)) iform.kind.value = 'Carrossel'; return; }
+    if (t.dataset.pusado) { const g = { ...(projE.ganchos || {}) }; g[t.dataset.pusado] ? delete g[t.dataset.pusado] : (g[t.dataset.pusado] = today); guardaProjE({ ganchos: g }); return; }
+    if (t.dataset.ppend) { const g = { ...(projE.pendentes || {}) }; g[t.dataset.ppend] ? delete g[t.dataset.ppend] : (g[t.dataset.ppend] = today); guardaProjE({ pendentes: g }); return; }
+    if (t.dataset.prot) { const f = new Set(feitosHoje(projE, today)), i = Number(t.dataset.prot); f.has(i) ? f.delete(i) : f.add(i); guardaProjE({ rotina: { data: today, feitos: [...f] } }); return; }
+    if (t.dataset.mprep) { prepararMissao(t.dataset.mprep); return; }
+    if (t.dataset.mperg) { perguntar(t.dataset.mperg); return; }
+    if (t.dataset.menvia) { const i = $('#im-txt'); const q = i.value; if (!aPensar) i.value = ''; perguntar(q); return; }
+    if (t.dataset.mlimpa) { if (!aPensar && confirm('Limpar a conversa com o mentor?')) { conversa = []; db.set('instagram', 'cfg:mentor-conversa', { msgs: [] }).then(paint); } return; }
+    if (t.dataset.mfeita && plano) { const f = new Set(plano.feitas); f.has(t.dataset.mfeita) ? f.delete(t.dataset.mfeita) : f.add(t.dataset.mfeita); plano = { ...plano, feitas: [...f] }; db.set('instagram', 'cfg:mentor:' + segundaDe(today), plano).then(paint); return; }
+    if (t.dataset.mlicao) { const f = new Set(licoes.feitas); f.has(t.dataset.mlicao) ? f.delete(t.dataset.mlicao) : f.add(t.dataset.mlicao); licoes = { feitas: [...f] }; db.set('instagram', 'cfg:mentor-licoes', licoes).then(paint); return; }
     if (t.dataset.tab) { st.tab = t.dataset.tab; sessionStorage.setItem('fp-ig-tab', st.tab); paint(); return; }
     if (t.dataset.banco) { bancoDialog(async (x) => { const id = newId(); await db.set('instagram', 'ideia:' + id, { id, created: new Date().toISOString(), stage: 'ideia', script: '', caption: '', ...x }); await load(); toast('Ideia junta'); }); return; }
     if (t.dataset.pilfiltro !== undefined) { pilFiltro = t.dataset.pilfiltro; paint(); return; }
@@ -482,7 +562,7 @@ export function renderInstagram(main) {
   $('#ig-ctapick').addEventListener('change', (e) => { const c = marcaDe(marca).ctas[+e.target.value]; if (c) { form.caption.value = form.caption.value.replace(/\s*$/, '') + (form.caption.value.trim() ? '\n\n' : '') + c; paintCount(); } e.target.value = ''; });
   form.status.addEventListener('change', paintResults);
   $('#ig-results').addEventListener('input', paintResults);
-  const onKey = (e) => { if (e.target.id === 'iq-txt' && e.key === 'Enter') { e.preventDefault(); novaIdeiaQ(); return; } const card = e.target.closest && e.target.closest('[data-idea]'); if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openIdea(ideas.find((x) => x.id === card.dataset.idea)); } };
+  const onKey = (e) => { if (e.target.id === 'im-txt' && e.key === 'Enter') { e.preventDefault(); const q = e.target.value; if (!aPensar) e.target.value = ''; perguntar(q); return; } if (e.target.id === 'iq-txt' && e.key === 'Enter') { e.preventDefault(); novaIdeiaQ(); return; } const card = e.target.closest && e.target.closest('[data-idea]'); if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openIdea(ideas.find((x) => x.id === card.dataset.idea)); } };
   main.addEventListener('keydown', onKey);
   $('#ig-cancel').addEventListener('click', () => { pendingIdea = null; dlg.close(); });
   $('#ig-del').addEventListener('click', async () => {
@@ -499,6 +579,7 @@ export function renderInstagram(main) {
       caption: form.caption.value, image: imageData, pilar: form.pilar.value, updated: new Date().toISOString()
     };
     const m = readMetrics();
+    ['skip', 'watch'].forEach((k) => { if (editing && editing.m && editing.m[k] != null && p.status === 'Publicado') m[k] = editing.m[k]; }); // vêm do Metricool, não estão no formulário
     if (Object.keys(m).length) p.m = m; else if (editing && editing.m && p.status !== 'Publicado') p.m = editing.m;
     await db.set('instagram', p.id, p);
     if (pendingIdea && !editing) { await db.del('instagram', 'ideia:' + pendingIdea.id); toast('Ideia agendada'); }
