@@ -2,6 +2,7 @@ import { db } from './db.js';
 import { MAX_HASHTAGS, METRICAS, ETAPAS, hasMetrics, checkHtml, auditHtml, statsHtml, ideasHtml, tagsHtml, hashtagsOf, IDEA_HELP } from './ig-extra.js';
 import { onSyncState } from './sync.js';
 import { feedHtml, marcaHtml, leMarca, marcaDe, bancoDialog } from './ig-estudio.js';
+import { quadroHtml } from './ig-quadro.js';
 import { metaStatus, metaCardHtml, connectInstagram, disconnectInstagram, importFromInstagram } from './ig-meta.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -47,10 +48,10 @@ export function renderInstagram(main) {
   let sets = [];
   let contas = [];
   const today = keyOf(new Date());
-  const st = { tab: sessionStorage.getItem('fp-ig-tab') || 'agenda', view: 'mes', month: today.slice(0, 7), day: today };
+  const st = { tab: sessionStorage.getItem('fp-ig-tab') || 'quadro', view: 'mes', month: today.slice(0, 7), day: today };
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-  const TABS = [['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
-  let marca = null; let pilFiltro = '';
+  const TABS = [['quadro', 'Quadro'], ['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
+  let marca = null; let pilFiltro = ''; let nome = '';
 
   main.innerHTML = `
     <div class="ig">
@@ -147,6 +148,7 @@ export function renderInstagram(main) {
     sets = all.filter(([k]) => String(k).startsWith('tags:')).map(([, v]) => v).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
     contas = all.filter(([k]) => String(k).startsWith('conta:')).map(([, v]) => v);
     marca = (all.find(([k]) => k === 'cfg:marca') || [])[1] || null;
+    nome = (await db.get('settings', 'nome')) || '';
     if (!disposed) paint();
   }
   let toastT;
@@ -202,7 +204,8 @@ export function renderInstagram(main) {
       const k = st.month + '-' + pad(d);
       const list = byDay[k] || [];
       const more = list.length > 2 ? `<span class="ig-more">+${list.length - 2}</span>` : '';
-      cells += `<div class="ig-cell${k === today ? ' today' : ''}${k < today ? ' past' : ''}">
+      const fp = list.find((p) => p.image && /^(data:image\/|https?:|blob:)/.test(p.image));
+      cells += `<div class="ig-cell${k === today ? ' today' : ''}${k < today ? ' past' : ''}${fp ? ' foto' : ''}"${fp ? ` style="--img:url('${fp.image.replace(/["'()\\]/g, '')}')"` : ''}>
         <button class="ig-daynum" data-day="${k}" aria-label="${longDay(k)}, ${list.length} publicações">${d}</button>
         ${list.slice(0, 2).map((p) => `<button class="ig-chip" data-id="${p.id}" title="${esc(p.kind + ' às ' + p.time)}">${thumb(p)}<span><b>${p.time}</b><br>${p.kind}</span></button>`).join('')}${more}
       </div>`;
@@ -257,7 +260,7 @@ export function renderInstagram(main) {
       </button>`).join('') : '<p class="empty">Ainda não tens publicações agendadas. Carrega em "Nova publicação" para começar.</p>';
   }
 
-  const SUBS = { feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
+  const SUBS = { quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     main.querySelectorAll('.ig-agenda-only').forEach((el) => { el.hidden = st.tab !== 'agenda'; });
@@ -267,6 +270,7 @@ export function renderInstagram(main) {
     other.hidden = st.tab === 'agenda';
     if (st.tab === 'numeros') { other.innerHTML = metaCardHtml(meta.st, meta.last) + statsHtml(posts, contas); loadMeta(); return; }
     if (st.tab === 'ideias') { other.innerHTML = '<div class="ig-banco-bar"><button class="btn ghost small" data-banco="1">Banco de ideias</button><span class="hint">Mais de 70 ideias prontas a adaptar.</span></div>' + ideasHtml(ideas); return; }
+    if (st.tab === 'quadro') { other.innerHTML = quadroHtml(posts, ideas, marca, today, nome); return; }
     if (st.tab === 'feed') { other.innerHTML = feedHtml(posts, marca, today, pilFiltro); return; }
     if (st.tab === 'marca') { other.innerHTML = marcaHtml(marca); return; }
     if (st.tab === 'hashtags') { other.innerHTML = tagsHtml(sets); return; }
@@ -380,11 +384,21 @@ export function renderInstagram(main) {
     await db.set('instagram', 'conta:' + today, { date: today, followers: n }); load();
   }
 
+  async function novaIdeiaQ() {
+    const inp = main.querySelector('#iq-txt'); const title = inp ? inp.value.trim() : ''; if (!title) { inp && inp.focus(); return; }
+    const kind = main.querySelector('[data-qkind].on')?.dataset.qkind || 'Reel'; const id = newId();
+    await db.set('instagram', 'ideia:' + id, { id, created: new Date().toISOString(), title, kind, stage: 'ideia', hook: '', script: '', caption: '' });
+    await load(); toast('Ideia guardada em «Escolher a ideia»');
+  }
   const onClick = (e) => {
     const t = e.target.closest('button');
     const card = e.target.closest('[data-idea]');
     if (card && !t) { openIdea(ideas.find((x) => x.id === card.dataset.idea)); return; }
     if (!t || !main.contains(t) || dlg.contains(t) || idlg.contains(t) || sdlg.contains(t)) return;
+    if (t.dataset.qday) { openEditor(null, t.dataset.qday); return; }
+    if (t.dataset.qidea) { openIdea(ideas.find((x) => x.id === t.dataset.qidea)); return; }
+    if (t.dataset.qkind) { main.querySelectorAll('[data-qkind]').forEach((b) => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return; }
+    if (t.dataset.qnova) { novaIdeiaQ(); return; }
     if (t.dataset.tab) { st.tab = t.dataset.tab; sessionStorage.setItem('fp-ig-tab', st.tab); paint(); return; }
     if (t.dataset.banco) { bancoDialog(async (x) => { const id = newId(); await db.set('instagram', 'ideia:' + id, { id, created: new Date().toISOString(), stage: 'ideia', script: '', caption: '', ...x }); await load(); toast('Ideia junta'); }); return; }
     if (t.dataset.pilfiltro !== undefined) { pilFiltro = t.dataset.pilfiltro; paint(); return; }
@@ -429,7 +443,7 @@ export function renderInstagram(main) {
   $('#ig-ctapick').addEventListener('change', (e) => { const c = marcaDe(marca).ctas[+e.target.value]; if (c) { form.caption.value = form.caption.value.replace(/\s*$/, '') + (form.caption.value.trim() ? '\n\n' : '') + c; paintCount(); } e.target.value = ''; });
   form.status.addEventListener('change', paintResults);
   $('#ig-results').addEventListener('input', paintResults);
-  const onKey = (e) => { const card = e.target.closest && e.target.closest('[data-idea]'); if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openIdea(ideas.find((x) => x.id === card.dataset.idea)); } };
+  const onKey = (e) => { if (e.target.id === 'iq-txt' && e.key === 'Enter') { e.preventDefault(); novaIdeiaQ(); return; } const card = e.target.closest && e.target.closest('[data-idea]'); if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openIdea(ideas.find((x) => x.id === card.dataset.idea)); } };
   main.addEventListener('keydown', onKey);
   $('#ig-cancel').addEventListener('click', () => { pendingIdea = null; dlg.close(); });
   $('#ig-del').addEventListener('click', async () => {
