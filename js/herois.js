@@ -1,0 +1,421 @@
+// Heróis: o livro de memórias dos pais. Capítulos, entrevistas em vídeo com as falas ao minuto,
+// perguntas para as conversas, ajuda na escrita e o livro pronto a imprimir. Dados em her-dados.js.
+import { db } from './db.js';
+import { vibra } from './toque.js';
+import { icon } from './icones.js';
+import {
+  esc, uid, dataTxt, hoje, relogio, lerTempo, palavras, ESTADOS, PAIS_BASE, nomeDe, TEMAS, nomeTema, perguntasDe,
+  guarda, guardaJa, guardaTudo, porGuardar, aoGuardar, apaga, lerTudo, citacoes, lerLink, linkNoMinuto, reduzFoto
+} from './her-dados.js';
+
+// Fica em memória para a secção voltar ao mesmo sítio quando é redesenhada.
+const st = { tab: 'livro', cap: null, ent: null, tema: 'raizes' };
+const PC_FICHEIRO = 'showOpenFilePicker' in window && !/Android|Mobile/i.test(navigator.userAgent);
+const mudaUm = (n, um, varios) => n.toLocaleString('pt-PT') + ' ' + (n === 1 ? um : varios);
+const tamanho = (b) => (b > 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
+
+export function renderHerois(main) {
+  let disposed = false, D = null, urls = [], transc = null, ytTempo = 0;
+  main.innerHTML = `<div class="he"><div id="he-body"></div></div><div class="toast" id="he-toast" role="status" aria-live="polite"></div>`;
+  const $ = (s) => main.querySelector(s);
+  const $$ = (s) => [...main.querySelectorAll(s)];
+  const toast = (m) => { const t = $('#he-toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); };
+  const urlDe = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
+  const cap = () => D.caps.find((c) => c.id === st.cap);
+  const ent = () => D.ents.find((e) => e.id === st.ent);
+  const gCap = (c, ms) => { c.updated = new Date().toISOString(); guarda('cap:' + c.id, c, ms); };
+  const gEnt = (e, ms) => guarda('ent:' + e.id, e, ms);
+  const pais = () => (D.livro.pais && D.livro.pais.length ? D.livro.pais : PAIS_BASE);
+
+  async function load() {
+    const d = await lerTudo().catch(() => null);
+    if (disposed) return;
+    if (!d) { $('#he-body').innerHTML = '<section class="card placeholder"><h2>Não foi possível abrir o livro</h2><p>Fecha os outros separadores da app e tenta outra vez.</p></section>'; return; }
+    D = d; paint();
+  }
+
+  // ---------- cabeçalho e separadores ----------
+  const cabeca = () => `<div class="page-head"><div><h1 class="title">Heróis</h1><div class="subtitle">O livro de memórias dos meus pais.</div></div>
+    <div class="wk-head-actions"><div class="seg" role="tablist" aria-label="Vista">${[['livro', 'Livro'], ['entrevistas', 'Entrevistas'], ['perguntas', 'Perguntas']].map(([v, l]) => `<button role="tab" data-tab="${v}" aria-selected="${st.tab === v}">${l}</button>`).join('')}</div></div></div>`;
+
+  function paint() {
+    if (disposed || !D) return;
+    paraTranscricao();
+    urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
+    if (st.cap && !cap()) st.cap = null;
+    if (st.ent && !ent()) st.ent = null;
+    const b = $('#he-body');
+    if (st.tab === 'livro' && st.cap) { b.innerHTML = vCap(cap()); revisao(false); }
+    else if (st.tab === 'entrevistas' && st.ent) { b.innerHTML = vEnt(ent()); abreVideo(); }
+    else b.innerHTML = cabeca() + `<div class="he-vista">${st.tab === 'livro' ? vLivro() : st.tab === 'entrevistas' ? vEnts() : vPerg()}</div>`;
+  }
+  const vai = (muda) => { Object.assign(st, muda); paint(); window.scrollTo(0, 0); };
+
+  // ---------- livro ----------
+  function vLivro() {
+    const L = D.livro, tot = D.caps.reduce((s, c) => s + palavras(c.texto), 0), prontos = D.caps.filter((c) => c.estado === 'pronto').length;
+    const falas = D.ents.reduce((s, e) => s + (e.segs || []).filter((x) => x.cap).length, 0);
+    const nomes = pais().map((p) => p.nome).filter(Boolean).join(' e ');
+    return `<section class="card he-topo">
+      <button type="button" class="he-capa${L.capa ? ' com-foto' : ''}" data-a="capa" aria-label="Editar a capa">${L.capa ? `<img src="${urlDe(L.capa)}" alt="">` : ''}<span class="he-capa-t"><b>${esc(L.titulo)}</b><small>${esc(L.subtitulo || nomes || 'A história dos meus pais')}</small></span>${L.autor ? `<em>${esc(L.autor)}</em>` : ''}</button>
+      <div class="he-resumo"><h2>${esc(nomes || 'A história começa aqui')}</h2>
+        <p>${D.caps.length ? 'Cada fala que guardas numa entrevista pode entrar num capítulo.' : 'Começa por uma conversa filmada ou por um primeiro capítulo. O resto cresce daí.'}</p>
+        <dl class="he-nums"><div><dt>${prontos}/${D.caps.length}</dt><dd>capítulos prontos</dd></div><div><dt>${tot.toLocaleString('pt-PT')}</dt><dd>${tot === 1 ? 'palavra' : 'palavras'}</dd></div><div><dt>${D.ents.length}</dt><dd>${D.ents.length === 1 ? 'entrevista' : 'entrevistas'}</dd></div><div><dt>${falas}</dt><dd>${falas === 1 ? 'fala no livro' : 'falas no livro'}</dd></div></dl>
+        <div class="he-botoes"><button type="button" class="btn" data-a="ler">Ler o livro</button><button type="button" class="btn ghost" data-a="capa">Editar a capa</button></div></div>
+    </section>
+    <div class="he-sec"><h2>Capítulos</h2><button type="button" class="btn small" data-a="novocap">Novo capítulo</button></div>
+    ${D.caps.length ? `<ol class="card he-caps">${D.caps.map((c, i) => {
+      const n = palavras(c.texto), q = citacoes(D.ents, c.id).length;
+      return `<li><span class="he-n">${i + 1}</span><button type="button" class="he-cap-b" data-cap="${c.id}"><b>${esc(c.titulo || 'Sem título')}</b><small>${[n ? mudaUm(n, 'palavra', 'palavras') : 'Por escrever', q ? mudaUm(q, 'fala', 'falas') : ''].filter(Boolean).join(' · ')}</small></button>
+        <span class="he-est e-${c.estado}">${ESTADOS.find((e) => e[0] === c.estado)?.[1] || 'Ideia'}</span>
+        <span class="he-mv"><button type="button" data-mv="-1" data-id="${c.id}" aria-label="Subir «${esc(c.titulo)}»" ${i ? '' : 'disabled'}>↑</button><button type="button" data-mv="1" data-id="${c.id}" aria-label="Descer «${esc(c.titulo)}»" ${i < D.caps.length - 1 ? '' : 'disabled'}>↓</button></span></li>`;
+    }).join('')}</ol>` : `<section class="card he-vazio"><h3>Ainda não há capítulos</h3><p>A app pode criar ${TEMAS.length} capítulos, das raízes ao que fica. Depois mudas os nomes, a ordem e o que não fizer sentido.</p><button type="button" class="btn" data-a="estrutura">Criar os ${TEMAS.length} capítulos</button></section>`}`;
+  }
+  async function novoCap(titulo, tema = '') {
+    const c = { id: uid(), n: Math.max(0, ...D.caps.map((x) => x.n)) + 1, titulo, tema, estado: 'ideia', texto: '', notas: '', updated: new Date().toISOString() };
+    D.caps.push(c); await guardaJa('cap:' + c.id, c); return c;
+  }
+
+  // ---------- capítulo ----------
+  function vCap(c) {
+    const i = D.caps.indexOf(c), q = citacoes(D.ents, c.id), fs = D.fotos.filter((f) => f.cap === c.id);
+    return `<div class="he-barra"><button type="button" class="btn ghost small" data-a="volta">‹ Capítulos</button><span class="saved" id="he-saved" role="status"></span><span class="spacer"></span>
+        <label class="he-sel"><span class="sr-only">Estado do capítulo</span><select id="he-estado">${ESTADOS.map(([v, l]) => `<option value="${v}"${c.estado === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div class="he-cap">
+        <article class="he-papel"><span class="he-papel-n">Capítulo ${i + 1}</span>
+          <input id="he-titulo" class="he-titulo" maxlength="120" value="${esc(c.titulo)}" placeholder="Título do capítulo" aria-label="Título do capítulo">
+          <textarea id="he-texto" class="he-texto" lang="pt-PT" spellcheck="true" aria-label="Texto do capítulo" placeholder="Escreve como se estivesses a contar a um amigo…">${esc(c.texto)}</textarea>
+          <footer><span id="he-conta">${mudaUm(palavras(c.texto), 'palavra', 'palavras')}</span></footer></article>
+        <aside class="he-lado">
+          <section class="card he-bloco"><h3>Ajuda na escrita</h3>
+            <div class="he-ajudas"><button type="button" class="btn ghost small" data-a="rev">Revisão no aparelho</button><button type="button" class="btn ghost small" data-ia="rascunho">Escrever um rascunho</button><button type="button" class="btn ghost small" data-ia="rever">Rever o texto</button><button type="button" class="btn ghost small" data-ia="perguntas">Sugerir perguntas</button></div>
+            <p class="hint">A revisão no aparelho não envia nada. As outras usam uma inteligência na internet e mostram-te primeiro o que vai sair.</p>
+            ${c.antes != null ? '<button type="button" class="btn ghost small" data-a="anula">Voltar ao texto anterior</button>' : ''}
+            <div id="he-rev"></div></section>
+          <section class="card he-bloco"><h3>Falas das entrevistas</h3>${q.length ? `<ul class="he-falas">${q.map((s) => `<li><blockquote>«${esc(s.txt)}»</blockquote><span>${esc(nomeDe(D.livro, s.quem) || 'Entrevista')}${s.t != null ? ` · <button type="button" class="he-min" data-verent="${s.ent.id}" data-t="${s.t}">${relogio(s.t)}</button>` : ''}</span><button type="button" class="btn ghost small" data-poe="${s.id}">Pôr no texto</button></li>`).join('')}</ul>` : '<p class="hint">Abre uma entrevista e escolhe este capítulo ao lado de uma fala. Ela aparece aqui.</p>'}</section>
+          <section class="card he-bloco"><h3>Notas</h3><textarea id="he-notas" rows="4" maxlength="8000" aria-label="Notas do capítulo" placeholder="Datas, sítios, pessoas, o que falta perguntar…">${esc(c.notas)}</textarea></section>
+          <section class="card he-bloco"><h3>Fotografias</h3>${fs.length ? `<ul class="he-fotos">${fs.map((f) => `<li><img src="${urlDe(f.img)}" alt=""><input data-leg="${f.id}" maxlength="160" value="${esc(f.leg)}" placeholder="Legenda" aria-label="Legenda da fotografia"><button type="button" class="he-x" data-delfoto="${f.id}" aria-label="Apagar a fotografia">${icon('fechar')}</button></li>`).join('')}</ul>` : ''}<label class="btn ghost small he-ficheiro">Juntar fotografias<input type="file" id="he-foto" accept="image/*" multiple hidden></label></section>
+          <button type="button" class="btn danger small" data-a="delcap">Apagar o capítulo</button>
+        </aside></div>`;
+  }
+  // Põe texto no cursor (ou no fim), em parágrafo próprio.
+  function poeTexto(txt) {
+    const c = cap(), ta = $('#he-texto'); if (!c || !ta) return;
+    const p = ta.dataset.tocado ? ta.selectionEnd : ta.value.length;
+    const antes = ta.value.slice(0, p).replace(/\s+$/, ''), depois = ta.value.slice(p).replace(/^\s+/, '');
+    ta.value = (antes ? antes + '\n\n' : '') + txt + (depois ? '\n\n' + depois : '\n\n');
+    const fim = (antes ? antes.length + 2 : 0) + txt.length + 2;
+    ta.focus(); ta.setSelectionRange(fim, fim); ta.dataset.tocado = '1';
+    c.texto = ta.value; gCap(c); conta();
+  }
+  const conta = () => { const e = $('#he-conta'); if (e) e.textContent = mudaUm(palavras(cap().texto), 'palavra', 'palavras'); };
+  async function revisao(mostra) {
+    const box = $('#he-rev'); if (!box || !mostra) return;
+    const { revisaoLocal } = await import('./her-escrita.js');
+    const r = revisaoLocal(cap().texto || '');
+    box.innerHTML = r.length ? `<ul class="he-rev">${r.slice(0, 40).map((x) => `<li><button type="button" data-acha="${esc(x.onde)}"><b>${x.tipo}</b><q>${esc(x.onde.length > 90 ? x.onde.slice(0, 90) + '…' : x.onde)}</q><small>${esc(x.nota)}</small></button></li>`).join('')}</ul>` : `<p class="hint">${cap().texto.trim() ? 'Nada a apontar.' : 'Ainda não há texto para rever.'}</p>`;
+  }
+  async function ajudaIA(pedido) {
+    const c = cap(), ta = $('#he-texto'); const { abreAjuda } = await import('./her-escrita.js');
+    if (disposed) return;
+    const falas = citacoes(D.ents, c.id).map((s) => `${nomeDe(D.livro, s.quem) || 'Entrevista'}: «${s.txt}»`).join('\n');
+    const base = [`Capítulo: ${c.titulo}`, c.notas && 'Notas:\n' + c.notas, falas && 'Citações:\n' + falas, c.texto.trim() && 'Texto já escrito:\n' + c.texto].filter(Boolean).join('\n\n');
+    const a = ta.selectionStart, b = ta.selectionEnd, parte = pedido === 'rever' && b > a;
+    if (pedido === 'rever' && !c.texto.trim()) { toast('Ainda não há texto para rever.'); return; }
+    if (pedido === 'rascunho' && !falas && !c.notas.trim() && !c.texto.trim()) { toast('Junta primeiro notas ou falas a este capítulo.'); return; }
+    const troca = (t) => { c.antes = c.texto; c.texto = parte ? c.texto.slice(0, a) + t + c.texto.slice(b) : t; if (c.estado === 'ideia') c.estado = 'rascunho'; gCap(c, 0); paint(); toast('Texto trocado. Podes voltar ao anterior.'); };
+    const junta = (t) => { c.antes = c.texto; c.texto = (c.texto.trim() ? c.texto.trimEnd() + '\n\n' : '') + t + '\n'; if (c.estado === 'ideia') c.estado = 'rascunho'; gCap(c, 0); paint(); toast('Juntei ao fim do capítulo.'); };
+    abreAjuda({
+      pedido, livro: { ...D.livro, pais: pais() }, material: pedido === 'rever' ? (parte ? c.texto.slice(a, b) : c.texto) : base,
+      usos: pedido === 'rever' ? [[parte ? 'Trocar a parte escolhida' : 'Trocar o texto', troca]] : pedido === 'rascunho' ? [['Juntar ao fim', junta]]
+        : [['Guardar nas perguntas', (t) => { const tema = c.tema || 'raizes'; juntaPerguntas(tema, t.split('\n')); toast(`Guardadas em «${nomeTema(tema)}».`); }]]
+    });
+  }
+  async function juntaFotos(files) {
+    const c = cap(); let mal = 0;
+    for (const f of files) {
+      try { const x = { id: uid(), cap: c.id, img: await reduzFoto(f), leg: '', created: new Date().toISOString() }; await guardaJa('foto:' + x.id, x); D.fotos.push(x); } catch (e) { mal++; }
+    }
+    if (disposed) return;
+    paint(); toast(mal ? 'Não consegui abrir ' + mudaUm(mal, 'fotografia.', 'fotografias.') : 'Guardado.');
+  }
+
+  // ---------- entrevistas ----------
+  function vEnts() {
+    return `<div class="he-sec"><h2>Entrevistas</h2><button type="button" class="btn small" data-a="novaent">Nova entrevista</button></div>
+      ${D.ents.length ? `<ul class="he-ents">${D.ents.map((e) => { const l = lerLink(e.link), f = (e.segs || []).length; return `<li><button type="button" class="card he-ent" data-ent="${e.id}"><span class="he-ent-i">${icon('play')}</span><b>${esc(e.titulo || 'Entrevista')}</b><small>${[nomeDe(D.livro, e.quem), dataTxt(e.data)].filter(Boolean).map(esc).join(' · ')}</small><span>${[e.dur ? relogio(e.dur) : '', f ? mudaUm(f, 'fala', 'falas') : 'Sem falas', e.ficheiro ? 'vídeo' : l ? 'ligação' : 'sem vídeo'].filter(Boolean).join(' · ')}</span></button></li>`; }).join('')}</ul>` : '<section class="card he-vazio"><h3>A primeira conversa</h3><p>Filma com o telemóvel, junta o vídeo aqui e escreve as melhores falas com o minuto certo.</p><button type="button" class="btn" data-a="novaent">Nova entrevista</button></section>'}
+      <details class="card he-dicas"><summary>Como filmar uma boa entrevista</summary><ul><li>Telemóvel na horizontal, num tripé ou apoiado, à altura dos olhos.</li><li>Luz da janela de frente para a pessoa, nunca por trás.</li><li>Televisão desligada e telemóvel em «Não incomodar».</li><li>O mais perto possível: o som conta mais do que a imagem.</li><li>Conversas de 30 a 40 minutos. É melhor voltar outro dia do que cansar.</li><li>Depois de cada resposta, espera três segundos. É aí que vêm as melhores histórias.</li><li>Um álbum antigo na mesa ajuda a lembrar.</li></ul></details>`;
+  }
+  function vEnt(e) {
+    const segs = [...(e.segs || [])].sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9)); const l = lerLink(e.link);
+    const quem = (v) => [...pais().map((p) => [p.id, p.nome || p.papel]), ['', 'Outra pessoa']].map(([i, n]) => `<option value="${i}"${v === i ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const perg = perguntasDe(D.perg, e.tema);
+    return `<div class="he-barra"><button type="button" class="btn ghost small" data-a="volta">‹ Entrevistas</button><span class="saved" id="he-saved" role="status"></span><span class="spacer"></span><button type="button" class="btn ghost small" data-a="editent">Editar</button></div>
+      <div class="he-ent-t"><h1 class="title">${esc(e.titulo || 'Entrevista')}</h1><div class="subtitle">${[nomeDe(D.livro, e.quem), dataTxt(e.data), e.local].filter(Boolean).map(esc).join(' · ')}</div></div>
+      <div class="he-entv">
+        <div class="he-esq"><section class="card he-video" id="he-video"><p class="hint">A abrir o vídeo…</p></section>
+          <div class="he-vbts" id="he-vbts"></div>
+          ${perg.length ? `<details class="card he-dicas"><summary>Perguntas: ${esc(nomeTema(e.tema))}</summary>${listaPerg(e.tema)}<button type="button" class="btn ghost small" data-cartoes="${e.tema}">Ver em cartões</button></details>` : ''}
+          <section class="card he-bloco"><h3>Notas</h3><textarea id="he-enotas" rows="3" maxlength="8000" aria-label="Notas da entrevista" placeholder="Quem estava, o que ficou por perguntar…">${esc(e.notas)}</textarea></section></div>
+        <section class="card he-trans"><h2>Falas ao minuto</h2>
+          <form id="he-nova" autocomplete="off"><input name="t" class="he-t" inputmode="numeric" maxlength="8" placeholder="0:00" aria-label="Minuto"><textarea name="txt" rows="2" lang="pt-PT" spellcheck="true" placeholder="Escreve a fala e carrega em Enter" aria-label="Nova fala"></textarea><select name="quem" aria-label="Quem fala">${quem(e.quem === 'ambos' ? pais()[0].id : e.quem)}</select><button class="btn small">Juntar</button></form>
+          <p class="hint">O minuto fica marcado quando começas a escrever${l && l.tipo !== 'youtube' && !e.ficheiro ? '. Nesta ligação, escreve-o à mão' : ''}. Dá a cada fala um capítulo e ela aparece lá.</p>
+          ${segs.length ? `<ul class="he-segs">${segs.map((s) => `<li data-seg="${s.id}" class="${s.cap ? 'com-cap' : ''}"><button type="button" class="he-min" data-ir="${s.t ?? ''}" ${s.t == null ? 'disabled' : ''} aria-label="${s.t == null ? 'Sem minuto' : 'Ouvir ao minuto ' + relogio(s.t)}">${s.t == null ? '–' : relogio(s.t)}</button><textarea data-s="txt" rows="1" lang="pt-PT" spellcheck="true" aria-label="Fala">${esc(s.txt)}</textarea><div><select data-s="quem" aria-label="Quem fala">${quem(s.quem || '')}</select><select data-s="cap" aria-label="Capítulo"><option value="">Sem capítulo</option>${D.caps.map((c, i) => `<option value="${c.id}"${s.cap === c.id ? ' selected' : ''}>${i + 1}. ${esc(c.titulo || 'Sem título')}</option>`).join('')}</select><button type="button" class="he-x" data-delseg="${s.id}" aria-label="Apagar a fala">${icon('fechar')}</button></div></li>`).join('')}</ul>` : ''}</section>
+      </div>`;
+  }
+
+  // ---------- vídeo: ficheiro neste aparelho, ou ligação que abre em todos ----------
+  const video = () => $('#he-video video');
+  const agora = () => { const v = video(); if (v) return v.currentTime; return $('#he-video iframe[data-yt]') ? ytTempo : null; };
+  async function abreVideo(pedir) {
+    const e = ent(), box = $('#he-video'), bts = $('#he-vbts'); if (!e || !box) return;
+    const l = lerLink(e.link); let v = await db.get('videos', e.id).catch(() => null), falta = '';
+    if (v && v.handle) {
+      try {
+        let p = await v.handle.queryPermission({ mode: 'read' });
+        if (p !== 'granted' && pedir) p = await v.handle.requestPermission({ mode: 'read' });
+        if (p === 'granted') v = await v.handle.getFile(); else { v = null; falta = 'licenca'; }
+      } catch (er) { v = null; falta = 'mudou'; }
+    }
+    if (disposed || ent() !== e || !box.isConnected) return;
+    const junta = (txt) => (PC_FICHEIRO ? `<button type="button" class="btn small" data-a="escolhe">${txt}</button>` : `<label class="btn small he-ficheiro">${txt}<input type="file" id="he-vid" accept="video/*,audio/*" hidden></label>`);
+    if (v instanceof Blob) {
+      box.innerHTML = `<video controls playsinline preload="metadata" src="${urlDe(v)}"></video>`;
+      const el = video();
+      el.addEventListener('loadedmetadata', () => { if (isFinite(el.duration) && Math.round(el.duration) !== e.dur) { e.dur = Math.round(el.duration); gEnt(e); } if (st.salta != null) { el.currentTime = st.salta; st.salta = null; } });
+      el.addEventListener('error', () => { if (el.isConnected) box.insertAdjacentHTML('beforeend', '<p class="hint">Este navegador não consegue abrir este vídeo. Experimenta noutro aparelho ou grava em «Mais compatível» (H.264).</p>'); });
+      const { faixaOK } = await import('./reunioes.js'); if (disposed || !box.isConnected) return;
+      bts.innerHTML = `<button type="button" class="btn ghost small" data-salta="-10">−10 s</button><button type="button" class="btn ghost small" data-salta="10">+10 s</button>${faixaOK ? '<button type="button" class="btn ghost small" data-a="transcreve">Transcrever sozinho</button>' : ''}<button type="button" class="link-btn" data-a="tiravid">Tirar o vídeo</button><p class="hint">O vídeo fica só neste aparelho e não entra nas cópias da app. Guarda o original noutro sítio.${faixaOK ? '' : ' A transcrição automática só funciona no Chrome do computador.'}</p>`;
+    } else if (falta === 'licenca') {
+      box.innerHTML = `<div class="he-semv"><p>${esc(e.ficheiro?.nome || 'O vídeo')} está neste computador.</p><button type="button" class="btn small" data-a="licenca">Abrir o vídeo</button></div>`;
+    } else if (l && l.embed) {
+      box.innerHTML = `<iframe src="${esc(l.embed)}" ${l.tipo === 'youtube' ? 'data-yt' : ''} title="Vídeo da entrevista" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      const f = box.querySelector('iframe'); ytTempo = 0;
+      if (l.tipo === 'youtube') f.addEventListener('load', () => { f.contentWindow.postMessage('{"event":"listening","id":1}', 'https://www.youtube-nocookie.com'); if (st.salta != null) { const s = st.salta; st.salta = null; setTimeout(() => saltaPara(s), 800); } });
+      bts.innerHTML = `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir numa janela nova</a>${junta(e.ficheiro ? 'Juntar também aqui' : 'Juntar o ficheiro')}`;
+    } else {
+      box.innerHTML = `<div class="he-semv">${icon('play')}<p>${falta === 'mudou' ? 'O ficheiro mudou de sítio ou foi apagado.' : e.ficheiro ? `O vídeo «${esc(e.ficheiro.nome)}» está no aparelho onde o juntaste.` : 'Ainda sem vídeo.'}</p>${junta(e.ficheiro ? 'Juntar também aqui' : 'Juntar o vídeo')}${l ? `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir a ligação</a>` : '<button type="button" class="btn ghost small" data-a="editent">Usar uma ligação</button>'}</div>`;
+      bts.innerHTML = '<p class="hint">Para o veres em todos os aparelhos, põe-no no Google Drive ou no YouTube como «Não listado» e cola aqui a ligação.</p>';
+    }
+  }
+  function saltaPara(t) {
+    const v = video(), f = $('#he-video iframe[data-yt]');
+    if (v) { v.currentTime = t; v.play().catch(() => {}); } else if (f) ['seekTo', 'playVideo'].forEach((func) => f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: func === 'seekTo' ? [t, true] : [] }), 'https://www.youtube-nocookie.com'));
+    else toast('Esta ligação não deixa saltar. Procura o minuto ' + relogio(t) + '.');
+  }
+  const onMsg = (ev) => { if (ev.origin !== 'https://www.youtube-nocookie.com') return; try { const m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; if (typeof m?.info?.currentTime === 'number') ytTempo = m.info.currentTime; } catch (e) { /* outra mensagem */ } };
+  async function juntaVideo(ficheiro, handle) {
+    const e = ent(); if (!e || !ficheiro) return;
+    if (!handle) { const q = await navigator.storage?.estimate?.().catch(() => null); if (q && q.quota - q.usage < ficheiro.size * 1.05) { toast('Não há espaço para este vídeo no aparelho. Usa uma ligação.'); return; } toast('A guardar o vídeo…'); }
+    try { await db.setQuiet('videos', e.id, handle ? { handle } : ficheiro); } catch (er) { toast('Não consegui guardar o vídeo. Usa uma ligação.'); return; }
+    e.ficheiro = { nome: ficheiro.name, tam: ficheiro.size }; await guardaJa('ent:' + e.id, e);
+    if (disposed) return;
+    paint(); toast(`Vídeo junto (${tamanho(ficheiro.size)}).`);
+  }
+  // Transcrição automática (Chrome do computador): reutiliza o motor das Reuniões.
+  async function transcreve() {
+    const e = ent(), b = $('[data-a="transcreve"]');
+    if (transc) { paraTranscricao(); return; }
+    if (!confirm('O som da entrevista vai para o serviço de voz do Chrome (Google), que o passa a texto. Demora tanto como o vídeo e a app tem de ficar aberta nesta página. Continuar?')) return;
+    let v = await db.get('videos', e.id); if (v && v.handle) v = await v.handle.getFile();
+    video()?.pause(); main.dataset.ocupado = '1';
+    const t = transc = { sinal: {}, novas: 0 }; b.textContent = 'Parar (0%)';
+    const { transcreverAudio } = await import('./reunioes.js');
+    try {
+      await transcreverAudio(v, 'pt-PT', (p) => { e.segs = [...(e.segs || []), { id: uid(), t: Math.round(p.t / 1000), quem: e.quem === 'ambos' ? '' : e.quem, txt: p.text, cap: '' }]; t.novas++; gEnt(e); }, (x) => { if (transc === t && b.isConnected) b.textContent = `Parar (${Math.round(x * 100)}%)`; }, t.sinal);
+    } catch (er) { toast('Não consegui ler o som deste vídeo.'); }
+    if (transc === t) { transc = null; delete main.dataset.ocupado; }
+    if (disposed) return;
+    if (st.ent === e.id && st.tab === 'entrevistas') paint();
+    toast(t.novas ? mudaUm(t.novas, 'fala transcrita. Confirma o texto.', 'falas transcritas. Confirma o texto.') : 'Não percebi nenhuma fala.');
+  }
+  function paraTranscricao() { if (!transc) return; const t = transc; transc = null; delete main.dataset.ocupado; t.sinal.parar?.(); }
+
+  // ---------- perguntas ----------
+  function listaPerg(tema) {
+    const minhas = (D.perg.minhas || {})[tema] || [];
+    return `<ul class="he-perg">${perguntasDe(D.perg, tema).map((q) => `<li><label><input type="checkbox" data-perg="${esc(q)}" ${D.perg.feitas.includes(q) ? 'checked' : ''}><span>${esc(q)}</span></label>${minhas.includes(q) ? `<button type="button" class="he-x" data-delperg="${esc(q)}" data-tema="${tema}" aria-label="Apagar a pergunta">${icon('fechar')}</button>` : ''}</li>`).join('')}</ul>`;
+  }
+  function vPerg() {
+    return `<div class="he-temas" role="tablist" aria-label="Tema">${TEMAS.map(([id, n]) => { const p = perguntasDe(D.perg, id); return `<button type="button" role="tab" data-tema-b="${id}" aria-selected="${st.tema === id}">${n}<small>${p.filter((q) => D.perg.feitas.includes(q)).length}/${p.length}</small></button>`; }).join('')}</div>
+      <section class="card he-pbox"><div class="he-sec"><h2>${nomeTema(st.tema)}</h2><button type="button" class="btn small" data-cartoes="${st.tema}">Ver em cartões</button></div>${listaPerg(st.tema)}
+      <form id="he-pnova" autocomplete="off"><input name="q" maxlength="240" lang="pt-PT" placeholder="Escreve uma pergunta tua" aria-label="Nova pergunta"><button class="btn ghost small">Juntar</button></form></section>`;
+  }
+  const gPerg = () => guarda('perguntas', D.perg, 300);
+  function juntaPerguntas(tema, linhas) {
+    const novas = linhas.map((x) => x.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').trim().slice(0, 240)).filter((x) => x && !perguntasDe(D.perg, tema).includes(x));
+    if (!novas.length) return;
+    D.perg.minhas = { ...D.perg.minhas, [tema]: [...((D.perg.minhas || {})[tema] || []), ...new Set(novas)] }; gPerg();
+  }
+  const marca = (q, on) => { D.perg.feitas = on ? [...new Set([...D.perg.feitas, q])] : D.perg.feitas.filter((x) => x !== q); gPerg(); };
+  // Letras grandes para ler durante a conversa, enquanto outro aparelho filma.
+  function cartoes(tema) {
+    const ps = perguntasDe(D.perg, tema); let i = Math.max(0, ps.findIndex((q) => !D.perg.feitas.includes(q)));
+    const d = document.createElement('dialog'); d.className = 'he-cartoes'; d.setAttribute('aria-label', 'Perguntas em cartões');
+    const p = () => { const f = D.perg.feitas.includes(ps[i]); d.innerHTML = `<header><span>${nomeTema(tema)} · ${i + 1} de ${ps.length}</span><button type="button" class="btn ghost small" data-c="fecha">Fechar</button></header><p aria-live="polite">${esc(ps[i])}</p><footer><button type="button" class="btn ghost" data-c="-1" ${i ? '' : 'disabled'}>Anterior</button><button type="button" class="btn ghost" data-c="feita" aria-pressed="${f}">${f ? 'Feita ✓' : 'Marcar feita'}</button><button type="button" class="btn" data-c="1" ${i < ps.length - 1 ? '' : 'disabled'}>Seguinte</button></footer>`; };
+    const passo = (n) => { i = Math.max(0, Math.min(ps.length - 1, i + n)); p(); };
+    d.addEventListener('click', (e) => { const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return; if (c === 'fecha') d.close(); else if (c === 'feita') { marca(ps[i], !D.perg.feitas.includes(ps[i])); vibra('leve'); p(); } else passo(Number(c)); });
+    d.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') passo(1); if (e.key === 'ArrowLeft') passo(-1); });
+    let lock = null; navigator.wakeLock?.request('screen').then((l) => { lock = l; if (!d.open) l.release(); }).catch(() => {});
+    d.addEventListener('close', () => { lock?.release().catch(() => {}); d.remove(); if (!disposed && !video()) paint(); });
+    document.body.appendChild(d); p(); d.showModal();
+  }
+
+  // ---------- janelas ----------
+  function janela(titulo, corpo, grava) {
+    const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog he-dlg'; d.setAttribute('aria-label', titulo);
+    d.innerHTML = `<form method="dialog" class="lx-cf" autocomplete="off"><h2>${esc(titulo)}</h2>${corpo}<div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="fecha">Cancelar</button><button type="submit" class="btn">Guardar</button></div></form>`;
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-a="fecha"]')) d.close(); });
+    d.querySelector('form').addEventListener('submit', async (e) => { e.preventDefault(); if ((await grava(e.target, d)) !== false) d.close(); });
+    d.addEventListener('close', () => setTimeout(() => d.remove(), 300));
+    document.body.appendChild(d); d.showModal(); return d;
+  }
+  function janelaCapa() {
+    const L = D.livro; let foto = L.capa || null;
+    const d = janela('A capa e a família', `<label>Título<input name="titulo" maxlength="80" required value="${esc(L.titulo)}"></label>
+      <label>Subtítulo<input name="subtitulo" maxlength="120" value="${esc(L.subtitulo)}" placeholder="A história dos meus pais"></label>
+      <div class="row2">${pais().map((p) => `<label>${esc(p.papel)}<input data-pai="${p.id}" maxlength="80" value="${esc(p.nome)}" placeholder="Nome"></label>`).join('')}</div>
+      <label>Quem escreve<input name="autor" maxlength="80" value="${esc(L.autor)}" placeholder="O teu nome na capa"></label>
+      <label>Outros nomes da família<input name="nomes" maxlength="600" value="${esc(L.nomes)}" placeholder="Separados por vírgulas"><small>A app esconde-os quando pedes ajuda à inteligência.</small></label>
+      <label>Dedicatória<textarea name="dedicatoria" rows="3" maxlength="1000">${esc(L.dedicatoria)}</textarea></label>
+      <div class="he-capafoto"><label class="btn ghost small he-ficheiro">${foto ? 'Trocar a fotografia' : 'Fotografia da capa'}<input type="file" name="foto" accept="image/*" hidden></label><button type="button" class="link-btn" data-a="semfoto" ${foto ? '' : 'hidden'}>Tirar</button><span class="hint" id="he-cf"></span></div>`,
+    async (f) => {
+      D.livro = { ...L, titulo: f.titulo.value.trim() || 'Heróis', subtitulo: f.subtitulo.value.trim(), autor: f.autor.value.trim(), nomes: f.nomes.value.trim(), dedicatoria: f.dedicatoria.value.trim(), capa: foto, pais: pais().map((p) => ({ ...p, nome: f.querySelector(`[data-pai="${p.id}"]`).value.trim() })) };
+      await guardaJa('livro', D.livro); paint(); toast('Capa guardada.');
+    });
+    const info = d.querySelector('#he-cf');
+    d.querySelector('[name=foto]').addEventListener('change', async (e) => { try { foto = await reduzFoto(e.target.files[0], 1600); info.textContent = 'Fotografia escolhida.'; d.querySelector('[data-a=semfoto]').hidden = false; } catch (er) { info.textContent = 'Não consegui abrir esta fotografia.'; } });
+    d.querySelector('[data-a=semfoto]').addEventListener('click', (e) => { foto = null; info.textContent = 'Fica sem fotografia.'; e.target.hidden = true; });
+  }
+  function janelaEnt(e) {
+    const x = e || { titulo: '', quem: 'pai', data: hoje(), local: '', tema: 'raizes', link: '' };
+    const d = janela(e ? 'Editar a entrevista' : 'Nova entrevista', `<label>Título<input name="titulo" maxlength="100" required value="${esc(x.titulo)}" placeholder="Ex.: A casa da avó"></label>
+      <div class="row2"><label>Com quem<select name="quem">${[...pais().map((p) => [p.id, p.nome || p.papel]), ['ambos', 'Os dois'], ['', 'Outra pessoa']].map(([v, l]) => `<option value="${v}"${x.quem === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label>Data<input name="data" type="date" value="${esc(x.data)}"></label></div>
+      <div class="row2"><label>Onde<input name="local" maxlength="100" value="${esc(x.local)}"></label><label>Tema<select name="tema">${TEMAS.map(([v, l]) => `<option value="${v}"${x.tema === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <label>Ligação do vídeo<input name="link" type="url" inputmode="url" maxlength="500" value="${esc(x.link)}" placeholder="Google Drive ou YouTube"><small>Opcional. Assim vês o vídeo em todos os aparelhos e o livro impresso leva um código QR.</small></label>
+      <p class="sync-msg warn" role="alert" hidden></p>${e ? '<button type="button" class="btn danger small" data-a="delent">Apagar a entrevista</button>' : ''}`,
+    async (f) => {
+      const link = f.link.value.trim();
+      if (link && !lerLink(link)) { const m = f.querySelector('.sync-msg'); m.hidden = false; m.textContent = 'A ligação tem de começar por https://'; return false; }
+      const n = Object.assign(e || { id: uid(), created: new Date().toISOString(), segs: [], notas: '', ficheiro: null, dur: 0 }, { titulo: f.titulo.value.trim(), quem: f.quem.value, data: f.data.value, local: f.local.value.trim(), tema: f.tema.value, link });
+      if (!e) D.ents.unshift(n);
+      await guardaJa('ent:' + n.id, n); vai({ tab: 'entrevistas', ent: n.id });
+    });
+    d.querySelector('[data-a=delent]')?.addEventListener('click', async () => {
+      if (!confirm('Apagar esta entrevista e as falas dela? Se copiaste o vídeo para a app, essa cópia também se apaga.')) return;
+      D.ents = D.ents.filter((y) => y !== e); d.close(); vai({ ent: null });
+      await apaga('ent:' + e.id); await db.delQuiet('videos', e.id).catch(() => {});
+    });
+  }
+
+  // ---------- eventos ----------
+  const ACOES = {
+    capa: janelaCapa,
+    ler: async () => { const { abreLivro } = await import('./her-livro.js'); if (!disposed) abreLivro({ ...D, livro: { ...D.livro, pais: pais() } }); },
+    novocap: async () => { const c = await novoCap(''); vai({ cap: c.id }); $('#he-titulo')?.focus(); },
+    estrutura: async () => { for (const [id, n] of TEMAS) await novoCap(n, id); vibra('feito'); paint(); },
+    volta: () => vai(st.tab === 'livro' ? { cap: null } : { ent: null }),
+    rev: () => revisao(true),
+    anula: () => { const c = cap(); [c.texto, c.antes] = [c.antes, c.texto]; gCap(c, 0); paint(); toast('Texto trocado.'); },
+    delcap: async () => {
+      const c = cap(); if (!confirm(`Apagar o capítulo «${c.titulo || 'Sem título'}», com o texto e as fotografias?`)) return;
+      const fs = D.fotos.filter((f) => f.cap === c.id);
+      D.caps = D.caps.filter((x) => x !== c); D.fotos = D.fotos.filter((f) => f.cap !== c.id);
+      D.ents.forEach((e) => { if ((e.segs || []).some((s) => s.cap === c.id)) { e.segs.forEach((s) => { if (s.cap === c.id) s.cap = ''; }); gEnt(e, 0); } });
+      vai({ cap: null }); await apaga('cap:' + c.id); for (const f of fs) await apaga('foto:' + f.id);
+    },
+    novaent: () => janelaEnt(), editent: () => janelaEnt(ent()),
+    escolhe: async () => { try { const [h] = await window.showOpenFilePicker({ types: [{ description: 'Vídeo ou áudio', accept: { 'video/*': ['.mp4', '.mov', '.mkv', '.webm', '.m4v', '.3gp'], 'audio/*': ['.m4a', '.mp3', '.wav', '.ogg'] } }] }); await juntaVideo(await h.getFile(), h); } catch (e) { if (e.name !== 'AbortError') toast('Não consegui abrir o ficheiro.'); } },
+    licenca: () => abreVideo(true),
+    transcreve,
+    tiravid: async () => { const e = ent(); if (!confirm('Tirar o vídeo desta entrevista neste aparelho? As falas ficam.')) return; await db.delQuiet('videos', e.id); e.ficheiro = null; await guardaJa('ent:' + e.id, e); paint(); }
+  };
+  const onClick = async (e) => {
+    const b = e.target.closest('button'); if (!b || !main.contains(b) || !D) return; const x = b.dataset;
+    if (x.a) { ACOES[x.a]?.(); return; }
+    if (x.tab) { vai({ tab: x.tab, cap: null, ent: null }); return; }
+    if (x.cap) { vai({ cap: x.cap }); return; }
+    if (x.ent) { vai({ ent: x.ent }); return; }
+    if (x.verent) { st.salta = Number(x.t); vai({ tab: 'entrevistas', ent: x.verent }); return; }
+    if (x.mv) {
+      const i = D.caps.findIndex((c) => c.id === x.id), j = i + Number(x.mv); if (j < 0 || j >= D.caps.length) return;
+      [D.caps[i], D.caps[j]] = [D.caps[j], D.caps[i]];
+      D.caps.forEach((c, k) => { if (c.n !== k + 1) { c.n = k + 1; gCap(c, 0); } });
+      paint(); ($(`[data-mv="${x.mv}"][data-id="${x.id}"]:not(:disabled)`) || $(`[data-mv][data-id="${x.id}"]:not(:disabled)`))?.focus(); return;
+    }
+    if (x.ia) { ajudaIA(x.ia); return; }
+    if (x.poe) { const s = citacoes(D.ents, st.cap).find((y) => y.id === x.poe); if (s) poeTexto(`«${s.txt.trim()}»${s.quem ? ' — ' + nomeDe(D.livro, s.quem) : ''}`); return; }
+    if (x.acha) { const ta = $('#he-texto'), i = ta.value.indexOf(x.acha); if (i >= 0) { ta.focus(); ta.setSelectionRange(i, i + x.acha.length); ta.scrollIntoView({ block: 'nearest' }); } return; }
+    if (x.delfoto) { if (!confirm('Apagar esta fotografia do livro?')) return; D.fotos = D.fotos.filter((f) => f.id !== x.delfoto); paint(); apaga('foto:' + x.delfoto); return; }
+    if (x.ir) { saltaPara(Number(x.ir)); return; }
+    if (x.salta) { const v = video(); if (v) v.currentTime = Math.max(0, v.currentTime + Number(x.salta)); return; }
+    if (x.delseg) { const en = ent(), li = b.closest('li'); if (!confirm('Apagar esta fala?')) return; en.segs = en.segs.filter((s) => s.id !== x.delseg); gEnt(en); li.remove(); return; }
+    if (x.temaB) { st.tema = x.temaB; paint(); return; }
+    if (x.cartoes) { cartoes(x.cartoes); return; }
+    if (x.delperg) { D.perg.minhas[x.tema] = D.perg.minhas[x.tema].filter((q) => q !== x.delperg); gPerg(); b.closest('li').remove(); }
+  };
+  const onInput = (e) => {
+    const t = e.target; if (!D) return; const s = $('#he-saved');
+    if (s && t.closest('.he-cap, .he-entv')) s.textContent = '';
+    if (t.id === 'he-texto') { const c = cap(); c.texto = t.value; if (c.estado === 'ideia' && t.value.trim()) { c.estado = 'rascunho'; $('#he-estado').value = 'rascunho'; } gCap(c); conta(); }
+    else if (t.id === 'he-titulo') { cap().titulo = t.value.trim(); gCap(cap()); }
+    else if (t.id === 'he-notas') { cap().notas = t.value; gCap(cap()); }
+    else if (t.id === 'he-enotas') { ent().notas = t.value; gEnt(ent()); }
+    else if (t.dataset.leg) { const f = D.fotos.find((y) => y.id === t.dataset.leg); f.leg = t.value; guarda('foto:' + f.id, f, 1500); }
+    else if (t.dataset.s === 'txt') { const g = ent().segs.find((y) => y.id === t.closest('li').dataset.seg); g.txt = t.value; gEnt(ent()); }
+    else if (t.name === 'txt' && t.form?.id === 'he-nova' && t.value && !t.form.t.value) { const n = agora(); if (n != null) t.form.t.value = relogio(n); }
+  };
+  const onChange = (e) => {
+    const t = e.target; if (!D) return;
+    if (t.id === 'he-estado') { const c = cap(); c.estado = t.value; gCap(c, 0); if (t.value === 'pronto') { vibra('feito'); toast('Capítulo pronto!'); } }
+    else if (t.id === 'he-foto') juntaFotos([...t.files]);
+    else if (t.id === 'he-vid') juntaVideo(t.files[0]);
+    else if (t.dataset.s && t.tagName === 'SELECT') { const li = t.closest('li'), g = ent().segs.find((y) => y.id === li.dataset.seg); g[t.dataset.s] = t.value; li.classList.toggle('com-cap', !!g.cap); gEnt(ent(), 0); }
+    else if (t.dataset.perg !== undefined) { marca(t.dataset.perg, t.checked); const n = $(`[data-tema-b="${st.tema}"] small`); if (n) { const p = perguntasDe(D.perg, st.tema); n.textContent = `${p.filter((q) => D.perg.feitas.includes(q)).length}/${p.length}`; } }
+  };
+  const onSubmit = (e) => {
+    if (e.target.id === 'he-pnova') { e.preventDefault(); const q = e.target.q.value.trim(); if (q) { juntaPerguntas(st.tema, [q]); paint(); $('#he-pnova input').focus(); } }
+    if (e.target.id !== 'he-nova') return;
+    e.preventDefault(); const f = e.target, txt = f.txt.value.trim(); if (!txt) return;
+    const t = f.t.value.trim() ? lerTempo(f.t.value) : null;
+    if (f.t.value.trim() && t == null) { toast('Escreve o minuto assim: 12:34'); f.t.focus(); return; }
+    const en = ent(), quem = f.quem.value; en.segs = [...(en.segs || []), { id: uid(), t, quem, txt, cap: '' }]; gEnt(en, 0);
+    // Só se refaz a lista: o vídeo continua a tocar.
+    const novo = document.createElement('div'); novo.innerHTML = vEnt(en);
+    $('.he-trans').replaceWith(novo.querySelector('.he-trans'));
+    const g = $('#he-nova'); g.quem.value = quem; g.txt.focus();
+  };
+  const onKey = (e) => {
+    if (e.target.name === 'txt' && e.target.form?.id === 'he-nova' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); }
+  };
+  const onFocus = (e) => { if (e.target.id === 'he-texto') e.target.dataset.tocado = '1'; };
+  const onPlay = () => { main.dataset.ocupado = '1'; };
+  const onPause = () => { if (!transc) delete main.dataset.ocupado; };
+  // Chegaram dados de outro aparelho sem a página ser redesenhada: atualiza o que não está a ser mexido.
+  const onSync = async (e) => {
+    if (e.detail?.stores && !e.detail.stores.includes('herois')) return;
+    const novo = await db.all('herois').catch(() => null); if (!novo || disposed || !D) return;
+    const m = new Map(novo);
+    [['caps', 'cap:', st.cap], ['ents', 'ent:', st.ent]].forEach(([l, p, aberto]) => {
+      const meu = (x) => x.id === aberto || porGuardar(p + x.id);
+      const velhos = D[l].filter(meu), ids = new Set(velhos.map((x) => x.id));
+      D[l] = [...velhos, ...[...m].filter(([k, v]) => String(k).startsWith(p) && v && !ids.has(v.id)).map(([, v]) => v)].sort(l === 'caps' ? (a, b) => a.n - b.n : (a, b) => String(b.data).localeCompare(String(a.data)));
+    });
+    if (!porGuardar('perguntas') && m.get('perguntas')) D.perg = { feitas: [], minhas: {}, ...m.get('perguntas') };
+  };
+  const sai = () => { guardaTudo(); };
+  const escondido = () => { if (document.hidden) guardaTudo(); };
+  const tira = aoGuardar((ok) => { const s = $('#he-saved'); if (s) s.textContent = ok ? 'Guardado' : 'Não consegui guardar'; });
+
+  const evs = [['click', onClick], ['input', onInput], ['change', onChange], ['submit', onSubmit], ['keydown', onKey], ['focusin', onFocus]];
+  evs.forEach(([n, f]) => main.addEventListener(n, f));
+  main.addEventListener('play', onPlay, true); main.addEventListener('pause', onPause, true);
+  window.addEventListener('message', onMsg); window.addEventListener('fp-sync', onSync); window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', escondido);
+  load();
+  return () => {
+    disposed = true; paraTranscricao(); guardaTudo(); tira(); delete main.dataset.ocupado; urls.forEach((u) => URL.revokeObjectURL(u));
+    evs.forEach(([n, f]) => main.removeEventListener(n, f));
+    main.removeEventListener('play', onPlay, true); main.removeEventListener('pause', onPause, true);
+    window.removeEventListener('message', onMsg); window.removeEventListener('fp-sync', onSync); window.removeEventListener('pagehide', sai); document.removeEventListener('visibilitychange', escondido);
+  };
+}
