@@ -135,6 +135,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
       if (sk.startsWith('checkin:') || sk.startsWith('corpo:')) bump(sk.split(':')[1]);
       else if (sk.startsWith('top3:') && Array.isArray(v) && v.some((x) => x.done)) bump(sk.slice(5));
       else if (sk.startsWith('hfeito:') && v) bump(sk.slice(7, 17));
+      else if (sk.startsWith('trkv:') && v) bump(sk.slice(5, 15));
     }
     const jan1 = new Date(y, 0, 1);
     const start = addDays(keyOf(jan1), -((jan1.getDay() + 6) % 7));

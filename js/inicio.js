@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { mountDia } from './dia.js';
+import { mountMetas } from './metas.js';
 import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
 import { initBento } from './bento.js';
@@ -153,6 +154,7 @@ export function renderInicio(main) {
   const dlg = $('#in-dialog'); const form = $('#in-form');
   let editing = null;
   let diaCards = null;
+  let metasCards = null;
   const bento = initBento(main);
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
@@ -308,6 +310,7 @@ export function renderInicio(main) {
       <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>
       <div class="in-dash">
         <div class="dia-slot" id="dia-slot"></div>
+        <div class="dia-slot mt-slot" id="mt-slot"></div>
         <section class="card in-hero in-a" style="--d:2">
           <div class="in-blob" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="in-hero-text">
@@ -356,6 +359,8 @@ export function renderInicio(main) {
       </div>`;
     if (!diaCards) diaCards = mountDia(main, { toast });
     diaCards.attach($('#dia-slot'));
+    if (!metasCards) metasCards = mountMetas(main, { toast });
+    metasCards.attach($('#mt-slot'));
     paintWeather();
   }
 
@@ -525,6 +530,7 @@ export function renderInicio(main) {
     disposed = true;
     offs.forEach((f) => f());
     if (diaCards) diaCards.destroy();
+    if (metasCards) metasCards.destroy();
     bento.destroy();
     clearInterval(clockTimer); clearInterval(refreshTimer); flushNotes();
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
