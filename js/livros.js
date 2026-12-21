@@ -4,6 +4,7 @@
 import { db } from './db.js';
 import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 import { morph } from './toque.js';
+import { painelHtml, desejosHtml } from './livros-painel.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
 
 const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
@@ -69,7 +70,7 @@ export function renderLivros(main) {
   let curadores = CURADORES_BASE.slice();
   let nome = '';
   let clubes = [];
-  const st = { ano: String(new Date().getFullYear()), club: sessionStorage.getItem('fp-lv-club') || '', vista: localStorage.getItem('fp-lv-vista') || 'estante', tab: sessionStorage.getItem('fp-lv-tab') || 'biblioteca', filtro: 'todos', q: '' };
+  const st = { ano: String(new Date().getFullYear()), club: sessionStorage.getItem('fp-lv-club') || '', vista: localStorage.getItem('fp-lv-vista') || 'estante', tab: sessionStorage.getItem('fp-lv-tab') || 'painel', filtro: 'todos', q: '' };
 
   main.innerHTML = `
     <div class="lv">
@@ -77,7 +78,7 @@ export function renderLivros(main) {
         <div><h1 class="title">Livros</h1><div class="subtitle">A tua biblioteca, as sagas que segues e o que ler a seguir.</div></div>
         <div class="wk-head-actions">
           <div class="seg" role="tablist" aria-label="Vista">
-            <button role="tab" data-tab="biblioteca">Biblioteca</button><button role="tab" data-tab="sagas">Sagas</button><button role="tab" data-tab="sugestoes">Sugestões</button><button role="tab" data-tab="numeros">Números</button><button role="tab" data-tab="clubes">Clubes</button>
+            <button role="tab" data-tab="painel">Painel</button><button role="tab" data-tab="biblioteca">Biblioteca</button><button role="tab" data-tab="desejos">Desejos</button><button role="tab" data-tab="sagas">Sagas</button><button role="tab" data-tab="sugestoes">Sugestões</button><button role="tab" data-tab="numeros">Números</button><button role="tab" data-tab="clubes">Clubes</button>
           </div>
           <button class="btn" id="lv-add">Adicionar livro</button>
         </div>
@@ -123,6 +124,21 @@ export function renderLivros(main) {
         <fieldset class="lv-tags"><legend>Géneros</legend>${TAGS.map((t) => `<button type="button" class="foco-chip" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</fieldset>
         <label>Capa (endereço da imagem)<input name="cover" maxlength="500" placeholder="Preenchida pela pesquisa ou pela foto"></label>
         <label>Formato<select name="format">${FORMATOS.map((f) => `<option>${f}</option>`).join('')}</select></label>
+        <fieldset class="lv-report-f"><legend>Compra, desejos e empréstimos</legend>
+          <label class="ig-inline"><input type="checkbox" name="desejo"> Está na minha lista de desejos (ainda não o tenho)</label>
+          <div class="row2">
+            <label>Preço (€)<input name="preco" type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="Quanto custou ou custa"></label>
+            <label>Prioridade<select name="prioridade"><option value="">—</option><option>Alta</option><option>Média</option><option>Baixa</option></select></label>
+          </div>
+          <div class="row2">
+            <label>Sai a (lançamento)<input name="lancamento" type="date"></label>
+            <label>Onde comprar (ligação)<input name="loja" type="url" maxlength="500" placeholder="https://www.wook.pt/…"></label>
+          </div>
+          <div class="row2">
+            <label>Emprestei a<input name="emprestado" maxlength="60" placeholder="Nome de quem o tem"></label>
+            <label>Desde<input name="emprestadoEm" type="date"></label>
+          </div>
+        </fieldset>
         <fieldset class="lv-report-f"><legend>Ficha de leitura</legend>
           <div class="row2">
             <label>O que adorei<textarea name="loved" rows="3" maxlength="1000"></textarea></label>
@@ -313,7 +329,8 @@ export function renderLivros(main) {
     const ss = sagas();
     $('#lv-body').innerHTML = ss.length ? `<div class="lv-sagas">${ss.map((s) => `
       <section class="card lv-saga">
-        <div class="lv-saga-head"><div><h2 class="card-title">${esc(s.name)}</h2><div class="lv-a">${esc(s.author || '')}${s.hero && s.hero !== s.name ? ' · ' + esc(s.hero) : ''}</div></div><span class="lv-count">${s.lidos} lido${s.lidos === 1 ? '' : 's'}</span></div>
+        <div class="lv-saga-head"><div><h2 class="card-title">${esc(s.name)}</h2><div class="lv-a">${esc(s.author || '')}${s.hero && s.hero !== s.name ? ' · ' + esc(s.hero) : ''}</div></div><span class="lv-count">${s.lidos} lido${s.lidos === 1 ? '' : 's'}${(() => { const r = s.list.filter((b) => b.rating); return r.length ? ' · ' + (r.reduce((a, b) => a + b.rating, 0) / r.length).toFixed(1).replace('.', ',') + ' ★' : ''; })()}</span></div>
+        <div class="lv-saga-capas">${s.list.map((b) => `<button class="lv-saga-capa ${b.status}" data-edit="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span>${b.seriesNo ? `<i>#${b.seriesNo}</i>` : ''}</button>`).join('')}</div>
         <ol class="lv-line">${s.list.map((b) => `<li class="${b.status}"><button data-edit="${b.id}"><b>${b.seriesNo ? '#' + b.seriesNo : '·'}</b><span>${esc(b.title)}</span><em>${b.status === 'lido' ? (b.rating ? stars(b.rating) : 'lido') : b.status === 'a-ler' ? 'a ler' : 'por ler'}</em></button></li>`).join('')}</ol>
         <div class="lv-next">${s.next ? `A seguir: <b>${esc(s.next.title)}</b>${s.next.seriesNo ? ' (#' + s.next.seriesNo + ')' : ''}` : `Já leste tudo o que tens desta saga. Procura o nº ${s.nextNo}.`}
           <a class="btn ghost small" href="${wook((s.next ? s.next.title : s.name) + ' ' + (s.author || ''))}" target="_blank" rel="noopener">Procurar na Wook</a></div>
@@ -384,8 +401,10 @@ export function renderLivros(main) {
 
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
-    paintKpis();
-    if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else if (st.tab === 'numeros') $('#lv-body').innerHTML = numerosHtml(books, meta, st.ano); else if (st.tab === 'clubes') $('#lv-body').innerHTML = clubesHtml(clubes, books, st.club); else paintBiblioteca();
+    paintKpis(); $('#lv-kpis').hidden = st.tab === 'painel';
+    if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml);
+    else if (st.tab === 'desejos') $('#lv-body').innerHTML = desejosHtml(books, coverHtml);
+    else if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else if (st.tab === 'numeros') $('#lv-body').innerHTML = numerosHtml(books, meta, st.ano); else if (st.tab === 'clubes') $('#lv-body').innerHTML = clubesHtml(clubes, books, st.club); else paintBiblioteca();
     $('#lv-authors').innerHTML = [...new Set(books.map((b) => b.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
     $('#lv-series').innerHTML = [...new Set(books.map((b) => b.series).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
   }
@@ -399,7 +418,8 @@ export function renderLivros(main) {
     editing = b || null;
     const v = b || { status: 'por-ler', tags: [], ...preset };
     $('#lv-dlg-title').textContent = b ? 'Editar livro' : 'Novo livro';
-    for (const k of ['title', 'author', 'series', 'seriesNo', 'hero', 'status', 'pages', 'start', 'end', 'cover', 'notes', 'loved', 'disliked', 'recommend']) form[k].value = v[k] ?? '';
+    for (const k of ['title', 'author', 'series', 'seriesNo', 'hero', 'status', 'pages', 'start', 'end', 'cover', 'notes', 'loved', 'disliked', 'recommend', 'preco', 'prioridade', 'lancamento', 'loja', 'emprestado', 'emprestadoEm']) form[k].value = v[k] ?? '';
+    form.desejo.checked = !!v.desejo;
     photo = String(v.cover || '').startsWith('data:') ? v.cover : ''; if (photo) form.cover.value = '';
     isbn = v.isbn || ''; $('#lv-scan-st').textContent = '';
     form.format.value = v.format || 'Papel';
@@ -472,6 +492,7 @@ export function renderLivros(main) {
     if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
     if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista', st.vista); paintBiblioteca(); return; }
     if (b.dataset.report) { openReport(b.dataset.report, b); return; }
+    if (b.dataset.tenho) { const x = books.find((y) => y.id === b.dataset.tenho); if (x) { x.desejo = false; x.status = 'por-ler'; x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa compra! Está agora na estante «Por ler».'); paint(); } return; }
     if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }
     if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paintKpis(); } return; }
     if (b.dataset.gosto) { const t = b.dataset.gosto; gostos = gostos.includes(t) ? gostos.filter((x) => x !== t) : [...gostos, t]; await db.set('settings', 'livros-gostos', gostos); paintSugestoes(); return; }
@@ -579,7 +600,8 @@ export function renderLivros(main) {
     const b = Object.assign(editing || { id: uid(), created: new Date().toISOString() }, {
       title: form.title.value.trim(), author: form.author.value.trim(), series: form.series.value.trim(), seriesNo: form.seriesNo.value ? Number(form.seriesNo.value) : null,
       hero: form.hero.value.trim(), status, pages: form.pages.value ? Number(form.pages.value) : null, start: form.start.value || null, end: form.end.value || null,
-      cover: photo || form.cover.value.trim(), isbn: isbn || (editing && editing.isbn) || '', notes: form.notes.value, format: form.format.value, loved: form.loved.value.trim(), disliked: form.disliked.value.trim(), recommend: form.recommend.value.trim(), rating, tags, updated: new Date().toISOString()
+      cover: photo || form.cover.value.trim(), isbn: isbn || (editing && editing.isbn) || '', notes: form.notes.value, format: form.format.value, loved: form.loved.value.trim(), disliked: form.disliked.value.trim(), recommend: form.recommend.value.trim(), rating, tags, updated: new Date().toISOString(),
+      desejo: form.desejo.checked, preco: form.preco.value ? Number(form.preco.value) : null, prioridade: form.prioridade.value, lancamento: form.lancamento.value || null, loja: /^https?:\/\//i.test(form.loja.value.trim()) ? form.loja.value.trim() : '', emprestado: form.emprestado.value.trim(), emprestadoEm: form.emprestado.value.trim() ? (form.emprestadoEm.value || todayKey()) : null
     });
     if (status === 'lido' && !b.end) b.end = todayKey();
     if (status === 'a-ler' && !b.start) b.start = todayKey();
