@@ -30,7 +30,7 @@ async function api(metodo, body) {
   let r;
   try { r = await fetch(API + metodo, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { throw new Error('rede'); }
   let d = null; try { d = await r.json(); } catch (e) { /* resposta vazia */ }
-  if (d && d.error) { const m = String(d.error.message || d.error); const err = new Error(/session/i.test(m) ? 'sessao' : /password|passw/i.test(m) ? 'pass' : /user|email|not found/i.test(m) ? 'user' : m); throw err; }
+  if (d && d.error) { const m = String(d.error.message || d.error); const err = new Error(/session/i.test(m) ? 'sessao' : /facebook/i.test(m) ? 'facebook' : /password|passw/i.test(m) ? 'pass' : /user|email|not found/i.test(m) ? 'user' : m); throw err; }
   if (!r.ok || !d) throw new Error('rede');
   return d.result;
 }
@@ -416,7 +416,7 @@ export function renderFilmes(main) {
         pass.value = ''; d.close(); vibra('feito'); toast('Stremio ligado. A trazer a tua biblioteca…'); paintConta(); sincroniza(true);
       } catch (err) {
         pass.value = '';
-        d.querySelector('#sv-erro').textContent = err.message === 'pass' ? 'A palavra-passe não está certa.' : err.message === 'user' ? 'Não encontrei uma conta Stremio com esse email.' : err.message === 'rede' ? 'Não consegui falar com o Stremio. Verifica a internet e tenta outra vez.' : 'O Stremio respondeu: ' + err.message;
+        d.querySelector('#sv-erro').textContent = err.message === 'facebook' ? 'A tua conta Stremio foi criada com o Facebook, por isso não tem palavra-passe própria (a do Facebook não serve aqui). No Stremio, no ecrã de entrada, carrega em «Esqueci-me da palavra-passe» com este email: recebes um email para criar uma palavra-passe do Stremio. Depois usa-a aqui.' : err.message === 'pass' ? 'A palavra-passe não está certa.' : err.message === 'user' ? 'Não encontrei uma conta Stremio com esse email.' : err.message === 'rede' ? 'Não consegui falar com o Stremio. Verifica a internet e tenta outra vez.' : 'O Stremio respondeu: ' + err.message;
         b.disabled = false; b.textContent = 'Ligar'; pass.focus();
       }
     });
