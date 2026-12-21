@@ -100,7 +100,7 @@ async function procura(q) {
 // ---------- fotos das pessoas (Wikipedia: a foto principal da página de cada um) ----------
 const PROF = /actor|actress|director|film|television|comedian|producer|screenwriter|filmmaker|model|singer|rapper|musician/i;
 async function fotoDe(nome) {
-  const k = 'fp-wp-foto:' + nome;
+  const k = 'fp-wp-foto2:' + nome;
   try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 30 * 864e5) return c.u; } catch (e) { /* sem cache */ }
   let u = '';
   for (const t of [nome, nome + ' (actor)', nome + ' (actress)', nome + ' (director)']) {
@@ -109,8 +109,8 @@ async function fotoDe(nome) {
       if (!r.ok) continue;
       const d = await r.json();
       if (d.type === 'disambiguation' || !PROF.test((d.description || '') + ' ' + (d.extract || '').slice(0, 200))) continue;
-      u = url(d.thumbnail?.source || ''); if (u) u = u.replace(/\/(\d+)px-/, '/320px-'); break;
-    } catch (e) { break; }
+      u = url(d.thumbnail?.source || ''); if (u) u = u.replace(/\/\d+px-/, '/330px-'); break;
+    } catch (e) { return ''; }
   }
   try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u })); } catch (e) { /* cheio */ }
   return u;
@@ -118,7 +118,7 @@ async function fotoDe(nome) {
 function fotosPessoas(root) {
   root.querySelectorAll('[data-pessoa]:not(.tem)').forEach((el) => {
     el.classList.add('tem');
-    fotoDe(el.dataset.pessoa).then((u) => { if (!u || !el.isConnected) return; const im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = () => { el.classList.add('com-foto'); el.prepend(im); }; im.src = u; });
+    fotoDe(el.dataset.pessoa).then((u) => { if (!u || !el.isConnected) return; const im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = () => { el.classList.add('com-foto'); el.prepend(im); }; im.onerror = () => { if (im.src !== u.replace('/330px-', '/250px-')) im.src = u.replace('/330px-', '/250px-'); }; im.src = u; });
   });
 }
 
