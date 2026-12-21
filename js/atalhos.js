@@ -31,8 +31,11 @@ export async function runAtalho(nome) {
     (await import('./eventos.js')).openEventoEditor(null);
   } else if (nome === 'despesa') {
     location.hash = '#/dinheiro';
-    const inp = await waitFor('#din-quick [name=desc]');
-    if (inp) inp.focus();
+    // Abre logo o registo rápido (ícones de categoria + teclado), como os botões do iPhone.
+    const q = await waitFor('#din-q .din-q-ics');
+    const card = q && q.closest('#din-q');
+    if (card) { (window.innerWidth <= 860 ? q.closest('.din-q-main') || card : card).scrollIntoView({ block: 'start', behavior: 'smooth' }); card.classList.add('din-q-foco'); setTimeout(() => card.classList.remove('din-q-foco'), 1800); }
+    else { const inp = await waitFor('#din-quick [name=desc]'); if (inp) inp.focus(); }
   } else if (nome === 'angel') {
     const b = await waitFor('.voz-btn');
     if (b) b.click();
