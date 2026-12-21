@@ -261,6 +261,22 @@ function janela(cls, html) {
 const FUN = { ator: 'Ator', realizacao: 'Realização', argumento: 'Argumento', producao: 'Produção' };
 const idade = (n, m) => { if (!n || n.prec < 9) return ''; const fim = m ? new Date(m.y, (m.m || 1) - 1, m.d || 1) : new Date(); let a = fim.getFullYear() - n.y; if (n.m && (fim.getMonth() + 1 < n.m || (fim.getMonth() + 1 === n.m && fim.getDate() < (n.d || 1)))) a--; return a > 0 && a < 120 ? a : ''; };
 
+// Foto em ecrã inteiro (dentro da janela, para ficar por cima de tudo). Toca ou Esc para fechar.
+function verFoto(d, img) {
+  if (!img) return;
+  const v = document.createElement('div'); v.className = 'svp-zoom'; v.setAttribute('role', 'button'); v.setAttribute('aria-label', 'Fechar foto');
+  const im = new Image(); im.alt = img.alt || ''; im.referrerPolicy = 'no-referrer';
+  const maior = img.src.replace(/\/\d+px-/, '/1280px-');
+  im.onerror = () => { if (im.src !== img.src) im.src = img.src; };
+  im.src = maior; v.appendChild(im);
+  const fecha = () => { v.classList.remove('on'); setTimeout(() => v.remove(), 250); d.removeEventListener('keydown', esc1, true); };
+  const esc1 = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha(); } };
+  v.addEventListener('click', (e) => { e.stopPropagation(); fecha(); });
+  d.addEventListener('keydown', esc1, true);
+  d.appendChild(v); requestAnimationFrame(() => v.classList.add('on'));
+  if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* sem vibração */ }
+}
+
 // Profissões no feminino (os rótulos do Wikidata vêm no masculino).
 const FEM = { ator: 'atriz', cantor: 'cantora', 'autor-compositor': 'autora-compositora', realizador: 'realizadora', produtor: 'produtora', 'produtor de cinema': 'produtora de cinema', 'produtor de televisão': 'produtora de televisão', apresentador: 'apresentadora', 'apresentador de televisão': 'apresentadora de televisão', escritor: 'escritora', 'ator de cinema': 'atriz de cinema', 'ator de televisão': 'atriz de televisão', 'ator de teatro': 'atriz de teatro', 'ator de voz': 'atriz de voz', 'dobrador': 'dobradora', bailarino: 'bailarina', compositor: 'compositora', empresário: 'empresária', 'modelo': 'modelo', cineasta: 'cineasta', músico: 'música', humorista: 'humorista', comediante: 'comediante', diretor: 'realizadora', 'diretor de cinema': 'realizadora de cinema' };
 const MASC = { 'diretor de cinema': 'realizador de cinema', diretor: 'realizador', 'diretor de televisão': 'realizador de televisão', dublador: 'dobrador' };
@@ -355,6 +371,7 @@ export async function abrePessoa(nome, ctx, qid0) {
   };
   pinta();
   d.addEventListener('click', (e) => {
+    const fo = e.target.closest('.svp-foto.com'); if (fo) { verFoto(d, fo.querySelector('img')); return; }
     const f = e.target.closest('[data-pf]'); if (f) { filtro = f.dataset.pf; d.querySelectorAll('[data-pf]').forEach((b) => b.classList.toggle('on', b === f)); pinta(); return; }
     const o = e.target.closest('[data-obra]'); if (o) abreObra(o.dataset.type, o.dataset.obra, ctx);
   });

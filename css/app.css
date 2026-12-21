@@ -4349,3 +4349,10 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
 
 .svp-factos > .svp-bib { display: block; }
 .svp-bib b { display: inline; font-size: 15px; }
+
+/* Foto da pessoa em ecrã inteiro */
+.svp-foto.com { cursor: zoom-in; }
+.svp-zoom { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #000; opacity: 0; transition: opacity .25s var(--ease, ease); cursor: zoom-out; touch-action: pinch-zoom; }
+.svp-zoom.on { opacity: 1; }
+.svp-zoom img { width: 100vw; height: 100dvh; object-fit: contain; transform: scale(.94); transition: transform .3s var(--ease, ease); }
+.svp-zoom.on img { transform: none; }
