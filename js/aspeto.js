@@ -2,6 +2,7 @@
 // O aspeto fica neste aparelho (localStorage, para abrir já com as cores certas) e na conta (settings 'aspeto').
 import { db } from './db.js';
 import { vibra, vibraOn, animOn } from './toque.js';
+import { abreMenu } from './menu.js';
 
 export const ESTILOS = [
   ['vidro', 'Vidro', 'Vidro líquido, cores atrás do vidro'],
@@ -214,6 +215,10 @@ export function renderPersonalizar(main) {
           </div>
         </section>
 
+        <section class="card ps-sec"><h2 class="card-title">Menu</h2>
+          <div class="ps-row"><button class="btn ghost" type="button" data-menu>Organizar o menu</button><span class="hint">Escolhe as secções que aparecem e a ordem delas, no computador e no telemóvel.</span></div>
+        </section>
+
         <section class="card ps-sec"><h2 class="card-title">Letras</h2>
           <div class="ps-fonts">${LETRAS.map(([id, n, body, disp, w, ls]) => `<button class="ps-font" data-letra="${id}" aria-pressed="${a.letra === id}"><span class="ps-font-aa" style="${disp ? `font-family:${disp},serif;font-weight:${w};letter-spacing:${ls}` : 'font-family:var(--display);font-weight:var(--dw)'}">Aa</span><span class="ps-font-t"><b>${esc(n)}</b><span style="${body ? `font-family:${body},sans-serif` : ''}">Boa tarde, Quarenta. 0123</span></span></button>`).join('')}</div>
         </section>
@@ -222,6 +227,7 @@ export function renderPersonalizar(main) {
   const onClick = (e) => {
     const b = e.target.closest('button');
     if (!b || !main.contains(b) || b.disabled) return;
+    if (b.hasAttribute('data-menu')) { abreMenu(); return; }
     if (b.dataset.estilo) a.estilo = b.dataset.estilo;
     else if (b.dataset.modo) a.modo = b.dataset.modo;
     else if (b.dataset.cantos) a.cantos = b.dataset.cantos;
