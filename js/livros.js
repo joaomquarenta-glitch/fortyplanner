@@ -1,11 +1,13 @@
 // Livros: biblioteca (lidos, a ler, por ler), sagas com a ordem dos livros e sugestões
 // pelos teus gostos (sobretudo policiais com uma personagem principal que volta em cada livro).
 // Pesquisa de capas e dados no Open Library (grátis, sem conta).
+import { capaPT, semAcentos, abreImagem } from './capas-pt.js';
 import { db } from './db.js';
 import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 import { morph } from './toque.js';
 import { painelHtml, desejosHtml, faixaHtml } from './livros-painel.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
+const CAPA_V = 2; // subir quando a procura de capas melhora: os livros sem capa voltam a ser procurados
 
 const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
 const TAGS = ['policial', 'personagem recorrente', 'psicológico', 'assassino em série', 'investigação policial', 'nórdico', 'clássico', 'ação', 'humor', 'histórico', 'romance', 'fantasia', 'ficção científica', 'não ficção'];
@@ -202,32 +204,31 @@ export function renderLivros(main) {
   // Capas automáticas: procura a capa verdadeira (Open Library, depois Google Books) para livros sem imagem.
   let capasBusy = false;
   async function procuraCapa(b) {
-    const t = String(b.title || '').trim(), a = String(b.author || '').trim();
-    if (b.isbn) { const u = `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(b.isbn)}-L.jpg?default=false`; try { const r = await fetch(u, { method: 'HEAD' }); if (r.ok) return u; } catch (e) { /* segue */ } }
-    try {
-      const r = await fetch('https://openlibrary.org/search.json?limit=1&fields=cover_i&title=' + encodeURIComponent(t) + (a ? '&author=' + encodeURIComponent(a) : ''));
-      const d = r.ok ? await r.json() : null; const c = d && d.docs && d.docs[0] && d.docs[0].cover_i;
-      if (c) return `https://covers.openlibrary.org/b/id/${c}-L.jpg`;
-    } catch (e) { /* segue */ }
-    try {
-      const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=1&printType=books&q=' + encodeURIComponent('intitle:' + t + (a ? ' inauthor:' + a : '')));
-      const d = r.ok ? await r.json() : null; const im = d && d.items && d.items[0] && d.items[0].volumeInfo && d.items[0].volumeInfo.imageLinks;
-      const u = im && (im.thumbnail || im.smallThumbnail);
-      if (u) return u.replace(/^http:/, 'https:').replace('&edge=curl', '').replace('zoom=1', 'zoom=2');
-    } catch (e) { /* sem rede */ }
-    return '';
+    const t = String(b.title || '').trim(), a = String(b.author || '').trim(), nt = semAcentos(t);
+    const json = async (u) => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+    const boa = async (lista) => { for (const u of lista) if (u && await abreImagem(u)) return u; return ''; };
+    let u = await boa([capaPT(t, a), b.isbn && `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(b.isbn)}-L.jpg?default=false`]);
+    if (u) return u;
+    // O mesmo título primeiro; só depois os parecidos.
+    const ordena = (l, titulo) => l.sort((x, y) => (semAcentos(titulo(y)) === nt) - (semAcentos(titulo(x)) === nt));
+    const ol = await json('https://openlibrary.org/search.json?limit=6&fields=title,cover_i&title=' + encodeURIComponent(t) + (a ? '&author=' + encodeURIComponent(a) : ''));
+    u = await boa(ordena((ol && ol.docs || []).filter((d) => d.cover_i), (d) => d.title).slice(0, 2).map((d) => `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`));
+    if (u) return u;
+    const gb = await json('https://www.googleapis.com/books/v1/volumes?maxResults=6&country=PT&printType=books&q=' + encodeURIComponent(`intitle:"${t}"` + (a ? ` inauthor:"${a}"` : '')));
+    return boa(ordena((gb && gb.items || []).map((i) => i.volumeInfo || {}).filter((v) => v.imageLinks), (v) => v.title).slice(0, 2)
+      .map((v) => (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail || '').replace(/^http:/, 'https:').replace('&edge=curl', '')));
   }
   async function capasAuto() {
     if (capasBusy || !navigator.onLine) return; capasBusy = true;
     const hojeK = new Date().toISOString().slice(0, 10);
-    const sem = books.filter((b) => !b.cover && b.title && (!b.coverTry || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 30 * 864e5)).slice(0, 10);
+    const sem = books.filter((b) => !b.cover && b.title && (!b.coverTry || b.coverTryV !== CAPA_V || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 30 * 864e5)).slice(0, 10);
     let mudou = false;
     for (const b of sem) {
       if (disposed) break;
       const u = await procuraCapa(b);
       const fresh = (await db.get('livros', b.id)) || b;
       if (fresh.cover) continue;
-      if (u) { fresh.cover = u; fresh.coverAuto = true; delete fresh.coverTry; } else fresh.coverTry = hojeK;
+      if (u) { fresh.cover = u; fresh.coverAuto = true; delete fresh.coverTry; delete fresh.coverTryV; } else { fresh.coverTry = hojeK; fresh.coverTryV = CAPA_V; }
       await db.set('livros', fresh.id, fresh);
       const i = books.findIndex((x) => x.id === fresh.id); if (i >= 0) books[i] = fresh;
       if (u) mudou = true;
