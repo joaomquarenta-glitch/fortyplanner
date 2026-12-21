@@ -70,7 +70,7 @@ export function renderLivros(main) {
   let curadores = CURADORES_BASE.slice();
   let nome = '';
   let clubes = [];
-  const st = { ano: String(new Date().getFullYear()), club: sessionStorage.getItem('fp-lv-club') || '', vista: localStorage.getItem('fp-lv-vista') || 'estante', tab: sessionStorage.getItem('fp-lv-tab') || 'painel', filtro: 'todos', q: '' };
+  const st = { ano: String(new Date().getFullYear()), club: sessionStorage.getItem('fp-lv-club') || '', vista: localStorage.getItem('fp-lv-vista2') || 'grelha', tab: sessionStorage.getItem('fp-lv-tab') || 'painel', filtro: 'todos', q: '' };
 
   main.innerHTML = `
     <div class="lv">
@@ -528,7 +528,7 @@ export function renderLivros(main) {
     if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-lv-tab', st.tab); paint(); return; }
     if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paintBiblioteca(); return; }
     if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
-    if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista', st.vista); paintBiblioteca(); return; }
+    if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista2', st.vista); paintBiblioteca(); return; }
     if (b.dataset.report) { openReport(b.dataset.report, b); return; }
     if (b.dataset.tenho) { const x = books.find((y) => y.id === b.dataset.tenho); if (x) { x.desejo = false; x.status = 'por-ler'; x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa compra! Está agora na estante «Por ler».'); paint(); } return; }
     if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }

@@ -17,7 +17,7 @@ const HUES = [200, 214, 228, 245, 262, 280, 300, 322, 340, 165, 178, 190];
 const hueOf = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 9973; return HUES[h % HUES.length]; };
 const maisFrequente = (xs) => { const c = {}; xs.filter(Boolean).forEach((x) => { c[x] = (c[x] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0] || null; };
 
-const capa = (b, coverHtml, extra = '') => `<button class="lp-capa" data-edit="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span>${extra}</button>`;
+const capa = (b, coverHtml, extra = '') => `<button class="lp-capa" data-edit="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}${b.rating ? `<i class="lp-nota">★ ${b.rating}</i>` : ''}</span><b class="lp-tit">${esc(b.title)}</b>${extra}</button>`;
 
 export function painelHtml(books, meta, coverHtml, spineFn) {
   const y = String(new Date().getFullYear()), k = hoje();
@@ -70,7 +70,27 @@ export function painelHtml(books, meta, coverHtml, spineFn) {
   // Pilhas de livros deitados por mês (cada bloco é um livro acabado).
   const pilhas = porMes.map((n, m) => { const xs = lidosAno.filter((b) => Number(b.end.slice(5, 7)) === m + 1);
     return `<span class="${m === mesAtual ? 'now' : ''}" title="${n} em ${MES3[m]}"><span class="lp-pilha">${xs.map((b, i) => `<i style="--h:${hueOf(b.title + b.author)};--w:${70 + ((i * 37 + b.title.length * 7) % 30)}%"></i>`).join('')}</span><small>${MES3[m][0].toUpperCase()}</small></span>`; }).join('');
+  // Cartaz: o livro em destaque, com a capa esbatida por trás, como um cartaz de cinema.
+  const dest = aLer[0] || lidosAno[0] || seguir[0];
+  let cartaz = '';
+  if (dest) {
+    const p = Number(dest.pages) || 0, l = lastPage(dest), pc = p ? Math.min(100, Math.round(l / p * 100)) : 0;
+    const estado = dest.status === 'a-ler' ? 'A ler agora' : dest.status === 'lido' ? 'Acabaste há pouco' : 'O próximo da lista';
+    const img = dest.cover && /^(https?:|data:image\/)/.test(dest.cover) ? dest.cover.replace(/["'()\\]/g, '') : '';
+    cartaz = `<section class="lp-cartaz${img ? '' : ' sem-img'}" style="${img ? `--img:url('${img}');` : ''}--h:${hueOf(dest.title + dest.author)}">
+      <div class="lp-cartaz-bg" aria-hidden="true"></div>
+      <button class="lp-cartaz-capa" data-report="${dest.id}" aria-label="Abrir a ficha de ${esc(dest.title)}"><span class="lv-cover">${coverHtml(dest)}</span></button>
+      <div class="lp-cartaz-t">
+        <span class="eyebrow">${estado}</span>
+        <h2>${esc(dest.title)}</h2>
+        <p class="lp-cartaz-a">${esc(dest.author || '')}${dest.series ? ` · <em>${esc(dest.series)}${dest.seriesNo ? ' #' + dest.seriesNo : ''}</em>` : ''}</p>
+        ${dest.status === 'a-ler' ? `<div class="lp-cartaz-prog"><span><i style="width:${pc}%"></i></span><b>${pc}%</b>${p ? `<small>página ${l || 0} de ${p}</small>` : ''}</div>` : dest.rating ? `<p class="lp-cartaz-est">${estrelas(dest.rating)}</p>` : ''}
+        <div class="lp-cartaz-b"><button class="btn" data-report="${dest.id}">${dest.status === 'a-ler' ? 'Continuar a ler' : 'Abrir a ficha'}</button><button class="btn ghost" data-edit="${dest.id}">Editar</button></div>
+      </div>
+    </section>`;
+  }
   return `<div class="lp">
+    ${cartaz}
     ${palco}
     <section class="card lp-topo">
       <div class="lp-meta"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
@@ -86,7 +106,7 @@ export function painelHtml(books, meta, coverHtml, spineFn) {
       <div class="lp-meses lp-meses-p" role="img" aria-label="Livros acabados por mês em ${y}">${pilhas}</div>
     </section>
     ${aLer.length > 3 ? fila('A ler agora', aLer, 'Nenhum livro a ler. Escolhe um da lista «Quero ler a seguir».', (b) => { const p = Number(b.pages) || 0, l = lastPage(b); return capa(b, coverHtml, `<span class="lp-prog"><i style="width:${p ? Math.min(100, Math.round(l / p * 100)) : 0}%"></i></span><small class="lp-cap">${p && l ? Math.round(l / p * 100) + '%' : 'a começar'}</small>`); }) : ''}
-    ${fila('Lidos em ' + y, lidosAno, 'Quando acabares um livro, aparece aqui com as tuas estrelas.', (b) => capa(b, coverHtml, `<small class="lp-cap lp-est">${estrelas(b.rating) || '&nbsp;'}</small>`))}
+    ${fila('Lidos em ' + y, lidosAno, 'Quando acabares um livro, aparece aqui com as tuas estrelas.', (b) => capa(b, coverHtml, `<small class="lp-cap">${esc(b.author || '')}</small>`))}
     ${fila('Quero ler a seguir', seguir, 'Junta livros «Por ler» à estante.', (b) => capa(b, coverHtml, b.series ? `<small class="lp-cap">${esc(b.series)}${b.seriesNo ? ' #' + b.seriesNo : ''}</small>` : ''))}
     ${vemAi.length ? fila('Vem aí', vemAi, '', (b) => { const n = dias(k, b.lancamento); return capa(b, coverHtml, `<small class="lp-cap lp-sai">${n === 0 ? 'sai hoje' : n === 1 ? 'sai amanhã' : 'daqui a ' + n + ' dias'}</small>`); }) : ''}
     ${emprestados.length ? `<section class="card lp-fila"><h3>Emprestados<small>${emprestados.length}</small></h3><ul class="lp-emp">${emprestados.map((b) => `<li><button data-edit="${b.id}"><b>${esc(b.title)}</b><span>está com ${esc(b.emprestado)}${b.emprestadoEm ? ' desde ' + dataCurta(b.emprestadoEm) + ' (' + dias(b.emprestadoEm, k) + ' dias)' : ''}</span></button></li>`).join('')}</ul></section>` : ''}

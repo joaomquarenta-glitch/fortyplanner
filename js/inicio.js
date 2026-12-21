@@ -210,27 +210,39 @@ export function renderInicio(main) {
       }
       return s;
     };
+    // Planta que cresce com a semana: 0 a 4 (vaso, rebento, folhas, botão, flor).
+    const planta = (n, cor) => {
+      const st = n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
+      const caule = [0, 10, 16, 22, 26][st];
+      return `<svg class="in-planta s${st}" viewBox="0 0 40 48" aria-hidden="true">
+        ${st ? `<path d="M20 36V${36 - caule}" class="pl-c"/>` : ''}
+        ${st >= 1 ? `<path d="M20 ${36 - Math.min(caule, 10)} q-8 -2 -10 -9 q8 0 10 7z" class="pl-f"/>` : ''}
+        ${st >= 2 ? `<path d="M20 ${36 - caule + 6} q8 -3 10 -10 q-8 0 -10 8z" class="pl-f"/>` : ''}
+        ${st === 3 ? `<ellipse cx="20" cy="${36 - caule - 3}" rx="3.5" ry="5" style="fill:${cor}"/>` : ''}
+        ${st === 4 ? `<g transform="translate(20 ${36 - caule - 3})" class="pl-flor">${[0, 72, 144, 216, 288].map((r) => `<ellipse rx="3.6" ry="6" cy="-5" transform="rotate(${r})" style="fill:${cor}"/>`).join('')}<circle r="3" fill="#ffd75e"/></g>` : ''}
+        <path d="M11 36h18l-2.5 10h-13z" class="pl-v"/><rect x="9.5" y="34" width="21" height="4" rx="2" class="pl-b"/>
+      </svg>`;
+    };
     const row = (h) => {
       const [, an, ac] = areaOf(h.area);
       const v = data.feitos[k + ':' + h.id] || 0;
       const g = h.goal || 1;
       const ok = v >= g;
       const st = streak(h);
+      const semana = week.filter((d) => (data.feitos[d + ':' + h.id] || 0) >= g).length;
       const ctrl = g > 1
         ? `<span class="in-count" role="group" aria-label="${esc(h.name)}">${Array.from({ length: g }, (_, i) => `<button class="in-drop${i < v ? ' on' : ''}" data-hcount="${h.id}" data-n="${i + 1}" aria-label="${i + 1} de ${g}"></button>`).join('')}</span>`
         : `<button class="in-check${ok ? ' on' : ''}" data-htoggle="${h.id}" aria-pressed="${ok}" aria-label="Marcar ${esc(h.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>`;
-      return `<div class="in-habit${ok ? ' done' : ''}${g > 1 ? ' multi' : ''}" style="--ac:${ac}">
-        <span class="in-habit-ic" aria-hidden="true">${esc(h.icon || '•')}</span>
-        <button class="in-habit-name" data-hedit="${h.id}"><b>${esc(h.name)}</b><span>${an}${g > 1 ? ' · ' + v + '/' + g : ''}${st > 1 ? ' · ' + icon('fogo', 'ic-inline') + st + ' dias' : ''}</span></button>
-        <span class="in-week" aria-hidden="true">${week.map((d) => `<i class="${(data.feitos[d + ':' + h.id] || 0) >= g ? 'on' : ''}${habitOn(h, d) ? '' : ' off'}${d === k ? ' now' : ''}"></i>`).join('')}</span>
-        ${ctrl}
+      return `<div class="in-hab${ok ? ' done' : ''}${g > 1 ? ' multi' : ''}" style="--ac:${ac}">
+        <div class="in-hab-top">${ctrl}<span class="in-hab-st" title="dias seguidos">${st > 0 ? icon('fogo', 'ic-inline') + st : ''}</span></div>
+        <button class="in-hab-name" data-hedit="${h.id}"><b>${h.icon ? esc(h.icon) + ' ' : ''}${esc(h.name)}</b><span>${g > 1 ? v + '/' + g + ' · ' : ''}${semana}/7 esta semana</span></button>
+        ${planta(semana, ac)}
       </div>`;
     };
     return `<section class="card in-habits in-a" style="--d:4">
       <div class="in-card-head"><div><span class="eyebrow">Hábitos de hoje</span><div class="in-sub-num">${todays.length ? doneCount + ' de ' + todays.length : 'Sem hábitos'}</div></div>
         <div class="in-head-tools">${todays.length ? ring(Math.round(doneCount / todays.length * 100), 'small') : ''}<button class="btn ghost small" data-new="habito">Novo hábito</button></div></div>
-      ${todays.length ? `<div class="in-week-head" aria-hidden="true"><span></span><span class="in-week">${week.map((d) => `<i>${DIAS_CURTOS[fromKey(d).getDay()]}</i>`).join('')}</span><span></span></div>` : ''}
-      <div class="in-habit-list">${todays.length ? todays.map(row).join('') : '<p class="empty small">Cria hábitos por área (beber água, ler 10 páginas, poupar, caminhar…) e marca-os aqui num toque.</p>'}</div>
+      <div class="in-hab-grid">${todays.length ? todays.map(row).join('') : '<p class="empty small">Cria hábitos por área (beber água, ler 10 páginas, poupar, caminhar…) e marca-os aqui num toque.</p>'}</div>
       ${data.habitos.length > todays.length ? `<p class="hint">${data.habitos.length - todays.length} ${data.habitos.length - todays.length === 1 ? 'hábito não é' : 'hábitos não são'} para hoje.</p>` : ''}
     </section>`;
   }

@@ -127,20 +127,38 @@ export function mountDia(host, { toast = () => {} } = {}) {
     </section>`;
   }
 
+  // Sono como no vídeo: céu de noite, a lua num arco (arrasta-a para mudar as horas) e as luas da semana.
+  const sonoXY = (h) => { const t = Math.PI * (1 - Math.max(0, Math.min(12, h)) / 12); return [120 + 96 * Math.cos(t), 112 - 96 * Math.sin(t)]; };
+  const hm = (h) => { const H = Math.floor(h), M = Math.round((h - H) * 60); return `${H}<tspan class="u">h</tspan>${M ? ` ${M}<tspan class="u">m</tspan>` : ''}`; };
+  function lua(frac, cx) {
+    const f = Math.max(0, Math.min(1, frac));
+    return `<g transform="translate(${cx} 12)"><circle r="9" class="lu-b"/>${f > 0 ? `<clipPath id="lu-${cx}"><circle r="9"/></clipPath><g clip-path="url(#lu-${cx})"><circle r="9" class="lu-c"/><circle r="9" cx="${(-18 * (1 - f)).toFixed(1)}" class="lu-s"/></g>` : ''}</g>`;
+  }
   function sonoCard() {
     const m = metas();
     const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
     const vals = days.map((k) => corpo(k).sono);
     const logged = vals.filter((v) => v > 0);
     const avg = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length * 10) / 10 : 0;
-    const max = Math.max(m.sono + 1, ...vals);
-    return `<section class="card dia-card dia-sono">
-      <div class="dia-head">${ic('sono')}<b>Sono</b><span class="dia-meta">${logged.length ? 'média ' + num(avg) + ' h' : 'esta noite'}</span></div>
-      <div class="dia-sono-body">
-        <div><div class="dia-big"><span>${num(vals[6])}</span><small>h</small></div>
-          <div class="dia-pm"><button class="dia-round" data-corpo="sono" data-d="-0.5" aria-label="Menos meia hora">−</button><button class="dia-round on" data-corpo="sono" data-d="0.5" aria-label="Mais meia hora">+</button></div></div>
-        <div class="dia-bars" role="img" aria-label="Sono dos últimos 7 dias">${vals.map((v, i) => `<span class="${i === 6 ? 'now' : ''}${v >= m.sono ? ' ok' : ''}"><i style="height:${Math.max(4, v / max * 100)}%"></i><em>${DIAS1[fromKey(days[i]).getDay()]}</em></span>`).join('')}</div>
+    const h = vals[6];
+    const [mx, my] = sonoXY(h);
+    const estrelas = Array.from({ length: 16 }, (_, i) => `<circle cx="${(i * 53) % 236 + 2}" cy="${(i * 29) % 70 + 6}" r="${i % 3 ? 0.8 : 1.3}" style="--d:${(i * 0.37) % 3}s"/>`).join('');
+    const msg = !h ? 'Arrasta a lua para dizer quanto dormiste' : h >= m.sono ? 'Dormiste bem. Boa!' : `Faltou ${num(Math.round((m.sono - h) * 10) / 10)} h para a meta`;
+    return `<section class="card dia-card dia-sono noite">
+      <div class="dia-head">${ic('sono')}<b>Sono</b><span class="dia-meta">${logged.length ? 'média ' + num(avg) + ' h' : 'meta ' + num(m.sono) + ' h'}</span></div>
+      <div class="sono-ceu">
+        <svg class="sono-arco" viewBox="0 0 240 124" role="slider" tabindex="0" aria-label="Horas de sono" aria-valuemin="0" aria-valuemax="12" aria-valuenow="${h}" data-sono-arco>
+          <g class="so-est">${estrelas}</g>
+          <path d="M24 112 A96 96 0 0 1 216 112" class="so-arc"/>
+          <path d="M24 112 A96 96 0 0 1 216 112" class="so-arc-on" pathLength="12" stroke-dasharray="${Math.min(12, h)} 12"/>
+          <line x1="8" y1="112" x2="232" y2="112" class="so-hor"/>
+          <g class="so-lua" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)})"><circle r="15" class="so-halo"/><circle r="10" class="so-moon"/><circle r="2.2" cx="-3" cy="-2" class="so-cr"/><circle r="1.4" cx="3.5" cy="3" class="so-cr"/></g>
+          <text x="120" y="96" class="so-h">${hm(h)}</text>
+        </svg>
+        <p class="sono-msg">${msg}</p>
       </div>
+      <div class="sono-luas"><svg viewBox="0 0 238 36" role="img" aria-label="Sono dos últimos 7 dias">${vals.map((v, i) => lua(v / m.sono, 17 + i * 34)).join('')}${days.map((k, i) => `<text x="${17 + i * 34}" y="34" class="lu-t${i === 6 ? ' now' : ''}">${DIAS1[fromKey(k).getDay()]}</text>`).join('')}</svg>
+        <div class="dia-pm"><button class="dia-round" data-corpo="sono" data-d="-0.5" aria-label="Menos meia hora">−</button><button class="dia-round" data-corpo="sono" data-d="0.5" aria-label="Mais meia hora">+</button></div></div>
     </section>`;
   }
 
@@ -297,6 +315,15 @@ export function mountDia(host, { toast = () => {} } = {}) {
   el.addEventListener('keydown', onKey);
   el.addEventListener('focusout', onBlur);
   el.addEventListener('click', onClick);
+  // Arrastar a lua do sono.
+  let arrasto = null;
+  const horasDe = (ev, svg) => { const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * 240 - 120, y = 112 - (ev.clientY - r.top) / r.height * 124; let t = Math.atan2(Math.max(0, y), x); return Math.round((1 - t / Math.PI) * 12 * 2) / 2; };
+  const moveLua = (svg, h) => { const [x, y] = sonoXY(h); svg.querySelector('.so-lua').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); svg.querySelector('.so-arc-on').setAttribute('stroke-dasharray', `${h} 12`); svg.querySelector('.so-h').innerHTML = hm(h); };
+  el.addEventListener('pointerdown', (ev) => { const svg = ev.target.closest('[data-sono-arco]'); if (!svg) return; ev.preventDefault(); svg.setPointerCapture(ev.pointerId); arrasto = { svg, h: horasDe(ev, svg) }; moveLua(svg, arrasto.h); });
+  el.addEventListener('pointermove', (ev) => { if (!arrasto) return; const h = horasDe(ev, arrasto.svg); if (h !== arrasto.h) { arrasto.h = h; moveLua(arrasto.svg, h); vibra(); } });
+  const largaLua = async () => { if (!arrasto) return; const h = arrasto.h; arrasto = null; const c = corpo(); c.sono = h; await set('corpo:' + today, c); paint(); };
+  el.addEventListener('pointerup', largaLua); el.addEventListener('pointercancel', largaLua);
+  el.addEventListener('keydown', async (ev) => { const svg = ev.target.closest && ev.target.closest('[data-sono-arco]'); if (!svg || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return; ev.preventDefault(); const c = corpo(); c.sono = Math.max(0, Math.min(12, c.sono + (ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 0.5 : -0.5))); await set('corpo:' + today, c); paint(); el.querySelector('[data-sono-arco]')?.focus(); });
   const onSync = () => { if (!el.contains(document.activeElement) && !preview) load(); };
   window.addEventListener('fp-sync', onSync);
   load();
