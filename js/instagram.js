@@ -354,13 +354,15 @@ export function renderInstagram(main) {
     meta.last = await db.get('settings', 'ig-ultima');
     meta.loading = false;
     if (disposed) return;
-    if (meta.st.connected && !meta.auto && (!meta.last || Date.now() - new Date(meta.last.at).getTime() > 6 * 3600e3)) { meta.auto = true; runImport(true); return; }
+    if (meta.st.connected && !meta.auto && (!meta.last || (meta.st.via === 'metricool' ? meta.last.dados !== meta.st.dados_de : Date.now() - new Date(meta.last.at).getTime() > 6 * 3600e3))) { meta.auto = true; runImport(true); return; }
     if (st.tab === 'numeros') paint();
   }
   let wasSigned = null;
   const unSync = onSyncState((ss) => {
     if (wasSigned !== null && ss.signedIn !== wasSigned) { meta.st = null; if (st.tab === 'numeros') { paint(); } }
+    const entrou = ss.signedIn && !wasSigned;
     wasSigned = ss.signedIn;
+    if (entrou) Promise.resolve().then(() => loadMeta()); // traz os números assim que a secção abre
   });
   async function runImport(quiet) {
     const b = main.querySelector('[data-meta=importar]'); if (b) { b.disabled = true; b.textContent = 'A atualizar…'; }
