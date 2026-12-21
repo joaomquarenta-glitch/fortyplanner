@@ -70,7 +70,9 @@ function junta(raw, old) {
   const hist = { ...(old?.hist || {}) };
   const delta = novo.overall - (old?.overall || 0);
   if (delta > 0) { const k = mesK(novo.lastWatched || novo.ctime); hist[k] = (hist[k] || 0) + delta; }
-  return { estado: null, nota: 0, notas: '', ...(old || {}), ...novo, hist };
+  // Dias em que se viu alguma coisa (o Stremio só guarda o último): a Revisão precisa deles.
+  const dias = [...new Set([...(old?.dias || []), ...[old?.lastWatched, delta > 0 ? novo.lastWatched : null].filter(Boolean).map((d) => diaK(new Date(d)))])].sort().slice(-400);
+  return { estado: null, nota: 0, notas: '', ...(old || {}), ...novo, hist, dias };
 }
 const mesmo = (a, b) => ['name', 'poster', 'lastWatched', 'overall', 'offset', 'duration', 'times', 'flagged', 'season', 'episode', 'removed', 'temp'].every((k) => a?.[k] === b?.[k]);
 

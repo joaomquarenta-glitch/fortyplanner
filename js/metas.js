@@ -2,7 +2,7 @@
 // Tudo em settings (sincroniza):
 //  'trk:<id>'                 {id, tipo contar|semana|sem|tempo|cargas, nome, meta, unid, passos[], inicio, escorregoes[], cargas[{nome,kg,meta,rec,recData}], created}
 //  'trkv:AAAA-MM-DD:<id>'     valor do dia (contar/tempo: número; semana/sem: 1)
-//  'revisao:AAAA-MM'          {certo, travou, repetir, nota 1-10}
+//  'revisao:AAAA-MM'          {certo, travou, repetir, mudar, nota 1-10} (o mesmo registo da secção Revisão)
 // As dicas são regras locais sobre o teu histórico (sem IA paga).
 import { db } from './db.js';
 import { vibra as vib } from './toque.js';
@@ -47,6 +47,35 @@ export const MODELOS = [
 ];
 const TIPOS = [['contar', 'Contar (quantidade por dia)'], ['semana', 'Vezes por semana'], ['sem', 'Dias seguidos sem…'], ['tempo', 'Tempo por dia'], ['cargas', 'Cargas e recordes']];
 
+// O que conta como cumprido em cada dia (hábitos e contadores). Também usado pela Revisão.
+// S: () => Map das settings; hoje: () => 'AAAA-MM-DD'.
+export function regras(S, hoje) {
+  const get = (k, d) => (S().has(k) ? S().get(k) : d);
+  const trks = () => [...S()].filter(([k]) => String(k).startsWith('trk:')).map(([, v]) => v).filter((t) => t && t.tipo).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+  const val = (t, k = hoje()) => Number(get(`trkv:${k}:${t.id}`, 0)) || 0;
+  const desde = (t) => (t.created || '').slice(0, 10) || hoje();
+
+  // ---------- se o dia contou ----------
+  const sl = (t) => new Set(t.escorregoes || []);
+  const cumpriu = (t, k) => {
+    if (t.tipo === 'contar' || t.tipo === 'tempo') return val(t, k) >= (t.meta || 1);
+    if (t.tipo === 'semana') return val(t, k) > 0;
+    if (t.tipo === 'sem') return k >= (t.inicio || desde(t)) && !sl(t).has(k);
+    return false;
+  };
+  const conta = (t) => t.tipo !== 'cargas';
+  const habitos = () => [...S()].filter(([k]) => String(k).startsWith('habito:')).map(([, v]) => v).filter(Boolean);
+  const habitOn = (h, k) => !h.days || !h.days.length || h.days.includes(fromKey(k).getDay());
+  function itensDia(k) {
+    const out = [];
+    for (const h of habitos()) if (habitOn(h, k) && (h.created || '').slice(0, 10) <= k) out.push({ id: 'h' + h.id, nome: h.name, ok: (Number(get(`hfeito:${k}:${h.id}`, 0)) || 0) >= (h.goal || 1) });
+    for (const t of trks()) if (conta(t) && desde(t) <= k && (t.tipo !== 'semana')) out.push({ id: 't' + t.id, nome: t.nome, ok: cumpriu(t, k) });
+    for (const t of trks()) if (t.tipo === 'semana' && desde(t) <= k) { const w = seg(k); const feitos = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(w, i)).filter((d) => d <= k && val(t, d)).length; if (val(t, k)) out.push({ id: 't' + t.id, nome: t.nome, ok: true }); else if (feitos < (t.meta || 1) && k > addDays(w, 6 - Math.max(0, (t.meta || 1) - feitos))) out.push({ id: 't' + t.id, nome: t.nome, ok: false }); }
+    return out;
+  }
+  return { trks, val, desde, sl, cumpriu, conta, itensDia };
+}
+
 export function mountMetas(host, { toast = () => {} } = {}) {
   const el = document.createElement('div');
   el.className = 'dia-grid mt-grid';
@@ -64,19 +93,7 @@ export function mountMetas(host, { toast = () => {} } = {}) {
     S = new Map(await db.all('settings').catch(() => []));
     paint();
   }
-  const trks = () => [...S].filter(([k]) => String(k).startsWith('trk:')).map(([, v]) => v).filter((t) => t && t.tipo).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
-  const val = (t, k = today) => Number(get(`trkv:${k}:${t.id}`, 0)) || 0;
-  const desde = (t) => (t.created || '').slice(0, 10) || today;
-
-  // ---------- se o dia contou ----------
-  const sl = (t) => new Set(t.escorregoes || []);
-  const cumpriu = (t, k) => {
-    if (t.tipo === 'contar' || t.tipo === 'tempo') return val(t, k) >= (t.meta || 1);
-    if (t.tipo === 'semana') return val(t, k) > 0;
-    if (t.tipo === 'sem') return k >= (t.inicio || desde(t)) && !sl(t).has(k);
-    return false;
-  };
-  const conta = (t) => t.tipo !== 'cargas';
+  const { trks, val, desde, sl, cumpriu, conta, itensDia } = regras(() => S, () => today);
   const serie = (t) => { // dias seguidos sem escorregar (os dias já passados, mais hoje se marcaste)
     const ini = t.inicio || desde(t); const ult = [...sl(t)].filter((d) => d <= today).sort().pop();
     const de = ult && ult >= ini ? addDays(ult, 1) : ini; if (de > today) return 0;
@@ -166,15 +183,6 @@ export function mountMetas(host, { toast = () => {} } = {}) {
   }
 
   // ---------- consistência do mês ----------
-  const habitos = () => [...S].filter(([k]) => String(k).startsWith('habito:')).map(([, v]) => v).filter(Boolean);
-  const habitOn = (h, k) => !h.days || !h.days.length || h.days.includes(fromKey(k).getDay());
-  function itensDia(k) {
-    const out = [];
-    for (const h of habitos()) if (habitOn(h, k) && (h.created || '').slice(0, 10) <= k) out.push({ id: 'h' + h.id, nome: h.name, ok: (Number(get(`hfeito:${k}:${h.id}`, 0)) || 0) >= (h.goal || 1) });
-    for (const t of trks()) if (conta(t) && desde(t) <= k && (t.tipo !== 'semana')) out.push({ id: 't' + t.id, nome: t.nome, ok: cumpriu(t, k) });
-    for (const t of trks()) if (t.tipo === 'semana' && desde(t) <= k) { const w = seg(k); const feitos = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(w, i)).filter((d) => d <= k && val(t, d)).length; if (val(t, k)) out.push({ id: 't' + t.id, nome: t.nome, ok: true }); else if (feitos < (t.meta || 1) && k > addDays(w, 6 - Math.max(0, (t.meta || 1) - feitos))) out.push({ id: 't' + t.id, nome: t.nome, ok: false }); }
-    return out;
-  }
   function consCard() {
     const [y, mo] = mesCons.split('-').map(Number); const ini = `${mesCons}-01`; const nd = new Date(y, mo, 0).getDate(); const fim = `${mesCons}-${pad(nd)}`;
     const cells = []; const porItem = {}; let soma = 0, nDias = 0;
@@ -211,6 +219,7 @@ export function mountMetas(host, { toast = () => {} } = {}) {
       <div class="mt-meses">${meses.map((m) => { const n = get('revisao:' + m, {}).nota; return `<button class="${m === sel ? 'on' : ''}" data-rmes="${m}">${MESES[+m.slice(5) - 1].slice(0, 3)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>
       ${q('certo', 'O que correu bem este mês?', 'Uma vitória, mesmo pequena')}${q('travou', 'O que travou?', 'Sem culpa, só para perceber')}${q('repetir', 'Uma coisa que quero repetir', 'Algo que resultou e vale manter')}
       <div class="mt-q"><span>A minha nota para ${MESES[+sel.slice(5) - 1]}</span><div class="mt-nota" role="radiogroup">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button role="radio" aria-checked="${r.nota === n}" class="${r.nota === n ? 'on' : ''}" data-nota="${n}">${n}</button>`).join('')}</div></div>
+      <div class="mt-rev-ir"><span>Ver o resumo completo:</span><a href="#/revisao/semana">semana</a><a href="#/revisao/mes">mês</a></div>
     </section>`;
   }
 
