@@ -316,8 +316,10 @@ export function renderInicio(main) {
         </div>
         <div class="in-head-actions">
           <div class="in-clock"><b id="in-time">${c.time}</b><span id="in-weather" class="in-weather"></span></div>
-          <button class="btn ghost in-org" id="in-org" title="Organizar o Início">${icon('grelha')}<span>Organizar</span></button>
-          <button class="btn ghost" id="in-screen">Modo Ecrã</button>
+          <div class="in-btns" role="group" aria-label="Início">
+            <button class="in-btn in-org" id="in-org" title="Mudar a ordem e o tamanho dos cartões">${icon('grelha')}<span>Organizar</span></button>
+            <button class="in-btn" id="in-screen" title="Painel em ecrã inteiro para a TV">${icon('ecra')}<span>Modo Ecrã</span></button>
+          </div>
         </div>
       </header>
       <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>

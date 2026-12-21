@@ -51,18 +51,77 @@ const enc = new TextEncoder();
 const b64 = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function deriveKey(password, userId) {
+async function deriveKey(password, userId, extractable = false) {
   const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('fortyplanner:' + userId), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('fortyplanner:' + userId), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, extractable, ['encrypt', 'decrypt']);
 }
-async function seal(bytes) {
+async function seal(bytes, key = state.key) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, state.key, bytes);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
   const out = new Uint8Array(12 + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), 12);
   return out;
 }
-async function open(bytes) {
-  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, state.key, bytes.subarray(12)));
+async function open(bytes, key = state.key) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12)));
+}
+
+// ---------- chave de recuperação ----------
+// A chave dos dados vem da palavra-passe. A chave de recuperação é essa mesma chave escrita em letras e números
+// (53 caracteres). Se um dia mudares a palavra-passe da conta, com ela os dados voltam a abrir
+// e são cifrados outra vez com a palavra-passe nova.
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function paraB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+function deB32(txt) { const t = txt.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const c of t) { const i = B32.indexOf(c); if (i < 0) throw new Error('A chave tem caracteres que não existem.'); val = (val << 5) | i; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(out); }
+async function controlo(raw) { return new Uint8Array(await crypto.subtle.digest('SHA-256', raw))[0]; }
+export async function criarRecuperacao(password) {
+  if (!state.session || !state.key) throw new Error('Primeiro entra na sincronização.');
+  const k = await deriveKey(password, state.session.user.id, true);
+  // confirma que é a mesma chave em uso (cifra com uma e abre com a outra)
+  try { await open(await seal(enc.encode('ok'), k), state.key); } catch (e) { throw new Error('Palavra-passe errada.'); }
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', k));
+  const all = new Uint8Array(33); all.set(raw); all[32] = await controlo(raw);
+  await mset('kv', 'recuperacaoEm', new Date().toISOString());
+  return paraB32(all).match(/.{1,4}/g).join('-');
+}
+export const recuperacaoFeita = () => mget('kv', 'recuperacaoEm');
+async function chaveDeCodigo(codigo) {
+  const b = deB32(codigo);
+  if (b.length < 33) throw new Error('A chave está incompleta (são 53 caracteres).');
+  const raw = b.subarray(0, 32);
+  if ((await controlo(raw)) !== b[32]) throw new Error('A chave não está certa. Confirma letra a letra.');
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+// Depois de mudar a palavra-passe: abre tudo o que está na conta com a chave antiga e volta a cifrar com a nova.
+export async function recuperar(codigo, progresso = () => {}) {
+  if (!state.session || !state.key) throw new Error('Primeiro entra com a palavra-passe nova.');
+  const velha = await chaveDeCodigo(codigo);
+  let feitos = 0, desde = 0, provou = false;
+  for (;;) {
+    const rows = await api(`/rest/v1/${TABLE}?select=store,key,value,deleted,client_at&deleted=eq.false&order=store.asc,key.asc&limit=200&offset=${desde}`);
+    if (!rows.length) break;
+    const novas = [];
+    for (const r of rows) {
+      let dados;
+      try { dados = JSON.parse(new TextDecoder().decode(await open(unb64(r.value.c), velha))); provou = true; } catch (e) {
+        try { await open(unb64(r.value.c)); continue; } catch (e2) { if (!provou) throw new Error('Esta chave de recuperação não abre os dados desta conta.'); continue; }
+      }
+      for (const f of dados.files || []) {
+        const res = await api('/storage/v1/object/authenticated/' + BUCKET + '/' + f.p, { raw: true });
+        const claro = await open(new Uint8Array(await res.arrayBuffer()), velha);
+        await api('/storage/v1/object/' + BUCKET + '/' + f.p, { method: 'POST', body: await seal(claro), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, raw: true });
+      }
+      novas.push({ store: r.store, key: r.key, value: { c: b64(await seal(enc.encode(JSON.stringify(dados)))) }, enc: true, deleted: false, client_at: r.client_at });
+      feitos++;
+    }
+    if (novas.length) await api('/rest/v1/' + TABLE + '?on_conflict=user_id,store,key', { method: 'POST', body: novas, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    progresso(feitos);
+    desde += rows.length;
+    if (rows.length < 200) break;
+  }
+  await mdel('kv', 'lastPull');
+  state.error = ''; emit();
+  await syncNow();
+  return feitos;
 }
 
 // ---------- pedidos ----------

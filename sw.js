@@ -1,6 +1,6 @@
 // Funciona sem internet: guarda a app no aparelho.
 // Muda VERSION a cada publicação: a app avisa que há uma versão nova.
-const VERSION = '2026.12.21-72';
+const VERSION = '2026.12.21-73';
 const CACHE = 'fortyplanner-' + VERSION;
 const FILES = ['./', 'index.html', 'css/app.min.css', 'js/app.js', 'js/db.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/saude.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'js/sync.js', 'js/ig-extra.js', 'js/ig-meta.js', 'js/ig-estudio.js', 'js/ig-quadro.js', 'js/ig-semana.js', 'js/aspeto.js', 'js/calendario.js', 'js/foco.js', 'js/voz.js', 'js/livros.js', 'js/livros-extra.js', 'js/dinheiro.js', 'js/ecra.js', 'js/scan.js', 'js/eventos.js', 'js/sync-ui.js', 'js/push.js', 'js/feriados.js', 'js/dia.js', 'js/metas.js', 'js/atalhos.js', 'js/pesquisa.js', 'js/copias.js', 'js/icones.js', 'js/toque.js', 'js/bento.js', 'js/ilustra.js', 'js/podcast.js', 'js/fotografia.js', 'js/cinema.js', 'js/filmes.js', 'js/sv-sugere.js', 'js/sv-pessoa.js', 'js/musica.js', 'js/reunioes.js', 'js/sons.js', 'js/relaxar.js', 'js/festivais.js', 'js/viagens.js', 'js/vg-plano.js', 'js/vg-assist.js', 'js/fs-net.js', 'js/paisagem.js', 'js/sonhos.js', 'js/livros-painel.js', 'js/casa.js', 'data/festivais.json', 'icons/sc-cabeca.png', 'icons/sc-evento.png', 'icons/sc-despesa.png', 'icons/sc-angel.png', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
