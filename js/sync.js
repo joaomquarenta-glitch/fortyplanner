@@ -371,6 +371,8 @@ export async function initSync() {
   const last = await mget('kv', 'last');
   state.last = last ? new Date(last) : null;
   if (state.session && !state.key) await signOut(true);
+  // Uma versão antiga da app ignora secções que não conhece. Quando aparece uma nova, volta a ler a conta toda.
+  if (state.session && (await mget('kv', 'stores')) !== STORES.length) { await mdel('kv', 'lastPull'); await mset('kv', 'stores', STORES.length); }
   await countPending();
   syncNow();
   setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
