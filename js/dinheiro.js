@@ -371,7 +371,7 @@ export function renderDinheiro(main) {
       <label class="din-goal-pick">${x.foto ? `<img src="${esc(x.foto)}" alt="">` : '<span>Juntar uma foto que te motive (opcional)</span>'}<input type="file" name="foto" accept="image/*" hidden></label>
       <div class="ig-dlg-actions">${g ? '<button type="button" class="btn danger" data-a="del">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`);
     const f = d.querySelector('form'); let foto = x.foto || '';
-    f.foto.addEventListener('change', async () => { const file = f.foto.files[0]; if (!file) return; foto = await reduzFoto(file); d.querySelector('.din-goal-pick').innerHTML = `<img src="${esc(foto)}" alt="">`; d.querySelector('.din-goal-pick').appendChild(f.foto); });
+    const fi = f.foto; fi.addEventListener('change', async () => { const file = fi.files[0]; if (!file) return; foto = await reduzFoto(file); d.querySelector('.din-goal-pick').innerHTML = `<img src="${esc(foto)}" alt="">`; d.querySelector('.din-goal-pick').appendChild(fi); });
     d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta poupança?')) { await db.del('settings', 'objetivo:' + g.id); d.close(); load(); } });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const t = parseVal(f.target.value); if (!(t > 0)) return;

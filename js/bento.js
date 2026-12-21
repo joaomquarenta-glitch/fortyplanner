@@ -12,6 +12,7 @@ export const TILES = [
   ['sono', '.dia-sono', 'Sono', 4],
   ['mov', '.dia-mov', 'Movimento', 4],
   ['check', '.dia-check', 'Check-in', 5],
+  ['arvore', '.dia-arvore', 'Floresta do foco', 5],
   ['ano', '.dia-ano', 'Ano dia a dia', 7],
   ['contadores', '.mt-trk', 'Contadores', 12],
   ['consist', '.mt-cons', 'Consistência do mês', 7],

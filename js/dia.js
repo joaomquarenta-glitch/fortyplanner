@@ -22,11 +22,27 @@ const IC = {
   sono: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   mov: 'M13 4a2 2 0 1 0 0 .01 M10 21l2-6 3 3v3 M7 12l3-3 4 1 3 3 M12 9l-1 6',
   check: 'M3 12h4l3-7 4 14 3-7h4',
-  ano: 'M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4'
+  ano: 'M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4',
+  arvore: 'M12 21v-7 M12 14c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z M9 17l3-3 3 3'
 };
 const ic = (k) => `<span class="dia-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg></span>`;
 const HUMOR = ['Mau', 'Fraco', 'Normal', 'Bom', 'Ótimo'];
 const ENERGIA = ['Vazia', 'Baixa', 'Média', 'Alta', 'Cheia'];
+
+function arvoreSvg(g, seed) {
+  let st = seed >>> 0; const r = () => ((st = (st * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const chao = '<ellipse cx="80" cy="150" rx="58" ry="9" class="a-chao"/>';
+  if (g <= 0) return `<svg class="dia-arv" viewBox="-10 -30 180 190" aria-hidden="true">${chao}<path d="M80 148c0-8 0-12 0-14" class="a-caule"/><path d="M80 136c-8-2-12-8-12-12 6 0 11 4 12 12zM80 138c6-3 11-8 11-13-6 1-10 6-11 13z" class="a-folha"/></svg>`;
+  const h = 34 + 70 * g, topo = 146 - h, raio = 18 + 26 * g;
+  const n = Math.round(4 + 10 * g);
+  const copa = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + r(); const d = raio * (0.35 + r() * 0.55); return `<circle cx="${(80 + Math.cos(a) * d * 1.15).toFixed(1)}" cy="${(topo + Math.sin(a) * d * 0.8).toFixed(1)}" r="${(raio * (0.45 + r() * 0.3)).toFixed(1)}" class="a-copa${i % 3 === 0 ? ' b' : ''}"/>`; }).join('');
+  const flores = g >= 0.4 ? Array.from({ length: Math.round((g - 0.3) * 60) }, () => { const a = r() * Math.PI * 2, d = raio * r() * 1.05; return `<circle cx="${(80 + Math.cos(a) * d * 1.2).toFixed(1)}" cy="${(topo + Math.sin(a) * d * 0.85).toFixed(1)}" r="${(1.6 + r() * 1.8).toFixed(1)}" class="a-flor${r() > 0.5 ? ' b' : ''}"/>`; }).join('') : '';
+  const caidas = g >= 1 ? Array.from({ length: 7 }, (_, i) => `<circle cx="${(40 + r() * 80).toFixed(0)}" cy="${(148 + r() * 5).toFixed(0)}" r="1.8" class="a-flor" style="--dl:${i * 0.6}s"/>`).join('') : '';
+  return `<svg class="dia-arv${g >= 1 ? ' flor' : ''}" viewBox="-10 -30 180 190" aria-hidden="true">${chao}
+    <path d="M80 150C79 ${148 - h * 0.5} 78 ${topo + 10} 80 ${topo}" class="a-tronco" style="stroke-width:${(3 + 6 * g).toFixed(1)}"/>
+    ${g > 0.3 ? `<path d="M80 ${(148 - h * 0.55).toFixed(0)}q-12 -6 -18 -16M80 ${(148 - h * 0.7).toFixed(0)}q12 -5 17 -14" class="a-ramo"/>` : ''}
+    <g class="a-copa-g">${copa}${flores}</g>${caidas}</svg>`;
+}
 
 export function mountDia(host, { toast = () => {} } = {}) {
   const el = document.createElement('div');
@@ -35,6 +51,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
   let today = keyOf(new Date());
   let preview = null; // linhas interpretadas à espera de confirmação
   let voz = null;
+  let aguaPrev = null; // nível anterior do copo, para animar a subida da água
   const get = (k, d) => (S.has(k) ? S.get(k) : d);
   const set = async (k, v) => { S.set(k, v); await db.set('settings', k, v); };
 
@@ -75,11 +92,13 @@ export function mountDia(host, { toast = () => {} } = {}) {
   function aguaCard() {
     const c = corpo(), m = metas();
     const pct = Math.min(1, c.agua / m.agua);
+    queueMicrotask(() => { aguaPrev = pct; });
     return `<section class="card dia-card dia-agua">
       <div class="dia-head">${ic('agua')}<b>Água</b><span class="dia-meta">copos</span></div>
       <div class="dia-agua-body">
-        <svg class="dia-glass" viewBox="0 0 60 80" aria-hidden="true"><defs><clipPath id="dia-gc"><path d="M8 6h44l-5 68H13z"/></clipPath></defs>
-          <path d="M8 6h44l-5 68H13z" class="g-out"/><rect x="0" y="${(80 - 74 * pct).toFixed(1)}" width="60" height="80" class="g-fill" clip-path="url(#dia-gc)"/></svg>
+        <svg class="dia-glass" viewBox="0 0 60 80" aria-hidden="true"><defs><clipPath id="dia-gc"><path d="M9 6h42l-5 68H14z"/></clipPath></defs>
+          <path d="M9 6h42l-5 68H14z" class="g-out"/><g clip-path="url(#dia-gc)"><g class="g-lvl" data-y="${(74 - 68 * pct).toFixed(1)}" style="transform:translateY(${(74 - 68 * (aguaPrev ?? pct)).toFixed(1)}px)"><path class="g-wave" d="M-60 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 V90 H-60z"/><path class="g-wave b" d="M-60 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 q7.5 -3.5 15 0 t15 0 V90 H-60z"/><circle class="g-bol" cx="22" cy="14" r="1.6"/><circle class="g-bol" cx="36" cy="22" r="1.2" style="--dl:.8s"/><circle class="g-bol" cx="30" cy="30" r="1" style="--dl:1.6s"/></g></g>
+          <path class="g-jorro" d="M30 -4V${(74 - 68 * pct).toFixed(1)}"/><path d="M15 12l-3 46" class="g-brilho"/></svg>
         <div><div class="dia-big"><span>${c.agua}</span><small>/${m.agua}</small></div>
           <div class="dia-dots">${Array.from({ length: m.agua }, (_, i) => `<i class="${i < c.agua ? 'on' : ''}"></i>`).join('')}</div>
           <div class="dia-pm"><button class="dia-round" data-corpo="agua" data-d="-1" aria-label="Menos um copo">−</button><button class="dia-round on" data-corpo="agua" data-d="1" aria-label="Mais um copo">+</button></div></div>
@@ -122,6 +141,26 @@ export function mountDia(host, { toast = () => {} } = {}) {
     return `<section class="card dia-card dia-check">
       <div class="dia-head">${ic('check')}<b>Check-in</b><span class="dia-meta">como estás hoje?</span></div>
       ${row('humor', HUMOR)}${row('energia', ENERGIA)}
+      <label class="dia-grato"><span>Hoje estou grato por…</span><input class="dia-in" data-grato="1" maxlength="140" value="${esc(ci.grato || '')}" placeholder="uma coisa boa de hoje"></label>
+    </section>`;
+  }
+
+  // Floresta do foco: uma árvore que cresce com os minutos de foco da semana e floresce na meta.
+  function arvoreCard() {
+    const meta = Number(get('foco-meta-semana', 300)) || 300;
+    const seg = addDays(today, -((fromKey(today).getDay() + 6) % 7));
+    const minSem = (ini) => { let t = 0; for (let i = 0; i < 7; i++) t += Number(get('foco:' + addDays(ini, i), {})?.min || 0); return t; };
+    const min = minSem(seg), g = Math.min(1, min / meta);
+    const semanas = Array.from({ length: 8 }, (_, i) => minSem(addDays(seg, -7 * (7 - i))));
+    const mx = Math.max(meta, ...semanas);
+    return `<section class="card dia-card dia-arvore">
+      <div class="dia-head">${ic('arvore')}<b>Floresta do foco</b><span class="dia-meta">${min} de ${meta} min esta semana</span></div>
+      <div class="dia-arv-body">${arvoreSvg(g, Number(seg.replace(/-/g, '')))}
+        <div class="dia-arv-side"><div class="dia-big"><span>${Math.round(g * 100)}</span><small>%</small></div>
+          <p class="dia-hint">${g >= 1 ? 'A árvore floresceu. Semana cumprida!' : g === 0 ? 'Planta a semente: faz um foco e vê-a crescer.' : g < 0.4 ? 'Já tem raízes. Continua.' : g < 0.75 ? 'Está a ganhar folhas.' : 'Quase em flor.'}</p>
+          <div class="dia-arv-sem" role="img" aria-label="Minutos de foco nas últimas 8 semanas">${semanas.map((v, i) => `<i class="${v >= meta ? 'ok' : ''}${i === 7 ? ' now' : ''}" style="height:${Math.max(6, v / mx * 100)}%" title="${v} min"></i>`).join('')}</div>
+          <div class="dia-row"><button class="dia-pill" data-a="foco25">Focar 25 min</button><button class="link-btn" data-a="foco-meta">Meta</button></div></div>
+      </div>
     </section>`;
   }
 
@@ -155,7 +194,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
   function paint() {
     const act = document.activeElement;
     const keep = act && el.contains(act) && act.id === 'dia-cabeca' ? [act.selectionStart, act.selectionEnd] : null;
-    el.innerHTML = cabecaCard() + topCard() + aguaCard() + sonoCard() + movCard() + checkCard() + anoCard();
+    el.innerHTML = cabecaCard() + topCard() + aguaCard() + sonoCard() + movCard() + checkCard() + arvoreCard() + anoCard();
     if (keep) { const t = el.querySelector('#dia-cabeca'); t.focus(); t.setSelectionRange(keep[0], keep[1]); }
   }
 
@@ -174,6 +213,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
   };
   const onBlur = async (e) => {
     const t = e.target;
+    if (t.dataset && t.dataset.grato) { const ci = { ...get('checkin:' + today, {}) }; if ((ci.grato || '') !== t.value.trim()) { ci.grato = t.value.trim(); await set('checkin:' + today, ci); } return; }
     if (t.dataset && t.dataset.topnew != null && t.value.trim() && t.isConnected) {
       const list = get('top3:' + today, []).slice(); list.push({ t: t.value.trim(), done: false });
       await set('top3:' + today, list.slice(0, 3)); paint();
@@ -221,11 +261,14 @@ export function mountDia(host, { toast = () => {} } = {}) {
       await set('corpo:' + today, c);
       if (d.corpo === 'mov' && delta > 0) await set('mov-last:' + today, delta);
       vibra(); paint();
+      if (d.corpo === 'agua') { const lv = el.querySelector('.g-lvl'); const g = el.querySelector('.dia-glass'); if (lv) requestAnimationFrame(() => requestAnimationFrame(() => { lv.style.transform = `translateY(${lv.dataset.y}px)`; if (delta > 0 && g) { g.classList.add('deita'); setTimeout(() => g.classList.remove('deita'), 1100); } })); }
       const m = metas();
       if (delta > 0 && d.corpo === 'agua' && c.agua === m.agua) toast('Meta da água cumprida 💧');
       if (delta > 0 && d.corpo === 'mov' && c.mov >= m.mov && c.mov - delta < m.mov) toast('Meta de movimento cumprida');
       return;
     }
+    if (d.a === 'foco25') { const f = await import('./foco.js'); f.startFoco(25); toast('Foco de 25 minutos a correr'); return; }
+    if (d.a === 'foco-meta') { const v = prompt('Minutos de foco por semana para a árvore florescer:', get('foco-meta-semana', 300)); const n = Math.round(Number(v)); if (n >= 30 && n <= 5000) { await set('foco-meta-semana', n); paint(); } return; }
     if (d.a === 'mov-undo') { const last = get('mov-last:' + today); if (!last) return; const c = corpo(); c.mov = Math.max(0, c.mov - last); await set('corpo:' + today, c); await set('mov-last:' + today, 0); paint(); return; }
     if (d.ci) { const ci = { ...get('checkin:' + today, {}) }; ci[d.ci] = Number(d.v); ci.at = new Date().toISOString(); await set('checkin:' + today, ci); vibra(); paint(); }
   };

@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { mountDia } from './dia.js';
 import { mountMetas } from './metas.js';
+import { montaPaisagem } from './paisagem.js';
 import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
 import { initBento } from './bento.js';
@@ -141,7 +142,7 @@ const ring = (pct, cls = '') => `<svg viewBox="0 0 44 44" class="in-ring ${cls}"
 export function renderInicio(main) {
   let disposed = false;
   let data = null;
-  let clockTimer = null;
+  let clockTimer = null, paisStop = null, tempoAtual = null;
   let refreshTimer = null;
   let wakeLock = null;
   let firstPaint = true;
@@ -295,7 +296,7 @@ export function renderInicio(main) {
     const weeks = Array.from({ length: 52 }, (_, i) => `<i class="${i + 1 < yn.weekNow ? 'past' : i + 1 === yn.weekNow ? 'now' : ''}"></i>`).join('');
     const prioCls = (p) => (p || 'Média').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     $('#in').innerHTML = `
-      <header class="in-head in-a" style="--d:0">
+      <header class="in-head in-a${localStorage.getItem('fp-pais') !== '0' ? ' com-cena' : ''}" style="--d:0">${localStorage.getItem('fp-pais') !== '0' ? '<div class="in-cena" id="in-cena"></div>' : ''}
         <div class="in-head-main">
           <div class="eyebrow">${c.date} · semana ${isoWeek(fromKey(data.today))}</div>
           <h1 class="title"><button class="in-name" id="in-name" title="Mudar o nome">${greet(h)}${data.nome ? ', ' + esc(data.nome) : ''}.</button></h1>
@@ -361,11 +362,14 @@ export function renderInicio(main) {
     diaCards.attach($('#dia-slot'));
     if (!metasCards) metasCards = mountMetas(main, { toast });
     metasCards.attach($('#mt-slot'));
+    if (paisStop) paisStop();
+    paisStop = montaPaisagem($('#in-cena'), tempoAtual);
     paintWeather();
   }
 
   async function paintWeather() {
     const w = await weather();
+    if (w && (!tempoAtual || tempoAtual.code !== w.code)) { tempoAtual = w; if (paisStop && paisStop.tempo) paisStop.tempo(w); }
     const el = $('#in-weather');
     if (!el) return;
     if (!w) { el.textContent = ''; return; }
@@ -532,7 +536,7 @@ export function renderInicio(main) {
     if (diaCards) diaCards.destroy();
     if (metasCards) metasCards.destroy();
     bento.destroy();
-    clearInterval(clockTimer); clearInterval(refreshTimer); flushNotes();
+    clearInterval(clockTimer); if (paisStop) paisStop(); clearInterval(refreshTimer); flushNotes();
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();
   };
