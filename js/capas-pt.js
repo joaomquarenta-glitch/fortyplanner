@@ -8,9 +8,10 @@ const CAPAS = [
   ['Fernão Capelo Gaivota', 'Richard Bach', W + 'fernao-capelo-gaivota-richard-bach/MXwxNjQ4MTg3OHwxMjA3NDQzOXwxNzc3MDI5MjUwMDAwfHwyMzQ0/500x']
 ];
 export const semAcentos = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// O título pode trazer pontos ou um subtítulo («Não Abras os Olhos - Dave Gurney 2»): com o autor certo, conta na mesma.
 export function capaPT(titulo, autor) {
   const t = semAcentos(titulo), a = semAcentos(autor);
-  const c = CAPAS.find(([ct, ca]) => semAcentos(ct) === t && (!a || a.includes(semAcentos(ca).split(' ').pop())));
+  const c = CAPAS.find(([ct, ca]) => (semAcentos(ct) === t || (a && t.startsWith(semAcentos(ct) + ' '))) && (!a || a.includes(semAcentos(ca).split(' ').pop())));
   return c ? c[2] : '';
 }
 // Só se guarda uma capa que abre mesmo neste aparelho (e que não é um pixel vazio).
