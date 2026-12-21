@@ -9,7 +9,7 @@
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { sugereHtml, ligaSugere } from './sv-sugere.js';
-import { fotosPessoas, abrePessoa, abreObra } from './sv-pessoa.js';
+import { fotosPessoas, abrePessoa, abreObra, traduz as traduzPT } from './sv-pessoa.js';
 
 const API = 'https://api.strem.io/api/';
 const META = 'https://v3-cinemeta.strem.io';
@@ -429,12 +429,8 @@ export function renderFilmes(main) {
   }
 
   async function traduz(x) {
-    if (!x.desc || x.descPt || !('Translator' in self)) return null;
-    try {
-      const a = await self.Translator.availability({ sourceLanguage: 'en', targetLanguage: 'pt' }); if (a === 'unavailable') return null;
-      const t = await self.Translator.create({ sourceLanguage: 'en', targetLanguage: 'pt' });
-      return await t.translate(x.desc);
-    } catch (e) { return null; }
+    if (!x.desc || x.descPt2) return null;
+    return traduzPT(x.desc);
   }
 
   async function detalhe(id) {
@@ -455,7 +451,7 @@ export function renderFilmes(main) {
       <div class="ig-dlg-actions"><button type="button" class="btn danger" data-a="del">${x.fonte === 'manual' ? 'Apagar' : 'Esconder'}</button><span class="spacer"></span><button type="button" class="btn ghost" data-ficha="1">Ficha completa</button><a class="btn ghost" href="${esc(linkApp(x))}">Abrir no Stremio</a><button type="submit" class="btn">Guardar</button></div>`, 'sv-det');
     d.dataset.id = x.id;
     const f = d.querySelector('form'); const notasEl = f.notas;
-    traduz(x).then((t) => { if (!t) return; x = { ...x, descPt: t }; const el = d.querySelector('#sv-ddesc'); if (el) el.textContent = t; db.set('cinema', 'sv:' + x.id, x); lista = lista.map((y) => (y.id === x.id ? x : y)); });
+    traduz(x).then((t) => { if (!t) return; x = { ...x, descPt: t, descPt2: 1 }; const el = d.querySelector('#sv-ddesc'); if (el) el.textContent = t; db.set('cinema', 'sv:' + x.id, x); lista = lista.map((y) => (y.id === x.id ? x : y)); });
     d.addEventListener('click', async (ev) => {
       const s = ev.target.closest('[data-n]'); if (s) { nota = Number(s.dataset.n) === nota ? 0 : Number(s.dataset.n); d.querySelectorAll('.sv-stars button').forEach((b) => { const n = Number(b.dataset.n); b.textContent = n <= nota ? '★' : '☆'; b.setAttribute('aria-checked', String(n === nota)); }); return; }
       const eb = ev.target.closest('[data-e]'); if (eb) { estado = eb.dataset.e || null; const ef = estado || estadoDe({ ...x, estado: null }); d.querySelectorAll('.sv-chip[data-e]').forEach((b) => { b.classList.toggle('on', b.dataset.e === ef); b.setAttribute('aria-checked', String(b.dataset.e === ef)); }); return; }

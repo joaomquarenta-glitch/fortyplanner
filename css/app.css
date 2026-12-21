@@ -4264,7 +4264,8 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
 .svp-foto { width: 250px; aspect-ratio: 4/5; border-radius: 26px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(140deg, var(--sv-a, #d6336c), var(--sv-b, #6d4aff)); box-shadow: 0 30px 70px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.15); font-size: 90px; font-weight: 800; }
 .svp-foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; animation: sv-foto .6s var(--ease) both; }
 .svp-hin h2 { margin: 4px 0 0; font-family: var(--display); font-weight: var(--dw); letter-spacing: var(--dls); font-size: clamp(36px, 5.5vw, 68px); line-height: .98; color: var(--text); text-shadow: 0 2px 30px rgba(0,0,0,.25); }
-.svp-hin .sv-eyebrow { color: var(--text); opacity: .75; }
+.svp-hin .sv-eyebrow { color: var(--text); opacity: 1; font-weight: 700; text-shadow: 0 0 14px color-mix(in srgb, var(--bg) 85%, transparent), 0 0 4px color-mix(in srgb, var(--bg) 70%, transparent); }
+.svp-hin h2 { text-shadow: 0 0 22px color-mix(in srgb, var(--bg) 70%, transparent); }
 .svp-nums { display: flex; flex-wrap: wrap; gap: 10px 30px; margin-top: 20px; color: var(--text); }
 .svp-nums b { display: block; font-family: var(--display); font-weight: var(--dw); font-size: 30px; line-height: 1; }
 .svp-nums span { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -4293,7 +4294,8 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
 .svp-fhead h3 { margin: 0; }
 .svp-ord { margin-left: auto; min-height: 36px; border-radius: 999px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .svp-grelha { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 14px; }
-.svp-obra { display: block; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; min-width: 0; }
+.svp-obra { display: flex; flex-direction: column; justify-content: flex-start; align-self: start; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; min-width: 0; }
+.svp-obra .sv-pimg { width: 100%; flex: none; }
 .svp-obra:disabled { cursor: default; opacity: .75; }
 .svp-obra:hover:not(:disabled) .sv-pimg { transform: translateY(-5px) scale(1.02); }
 .svp-papel { font-style: italic; }
