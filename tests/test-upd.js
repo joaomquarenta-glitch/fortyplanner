@@ -12,15 +12,15 @@ const fs = require('fs');
   await p.reload(); await p.waitForTimeout(1500);
   console.log('status1', await p.textContent('#settings-side .update-status'));
   // publish a new version
-  const sw = fs.readFileSync('/home/claude/fortyplanner/sw.js', 'utf8');
-  fs.writeFileSync('/home/claude/fortyplanner/sw.js', sw.replace(/VERSION = '[^']+'/, "VERSION = '2026.12.15-test'"));
+  const sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
+  fs.writeFileSync(__dirname + '/../sw.js', sw.replace(/VERSION = '[^']+'/, "VERSION = '2026.12.15-test'"));
   await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
   await p.waitForTimeout(2500);
   console.log('banner on', await p.evaluate(() => !!document.querySelector('#update-banner.on')));
   await Promise.all([p.waitForEvent('load', { timeout: 10000 }), p.click('#update-banner button')]);
   await p.waitForTimeout(1500);
   console.log('status2', await p.textContent('#settings-side .update-status'));
-  fs.writeFileSync('/home/claude/fortyplanner/sw.js', sw);
+  fs.writeFileSync(__dirname + '/../sw.js', sw);
   // manual button with nothing new -> reload
   await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
   await p.waitForTimeout(1500);

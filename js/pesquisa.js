@@ -1,4 +1,4 @@
-// Pesquisa em tudo: tarefas, agenda, Instagram, Família, Livros, Dinheiro, post-its, objetivos, hábitos,
+// Pesquisa em tudo: tarefas, agenda, Instagram, Família, Livros, Dinheiro, filmes e séries, post-its, objetivos, hábitos,
 // e também ações rápidas e secções. Diário e Saúde só entram quando estão desbloqueados.
 import { db } from './db.js';
 import { isUnlocked } from './lock.js';
@@ -16,12 +16,12 @@ const ACOES = [
   ['Modo Ecrã', 'Painel para a TV', () => import('./ecra.js').then((m) => m.openEcra())],
   ['Personalizar', 'Cores, letras e estilo', () => { location.hash = '#/personalizar'; }]
 ];
-const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário']];
+const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['filmes', 'Filmes e séries']];
 
 // Junta tudo num índice simples: [{ grupo, titulo, sub, texto, ir }]
 async function indice() {
   const all = async (s) => db.all(s).catch(() => []);
-  const [settings, trabalho, instagram, familia, livros, dinheiro] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'livros', 'dinheiro'].map(all));
+  const [settings, trabalho, instagram, familia, livros, dinheiro, cinema] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'livros', 'dinheiro', 'cinema'].map(all));
   const out = [];
   const add = (grupo, titulo, sub, texto, ir) => out.push({ grupo, titulo: String(titulo || ''), sub, n: norm(titulo + ' ' + (texto || '')), ir });
   const ST = { todo: 'Tarefa', doing: 'Em curso', done: 'Finalizada' };
@@ -49,6 +49,10 @@ async function indice() {
     const sk = String(k);
     if (sk.startsWith('mov:') && v) add('Dinheiro', v.desc || v.cat, (v.kind === 'receita' ? 'Receita' : 'Despesa') + ' · ' + dataTxt(v.date) + ' · ' + Number(v.amount || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' }), v.cat, '#/dinheiro');
     else if (sk.startsWith('fixa:') && v) add('Dinheiro', v.name, 'Conta fixa · dia ' + (v.day || 1), v.cat, '#/dinheiro');
+  });
+  cinema.forEach(([k, x]) => {
+    if (!String(k).startsWith('sv:') || !x || x.oculto || !x.name) return;
+    add('Filmes e séries', x.name, [x.type === 'series' ? 'Série' : 'Filme', x.year].filter(Boolean).join(' · '), [x.orig, (x.cast || []).join(' '), (x.director || []).join(' '), x.notas].join(' '), '#/filmes');
   });
   if (isUnlocked()) {
     const [diario, saude] = await Promise.all([all('diario'), all('saude')]);
