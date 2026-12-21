@@ -14,6 +14,7 @@ const SECCOES = {
   inicio: ['inicio', 'Início'], painel: ['inicio', 'Início'], diario: ['diario', 'Diário'], instagram: ['instagram', 'Instagram'],
   trabalho: ['trabalho', 'Trabalho'], tarefas: ['trabalho', 'Trabalho'], familia: ['familia', 'Família'], contactos: ['familia', 'Família'],
   saude: ['saude', 'Saúde'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'],
+  filmes: ['filmes', 'Filmes e séries'], series: ['filmes', 'Filmes e séries'], cinema: ['cinema', 'os filmes em cartaz'],
   personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
 const EXEMPLOS = ['O que tenho hoje?', 'Nova tarefa ligar ao contabilista amanhã, prioridade alta', 'Lembra-me de comprar flores na sexta', 'Começa foco de 25 minutos', 'Qual é o próximo feriado?', 'Abre o calendário'];
@@ -448,7 +449,7 @@ export async function responder(frase) {
     const d = dd || (/depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date());
     return resumoDia(d);
   }
-  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
+  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
   if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver|ver)/.test(n) || n.split(' ').length <= 2)) {
     const [r, label] = SECCOES[sec[1]];
     return { text: `A abrir ${label}.`, go: '#/' + r };

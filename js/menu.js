@@ -11,8 +11,25 @@ const FIXA = 'inicio'; // o Início fica sempre à vista: é para lá que a app 
 
 let L, origem = [], nomes = {}, redesenha = () => {}, painel = null;
 
+// Secções que se juntaram a outra: { antiga: nova }.
+const JUNTAS = { cinema: 'filmes' };
+// Num menu guardado antes da junção, a nova fica no lugar da primeira das duas que estava à vista, e só se esconde se ambas estavam escondidas.
+function juntaSeccoes(v) {
+  if (!v || !Array.isArray(v.order)) return v;
+  let order = v.order, hidden = Array.isArray(v.hidden) ? v.hidden : [];
+  Object.entries(JUNTAS).forEach(([de, para]) => {
+    if (!order.includes(de)) return;
+    const vistas = order.filter((id) => (id === de || id === para) && !hidden.includes(id));
+    const lugar = vistas[0] || order.find((id) => id === de || id === para);
+    order = order.map((id) => (id === lugar ? para : id === de || id === para ? null : id)).filter(Boolean);
+    hidden = hidden.filter((id) => id !== de && (id !== para || !vistas.length));
+    if (!vistas.length && !hidden.includes(para)) hidden = [...hidden, para];
+  });
+  return { ...v, order, hidden };
+}
 // Junta à disposição guardada as secções que apareceram depois, a seguir à vizinha de origem.
 function normaliza(v) {
+  v = juntaSeccoes(v);
   const l = { order: [], hidden: [] };
   if (v && Array.isArray(v.order)) l.order = [...new Set(v.order)].filter((id) => origem.includes(id));
   if (v && Array.isArray(v.hidden)) l.hidden = [...new Set(v.hidden)].filter((id) => origem.includes(id) && id !== FIXA);

@@ -40,8 +40,6 @@ const OBJ = {
     <path class="s" d="M108 34q6 8 0 16 M116 28q11 14 0 28"/>`,
   fotografia: `<rect class="f" x="44" y="34" width="72" height="44" rx="10"/><path d="M62 34l5-8h26l5 8"/><circle class="f2" cx="80" cy="56" r="13"/><circle cx="80" cy="56" r="6"/><path d="M104 44h4"/>
     <rect class="f2" x="114" y="20" width="22" height="18" rx="3" transform="rotate(10 125 29)"/>`,
-  cinema: `<path class="f" d="M48 44h64v34H48z"/><path class="f2" d="M48 34l62-10 2 10-62 10z"/><path d="M60 32l6 8 M76 29l6 8 M92 27l6 8 M62 56h36 M62 64h24"/>
-    <path class="f2" d="M118 52l14-6v24l-14-6z"/>`,
   festivais: `<path class="f" d="M40 82l40-56 40 56z"/><path class="f2" d="M66 82V64a14 14 0 0 1 28 0v18z"/><path d="M80 26V14 M80 14l12 4-12 4 M30 82h100"/>
     <path class="s" d="M118 34l4 -6 M126 42l7-3 M112 26l-1-7"/>`,
   viagens: `<circle class="f2" cx="80" cy="52" r="30"/><path d="M52 44h56 M52 60h56 M80 22c-12 14-12 46 0 60 M80 22c12 14 12 46 0 60"/><path class="f" d="M112 30l20-8-6 10 6 4-8 2-4 8-2-8z"/>
