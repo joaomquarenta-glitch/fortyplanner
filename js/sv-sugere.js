@@ -2,6 +2,7 @@
 // - semelhantes a um título: catálogos por género do Cinemeta, pontuados por géneros em comum, elenco em comum, nota IMDb e ano;
 // - com um ator ou realizador: Wikidata (filmografia com o ID do IMDb), notas do Cinemeta;
 // - «Para ti»: as mesmas regras, a partir do que viste e da tua nota.
+import { filmografiaSegura } from './sv-pessoa.js';
 const META = 'https://v3-cinemeta.strem.io';
 const WD = 'https://www.wikidata.org/w/api.php';
 const SPARQL = 'https://query.wikidata.org/sparql';
@@ -88,7 +89,7 @@ async function porTitulo(seed, tipos, mapa) {
   }
 }
 async function porPessoa(seed, tipos, mapa) {
-  const obras = (await filmografia(seed.qid)).filter((o) => tipos.includes(o.type));
+  const obras = (await filmografiaSegura(seed.qid)).filter((o) => o.tt).filter((o) => tipos.includes(o.type));
   obras.sort((a, b) => anoN(b.year) - anoN(a.year));
   const top = obras.slice(0, 30);
   // notas do IMDb via Cinemeta, poucas de cada vez

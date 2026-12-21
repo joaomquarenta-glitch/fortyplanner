@@ -135,6 +135,40 @@ async function filmografia(qid) {
   }
   return [...m.values()].sort((a, b) => anoN(b.year) - anoN(a.year));
 }
+// Plano B sem SPARQL: pesquisa do Wikidata por obras com esta pessoa no elenco/realização, e depois os dados de cada uma.
+async function filmografiaB(qid) {
+  const funcs = [['P161', 'ator'], ['P57', 'realizacao'], ['P58', 'argumento']];
+  const porId = new Map();
+  for (const [prop, f] of funcs) {
+    try {
+      const d = await getJSON(`${WD}?action=query&list=search&srsearch=${encodeURIComponent('haswbstatement:' + prop + '=' + qid)}&srlimit=200&srnamespace=0&format=json&origin=*`, 72);
+      (d.query?.search || []).forEach((r) => { const x = porId.get(r.title) || []; x.push(f); porId.set(r.title, x); });
+    } catch (e) { /* segue */ }
+  }
+  const ids = [...porId.keys()].filter((x) => /^Q\d+$/.test(x)); if (!ids.length) return [];
+  const E = await entidades(ids, 'labels|claims');
+  const out = [];
+  for (const id of ids) {
+    const e = E[id]; if (!e) continue;
+    const tipos = claims(e, 'P31').map((c) => val(c).id);
+    const serie = tipos.some((t) => SERIE.includes(t)); const filme = tipos.some((t) => FILME.includes(t));
+    if (!serie && !filme) continue;
+    const imdb = claims(e, 'P345')[0] ? String(val(claims(e, 'P345')[0])) : '';
+    const datas = claims(e, 'P577').map((c) => dataWD(val(c))).filter(Boolean).map((x) => x.y).sort();
+    let papel = '';
+    claims(e, 'P161').forEach((c) => { if (val(c).id === qid) papel = c.qualifiers?.P4633?.[0]?.datavalue?.value || papel; });
+    const tid = /^tt\d+$/.test(imdb) ? imdb : id;
+    out.push({ id: tid, tt: tid !== id, name: e.labels?.en?.value || rotulo(e), type: serie ? 'series' : 'movie', year: datas[0] ? String(datas[0]) : '', funcoes: porId.get(id), papel });
+  }
+  return out.sort((a, b) => anoN(b.year) - anoN(a.year));
+}
+export async function filmografiaSegura(qid) {
+  let a = [];
+  try { a = await Promise.race([filmografia(qid), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo')), 15000))]); } catch (e) { a = []; }
+  if (a.length) return a;
+  return filmografiaB(qid).catch(() => []);
+}
+
 async function bio(titulo) {
   if (!titulo) return '';
   const d = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&titles=${encodeURIComponent(titulo)}&format=json&origin=*`, 72);
@@ -167,7 +201,7 @@ export async function abrePessoa(nome, ctx, qid0) {
   try { if (!qid) qid = await achaPessoa(nome); } catch (e) { /* sem rede */ }
   if (!qid) { $('.svp-corpo').innerHTML = '<p class="hint svs-c">Não encontrei informação sobre esta pessoa (ou não há internet).</p>'; return; }
   let P = null, obras = [];
-  try { [P, obras] = await Promise.all([dadosPessoa(qid), filmografia(qid).catch(() => [])]); } catch (e) { /* sem rede */ }
+  try { [P, obras] = await Promise.all([dadosPessoa(qid), filmografiaSegura(qid)]); } catch (e) { /* sem rede */ }
   if (!d.open) return;
   if (!P) { $('.svp-corpo').innerHTML = '<p class="hint svs-c">Não consegui carregar a ficha agora.</p>'; return; }
   const minhas = new Map(ctx.lista().map((x) => [x.id, x]));
@@ -221,7 +255,7 @@ export async function abrePessoa(nome, ctx, qid0) {
       return `<button class="svp-obra" ${o.tt ? `data-obra="${esc(o.id)}" data-type="${o.type}"` : 'disabled'} aria-label="${esc(o.name)}">
         <span class="sv-pimg">${o.tt ? `<img src="${esc((n && n.p) || posterDe(o.id))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="sv-pnome">${esc(o.name)}</span>${n && n.r ? `<span class="sv-imdb">★ ${num1(n.r)}</span>` : ''}${e ? `<span class="sv-est e-${e}">${e === 'visto' ? 'Visto' : e === 'aver' ? 'A ver' : e === 'quero' ? 'Quero ver' : 'Desisti'}</span>` : `<span class="sv-est e-quero">${o.type === 'series' ? 'Série' : 'Filme'}</span>`}</span>
         <span class="sv-ptxt"><b>${esc(o.name)}</b><small>${esc([o.year, o.funcoes.map((f) => FUN[f]).join(', ')].filter(Boolean).join(' · '))}</small>${o.papel ? `<small class="svp-papel">como ${esc(o.papel)}</small>` : ''}</span></button>`;
-    }).join('') : '<p class="hint">Nada nesta vista.</p>';
+    }).join('') : `<p class="hint">${obras.length ? 'Nada nesta vista.' : 'Não consegui obter a filmografia agora. Fecha e abre outra vez daqui a pouco.'}</p>`;
   };
   pinta();
   d.addEventListener('click', (e) => {
