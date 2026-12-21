@@ -23,6 +23,7 @@ const LOADERS = {
   podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
   fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia),
   cinema: () => import('./cinema.js').then((m) => m.renderCinema),
+  filmes: () => import('./filmes.js').then((m) => m.renderFilmes),
   musica: () => import('./musica.js').then((m) => m.renderMusica),
   reunioes: () => import('./reunioes.js').then((m) => m.renderReunioes),
   relaxar: () => import('./relaxar.js').then((m) => m.renderRelaxar),
@@ -59,6 +60,7 @@ const ICONS = {
   dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
   fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4',
+  filmes: 'M3 5h18v12H3z M8 21h8 M12 17v4 M10 8.5v5.5l4.8-2.75z',
   festivais: 'M3 20h18 M5 20l7-15 7 15 M9 12h6 M12 5V2 M12 2l4 1.5-4 1.5',
   casa: 'M3 11l9-7 9 7 M5 9.5V20h5v-6h4v6h5V9.5',
   sonhos: 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z',
@@ -86,6 +88,7 @@ const SECTIONS = [
   ['calendario', 'Calendário'],
   ['fotografia', 'Fotografia', 'lazer'],
   ['cinema', 'Cinema', 'lazer'],
+  ['filmes', 'Filmes e séries', 'lazer'],
   ['musica', 'Música', 'lazer'],
   ['festivais', 'Festivais', 'lazer'],
   ['viagens', 'Viagens', 'lazer']
