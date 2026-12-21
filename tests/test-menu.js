@@ -14,11 +14,11 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const abre = async () => { if (mob) { await p.tap('#tab-more'); await p.tap('#menu-org-mob'); } else await p.click('#menu-org-side'); await p.waitForTimeout(450); };
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(1500);
     const n0 = await nav();
-    assert.equal(n0.length, 22); assert.equal(n0[15], '~');
+    assert.equal(n0.length, 21); assert.equal(n0[15], '~');
     assert.deepEqual(await barra(), ['inicio', 'diario', 'instagram', 'trabalho', 'tab-more']);
 
     await abre();
-    assert.equal(await p.locator('.mn-row').count(), 22);
+    assert.equal(await p.locator('.mn-row').count(), 21);
     assert(await p.locator('[data-mn-vis="inicio"]').isDisabled());
     // esconder uma da barra: a seguinte ocupa o lugar
     await p.click('[data-mn-vis="instagram"]');
@@ -59,6 +59,13 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const n2 = await nav();
     assert.equal(n2[0], 'trabalho'); assert(!n2.includes('podcast')); assert(n2.includes('inicio'));
     assert.equal(n2[n2.indexOf('familia') + 1], 'casa');
+    // menus guardados antes de o Cinema se juntar aos Filmes e séries
+    const antigo = async (order, hidden) => { await p.evaluate(async (v) => { const { db } = await import('./js/db.js'); await db.setQuiet('settings', 'menu-layout', v); window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } })); }, { order, hidden }); await p.waitForTimeout(300); return nav(); };
+    const o = ['inicio', 'cinema', 'trabalho', 'filmes', 'diario'];
+    assert.deepEqual((await antigo(o, [])).filter((i) => o.includes(i)), ['inicio', 'filmes', 'trabalho', 'diario']);
+    assert.deepEqual((await antigo(o, ['filmes'])).filter((i) => o.includes(i)), ['inicio', 'filmes', 'trabalho', 'diario']);
+    assert.deepEqual((await antigo(o, ['cinema'])).filter((i) => o.includes(i)), ['inicio', 'trabalho', 'filmes', 'diario']);
+    assert(!(await antigo(o, ['cinema', 'filmes'])).includes('filmes'));
     // o «Mais» continua a abrir depois de redesenhar, e repor devolve a origem
     await abre(); await p.click('[data-mn-repor]');
     assert.deepEqual(await nav(), n0);

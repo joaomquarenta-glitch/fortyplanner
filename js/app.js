@@ -23,7 +23,6 @@ const LOADERS = {
   calendario: () => import('./calendario.js').then((m) => m.renderCalendario),
   podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
   fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia),
-  cinema: () => import('./cinema.js').then((m) => m.renderCinema),
   filmes: () => import('./filmes.js').then((m) => m.renderFilmes),
   musica: () => import('./musica.js').then((m) => m.renderMusica),
   reunioes: () => import('./reunioes.js').then((m) => m.renderReunioes),
@@ -60,7 +59,6 @@ const ICONS = {
   livros: 'M4 5h5v15H4z M9 5h5v15H9z M14.5 6.2l4.3-1.2 3.4 13.6-4.3 1.1z',
   dinheiro: 'M3 7h18v11H3z M3 10.5h18 M7 14.5h3 M16 14.5h1.5',
   fotografia: 'M4 8h3l2-3h6l2 3h3v11H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
-  cinema: 'M4 6h16v13H4z M4 10h16 M8 6l2 4 M13 6l2 4 M18 6l2 4',
   filmes: 'M3 5h18v12H3z M8 21h8 M12 17v4 M10 8.5v5.5l4.8-2.75z',
   festivais: 'M3 20h18 M5 20l7-15 7 15 M9 12h6 M12 5V2 M12 2l4 1.5-4 1.5',
   casa: 'M3 11l9-7 9 7 M5 9.5V20h5v-6h4v6h5V9.5',
@@ -88,7 +86,6 @@ const SECTIONS = [
   ['podcast', 'Podcast'],
   ['calendario', 'Calendário'],
   ['fotografia', 'Fotografia', 'lazer'],
-  ['cinema', 'Cinema', 'lazer'],
   ['filmes', 'Filmes e séries', 'lazer'],
   ['musica', 'Música', 'lazer'],
   ['festivais', 'Festivais', 'lazer'],
@@ -181,6 +178,8 @@ function marcaAtual() {
 let routeToken = 0;
 let lastSection = null;
 function route() {
+  // O Cinema juntou-se aos Filmes e séries: ligações antigas abrem logo o separador «Em cartaz».
+  if (/^#\/?cinema(\/|$)/.test(location.hash)) { sessionStorage.setItem('fp-sv-tab', 'cartaz'); history.replaceState(null, '', '#/filmes'); }
   const section = secaoAtual();
   marcaAtual();
   const label = section === 'personalizar' ? 'Personalizar' : SECTIONS.find((s) => s[0] === section)[1];
