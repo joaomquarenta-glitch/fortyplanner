@@ -2,6 +2,7 @@
 // do navegador, percebe comandos da app e responde por escrito e em voz (só com voz pt-PT).
 // Pensado para, mais tarde, mandar o que não perceber para o Claude (Edge Function).
 import { db } from './db.js';
+import { callFunction } from './sync.js';
 import { holidays } from './feriados.js';
 import { startFoco, pauseFoco } from './foco.js';
 import { getAspeto, applyAspeto } from './aspeto.js';
@@ -454,7 +455,28 @@ export async function responder(frase) {
   }
   // Uma frase com hora marcada é quase sempre um compromisso: "reunião com o Rui amanhã às 10".
   if (temHora) return novoEvento(o);
-  return { text: `Ainda não sei responder a «${o}». Experimenta: «o que tenho hoje», «marca dentista amanhã às 15h» ou «nova tarefa enviar faturas». Diz «ajuda» para a lista toda.`, unknown: true };
+  return perguntaIA(o);
+}
+
+// ---------- quando não sabe: pergunta ao modelo grátis da NVIDIA (função planner-angel no Supabase) ----------
+const HIST = [];
+const naoSei = (o, dica) => ({ text: `Ainda não sei responder a «${o}».${dica ? ' ' + dica : ''} Experimenta: «o que tenho hoje», «marca dentista amanhã às 15h» ou «nova tarefa enviar faturas». Diz «ajuda» para a lista toda.`, unknown: true });
+
+export async function perguntaIA(o) {
+  if (localStorage.getItem('fp-voz-ia') === '0') return naoSei(o);
+  try {
+    const r = await callFunction('planner-angel', { q: o, hist: HIST.slice(-6), hoje: new Date().toLocaleString('pt-PT', { dateStyle: 'full', timeStyle: 'short' }) });
+    const texto = (r && r.texto || '').trim();
+    if (!texto) return naoSei(o);
+    HIST.push({ r: 'u', t: o }, { r: 'a', t: texto });
+    while (HIST.length > 12) HIST.shift();
+    return { text: texto, ia: true };
+  } catch (e) {
+    if (e.status === 401) return naoSei(o, 'Para eu pensar com a inteligência grátis, entra primeiro na Sincronização.');
+    if (e.status === 503) return naoSei(o, 'Falta guardar a chave grátis da NVIDIA no Supabase.');
+    if (e.status === 429) return naoSei(o, 'Já fiz muitas perguntas à inteligência por agora. Tenta daqui a pouco.');
+    return naoSei(o, 'Não consegui falar com a inteligência neste momento.');
+  }
 }
 
 // ---------- interface ----------
@@ -511,6 +533,7 @@ export function initVoz() {
       <div class="voz-cfg" hidden>
         <label><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
         <label><input type="checkbox" id="voz-wake"> Ativar com a voz: «Olá Angel» (com a app aberta e o ecrã ligado)</label>
+        <label><input type="checkbox" id="voz-ia"> Quando não souber, perguntar à inteligência grátis (NVIDIA)</label>
         <label id="voz-voice-row">Voz <select id="voz-voice"></select></label>
         <p class="voz-tips">Experimenta: ${EXEMPLOS.slice(0, 4).map((e) => '«' + esc(e) + '»').join(' · ')}</p>
       </div>
@@ -661,6 +684,9 @@ export function initVoz() {
     r.onend = () => { if (wakeRec !== r) return; wakeRec = null; btn.classList.remove('wake'); if (wakeOn) wakeTimer = setTimeout(wakeStart, 500); };
     try { r.start(); } catch { wakeRec = null; }
   };
+  const iaBox = $('#voz-ia');
+  iaBox.checked = localStorage.getItem('fp-voz-ia') !== '0';
+  iaBox.addEventListener('change', () => localStorage.setItem('fp-voz-ia', iaBox.checked ? '1' : '0'));
   const wakeBox = $('#voz-wake');
   wakeBox.checked = wakeOn; wakeBox.disabled = !SR;
   wakeBox.addEventListener('change', () => { wakeOn = wakeBox.checked; localStorage.setItem('fp-voz-wake', wakeOn ? '1' : '0'); if (!wakeOn) wakeStop(); });
