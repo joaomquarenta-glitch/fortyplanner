@@ -6,7 +6,6 @@ import { initPush } from './push.js';
 import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } from './aspeto.js';
 import { renderInicio } from './inicio.js';
 import { initFoco } from './foco.js';
-import { initVoz } from './voz.js';
 import { initLembretes } from './eventos.js';
 import { transicao, initToque } from './toque.js';
 import { initIlustras } from './ilustra.js';
@@ -221,7 +220,9 @@ document.addEventListener('keydown', (e) => {
 });
 initAspeto();
 initFoco();
-initVoz();
+// A Angel (voz.js, ~60 KB) só carrega depois do primeiro ecrã: a app abre mais depressa.
+const quandoLivre = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 1200));
+quandoLivre(() => import('./voz.js').then((m) => m.initVoz()));
 initLembretes();
 initToque();
 initIlustras(document.getElementById('main'));
@@ -256,7 +257,7 @@ window.addEventListener('fp-sync', () => {
   route();
 });
 const avisos = () => { import('./familia.js').then((m) => m.notifyBirthdays()).catch(() => {}); import('./saude.js').then((m) => m.notifySaude()).catch(() => {}); };
-avisos();
+quandoLivre(avisos);
 // Com a app parada, vai buscando as outras secções em segundo plano: abrir depois é instantâneo.
 const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
 setTimeout(() => idle(async () => { for (const id of Object.keys(LOADERS)) { try { await loadSection(id); loaded[id].done = true; } catch (e) { /* sem rede */ } } }), 5000);
