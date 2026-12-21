@@ -117,7 +117,7 @@ function paletteCss(p, dark, estilo) {
   const [, , acc, [o1, o2, o3]] = p;
   const accent = dark ? `color-mix(in srgb, ${acc} 72%, #fff)` : acc;
   const onAccent = dark ? (lum(acc) > 0.18 ? '#0b0b0f' : '#0b0b0f') : (lum(acc) > 0.42 ? '#111' : '#fff');
-  let css = `--accent: ${accent}; --on-accent: ${onAccent};`;
+  let css = `--accent: ${accent}; --on-accent: ${onAccent}; --o1: ${dark ? darkSafe(o1) : o1}; --o2: ${dark ? darkSafe(o2) : o2}; --o3: ${dark ? darkSafe(o3) : o3};`;
   if (estilo === 'vidro' || estilo === 'nexus' || estilo === 'brasa') {
     const a = dark ? 38 : 58;
     const orb = (c, pos, size) => `radial-gradient(${size} at ${pos}, color-mix(in srgb, ${dark ? darkSafe(c) : c} ${a}%, transparent), transparent 62%)`;

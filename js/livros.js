@@ -196,6 +196,44 @@ export function renderLivros(main) {
     nome = (await db.get('settings', 'nome')) || '';
     clubes = await loadClubes();
     if (!disposed) paint();
+    capasAuto();
+  }
+
+  // Capas automáticas: procura a capa verdadeira (Open Library, depois Google Books) para livros sem imagem.
+  let capasBusy = false;
+  async function procuraCapa(b) {
+    const t = String(b.title || '').trim(), a = String(b.author || '').trim();
+    if (b.isbn) { const u = `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(b.isbn)}-L.jpg?default=false`; try { const r = await fetch(u, { method: 'HEAD' }); if (r.ok) return u; } catch (e) { /* segue */ } }
+    try {
+      const r = await fetch('https://openlibrary.org/search.json?limit=1&fields=cover_i&title=' + encodeURIComponent(t) + (a ? '&author=' + encodeURIComponent(a) : ''));
+      const d = r.ok ? await r.json() : null; const c = d && d.docs && d.docs[0] && d.docs[0].cover_i;
+      if (c) return `https://covers.openlibrary.org/b/id/${c}-L.jpg`;
+    } catch (e) { /* segue */ }
+    try {
+      const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=1&printType=books&q=' + encodeURIComponent('intitle:' + t + (a ? ' inauthor:' + a : '')));
+      const d = r.ok ? await r.json() : null; const im = d && d.items && d.items[0] && d.items[0].volumeInfo && d.items[0].volumeInfo.imageLinks;
+      const u = im && (im.thumbnail || im.smallThumbnail);
+      if (u) return u.replace(/^http:/, 'https:').replace('&edge=curl', '').replace('zoom=1', 'zoom=2');
+    } catch (e) { /* sem rede */ }
+    return '';
+  }
+  async function capasAuto() {
+    if (capasBusy || !navigator.onLine) return; capasBusy = true;
+    const hojeK = new Date().toISOString().slice(0, 10);
+    const sem = books.filter((b) => !b.cover && b.title && (!b.coverTry || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 30 * 864e5)).slice(0, 10);
+    let mudou = false;
+    for (const b of sem) {
+      if (disposed) break;
+      const u = await procuraCapa(b);
+      const fresh = (await db.get('livros', b.id)) || b;
+      if (fresh.cover) continue;
+      if (u) { fresh.cover = u; fresh.coverAuto = true; delete fresh.coverTry; } else fresh.coverTry = hojeK;
+      await db.set('livros', fresh.id, fresh);
+      const i = books.findIndex((x) => x.id === fresh.id); if (i >= 0) books[i] = fresh;
+      if (u) mudou = true;
+    }
+    capasBusy = false;
+    if (mudou && !disposed) paint();
   }
 
   const coverHtml = (b, big) => b.cover
@@ -402,7 +440,7 @@ export function renderLivros(main) {
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     paintKpis(); $('#lv-kpis').hidden = st.tab === 'painel';
-    if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml);
+    if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml, spine);
     else if (st.tab === 'desejos') $('#lv-body').innerHTML = desejosHtml(books, coverHtml);
     else if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else if (st.tab === 'numeros') $('#lv-body').innerHTML = numerosHtml(books, meta, st.ano); else if (st.tab === 'clubes') $('#lv-body').innerHTML = clubesHtml(clubes, books, st.club); else paintBiblioteca();
     $('#lv-authors').innerHTML = [...new Set(books.map((b) => b.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
