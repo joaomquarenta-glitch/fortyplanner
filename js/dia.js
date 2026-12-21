@@ -212,7 +212,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
       <div class="dia-head">${ic('arvore')}<b>Floresta do foco</b><span class="dia-meta">${min} de ${meta} min esta semana</span></div>
       <div class="dia-arv-body">${arvoreSvg(g, Number(seg.replace(/-/g, '')))}
         <div class="dia-arv-side"><div class="dia-big"><span>${Math.round(g * 100)}</span><small>%</small></div>
-          <p class="dia-hint">${g >= 1 ? 'A árvore floresceu. Semana cumprida!' : g === 0 ? 'Planta a semente: faz um foco e vê-a crescer.' : g < 0.4 ? 'Já tem raízes. Continua.' : g < 0.75 ? 'Está a ganhar folhas.' : 'Quase em flor.'}</p>
+          ${g === 0 ? '' : `<p class="dia-hint">${g >= 1 ? 'A árvore floresceu. Semana cumprida!' : g < 0.4 ? 'Já tem raízes. Continua.' : g < 0.75 ? 'Está a ganhar folhas.' : 'Quase em flor.'}</p>`}
           <div class="dia-arv-sem" role="img" aria-label="Minutos de foco nas últimas 8 semanas">${semanas.map((v, i) => `<i class="${v >= meta ? 'ok' : ''}${i === 7 ? ' now' : ''}" style="height:${Math.max(6, v / mx * 100)}%" title="${v} min"></i>`).join('')}</div>
           <div class="dia-row"><button class="dia-pill" data-a="foco25">Focar 25 min</button><button class="link-btn" data-a="foco-meta">Meta</button></div></div>
       </div>
