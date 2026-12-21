@@ -4388,3 +4388,26 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
 .lock-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .lock-icon svg { width: 26px; height: 26px; }
 @media (max-width: 380px) { .keypad { grid-template-columns: repeat(3, 64px); } .keypad button { height: 58px; } }
+
+/* O menu à tua medida (js/menu.js): usa o painel de «Organizar o Início» */
+.side-label-org { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.menu-org { border: 0; background: none; padding: 6px 8px; margin: -6px -8px; border-radius: 9px; color: var(--side-muted); font: 600 12px/1.2 var(--font); cursor: pointer; }
+.menu-org:hover, .menu-org:focus-visible { color: var(--side-text); background: var(--surface2); }
+.menu-org-mob { width: 100%; min-height: 44px; margin-bottom: 14px; }
+.mn-panel .bt-row { grid-template-columns: 16px 40px minmax(0, 1fr) auto; flex: none; }
+.mn-nome { display: flex; flex-direction: column; min-width: 0; }
+.mn-nome a { color: inherit; text-decoration: none; display: flex; padding: 4px 0; }
+.mn-nome a:hover b { color: var(--accent); }
+.mn-nome em { font-style: normal; font-size: 11px; color: var(--muted); }
+.mn-barra { display: none; }
+.mn-row.na-barra .mn-barra { display: block; margin-top: -3px; }
+.mn-titulo { background: transparent; border: 1px dashed var(--line); }
+.mn-panel .switch:disabled { opacity: .45; cursor: default; }
+.mn-panel .bt-handle { padding: 12px 3px; }
+body.menu-on .voz-btn { display: none; }
+@media (max-width: 860px) {
+  /* A barra fica à vista por baixo do painel, para se ver a mudança na hora. */
+  .mn-panel { bottom: calc(env(safe-area-inset-bottom) + 92px); max-height: calc(100dvh - 190px); }
+  .mn-panel .bt-handle { padding: 14px 3px; }
+  .mn-panel .bt-move button { width: 40px; height: 40px; }
+}

@@ -9,6 +9,7 @@ import { initFoco } from './foco.js';
 import { initLembretes } from './eventos.js';
 import { transicao, initToque } from './toque.js';
 import { initIlustras } from './ilustra.js';
+import { initMenu, abreMenu, ordem as ordemMenu, visiveis, NA_BARRA, TITULO } from './menu.js';
 
 // Cada secção só é carregada quando é aberta (arranque mais rápido); depois fica em memória.
 const LOADERS = {
@@ -109,17 +110,31 @@ function setTheme(id) {
   applyAspeto({ ...getAspeto(), ...fromTheme(id) });
 }
 
-function buildNav() {
-  const links = SECTIONS.map(([id, label]) => `<a href="#/${id}" data-id="${id}">${svg(ICONS[id])}<span>${label}</span></a>`);
-  document.getElementById('nav').innerHTML = links.map((l, i) => (SECTIONS[i][2] && SECTIONS[i][2] !== (SECTIONS[i - 1] || [])[2] ? '<li class="side-label nav-group">Lazer e memórias</li>' : '') + `<li>${l}</li>`).join('');
+// Desenha o menu do computador, a barra do telemóvel e o separador «Mais» pela ordem escolhida.
+function desenhaMenu() {
+  const pontos = new Set([...document.querySelectorAll('a.has-dot[data-id]')].map((a) => a.dataset.id));
+  const link = (id) => `<a href="#/${id}" data-id="${id}"${pontos.has(id) ? ' class="has-dot"' : ''}>${svg(ICONS[id])}<span>${SECTIONS.find((s) => s[0] === id)[1]}</span></a>`;
+  const ids = visiveis();
+  document.getElementById('nav').innerHTML = ids.map((id, i) => {
+    if (id !== TITULO) return `<li>${link(id)}</li>`;
+    return i < ids.length - 1 ? '<li class="side-label nav-group">Lazer e memórias</li>' : ''; // sem título solto no fim
+  }).join('');
+  const secs = ids.filter((id) => id !== TITULO);
   const more = `<a href="#" id="tab-more" role="button">${svg('M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z')}<span>Mais</span></a>`;
-  const TAB_MAIN = 4; // no telemóvel: 4 secções na barra, as restantes no separador Mais
-  document.getElementById('tabbar').innerHTML = links.slice(0, TAB_MAIN).join('') + more;
-  document.getElementById('more-sections').innerHTML = links.slice(TAB_MAIN).join('');
+  document.getElementById('tabbar').innerHTML = secs.slice(0, NA_BARRA).map(link).join('') + more;
+  document.getElementById('more-sections').innerHTML = secs.slice(NA_BARRA).map(link).join('');
+  marcaAtual();
+}
+
+function buildNav() {
+  initMenu(SECTIONS, desenhaMenu);
+  desenhaMenu();
   buildSettings(document.getElementById('settings-side'), 'side');
   buildSettings(document.getElementById('settings-mobile'), 'mob');
   const sheet = document.getElementById('settings-sheet');
-  document.getElementById('tab-more').addEventListener('click', (e) => { e.preventDefault(); sheet.showModal(); });
+  document.getElementById('tabbar').addEventListener('click', (e) => { if (e.target.closest('#tab-more')) { e.preventDefault(); sheet.showModal(); } });
+  document.getElementById('menu-org-side').addEventListener('click', abreMenu);
+  document.getElementById('menu-org-mob').addEventListener('click', () => { sheet.close(); abreMenu(); });
   document.getElementById('more-sections').addEventListener('click', (e) => { if (e.target.closest('a')) sheet.close(); });
   document.getElementById('sheet-close').addEventListener('click', () => sheet.close());
 }
@@ -149,22 +164,31 @@ function buildSettings(box, id) {
 
 let cleanup = null;
 
-let routeToken = 0;
-let lastSection = null;
-function route() {
+function secaoAtual() {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
-  const section = id === 'personalizar' ? id : SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
+  return id === 'personalizar' || SECTIONS.find((s) => s[0] === id) ? id : 'inicio';
+}
+// Assinala a secção aberta no menu. «Mais» acende quando ela não está na barra do telemóvel.
+function marcaAtual() {
+  const section = secaoAtual();
   document.querySelectorAll('[data-id]').forEach((a) => {
     if (a.dataset.id === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  const inMore = !!document.querySelector('#more-sections [data-id="' + section + '"]');
-  document.getElementById('tab-more').classList.toggle('in-more', inMore);
+  const naBarra = !!document.querySelector(`#tabbar [data-id="${section}"]`);
+  document.getElementById('tab-more').classList.toggle('in-more', !naBarra && section !== 'personalizar');
+}
+
+let routeToken = 0;
+let lastSection = null;
+function route() {
+  const section = secaoAtual();
+  marcaAtual();
   const label = section === 'personalizar' ? 'Personalizar' : SECTIONS.find((s) => s[0] === section)[1];
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
   const token = ++routeToken;
   const mudou = lastSection !== null && lastSection !== section;
-  const ordem = (x) => { const i = SECTIONS.findIndex((t) => t[0] === x); return i < 0 ? 99 : i; };
+  const ordem = (x) => { const i = ordemMenu().indexOf(x); return i < 0 ? 99 : i; };
   const dir = mudou && ordem(section) < ordem(lastSection) ? 'back' : 'fwd';
   lastSection = section;
   const mudar = () => mostrar(section, label, main, token);
