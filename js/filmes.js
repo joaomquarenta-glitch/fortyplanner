@@ -395,7 +395,7 @@ export function renderFilmes(main) {
         <section class="card sv-ac"><h3>Dia da semana</h3>${barras(dias)}<p class="hint">Pelo último visionamento de cada título.</p></section>
         <section class="card sv-ac"><h3>Realizadores</h3>${lista2(dirs)}</section>
         <section class="card sv-ac"><h3>Atores que mais vês</h3>${lista2(atores)}</section>
-        ${revistos.length ? `<section class="card sv-ac sv-a2"><h3>Os que viste mais de uma vez</h3><div class="sv-rail">${revistos.map((x) => poster(x).replace('</b>', `</b><em>${x.times}×</em>`)).join('')}</div></section>` : ''}
+        ${revistos.length ? `<section class="card sv-ac sv-a3"><h3>Os que viste mais de uma vez</h3><div class="sv-rail">${revistos.map((x) => poster(x).replace('</b>', `</b><em>${x.times}×</em>`)).join('')}</div></section>` : ''}
       </div>`;
   }
 
