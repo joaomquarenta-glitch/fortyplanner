@@ -17,7 +17,7 @@ const cors = (req: Request) => {
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
 async function copiaFotos() {
-  const { data: linhas, error } = await admin.from('planner_ig_snapshot').select('*');
+  const { data: linhas, error } = await admin.from('planner_ig_snapshot').select('user_id, media, origens, pasta');
   if (error) throw error;
   let copiadas = 0; const falhas: string[] = [];
   for (const l of linhas || []) {
@@ -64,16 +64,22 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
 
     if (body.action === 'config') {
-      const { data, error } = await admin.from('planner_ig_snapshot').select('username, at').eq('user_id', uid).maybeSingle();
+      const { data, error } = await admin.from('planner_ig_snapshot').select('username, at, projeto_de').eq('user_id', uid).maybeSingle();
       if (error) throw error;
-      return json({ ready: !!data, connected: !!data, via: data ? 'metricool' : null, username: data?.username || null, dados_de: data?.at || null });
+      return json({ ready: !!data, connected: !!data, via: data ? 'metricool' : null, username: data?.username || null, dados_de: data?.at || null, projeto_de: data?.projeto_de || null });
     }
     if (body.action === 'sync') {
-      const { data, error } = await admin.from('planner_ig_snapshot').select('*').eq('user_id', uid).maybeSingle();
+      const { data, error } = await admin.from('planner_ig_snapshot').select('username, media, followers, at').eq('user_id', uid).maybeSingle();
       if (error) throw error;
       if (!data) return json({ error: 'Ainda não há números do Instagram para esta conta.' }, 400);
       console.log('planner-instagram sync', data.media.length);
       return json({ username: data.username, followers: null, historico: data.followers, media: data.media, dados_de: data.at });
+    }
+    // Plano, ideias e regras do dono da conta: privados, só para a própria sessão (nunca no repositório público).
+    if (body.action === 'projeto') {
+      const { data, error } = await admin.from('planner_ig_snapshot').select('projeto, projeto_de').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+      return json({ projeto: data?.projeto || null, at: data?.projeto_de || null });
     }
     return json({ error: 'Pedido desconhecido.' }, 400);
   } catch (e) {
