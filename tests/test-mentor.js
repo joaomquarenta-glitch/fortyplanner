@@ -57,6 +57,22 @@ async function mock(route) {
   await p.evaluate(async (id) => { const { db } = await import('./js/db.js'); await db.del('instagram', id); }, projeto.posts[1].id);
   versao = 'v2'; await reabrir(); d = await ler();
   ok('nova versão entra e a apagada não volta', d['cfg:projeto'].at === 'v2' && !d[projeto.posts[1].id] && projeto.posts.filter((x) => d[x.id]).length === n - 1 && pedidosProj === 2);
+  // as fotos chegam numa versão seguinte: entram na publicação que já existia, e não ficam em duplicado no projeto
+  const fotoT = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  projeto.posts[0].image = projeto.posts[0].image || fotoT; versao = 'v3'; await reabrir(); d = await ler();
+  ok('a foto entra na publicação já importada', d[projeto.posts[0].id].image === projeto.posts[0].image && !d[projeto.posts[1].id]);
+  ok('o projeto guardado não repete fotos', d['cfg:projeto'].d.posts.every((x) => !('image' in x)));
+  // quem importou com a versão antiga da app (sem v) também as recebe
+  await p.evaluate(async (id) => { const { db } = await import('./js/db.js'); const c = await db.get('instagram', 'cfg:projeto'); delete c.v; await db.set('instagram', 'cfg:projeto', c); const x = await db.get('instagram', id); await db.set('instagram', id, { ...x, image: null }); }, projeto.posts[0].id);
+  await reabrir(); d = await ler(); ok('quem já tinha importado recebe a foto', d[projeto.posts[0].id].image === projeto.posts[0].image && d['cfg:projeto'].v === 2);
+  // o leque mostra primeiro o que tem imagem
+  await p.click('[data-tab=quadro]'); const lq = () => p.$$eval('.iq-leque .iq-card', (xs) => xs.map((x) => x.dataset.id));
+  ok('publicação com foto no leque', (await lq()).includes(projeto.posts[0].id));
+  await p.evaluate(async (gif) => { const { db } = await import('./js/db.js'); for (let i = 1; i <= 7; i++) { await db.set('instagram', 'semfoto' + i, { id: 'semfoto' + i, date: '2027-01-0' + i, time: '10:00', kind: 'Foto', status: 'Agendado', caption: 'Sem foto ' + i, image: null }); await db.set('instagram', 'comfoto' + i, { id: 'comfoto' + i, date: '2026-11-0' + i, time: '10:00', kind: 'Foto', status: 'Publicado', caption: 'Com foto ' + i, image: gif }); } }, fotoT);
+  await reabrir(); await p.click('[data-tab=quadro]'); const l7 = await lq(); ok('leque só com fotos quando há 7: ' + l7.join(','), l7.length === 7 && !l7.some((x) => x.startsWith('semfoto')));
+  const tapa = await p.evaluate(() => { const c = document.querySelector('.iq-card.meio').getBoundingClientRect(), t = [...document.querySelectorAll('h1,h2,h3')].find((x) => /Boa noite|Bom dia|Boa tarde/.test(x.textContent) && x.getBoundingClientRect().height).getBoundingClientRect(); return c.bottom - t.top; });
+  ok('a carta do meio não tapa a saudação (' + Math.round(tapa) + ')', tapa <= 0);
+  await p.evaluate(async () => { const { db } = await import('./js/db.js'); for (let i = 1; i <= 7; i++) { await db.del('instagram', 'semfoto' + i); await db.del('instagram', 'comfoto' + i); } }); await reabrir(); await p.click('[data-tab=projeto]');
   // ideias e ganchos
   await p.click('[data-pvista=ideias]'); ok('todas as ideias', (await p.$$('.ip-id article')).length === projeto.ideias.length);
   const i0 = projeto.ideias[0]; await p.click(`[data-pideia="${i0.id}"]`); await p.click('#ig-idea-form [type=submit]'); await p.waitForTimeout(400);

@@ -20,8 +20,11 @@ export function quadroHtml(posts, ideas, marca, today, nome) {
   const ola = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
   const ord = posts.slice().sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
 
-  // Leque: as 7 publicações mais recentes (ou ideias, se ainda não houver posts).
-  const leque = (ord.length ? ord.slice(0, 7).map((p) => ({ id: p.id, t: p.caption ? p.caption.split('\n')[0] : p.kind, s: `${p.status} · ${fromKey(p.date).getDate()} ${MES[fromKey(p.date).getMonth()]}`, k: p.kind, im: img(p), post: true }))
+  // Leque: 7 publicações, primeiro as que têm imagem e sem repetir a mesma legenda (ou ideias, se ainda não houver posts).
+  const vistas = new Set();
+  const unicas = ord.filter((p) => { const c = (p.caption || '').split('\n')[0].trim(); if (!c) return true; if (vistas.has(c)) return false; vistas.add(c); return true; });
+  const noLeque = new Set([...unicas.filter(img), ...unicas.filter((p) => !img(p))].slice(0, 7));
+  const leque = (ord.length ? ord.filter((p) => noLeque.has(p)).map((p) => ({ id: p.id, t: p.caption ? p.caption.split('\n')[0] : p.kind, s: `${p.status} · ${fromKey(p.date).getDate()} ${MES[fromKey(p.date).getMonth()]}`, k: p.kind, im: img(p), post: true }))
     : ideas.slice(0, 7).map((x) => ({ id: x.id, t: x.title || 'Ideia', s: 'Ideia · ' + (x.kind || 'Reel'), k: x.kind || 'Reel', im: '', post: false })));
   const n = leque.length, mid = (n - 1) / 2;
   const lequeHtml = n ? leque.map((c, i) => { const o = i - mid; return `<button class="iq-card${o === 0 ? ' meio' : ''}" ${c.post ? `data-id="${c.id}"` : `data-qidea="${c.id}"`} style="--o:${o};--r:${(o * 5).toFixed(1)}deg;--y:${(Math.abs(o) * 10).toFixed(0)}px;--z:${10 - Math.abs(Math.round(o))}">
