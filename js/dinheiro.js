@@ -38,23 +38,38 @@ export const RECEITAS = [
   ['reembolso', 'Reembolsos', 'voltar', '#22c3d6', /reembolso|devolução|devolucao|irs/],
   ['outros-r', 'Outras receitas', 'etiqueta', '#8b6cff', /./]
 ];
+// Atalhos dentro de cada categoria (põem a descrição com um toque). [nome, cor do quadradinho]
+export const ATALHOS = {
+  super: [['Continente', '#e30613'], ['Pingo Doce', '#5aa02c'], ['Lidl', '#0050aa'], ['Mercadona', '#00a650'], ['Aldi', '#00387b'], ['Auchan', '#d6001c'], ['Intermarché', '#e2001a'], ['Minipreço', '#e30613']],
+  subscricoes: [['Netflix', '#e50914'], ['Spotify', '#1db954'], ['Disney+', '#113ccf'], ['HBO Max', '#5822b4'], ['Prime Video', '#00a8e1'], ['YouTube Premium', '#ff0033'], ['Apple', '#555b66'], ['iCloud', '#3693f3'], ['Google One', '#4285f4'], ['Ginásio', '#ff2d92']],
+  transportes: [['Gasolina', '#22c3d6'], ['Uber', '#222'], ['Bolt', '#34d186'], ['Metro', '#0a84ff'], ['Comboio', '#2fc4b2'], ['Portagens', '#7c5cff'], ['Estacionamento', '#3d8bff'], ['Passe', '#00b3a4']],
+  restaurantes: [['Café', '#ff6b8b'], ['Almoço', '#ff375f'], ['Jantar', '#c2185b'], ['Pastelaria', '#ff8fd1'], ['Takeaway', '#8b6cff'], ['Copos', '#e040fb']],
+  casa: [['Renda', '#3d8bff'], ['Luz', '#f2b632'], ['Água', '#22c3d6'], ['Gás', '#ff6b8b'], ['Internet', '#7c5cff'], ['Telemóvel', '#5aa9ff'], ['Condomínio', '#9aa4b2']],
+  saude: [['Farmácia', '#34c38f'], ['Consulta', '#3d8bff'], ['Dentista', '#22c3d6'], ['Exames', '#8b6cff'], ['Ótica', '#ff8fd1']],
+  lazer: [['Cinema', '#8b6cff'], ['Concerto', '#ff2d92'], ['Livros', '#3d8bff'], ['Jogos', '#34c38f'], ['Museu', '#f2b632']],
+  compras: [['Roupa', '#ff8fd1'], ['Sapatos', '#ff375f'], ['Casa e decoração', '#3d8bff'], ['Tecnologia', '#5aa9ff'], ['Presente', '#e040fb']]
+};
 const catOf = (id) => [...DESPESAS, ...RECEITAS].find((c) => c[0] === id) || DESPESAS[DESPESAS.length - 1];
 export function adivinhaCategoria(txt, kind = 'despesa') {
   const t = String(txt || '').toLowerCase();
   return ((kind === 'receita' ? RECEITAS : DESPESAS).find((c) => c[4].test(t)) || [])[0] || (kind === 'receita' ? 'outros-r' : 'outros');
 }
 
+function reduzFoto(file, max = 900) {
+  return new Promise((resolve, reject) => { const img = new Image(); img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); resolve(c.toDataURL('image/jpeg', 0.82)); }; img.onerror = reject; img.src = URL.createObjectURL(file); });
+}
 async function loadAll() {
   const all = await db.all('dinheiro').catch(() => []);
-  const movs = [], fixas = []; const pagos = {}; let orc = {};
+  const movs = [], fixas = []; const pagos = {}; let orc = {}; let rendimento = 0;
   for (const [k, v] of all) {
     if (k.startsWith('mov:')) movs.push(v);
     else if (k.startsWith('fixa:')) fixas.push(v);
     else if (k.startsWith('pago:')) pagos[k.slice(5)] = v;
     else if (k === 'orcamento') orc = v || {};
+    else if (k === 'rendimento') rendimento = Number(v?.valor) || 0;
   }
   movs.sort((a, b) => (b.date + (b.created || '')).localeCompare(a.date + (a.created || '')));
-  return { movs, fixas: fixas.sort((a, b) => (a.day || 1) - (b.day || 1)), pagos, orc };
+  return { movs, fixas: fixas.sort((a, b) => (a.day || 1) - (b.day || 1)), pagos, orc, rendimento };
 }
 // A sincronização apanha as escritas sozinha (db.set); a app redesenha a secção quando chegam dados de outro aparelho.
 const ping = () => {};
@@ -82,7 +97,8 @@ export async function resumoMes(ym = todayKey().slice(0, 7)) {
 
 export function renderDinheiro(main) {
   let disposed = false;
-  let D = { movs: [], fixas: [], pagos: {}, orc: {} };
+  let D = { movs: [], fixas: [], pagos: {}, orc: {}, rendimento: 0 };
+  const Q = { cat: null, kind: 'despesa', val: '', desc: '', dia: 'hoje', rep: false, anel: null };
   let goals = [];
   const st = { tab: sessionStorage.getItem('fp-din-tab') || 'mes', ym: todayKey().slice(0, 7), filtro: 'todos', hide: localStorage.getItem('fp-din-hide') === '1' };
   main.innerHTML = `<div class="din${st.hide ? ' din-hide' : ''}">
@@ -152,6 +168,7 @@ export function renderDinheiro(main) {
     const list = xs.filter((m) => st.filtro === 'todos' || m.kind === st.filtro);
     $('#din-body').innerHTML = `
       <div class="din-month"><button class="btn ghost small" data-ym="-1" aria-label="Mês anterior">‹</button><h2>${ymLabel(st.ym)}</h2><button class="btn ghost small" data-ym="1" aria-label="Mês seguinte">›</button>${isNow ? '' : '<button class="btn ghost small" data-ym="0">Este mês</button>'}<span class="spacer"></span><button class="btn ghost small" id="din-xlsx">Exportar Excel</button></div>
+      ${isNow ? '<section class="card din-q" id="din-q"></section>' : ''}
       <div class="din-kpis">
         <div class="card din-kpi"><span>Entrou</span><b class="pos">${money(rec)}</b></div>
         <div class="card din-kpi"><span>Saiu</span><b>${money(des)}</b><em>${prevDes ? (des <= prevDes ? '▼ ' : '▲ ') + `<span class="din-v">${eur(Math.abs(des - prevDes), false)}</span> que no mês anterior` : ''}</em></div>
@@ -199,7 +216,7 @@ export function renderDinheiro(main) {
   function paintPoupancas() {
     $('#din-body').innerHTML = `
       <div class="lx-clubs-head"><p class="hint">As poupanças são os objetivos da área Dinheiro do Início: aparecem lá e enchem a roda «Equilíbrio de vida».</p><button class="btn" data-goal-new="1">Nova poupança</button></div>
-      ${goals.length ? `<div class="din-goals">${goals.map((g) => { const pct = g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0; const R = 46, C = 2 * Math.PI * R; return `<article class="card din-goal"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="${R}" class="ring-bg"/><circle cx="55" cy="55" r="${R}" class="din-goal-fg" stroke-dasharray="${(pct / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle">${pct}%</text></svg><div><b>${esc(g.title)}</b><p><span class="din-v">${eur(g.current || 0, false)}</span> de <span class="din-v">${eur(g.target || 0, false)}</span></p>${g.target && pct < 100 ? `<small>Faltam <span class="din-v">${eur(g.target - (g.current || 0), false)}</span>${g.by ? ` · até ${esc(g.by.split('-').reverse().join('/'))}: <span class="din-v">${eur(Math.max(0, g.target - (g.current || 0)) / Math.max(1, (new Date(g.by) - new Date()) / (30.4 * 864e5)), false)}</span> por mês` : ''}</small>` : pct >= 100 ? '<small>Conseguiste!</small>' : ''}<div class="din-goal-act"><button class="btn small" data-dep="${g.id}">Pôr dinheiro</button><button class="btn ghost small" data-goal-edit="${g.id}">Editar</button></div></div></article>`; }).join('')}</div>` : '<section class="card lv-empty"><h2>Para que estás a juntar?</h2><p>Uma viagem, um fundo de emergência, um carro… Cria a poupança e vai pondo dinheiro. Vês quanto falta e quanto precisas por mês.</p><button class="btn" data-goal-new="1">Criar a primeira poupança</button></section>'}`;
+      ${goals.length ? `<div class="din-goals">${goals.map((g) => { const pct = g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0; const R = 46, C = 2 * Math.PI * R; return `<article class="card din-goal${g.foto ? ' com-foto' : ''}">${g.foto ? `<div class="din-goal-foto" style="background-image:url('${esc(g.foto)}')"><b class="din-v">${eur(g.current || 0, false)}</b><small>já juntaste · ${pct}%</small><i style="--p:${pct}%"></i></div>` : ''}<svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="${R}" class="ring-bg"/><circle cx="55" cy="55" r="${R}" class="din-goal-fg" stroke-dasharray="${(pct / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle">${pct}%</text></svg><div><b>${esc(g.title)}</b><p><span class="din-v">${eur(g.current || 0, false)}</span> de <span class="din-v">${eur(g.target || 0, false)}</span></p>${g.target && pct < 100 ? `<small>Faltam <span class="din-v">${eur(g.target - (g.current || 0), false)}</span>${g.by ? ` · até ${esc(g.by.split('-').reverse().join('/'))}: <span class="din-v">${eur(Math.max(0, g.target - (g.current || 0)) / Math.max(1, (new Date(g.by) - new Date()) / (30.4 * 864e5)), false)}</span> por mês` : ''}</small>` : pct >= 100 ? '<small>Conseguiste!</small>' : ''}<div class="din-goal-act"><button class="btn small" data-dep="${g.id}">Pôr dinheiro</button><button class="btn ghost small" data-goal-edit="${g.id}">Editar</button></div></div></article>`; }).join('')}</div>` : '<section class="card lv-empty"><h2>Para que estás a juntar?</h2><p>Uma viagem, um fundo de emergência, um carro… Cria a poupança e vai pondo dinheiro. Vês quanto falta e quanto precisas por mês.</p><button class="btn" data-goal-new="1">Criar a primeira poupança</button></section>'}`;
   }
 
   function paintAno() {
@@ -227,9 +244,62 @@ export function renderDinheiro(main) {
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     ({ mes: paintMes, orcamento: paintOrcamento, contas: paintContas, poupancas: paintPoupancas, ano: paintAno }[st.tab] || paintMes)();
+    if (st.tab === 'mes' || !st.tab) paintQ();
   }
 
   // ---------- janelas ----------
+  // ---------- registo rápido por ícones + anel do que ainda podes gastar ----------
+  function anelInfo() {
+    const ym = todayKey().slice(0, 7); const xs = doMes(ym); const rec = soma(xs, 'receita'), des = soma(xs, 'despesa');
+    const base = Math.max(rec, D.rendimento); return { base, des, livre: base - des };
+  }
+  function paintQ() {
+    const host = $('#din-q'); if (!host) return;
+    const A = anelInfo(); const R = 64, C = 2 * Math.PI * R;
+    const frac = A.base ? Math.max(0, Math.min(1, A.livre / A.base)) : 0;
+    const cor = !A.base ? 'var(--line)' : frac > 0.4 ? '#22b573' : frac > 0.15 ? '#ffb020' : '#ff375f';
+    const ini = Q.anel ?? frac;
+    const cats = Q.kind === 'receita' ? RECEITAS : DESPESAS.filter((c) => c[0] !== 'poupanca');
+    const c = Q.cat ? catOf(Q.cat) : null; const at = c ? ATALHOS[c[0]] || [] : [];
+    const valTxt = Q.val ? Q.val.replace('.', ',') : '0';
+    const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
+    host.innerHTML = `
+      <div class="din-q-anel">${A.base ? `<svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="${R}" class="bg"/><circle cx="75" cy="75" r="${R}" class="fg" style="stroke:${cor}" stroke-dasharray="${(ini * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 75 75)"/></svg>
+        <div class="din-q-meio"><small>${A.livre >= 0 ? 'Ainda podes gastar' : 'Passaste'}</small><b class="din-v">${eur(Math.abs(A.livre), false)}</b><small>de <span class="din-v">${eur(A.base, false)}</span> este mês</small></div>`
+        : `<form class="din-q-rend" id="din-q-rend"><b>Quanto ganhas por mês?</b><small>Para saberes, a cada despesa, quanto ainda podes gastar.</small><span class="din-big sm"><input name="r" inputmode="decimal" placeholder="0" aria-label="Rendimento mensal"><span>€</span></span><button class="btn small">Começar</button></form>`}</div>
+      <div class="din-q-main">
+        <div class="din-q-top"><span class="eyebrow">Registo rápido</span><div class="seg seg-mini" role="radiogroup"><button type="button" role="radio" data-qkind="despesa" aria-checked="${Q.kind === 'despesa'}">Despesa</button><button type="button" role="radio" data-qkind="receita" aria-checked="${Q.kind === 'receita'}">Receita</button></div>${A.base && D.rendimento ? `<button class="linkish din-q-ed" data-qrend="1">Rendimento: <span class="din-v">${eur(D.rendimento, false)}</span></button>` : ''}</div>
+        <div class="din-q-ics" role="radiogroup" aria-label="Categoria">${cats.map(([id, n, ic, cor2]) => `<button type="button" role="radio" aria-checked="${Q.cat === id}" class="din-q-ic${Q.cat === id ? ' on' : ''}" data-qcat="${id}" style="--c:${cor2}"><span>${icon(ic)}</span><small>${esc(n.split(' ')[0])}</small></button>`).join('')}</div>
+        ${c ? `<div class="din-q-pad" style="--c:${c[3]}">
+          <div class="din-q-val"><span class="din-ic" style="--c:${c[3]}">${icon(c[2])}</span><div><small>${esc(c[1])}${Q.desc ? ' · ' + esc(Q.desc) : ''}</small><b class="din-v">${valTxt} €</b></div><button type="button" class="icon-btn" data-qfechar="1" aria-label="Fechar">${icon('fechar')}</button></div>
+          ${at.length ? `<div class="din-q-at">${at.map(([n, cc]) => `<button type="button" class="${Q.desc === n ? 'on' : ''}" data-qat="${esc(n)}"><i style="background:${cc}">${esc(n[0])}</i>${esc(n)}</button>`).join('')}</div>` : ''}
+          <div class="din-q-keys">${teclas.map((k) => `<button type="button" data-qk="${k}" ${k === '⌫' ? 'aria-label="Apagar"' : ''}>${k}</button>`).join('')}</div>
+          <div class="din-q-op"><div class="seg seg-mini">${[["hoje", "Hoje"], ["ontem", "Ontem"]].map(([k, l]) => `<button type="button" role="radio" data-qdia="${k}" aria-checked="${Q.dia === k}">${l}</button>`).join('')}</div>${Q.kind === 'despesa' ? `<label class="ig-inline"><input type="checkbox" data-qrep ${Q.rep ? 'checked' : ''}> Todos os meses</label>` : ''}<span class="spacer"></span><button type="button" class="btn" data-qsave="1" ${Number(Q.val) > 0 ? '' : 'disabled'}>Guardar</button></div>
+        </div>` : `<p class="hint din-q-dica">Toca no ícone da despesa e escreve o valor. ${Q.kind === 'despesa' ? 'Em Supermercado, Subscrições ou Transportes há atalhos (Continente, Netflix, Uber…).' : ''}</p>`}
+      </div>`;
+    Q.anel = null;
+    if (A.base && ini !== frac) requestAnimationFrame(() => requestAnimationFrame(() => { const fg = host.querySelector('.din-q-anel .fg'); if (fg) fg.setAttribute('stroke-dasharray', `${(frac * C).toFixed(1)} ${C.toFixed(1)}`); }));
+  }
+  function teclaQ(k) {
+    if (!Q.cat) return;
+    if (k === '⌫' || k === 'Backspace') Q.val = Q.val.slice(0, -1);
+    else if (k === ',' || k === '.') { if (!Q.val.includes('.')) Q.val = (Q.val || '0') + '.'; }
+    else if (/^\d$/.test(k)) { const [, dec] = Q.val.split('.'); if (dec !== undefined && dec.length >= 2) return; if (Q.val.replace('.', '').length >= 7) return; Q.val = Q.val === '0' ? k : Q.val + k; }
+    paintQ();
+  }
+  async function guardaQ() {
+    const v = Math.round(Number(Q.val) * 100) / 100; if (!(v > 0) || !Q.cat) return;
+    const A = anelInfo(); Q.anel = A.base ? Math.max(0, Math.min(1, A.livre / A.base)) : null;
+    const d = new Date(); if (Q.dia === 'ontem') d.setDate(d.getDate() - 1);
+    const c = catOf(Q.cat); const desc = Q.desc || '';
+    if (Q.rep && Q.kind === 'despesa') { const fx = { id: uid(), name: desc || c[1], amount: v, cat: Q.cat, every: 'mensal', day: d.getDate(), month: d.getMonth() + 1, active: true }; await db.set('dinheiro', 'fixa:' + fx.id, fx); const m = await addMov({ kind: 'despesa', amount: v, desc: fx.name, cat: Q.cat, date: keyOf(d), fixa: fx.id }); await db.set('dinheiro', 'pago:' + keyOf(d).slice(0, 7) + ':' + fx.id, m.id); }
+    else await addMov({ kind: Q.kind, amount: v, desc, cat: Q.cat, date: keyOf(d) });
+    try { (await import('./toque.js')).vibra('feito'); } catch { /* sem vibração */ }
+    toast(`${Q.kind === 'receita' ? 'Receita' : 'Despesa'} registada: ${eur(v)}${Q.rep ? ' · fica nas contas fixas' : ''}`);
+    Object.assign(Q, { cat: null, val: '', desc: '', dia: 'hoje', rep: false });
+    await load();
+  }
+
   function shell(title, body) {
     const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog din-dlg'; d.setAttribute('aria-label', title);
     d.innerHTML = `<form method="dialog" class="lx-cf" autocomplete="off"><h2>${esc(title)}</h2>${body}</form>`;
@@ -298,12 +368,14 @@ export function renderDinheiro(main) {
       <label>Para quê?<input name="title" required maxlength="80" value="${esc(x.title)}" placeholder="Ex.: Viagem ao Japão, fundo de emergência"></label>
       <div class="row2"><label>Quero juntar (€)<input name="target" inputmode="decimal" required value="${x.target ? String(x.target).replace('.', ',') : ''}"></label><label>Já tenho (€)<input name="current" inputmode="decimal" value="${x.current ? String(x.current).replace('.', ',') : ''}"></label></div>
       <label>Até quando (opcional)<input name="by" type="date" value="${esc(x.by || '')}"></label>
+      <label class="din-goal-pick">${x.foto ? `<img src="${esc(x.foto)}" alt="">` : '<span>Juntar uma foto que te motive (opcional)</span>'}<input type="file" name="foto" accept="image/*" hidden></label>
       <div class="ig-dlg-actions">${g ? '<button type="button" class="btn danger" data-a="del">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`);
-    const f = d.querySelector('form');
+    const f = d.querySelector('form'); let foto = x.foto || '';
+    f.foto.addEventListener('change', async () => { const file = f.foto.files[0]; if (!file) return; foto = await reduzFoto(file); d.querySelector('.din-goal-pick').innerHTML = `<img src="${esc(foto)}" alt="">`; d.querySelector('.din-goal-pick').appendChild(f.foto); });
     d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta poupança?')) { await db.del('settings', 'objetivo:' + g.id); d.close(); load(); } });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const t = parseVal(f.target.value); if (!(t > 0)) return;
-      const nx = { ...x, id: x.id || uid(), created: x.created || new Date().toISOString(), title: f.title.value.trim(), area: 'dinheiro', unit: '€', target: t, current: parseVal(f.current.value) || 0, by: f.by.value || '' };
+      const nx = { ...x, id: x.id || uid(), created: x.created || new Date().toISOString(), title: f.title.value.trim(), area: 'dinheiro', unit: '€', foto, target: t, current: parseVal(f.current.value) || 0, by: f.by.value || '' };
       await db.set('settings', 'objetivo:' + nx.id, nx); d.close(); load();
     });
   }
@@ -326,6 +398,17 @@ export function renderDinheiro(main) {
 
   const onClick = async (e) => {
     const b = e.target.closest('button'); if (!b || !main.contains(b)) return;
+    if (b.closest('#din-q')) {
+      const d = b.dataset;
+      if (d.qkind) { Q.kind = d.qkind; Q.cat = null; Q.val = ''; Q.desc = ''; paintQ(); return; }
+      if (d.qcat) { if (Q.cat === d.qcat) { Q.cat = null; } else { Q.cat = d.qcat; Q.desc = ''; } paintQ(); return; }
+      if (d.qk) { teclaQ(d.qk); return; }
+      if (d.qat) { Q.desc = Q.desc === d.qat ? '' : d.qat; if (Q.cat === 'subscricoes' && Q.desc) Q.rep = true; paintQ(); return; }
+      if (d.qdia) { Q.dia = d.qdia; paintQ(); return; }
+      if (d.qfechar) { Q.cat = null; Q.val = ''; paintQ(); return; }
+      if (d.qsave) { b.disabled = true; guardaQ(); return; }
+      if (d.qrend) { const v = prompt('Quanto ganhas por mês (€)?', String(D.rendimento || '')); if (v === null) return; const n = parseVal(v); await db.set('dinheiro', 'rendimento', { valor: n > 0 ? n : 0 }); load(); return; }
+    }
     if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-din-tab', st.tab); paint(); return; }
     if (b.id === 'din-add') { openMov(null); return; }
     if (b.id === 'din-eye') { st.hide = !st.hide; localStorage.setItem('fp-din-hide', st.hide ? '1' : '0'); main.querySelector('.din').classList.toggle('din-hide', st.hide); b.setAttribute('aria-pressed', String(st.hide)); b.innerHTML = icon(st.hide ? 'olhoFechado' : 'olho') + '<span class="sr-only">Esconder os valores</span>'; return; }
@@ -342,6 +425,7 @@ export function renderDinheiro(main) {
     if (b.dataset.dep) { openGoal(goals.find((g) => g.id === b.dataset.dep), true); }
   };
   const onSubmit = async (e) => {
+    if (e.target.id === 'din-q-rend') { e.preventDefault(); const n = parseVal(e.target.r.value); if (!(n > 0)) return; await db.set('dinheiro', 'rendimento', { valor: Math.round(n * 100) / 100 }); toast('Pronto. Agora toca no ícone de cada despesa.'); load(); return; }
     if (e.target.id !== 'din-quick') return;
     e.preventDefault(); const f = e.target; const v = parseVal(f.amount.value);
     if (!(v > 0)) { f.amount.setCustomValidity('Escreve um valor, ex.: 12,50'); f.amount.reportValidity(); f.amount.setCustomValidity(''); return; }
@@ -351,11 +435,18 @@ export function renderDinheiro(main) {
     toast((kind === 'receita' ? 'Receita' : 'Despesa') + ' registada: ' + eur(v)); await load(); main.querySelector('#din-quick [name=desc]')?.focus();
   };
   const onChange = async (e) => {
+    if (e.target.matches('[data-qrep]')) { Q.rep = e.target.checked; return; }
     const c = e.target.dataset.orc; if (!c) return;
     const v = parseVal(e.target.value); const orc = { ...D.orc }; if (v > 0) orc[c] = Math.round(v * 100) / 100; else delete orc[c];
     await db.set('dinheiro', 'orcamento', orc); ping(); D.orc = orc; const y = main.scrollTop; paint(); main.scrollTop = y;
   };
+  const onKey = (e) => {
+    if (!Q.cat || st.tab !== 'mes' || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName)) && !t.matches('[data-qrep]')) return;
+    if (/^[\d.,]$/.test(e.key) || e.key === 'Backspace') { e.preventDefault(); teclaQ(e.key); }
+    else if (e.key === 'Enter') { e.preventDefault(); guardaQ(); } else if (e.key === 'Escape') { Q.cat = null; Q.val = ''; paintQ(); }
+  };
+  document.addEventListener('keydown', onKey);
   main.addEventListener('click', onClick); main.addEventListener('submit', onSubmit); main.addEventListener('change', onChange);
   load();
-  return () => { disposed = true; main.removeEventListener('click', onClick); main.removeEventListener('submit', onSubmit); main.removeEventListener('change', onChange); };
+  return () => { disposed = true; document.removeEventListener('keydown', onKey); main.removeEventListener('click', onClick); main.removeEventListener('submit', onSubmit); main.removeEventListener('change', onChange); };
 }
