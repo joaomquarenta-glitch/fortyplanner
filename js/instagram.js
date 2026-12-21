@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { MAX_HASHTAGS, METRICAS, ETAPAS, hasMetrics, checkHtml, auditHtml, statsHtml, ideasHtml, tagsHtml, hashtagsOf, IDEA_HELP } from './ig-extra.js';
 import { onSyncState } from './sync.js';
+import { feedHtml, marcaHtml, leMarca, marcaDe, bancoDialog } from './ig-estudio.js';
 import { metaStatus, metaCardHtml, connectInstagram, disconnectInstagram, importFromInstagram } from './ig-meta.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -48,7 +49,8 @@ export function renderInstagram(main) {
   const today = keyOf(new Date());
   const st = { tab: sessionStorage.getItem('fp-ig-tab') || 'agenda', view: 'mes', month: today.slice(0, 7), day: today };
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-  const TABS = [['agenda', 'Agenda'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags']];
+  const TABS = [['agenda', 'Agenda'], ['feed', 'Feed'], ['numeros', 'Números'], ['ideias', 'Ideias'], ['hashtags', 'Hashtags'], ['marca', 'Marca']];
+  let marca = null; let pilFiltro = '';
 
   main.innerHTML = `
     <div class="ig">
@@ -88,13 +90,14 @@ export function renderInstagram(main) {
               <label>Formato<select name="kind">${TIPOS.map((t) => `<option>${t}</option>`).join('')}</select></label>
               <label>Estado<select name="status">${ESTADOS.map((t) => `<option>${t}</option>`).join('')}</select></label>
             </div>
+            <label>Pilar<select name="pilar"></select></label>
           </div>
         </div>
         <label class="ig-cap">Legenda
           <textarea name="caption" rows="7" maxlength="${MAX_LEGENDA}" placeholder="Escreve a legenda e as hashtags…"></textarea>
         </label>
         <div class="ig-count" id="ig-count" aria-live="polite"></div>
-        <div class="ig-cap-tools"><label class="ig-inline">Juntar grupo de hashtags<select id="ig-setpick"></select></label></div>
+        <div class="ig-cap-tools"><label class="ig-inline">Juntar grupo de hashtags<select id="ig-setpick"></select></label><label class="ig-inline">Juntar CTA<select id="ig-ctapick"></select></label></div>
         <details class="ig-checkbox" open><summary>Verificação da legenda</summary><div id="ig-check"></div></details>
         <fieldset class="ig-results" id="ig-results"><legend>Resultados <small>(copia do Instagram: Ver estatísticas)</small></legend>
           <div class="ig-results-grid">${METRICAS.map(([k, n]) => `<label>${n}<input type="number" min="0" inputmode="numeric" name="m_${k}"></label>`).join('')}</div>
@@ -143,6 +146,7 @@ export function renderInstagram(main) {
     ideas = all.filter(([k]) => String(k).startsWith('ideia:')).map(([, v]) => v).sort((a, b) => (b.created || '').localeCompare(a.created || ''));
     sets = all.filter(([k]) => String(k).startsWith('tags:')).map(([, v]) => v).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
     contas = all.filter(([k]) => String(k).startsWith('conta:')).map(([, v]) => v);
+    marca = (all.find(([k]) => k === 'cfg:marca') || [])[1] || null;
     if (!disposed) paint();
   }
   let toastT;
@@ -179,6 +183,7 @@ export function renderInstagram(main) {
     METRICAS.forEach(([k]) => { form['m_' + k].value = post && post.m && post.m[k] != null ? post.m[k] : ''; });
     $('#ig-setpick').innerHTML = `<option value="">${sets.length ? 'Escolher…' : 'Ainda não tens grupos'}</option>` + sets.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.tags.length})</option>`).join('');
     $('#ig-setpick').disabled = !sets.length;
+    { const M = marcaDe(marca); form.pilar.innerHTML = '<option value="">Sem pilar</option>' + M.pilares.map((p) => `<option${post && post.pilar === p.nome ? ' selected' : ''}>${esc(p.nome)}</option>`).join(''); $('#ig-ctapick').innerHTML = '<option value="">Escolher…</option>' + M.ctas.map((c, i) => `<option value="${i}">${esc(c.slice(0, 40))}</option>`).join(''); }
     paintPhoto(); paintCount(); paintResults();
     dlg.showModal();
     form.caption.focus();
@@ -252,7 +257,7 @@ export function renderInstagram(main) {
       </button>`).join('') : '<p class="empty">Ainda não tens publicações agendadas. Carrega em "Nova publicação" para começar.</p>';
   }
 
-  const SUBS = { agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
+  const SUBS = { feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     main.querySelectorAll('.ig-agenda-only').forEach((el) => { el.hidden = st.tab !== 'agenda'; });
@@ -261,7 +266,9 @@ export function renderInstagram(main) {
     const other = $('#ig-other');
     other.hidden = st.tab === 'agenda';
     if (st.tab === 'numeros') { other.innerHTML = metaCardHtml(meta.st, meta.last) + statsHtml(posts, contas); loadMeta(); return; }
-    if (st.tab === 'ideias') { other.innerHTML = ideasHtml(ideas); return; }
+    if (st.tab === 'ideias') { other.innerHTML = '<div class="ig-banco-bar"><button class="btn ghost small" data-banco="1">Banco de ideias</button><span class="hint">Mais de 70 ideias prontas a adaptar.</span></div>' + ideasHtml(ideas); return; }
+    if (st.tab === 'feed') { other.innerHTML = feedHtml(posts, marca, today, pilFiltro); return; }
+    if (st.tab === 'marca') { other.innerHTML = marcaHtml(marca); return; }
     if (st.tab === 'hashtags') { other.innerHTML = tagsHtml(sets); return; }
     other.innerHTML = '';
     main.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === st.view)));
@@ -379,6 +386,11 @@ export function renderInstagram(main) {
     if (card && !t) { openIdea(ideas.find((x) => x.id === card.dataset.idea)); return; }
     if (!t || !main.contains(t) || dlg.contains(t) || idlg.contains(t) || sdlg.contains(t)) return;
     if (t.dataset.tab) { st.tab = t.dataset.tab; sessionStorage.setItem('fp-ig-tab', st.tab); paint(); return; }
+    if (t.dataset.banco) { bancoDialog(async (x) => { const id = newId(); await db.set('instagram', 'ideia:' + id, { id, created: new Date().toISOString(), stage: 'ideia', script: '', caption: '', ...x }); await load(); toast('Ideia junta'); }); return; }
+    if (t.dataset.pilfiltro !== undefined) { pilFiltro = t.dataset.pilfiltro; paint(); return; }
+    if (t.dataset.desafio) { const M = marcaDe(marca); M.desafio = { inicio: today, dias: Number(t.dataset.desafio) }; marca = M; db.set('instagram', 'cfg:marca', M).then(() => { toast('Desafio começado: dia 1'); paint(); }); return; }
+    if (t.dataset.padd) { const M = leMarca(main.querySelector('.ig-marca'), marca); M.pilares.push({ nome: 'Novo pilar', cor: ['#0a84ff', '#ff2d92', '#00b3a4', '#7c5cff', '#ff375f'][M.pilares.length % 5], topicos: '' }); marca = M; db.set('instagram', 'cfg:marca', M).then(paint); return; }
+    if (t.dataset.pdel !== undefined) { const M = leMarca(main.querySelector('.ig-marca'), marca); M.pilares.splice(+t.dataset.pdel, 1); marca = M; db.set('instagram', 'cfg:marca', M).then(paint); return; }
     if (t.dataset.move && card) { const x = ideas.find((i) => i.id === card.dataset.idea); const ix = ETAPAS.findIndex(([id]) => id === (x.stage || 'ideia')); x.stage = ETAPAS[Math.max(0, Math.min(ETAPAS.length - 1, ix + Number(t.dataset.move)))][0]; db.set('instagram', 'ideia:' + x.id, x).then(load); return; }
     if (t.dataset.ig === 'agendar' && card) { scheduleIdea(ideas.find((x) => x.id === card.dataset.idea)); return; }
     if (t.dataset.ig === 'nova-ideia' || (t.id === 'ig-new' && st.tab === 'ideias')) { openIdea(null); return; }
@@ -397,6 +409,16 @@ export function renderInstagram(main) {
     if (t.id === 'ig-add-day') openEditor(null, st.day);
   };
   main.addEventListener('click', onClick);
+  let marcaT = null;
+  const onMarca = (e) => { const root = main.querySelector('.ig-marca'); if (!root || !root.contains(e.target)) return; const bc = root.querySelector('[data-bioc]'); if (bc && e.target.dataset.mk === 'bio') bc.textContent = e.target.value.length + '/150'; clearTimeout(marcaT); marcaT = setTimeout(() => { marca = leMarca(root, marca); db.set('instagram', 'cfg:marca', marca); }, 500); };
+  main.addEventListener('input', onMarca); main.addEventListener('change', onMarca);
+  // arrastar na grelha do Feed troca os dias das duas publicações
+  let arrasto = null;
+  const onDS = (e) => { const g = e.target.closest('.ig-g[data-drag]'); if (g) { arrasto = g.dataset.drag; e.dataTransfer.effectAllowed = 'move'; g.classList.add('dragging'); } };
+  const onDO = (e) => { if (arrasto && e.target.closest('.ig-g[data-drag]')) e.preventDefault(); };
+  const onDE = () => { arrasto = null; main.querySelectorAll('.ig-g.dragging').forEach((x) => x.classList.remove('dragging')); };
+  const onDrop = async (e) => { const g = e.target.closest('.ig-g[data-drag]'); if (!arrasto || !g || g.dataset.drag === arrasto) { arrasto = null; return; } e.preventDefault(); const a = posts.find((p) => p.id === arrasto), b = posts.find((p) => p.id === g.dataset.drag); arrasto = null; if (!a || !b) return; [a.date, b.date] = [b.date, a.date]; [a.time, b.time] = [b.time, a.time]; await db.set('instagram', a.id, a); await db.set('instagram', b.id, b); toast('Trocaste os dias'); load(); };
+  main.addEventListener('dragstart', onDS); main.addEventListener('dragover', onDO); main.addEventListener('drop', onDrop); main.addEventListener('dragend', onDE);
 
   $('#ig-file').addEventListener('change', async (e) => {
     const f = e.target.files[0];
@@ -404,6 +426,7 @@ export function renderInstagram(main) {
     e.target.value = '';
   });
   form.caption.addEventListener('input', paintCount);
+  $('#ig-ctapick').addEventListener('change', (e) => { const c = marcaDe(marca).ctas[+e.target.value]; if (c) { form.caption.value = form.caption.value.replace(/\s*$/, '') + (form.caption.value.trim() ? '\n\n' : '') + c; paintCount(); } e.target.value = ''; });
   form.status.addEventListener('change', paintResults);
   $('#ig-results').addEventListener('input', paintResults);
   const onKey = (e) => { const card = e.target.closest && e.target.closest('[data-idea]'); if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openIdea(ideas.find((x) => x.id === card.dataset.idea)); } };
@@ -420,7 +443,7 @@ export function renderInstagram(main) {
     const p = {
       id: editing ? editing.id : (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)),
       date: form.date.value, time: form.time.value, kind: form.kind.value, status: form.status.value,
-      caption: form.caption.value, image: imageData, updated: new Date().toISOString()
+      caption: form.caption.value, image: imageData, pilar: form.pilar.value, updated: new Date().toISOString()
     };
     const m = readMetrics();
     if (Object.keys(m).length) p.m = m; else if (editing && editing.m && p.status !== 'Publicado') p.m = editing.m;
@@ -432,5 +455,5 @@ export function renderInstagram(main) {
   });
 
   load();
-  return () => { disposed = true; unSync(); main.removeEventListener('click', onClick); main.removeEventListener('keydown', onKey); [dlg, idlg, sdlg].forEach((d) => { if (d.open) d.close(); }); };
+  return () => { disposed = true; unSync(); main.removeEventListener('click', onClick); main.removeEventListener('keydown', onKey); main.removeEventListener('input', onMarca); main.removeEventListener('change', onMarca); main.removeEventListener('dragstart', onDS); main.removeEventListener('dragover', onDO); main.removeEventListener('drop', onDrop); main.removeEventListener('dragend', onDE); [dlg, idlg, sdlg].forEach((d) => { if (d.open) d.close(); }); };
 }
