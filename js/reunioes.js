@@ -18,7 +18,7 @@ const LINGUAS = { 'pt-PT': 'Português', 'en-US': 'Inglês' };
 const curto = (l) => String(l || 'pt').slice(0, 2);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // Transcrever a partir de uma faixa de áudio (reunião online, ficheiro): Chrome/Edge 135+ no computador.
-const faixaOK = (() => { const m = navigator.userAgent.match(/Chrom(?:e|ium)\/(\d+)/); return !!(SR && m && Number(m[1]) >= 135 && !/Android|Mobile/i.test(navigator.userAgent)); })();
+export const faixaOK = (() => { const m = navigator.userAgent.match(/Chrom(?:e|ium)\/(\d+)/); return !!(SR && m && Number(m[1]) >= 135 && !/Android|Mobile/i.test(navigator.userAgent)); })();
 
 // ---------- Resumo automático (regras, sem IA) ----------
 const STOP = new Set(('a o os as um uma uns umas de do da dos das no na nos nas em por para pra com sem que se e ou mas como mais menos muito muita muitos muitas pouco já não sim é são era foi ser ter tem têm tenho temos tens está estão estou estamos isso isto aquilo esse essa este esta aquele aquela eu tu ele ela nós vós eles elas me te lhe nos vos lhes meu minha teu tua seu sua nosso nossa dele dela ao aos à às pelo pela pelos pelas também então porque quando onde quem qual quais lá aqui ali há vai vou vamos fazer feito pode podes podemos acho assim bem tipo coisa coisas ainda depois antes agora hoje sobre entre até cada todo toda todos todas outro outra outros outras mesmo mesma tudo nada algum alguma ok pois portanto próxima próximo próximas próximos ver dizer disse dito estar ficar fica ficou' +
@@ -161,7 +161,7 @@ export async function terminarGravacao() {
 }
 
 // Transcrever um áudio já gravado (ficheiro importado ou gravação sem texto). Corre à velocidade normal.
-async function transcreverAudio(blob, lang, onParte, onProg, sinal) {
+export async function transcreverAudio(blob, lang, onParte, onProg, sinal) {
   const el = new Audio(); el.src = URL.createObjectURL(blob); el.preload = 'auto';
   await new Promise((ok, ko) => { el.onloadedmetadata = ok; el.onerror = () => ko(new Error('audio')); });
   const ctx = new AudioContext(); const src = ctx.createMediaElementSource(el); const dest = ctx.createMediaStreamDestination(); src.connect(dest);

@@ -21,6 +21,7 @@ const LOADERS = {
   livros: () => import('./livros.js').then((m) => m.renderLivros),
   dinheiro: () => import('./dinheiro.js').then((m) => m.renderDinheiro),
   calendario: () => import('./calendario.js').then((m) => m.renderCalendario),
+  herois: () => import('./herois.js').then((m) => m.renderHerois),
   podcast: () => import('./podcast.js').then((m) => m.renderPodcast),
   fotografia: () => import('./fotografia.js').then((m) => m.renderFotografia),
   filmes: () => import('./filmes.js').then((m) => m.renderFilmes),
@@ -95,8 +96,6 @@ const SECTIONS = [
 const SOON = {
   instagram: ['Agenda as publicações por dia ou por mês, com a legenda pronta.', 'Calendário do mês, linha do tempo do dia e lista das próximas publicações com a respetiva legenda.'],
   trabalho: ['Folhas diária, semanal, mensal e anual.', 'Quadro Tarefa / Em curso / Finalizada com datas de atribuição e de finalização, painel de resumo, prioridades, planeamento pela energia e exportação para Excel.'],
-  
-  herois: ['O livro de memórias dos meus Pais.', 'Capítulos, entrevistas em vídeo, citações com o minuto do vídeo e ajuda da IA para transcrever, escrever e rever.'],
   podcast: ['Tudo o que precisas para lançar o teu podcast.', 'Guia em 6 fases com listas de verificação, e o percurso de cada episódio da ideia à publicação.'],
   calendario: ['Todos os feriados portugueses.', 'Feriados nacionais, Carnaval opcional e Santo António (13 de junho), feriado de Lisboa.']
 };
@@ -279,6 +278,7 @@ window.addEventListener('fp-sync', () => {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   if (id === 'inicio') return; // o Painel atualiza-se sozinho
   const a = document.activeElement;
+  if (document.getElementById('main').dataset.ocupado) return; // vídeo a tocar ou transcrição em curso
   if (document.querySelector('dialog[open]') || (a && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName)))) return;
   route();
 });

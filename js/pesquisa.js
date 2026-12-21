@@ -16,12 +16,12 @@ const ACOES = [
   ['Modo Ecrã', 'Painel para a TV', () => import('./ecra.js').then((m) => m.openEcra())],
   ['Personalizar', 'Cores, letras e estilo', () => { location.hash = '#/personalizar'; }]
 ];
-const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['filmes', 'Filmes e séries']];
+const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['herois', 'Heróis'], ['filmes', 'Filmes e séries']];
 
 // Junta tudo num índice simples: [{ grupo, titulo, sub, texto, ir }]
 async function indice() {
   const all = async (s) => db.all(s).catch(() => []);
-  const [settings, trabalho, instagram, familia, livros, dinheiro, cinema] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'livros', 'dinheiro', 'cinema'].map(all));
+  const [settings, trabalho, instagram, familia, livros, dinheiro, cinema, herois] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'livros', 'dinheiro', 'cinema', 'herois'].map(all));
   const out = [];
   const add = (grupo, titulo, sub, texto, ir) => out.push({ grupo, titulo: String(titulo || ''), sub, n: norm(titulo + ' ' + (texto || '')), ir });
   const ST = { todo: 'Tarefa', doing: 'Em curso', done: 'Finalizada' };
@@ -53,6 +53,11 @@ async function indice() {
   cinema.forEach(([k, x]) => {
     if (!String(k).startsWith('sv:') || !x || x.oculto || !x.name) return;
     add('Filmes e séries', x.name, [x.type === 'series' ? 'Série' : 'Filme', x.year].filter(Boolean).join(' · '), [x.orig, (x.cast || []).join(' '), (x.director || []).join(' '), x.notas].join(' '), '#/filmes');
+  });
+  herois.forEach(([k, v]) => {
+    const sk = String(k);
+    if (sk.startsWith('cap:') && v) add('Heróis', v.titulo || 'Capítulo sem título', 'Capítulo', [v.texto, v.notas].join(' '), '#/herois');
+    else if (sk.startsWith('ent:') && v) add('Heróis', v.titulo || 'Entrevista', 'Entrevista · ' + dataTxt(v.data), [v.notas, ...(v.segs || []).map((s) => s.txt)].join(' '), '#/herois');
   });
   if (isUnlocked()) {
     const [diario, saude] = await Promise.all([all('diario'), all('saude')]);
