@@ -459,7 +459,7 @@ export async function responder(frase) {
   return perguntaIA(o);
 }
 
-// ---------- quando não sabe: pergunta ao modelo grátis da NVIDIA (função planner-angel no Supabase) ----------
+// ---------- quando não sabe: pergunta a um modelo grátis, OpenRouter ou NVIDIA (função planner-angel no Supabase) ----------
 const HIST = [];
 const naoSei = (o, dica) => ({ text: `Ainda não sei responder a «${o}».${dica ? ' ' + dica : ''} Experimenta: «o que tenho hoje», «marca dentista amanhã às 15h» ou «nova tarefa enviar faturas». Diz «ajuda» para a lista toda.`, unknown: true });
 
@@ -474,7 +474,8 @@ export async function perguntaIA(o) {
     return { text: texto, ia: true };
   } catch (e) {
     if (e.status === 401) return naoSei(o, 'Para eu pensar com a inteligência grátis, entra primeiro na Sincronização.');
-    if (e.status === 503) return naoSei(o, 'Falta guardar a chave grátis da NVIDIA no Supabase.');
+    if (e.status === 503) return naoSei(o, 'Falta guardar a chave grátis do OpenRouter no Supabase.');
+    if (e.status === 424) return naoSei(o, 'A chave guardada no Supabase não foi aceite. Cria uma nova e volta a guardá-la.');
     if (e.status === 429) return naoSei(o, 'Já fiz muitas perguntas à inteligência por agora. Tenta daqui a pouco.');
     return naoSei(o, 'Não consegui falar com a inteligência neste momento.');
   }
@@ -534,7 +535,7 @@ export function initVoz() {
       <div class="voz-cfg" hidden>
         <label><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
         <label><input type="checkbox" id="voz-wake"> Ativar com a voz: «Olá Angel» (com a app aberta e o ecrã ligado)</label>
-        <label><input type="checkbox" id="voz-ia"> Quando não souber, perguntar à inteligência grátis (NVIDIA)</label>
+        <label><input type="checkbox" id="voz-ia"> Quando não souber, perguntar à inteligência grátis</label>
         <label id="voz-voice-row">Voz <select id="voz-voice"></select></label>
         <p class="voz-tips">Experimenta: ${EXEMPLOS.slice(0, 4).map((e) => '«' + esc(e) + '»').join(' · ')}</p>
       </div>

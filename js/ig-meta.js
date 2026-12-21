@@ -51,12 +51,16 @@ export async function importFromInstagram() {
   const r = await callFunction(FN, { action: 'sync', limit: 50 });
   const all = await db.all('instagram');
   const byIg = new Map(all.filter(([k, v]) => !String(k).includes(':') && v && v.igId).map(([, v]) => [v.igId, v]));
+  // Uma publicação planeada aqui e depois publicada não aparece duas vezes: junta-se pela data e pelo início da legenda.
+  const inicio = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 30);
+  const planeadas = all.filter(([k, v]) => !String(k).includes(':') && v && !v.igId && v.id).map(([, v]) => v);
+  const planeada = (m, dia) => { const a = inicio(m.caption); if (a.length < 12) return null; const i = planeadas.findIndex((p) => p.date === dia && inicio(p.caption) === a); return i < 0 ? null : planeadas.splice(i, 1)[0]; };
   let novos = 0, atualizados = 0;
   for (const m of r.media || []) {
     const d = new Date(m.timestamp);
-    const cur = byIg.get(m.id);
+    const cur = byIg.get(m.id) || planeada(m, keyOf(d));
     if (cur) {
-      await db.set('instagram', cur.id, { ...cur, m: { ...(cur.m || {}), ...m.m }, permalink: m.permalink, image: cur.image || m.image, status: 'Publicado' });
+      await db.set('instagram', cur.id, { ...cur, igId: m.id, m: { ...(cur.m || {}), ...m.m }, permalink: m.permalink, image: cur.image || m.image, status: 'Publicado' });
       atualizados++;
     } else {
       const id = 'ig-' + m.id;
@@ -65,7 +69,10 @@ export async function importFromInstagram() {
     }
   }
   if (r.followers != null) { const k = keyOf(new Date()); await db.set('instagram', 'conta:' + k, { date: k, followers: r.followers }); }
-  await db.set('settings', 'ig-ultima', { at: new Date().toISOString(), username: r.username });
+  // Histórico de seguidores: só preenche os dias que ainda não têm registo.
+  const tem = new Set(all.map(([k]) => String(k)));
+  for (const [dia, n] of Object.entries(r.historico || {})) if (!tem.has('conta:' + dia)) await db.set('instagram', 'conta:' + dia, { date: dia, followers: n });
+  await db.set('settings', 'ig-ultima', { at: new Date().toISOString(), username: r.username, dados: r.dados_de || null });
   return { novos, atualizados, username: r.username, followers: r.followers };
 }
 
@@ -78,6 +85,7 @@ export function metaCardHtml(st, last) {
   else if (st.error) body = `<p class="warn-text">${esc(st.error)}</p><button class="btn ghost small" data-meta="retry">Tentar outra vez</button>`;
   else if (!st.ready) body = '<p>Falta criar a app na Meta (uma vez só). Segue o guia que te mandei no chat; quando estiver pronta, aparece aqui o botão "Ligar ao Instagram".</p>';
   else if (!st.connected) body = '<p>Liga a tua conta de criador e os resultados de cada publicação (visualizações, alcance, gostos, guardados, partilhas, novos seguidores) entram sozinhos.</p><button class="btn" data-meta="ligar">Ligar ao Instagram</button>';
+  else if (st.via === 'metricool') body = `<p><b>@${esc(st.username)}</b> · números do Metricool${st.dados_de ? ' de ' + new Date(st.dados_de).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''}.</p><div class="ig-meta-actions"><button class="btn small" data-meta="importar">Trazer para a app</button></div>`;
   else body = `<p><b>@${esc(st.username)}</b> ligado${when ? ' · última atualização ' + when : ''}.</p><div class="ig-meta-actions"><button class="btn small" data-meta="importar">Atualizar números agora</button><button class="btn ghost small" data-meta="desligar">Desligar</button></div>`;
   return `<section class="card ig-meta"><div class="ig-meta-ic" aria-hidden="true"></div><div class="ig-meta-body"><span class="eyebrow">Ligação ao Instagram</span>${body}</div></section>`;
 }

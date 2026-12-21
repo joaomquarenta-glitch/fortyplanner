@@ -10,6 +10,7 @@ async function mock(route) {
   if (p === '/functions/v1/planner-angel') {
     bodies.push(req.postDataJSON());
     if (modo === 'semchave') return json({ erro: 'sem-chave' }, 503);
+    if (modo === 'chave') return json({ erro: 'chave-invalida' }, 424);
     if (modo === 'limite') return json({ erro: 'limite' }, 429);
     return json({ texto: 'A capital da Austrália é Camberra.', modelo: 'nvidia/x' });
   }
@@ -31,6 +32,7 @@ async function mock(route) {
   console.log('2ª (hist):', (await ask('e da Nova Zelândia?')).text, 'hist len', bodies.at(-1).hist.length, bodies.at(-1).hoje);
   console.log('comando local continua:', (await ask('que horas são')).text, 'calls', bodies.length);
   modo = 'semchave'; console.log('503:', (await ask('conta uma anedota')).text);
+  modo = 'chave'; console.log('424:', (await ask('conta uma anedota')).text);
   modo = 'limite'; console.log('429:', (await ask('conta uma anedota')).text);
   await p.evaluate(() => localStorage.setItem('fp-voz-ia', '0')); modo = 'ok';
   const n = bodies.length; console.log('desligado:', (await ask('conta uma anedota')).text, 'nova chamada?', bodies.length > n);
