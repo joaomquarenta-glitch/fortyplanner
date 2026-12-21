@@ -8,6 +8,7 @@
 // em localStorage 'fp-stremio', neste aparelho (não é sincronizada).
 import { db } from './db.js';
 import { vibra } from './toque.js';
+import { sugereHtml, ligaSugere } from './sv-sugere.js';
 
 const API = 'https://api.strem.io/api/';
 const META = 'https://v3-cinemeta.strem.io';
@@ -96,6 +97,31 @@ async function procura(q) {
   return tipos.flat();
 }
 
+// ---------- fotos das pessoas (Wikipedia: a foto principal da página de cada um) ----------
+const PROF = /actor|actress|director|film|television|comedian|producer|screenwriter|filmmaker|model|singer|rapper|musician/i;
+async function fotoDe(nome) {
+  const k = 'fp-wp-foto:' + nome;
+  try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 30 * 864e5) return c.u; } catch (e) { /* sem cache */ }
+  let u = '';
+  for (const t of [nome, nome + ' (actor)', nome + ' (actress)', nome + ' (director)']) {
+    try {
+      const r = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_')));
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d.type === 'disambiguation' || !PROF.test((d.description || '') + ' ' + (d.extract || '').slice(0, 200))) continue;
+      u = url(d.thumbnail?.source || ''); if (u) u = u.replace(/\/(\d+)px-/, '/320px-'); break;
+    } catch (e) { break; }
+  }
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u })); } catch (e) { /* cheio */ }
+  return u;
+}
+function fotosPessoas(root) {
+  root.querySelectorAll('[data-pessoa]:not(.tem)').forEach((el) => {
+    el.classList.add('tem');
+    fotoDe(el.dataset.pessoa).then((u) => { if (!u || !el.isConnected) return; const im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = () => { el.classList.add('com-foto'); el.prepend(im); }; im.src = u; });
+  });
+}
+
 // ---------- contas ----------
 export function estadoDe(x) {
   if (x.estado) return x.estado;
@@ -131,7 +157,7 @@ export function renderFilmes(main) {
   main.innerHTML = `<div class="sv">
     <section class="sv-hero" id="sv-hero" aria-label="Destaque"></section>
     <div class="sv-bar">
-      <div class="seg sv-abas" role="tablist" aria-label="Vista">${[['painel', 'Painel'], ['filmes', 'Filmes'], ['series', 'Séries'], ['quero', 'Quero ver'], ['analises', 'Análises']].map(([v, l]) => `<button role="tab" data-tab="${v}">${l}</button>`).join('')}</div>
+      <div class="seg sv-abas" role="tablist" aria-label="Vista">${[['painel', 'Painel'], ['filmes', 'Filmes'], ['series', 'Séries'], ['quero', 'Quero ver'], ['sugere', 'Sugestões'], ['analises', 'Análises']].map(([v, l]) => `<button role="tab" data-tab="${v}">${l}</button>`).join('')}</div>
       <div class="sv-acts"><button class="btn ghost small" id="sv-add">Juntar à mão</button><button class="btn small sv-conta" id="sv-conta"></button></div>
     </div>
     <div id="sv-body"></div>
@@ -344,7 +370,7 @@ export function renderFilmes(main) {
     const topFilme = [...doAno].filter((x) => x.type === 'movie').sort((a, b) => (b.nota - a.nota) || (b.imdb - a.imdb))[0];
     const revistos = v.filter((x) => x.times > 1).sort((a, b) => b.times - a.times).slice(0, 6);
     const comNota = v.filter((x) => x.nota && x.imdb); const dif = comNota.length ? comNota.reduce((a, x) => a + (x.nota * 2 - x.imdb), 0) / comNota.length : null;
-    const lista2 = (arr) => (arr.length ? `<ol class="sv-top">${arr.map(([n, c], i) => `<li><span>${i + 1}</span>${esc(n)}<b>${c}</b></li>`).join('')}</ol>` : '<p class="hint">Aparece quando houver fichas com elenco.</p>');
+    const lista2 = (arr) => (arr.length ? `<ol class="sv-top">${arr.map(([n, c], i) => `<li><span class="sv-foto" data-pessoa="${esc(n)}" aria-hidden="true">${esc(n.slice(0, 1))}<i>${i + 1}</i></span><span class="sv-tnome">${esc(n)}</span><b>${c} ${c === 1 ? 'título' : 'títulos'}</b></li>`).join('')}</ol>` : '<p class="hint">Aparece quando houver fichas com elenco.</p>');
     return `<section class="sv-wrap">
         <div class="sv-wbg" aria-hidden="true">${doAno.slice(0, 12).map((x) => img(x.poster)).join('')}</div>
         <div class="sv-win"><p class="sv-eyebrow">O teu ${ano} em filmes e séries</p>
@@ -376,7 +402,9 @@ export function renderFilmes(main) {
     else if (st.tab === 'filmes') body.innerHTML = grelha(v, 'movie');
     else if (st.tab === 'series') body.innerHTML = grelha(v, 'series');
     else if (st.tab === 'quero') body.innerHTML = grelha(v, 'quero');
+    else if (st.tab === 'sugere') { body.innerHTML = `<div id="svs-root">${sugereHtml(v.length > 0, gen)}</div>`; ligaSugere(body.firstElementChild, { lista: visiveis, estadoDe, junta: juntaSugestao, abrir: preVer, repinta: paint, fotos: fotosPessoas }); }
     else body.innerHTML = analises(v);
+    fotosPessoas(body);
     if (foco !== null) { const q = $('#sv-q'); if (q) { q.focus(); q.setSelectionRange(foco, foco); } }
   }
 
@@ -464,6 +492,30 @@ export function renderFilmes(main) {
       const nx = { ...lista.find((y) => y.id === x.id), descPt: x.descPt, nota, estado, notas: notasEl.value };
       if (estadoDe(nx) === 'visto' && e0 !== 'visto') vibra('feito');
       await db.set('cinema', 'sv:' + nx.id, nx); lista = lista.map((y) => (y.id === nx.id ? nx : y)); d.close(); toast('Guardado.'); paint();
+    });
+  }
+
+  async function juntaSugestao(m, estado = 'quero') {
+    let x = { id: m.id, type: m.type, name: m.name, poster: url(m.poster), year: m.year || '', fonte: 'manual', estado, nota: 0, notas: '', ctime: new Date().toISOString(), lastWatched: estado === 'visto' ? new Date().toISOString() : null, overall: 0, offset: 0, duration: 0, times: 0, flagged: 0, season: 0, episode: 0, hist: {} };
+    try { x = comMeta(x, await meta(x.type, x.id)); } catch (err) { /* fica sem ficha */ }
+    await db.set('cinema', 'sv:' + x.id, x); lista = lista.filter((y) => y.id !== x.id).concat(x);
+    vibra('leve'); toast(`Juntei «${x.name}» a Quero ver.`); paintHero();
+  }
+  async function preVer(m) {
+    if (lista.some((y) => y.id === m.id)) { detalhe(m.id); return; }
+    let x = { ...m, genres: m.genres || [] };
+    try { x = comMeta(x, await meta(m.type, m.id)); } catch (e) { /* sem ficha */ }
+    const d = shell(x.name, `<div class="sv-dtopo" style="--sv-bg:${url(x.bg || x.poster) ? `url('${url(x.bg || x.poster)}')` : 'none'}"><div class="sv-dbg"></div>
+        <div class="sv-dcab">${img(x.poster, 'sv-dpost')}<div><h2>${esc(x.name)}</h2><p class="sv-hmeta">${x.imdb ? `<span class="sv-hstar">IMDb ${num(x.imdb, 1)}</span>` : ''}${[anoN(x) ? x.year : '', x.type === 'series' ? 'Série' : 'Filme', x.runtime ? x.runtime + ' min' : ''].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')}</p>
+        <div class="sv-dgens">${(x.genres || []).map((g) => `<span>${esc(gen(g))}</span>`).join('')}</div></div></div></div>
+      ${m.porque?.length ? `<p class="svs-porque">${esc(m.porque.join(' · '))}</p>` : ''}
+      ${x.desc ? `<p class="sv-ddesc" id="sv-ddesc">${esc(x.desc)}</p>` : ''}
+      ${x.director?.length || x.cast?.length ? `<dl class="sv-dfic">${x.director?.length ? `<dt>Realização</dt><dd>${esc(x.director.join(', '))}</dd>` : ''}${x.cast?.length ? `<dt>Elenco</dt><dd>${esc(x.cast.join(', '))}</dd>` : ''}</dl>` : ''}
+      <div class="ig-dlg-actions"><button type="button" class="btn ghost" data-a="x">Fechar</button><span class="spacer"></span><a class="btn ghost" href="${esc(linkApp(x))}">Abrir no Stremio</a><button type="button" class="btn ghost" data-a="visto">Já vi</button><button type="button" class="btn" data-a="quero">Quero ver</button></div>`, 'sv-det');
+    traduz(x).then((t) => { const el = t && d.querySelector('#sv-ddesc'); if (el) el.textContent = t; });
+    d.addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      d.close(); if (a === 'quero' || a === 'visto') await juntaSugestao(x, a);
     });
   }
 
