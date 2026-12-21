@@ -19,97 +19,111 @@ const maisFrequente = (xs) => { const c = {}; xs.filter(Boolean).forEach((x) => 
 
 const capa = (b, coverHtml, extra = '') => `<button class="lp-capa" data-edit="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}${b.rating ? `<i class="lp-nota">★ ${b.rating}</i>` : ''}</span><b class="lp-tit">${esc(b.title)}</b>${extra}</button>`;
 
-export function painelHtml(books, meta, coverHtml, spineFn) {
-  const y = String(new Date().getFullYear()), k = hoje();
+// Faixa do topo ao estilo do "Book Tracker": título em serifa e uma prateleira de lombadas em tons pastel.
+const PASTEL = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+export function faixaHtml(nome) {
+  const lomb = (n, seed) => Array.from({ length: n }, (_, i) => { const r = (seed * 7 + i * 13) % 17; return `<i class="${PASTEL[(seed + i * 5) % 6]}" style="--hh:${62 + r * 2}%;--w:${9 + (r % 4) * 2}px"></i>`; }).join('');
+  const deco = '<span class="bt-vaso" aria-hidden="true"><i></i><i></i><i></i></span>';
+  return `<header class="bt-faixa">
+    <div class="bt-prat esq" aria-hidden="true"><div>${lomb(9, 3)}${deco}${lomb(6, 8)}</div></div>
+    <div class="bt-faixa-t"><span>— O meu diário de leitura —</span><h1>${nome ? 'Os livros de ' + esc(nome) : 'Os meus livros'}</h1><em>cada página, cada história, cada ano</em></div>
+    <div class="bt-prat dir" aria-hidden="true"><div>${lomb(5, 11)}<span class="bt-pilha"><i></i><i></i><i></i></span>${lomb(8, 4)}${deco}</div></div>
+  </header>`;
+}
+
+export function painelHtml(books, meta, coverHtml, spineFn, op = {}) {
+  const k = hoje();
+  const anos = [...new Set(books.map((b) => (b.end || '').slice(0, 4)).filter(Boolean).concat(String(new Date().getFullYear())))].sort().reverse();
+  const y = op.ano && anos.includes(op.ano) ? op.ano : String(new Date().getFullYear());
   const meus = books.filter((b) => !b.desejo);
-  const lidosAno = meus.filter((b) => b.status === 'lido' && (b.end || '').startsWith(y)).sort((a, b) => String(b.end).localeCompare(String(a.end)));
+  const lidos = meus.filter((b) => b.status === 'lido');
+  const lidosAno = lidos.filter((b) => (b.end || '').startsWith(y)).sort((a, b) => String(b.end).localeCompare(String(a.end)));
   const aLer = meus.filter((b) => b.status === 'a-ler');
-  const seguir = meus.filter((b) => b.status === 'por-ler').sort((a, b) => (a.series ? 0 : 1) - (b.series ? 0 : 1) || String(b.created).localeCompare(String(a.created))).slice(0, 8);
-  const vemAi = books.filter((b) => b.desejo && b.lancamento && b.lancamento >= k).sort((a, b) => a.lancamento.localeCompare(b.lancamento)).slice(0, 6);
-  const emprestados = meus.filter((b) => b.emprestado);
+  const porLer = meus.filter((b) => b.status === 'por-ler');
+  const desejos = books.filter((b) => b.desejo).sort((a, b) => (PRIO[a.prioridade || ''] - PRIO[b.prioridade || '']));
+  const vemAi = books.filter((b) => b.lancamento && b.lancamento >= k).sort((a, b) => a.lancamento.localeCompare(b.lancamento)).slice(0, 8);
+  const favoritos = lidos.filter((b) => b.rating >= 5 || (b.review && b.review.feel === 4)).sort((a, b) => String(b.end || '').localeCompare(String(a.end || ''))).slice(0, 12);
+  const ultimos = lidos.slice().sort((a, b) => String(b.end || '').localeCompare(String(a.end || ''))).slice(0, 6);
   const pags = lidosAno.reduce((s, b) => s + (Number(b.pages) || 0), 0);
-  const gastoAno = meus.filter((b) => b.preco && String(b.start || b.end || b.created || '').startsWith(y)).reduce((s, b) => s + Number(b.preco), 0);
-  const gastoTotal = meus.reduce((s, b) => s + (Number(b.preco) || 0), 0);
-  const notas = meus.filter((b) => b.rating);
+  const gasto = meus.reduce((s, b) => s + (Number(b.preco) || 0), 0);
+  const custoDesejos = desejos.reduce((s, b) => s + (Number(b.preco) || 0), 0);
+  const notas = lidosAno.filter((b) => b.rating);
   const media = notas.length ? notas.reduce((s, b) => s + b.rating, 0) / notas.length : 0;
-  const autor = maisFrequente(meus.filter((b) => b.status === 'lido').map((b) => b.author));
-  const genero = maisFrequente(meus.filter((b) => b.status === 'lido').flatMap((b) => b.tags || []));
+  const autor = maisFrequente(lidosAno.map((b) => b.author));
+  const genero = maisFrequente(lidosAno.flatMap((b) => (b.tags || []).filter((t) => t !== 'personagem recorrente')));
+  const saga = maisFrequente(lidosAno.map((b) => b.series));
+  const formato = maisFrequente(lidosAno.map((b) => b.format || 'Papel'));
+  const porMes = Array.from({ length: 12 }, (_, m) => lidosAno.filter((b) => Number(b.end.slice(5, 7)) === m + 1).length);
+  const melhorMes = porMes.some(Boolean) ? porMes.indexOf(Math.max(...porMes)) : -1;
   const durs = lidosAno.filter((b) => b.start && b.end && b.end >= b.start).map((b) => dias(b.start, b.end) + 1);
   const ritmo = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : 0;
   const pct = Math.min(1, lidosAno.length / Math.max(1, meta));
-  const porMes = Array.from({ length: 12 }, (_, m) => lidosAno.filter((b) => Number(b.end.slice(5, 7)) === m + 1).length);
-  const mx = Math.max(1, ...porMes), mesAtual = new Date().getMonth();
-  const C = 2 * Math.PI * 52;
-  const tile = (v, l, s = '') => `<div class="lp-tile"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
-  const fila = (titulo, xs, vazio, fn) => `<section class="card lp-fila"><h3>${titulo}<small>${xs.length || ''}</small></h3>${xs.length ? `<div class="lp-capas">${xs.map(fn).join('')}</div>` : `<p class="hint">${vazio}</p>`}</section>`;
-  // Palco: estante ilustrada. Em cima, os livros a ler de frente; em baixo, os lidos do ano em lombadas e os lugares que faltam para a meta.
-  const vagas = Math.max(0, Math.min(24, meta) - lidosAno.length);
-  const frente = aLer.slice(0, 3).map((b, i) => { const p = Number(b.pages) || 0, l = lastPage(b); const pc = p ? Math.min(100, Math.round(l / p * 100)) : 0;
-    return `<button class="lp-frente" data-edit="${b.id}" style="--r:${[-4, 3, -2][i]}deg" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span><span class="lp-marca" style="--p:${pc}%"><i></i></span><small>${pc ? pc + '%' : 'a começar'}</small></button>`; }).join('');
-  const palco = `<section class="lp-palco">
-      <div class="lp-palco-t"><span class="eyebrow">A minha estante</span><h2>${lidosAno.length ? `${lidosAno.length} ${lidosAno.length === 1 ? 'livro lido' : 'livros lidos'} em ${y}` : `O meu ${y} em livros`}</h2>
-        <p>${vagas ? `Faltam ${vagas} para a meta de ${meta}. ${aLer.length ? 'Estás a ler ' + (aLer.length === 1 ? '«' + esc(aLer[0].title) + '»' : aLer.length + ' livros') + '.' : 'Escolhe o próximo.'}` : `Meta de ${meta} cumprida. Que ano!`}</p>
-        <div class="lp-palco-meta"><span style="--p:${Math.round(pct * 100)}%"><i></i></span><b>${Math.round(pct * 100)}%</b></div></div>
-      <div class="lp-cena" aria-label="Estante com os livros a ler e os lidos este ano">
-        <div class="lp-luzes" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="--d:${(i * 0.41) % 2.6}s"></i>`).join('')}</div>
-        <div class="lp-prat lp-prat-1"><div class="lp-livros">
-          <span class="lp-planta" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          ${frente || '<span class="lp-vazio">Nenhum livro a ler</span>'}
-          <span class="lp-vela" aria-hidden="true"><i></i></span>
-          <span class="lp-quadro" aria-hidden="true"><i></i></span>
-        </div><div class="lp-tabua"></div></div>
-        <div class="lp-prat lp-prat-2"><div class="lp-livros lp-lomb">
-          ${lidosAno.slice().reverse().map((b) => spineFn ? spineFn(b) : '').join('')}
-          ${Array.from({ length: vagas }, (_, i) => `<span class="lp-vaga" style="--hh:${78 + (i * 7) % 18}%" aria-hidden="true"></span>`).join('')}
-          <span class="lp-gato" aria-hidden="true"><i></i></span>
-        </div><div class="lp-tabua"></div></div>
-      </div>
-    </section>`;
-  const icone = { pag: '<path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM13 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"/>', eur: '<path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/>', est: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', rel: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>', aut: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', gen: '<path d="M20 12 12 20l-8-8V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/>' };
-  const tileI = (ic, v, l, s = '') => `<div class="lp-tile"><span class="lp-ti"><svg viewBox="0 0 24 24" aria-hidden="true">${icone[ic]}</svg></span><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
-  // Pilhas de livros deitados por mês (cada bloco é um livro acabado).
-  const pilhas = porMes.map((n, m) => { const xs = lidosAno.filter((b) => Number(b.end.slice(5, 7)) === m + 1);
-    return `<span class="${m === mesAtual ? 'now' : ''}" title="${n} em ${MES3[m]}"><span class="lp-pilha">${xs.map((b, i) => `<i style="--h:${hueOf(b.title + b.author)};--w:${70 + ((i * 37 + b.title.length * 7) % 30)}%"></i>`).join('')}</span><small>${MES3[m][0].toUpperCase()}</small></span>`; }).join('');
-  // Cartaz: o livro em destaque, com a capa esbatida por trás, como um cartaz de cinema.
-  const dest = aLer[0] || lidosAno[0] || seguir[0];
-  let cartaz = '';
-  if (dest) {
-    const p = Number(dest.pages) || 0, l = lastPage(dest), pc = p ? Math.min(100, Math.round(l / p * 100)) : 0;
-    const estado = dest.status === 'a-ler' ? 'A ler agora' : dest.status === 'lido' ? 'Acabaste há pouco' : 'O próximo da lista';
-    const img = dest.cover && /^(https?:|data:image\/)/.test(dest.cover) ? dest.cover.replace(/["'()\\]/g, '') : '';
-    cartaz = `<section class="lp-cartaz${img ? '' : ' sem-img'}" style="${img ? `--img:url('${img}');` : ''}--h:${hueOf(dest.title + dest.author)}">
-      <div class="lp-cartaz-bg" aria-hidden="true"></div>
-      <button class="lp-cartaz-capa" data-report="${dest.id}" aria-label="Abrir a ficha de ${esc(dest.title)}"><span class="lv-cover">${coverHtml(dest)}</span></button>
-      <div class="lp-cartaz-t">
-        <span class="eyebrow">${estado}</span>
-        <h2>${esc(dest.title)}</h2>
-        <p class="lp-cartaz-a">${esc(dest.author || '')}${dest.series ? ` · <em>${esc(dest.series)}${dest.seriesNo ? ' #' + dest.seriesNo : ''}</em>` : ''}</p>
-        ${dest.status === 'a-ler' ? `<div class="lp-cartaz-prog"><span><i style="width:${pc}%"></i></span><b>${pc}%</b>${p ? `<small>página ${l || 0} de ${p}</small>` : ''}</div>` : dest.rating ? `<p class="lp-cartaz-est">${estrelas(dest.rating)}</p>` : ''}
-        <div class="lp-cartaz-b"><button class="btn" data-report="${dest.id}">${dest.status === 'a-ler' ? 'Continuar a ler' : 'Abrir a ficha'}</button><button class="btn ghost" data-edit="${dest.id}">Editar</button></div>
-      </div>
-    </section>`;
-  }
-  return `<div class="lp">
-    ${cartaz}
-    ${palco}
-    <section class="card lp-topo">
-      <div class="lp-meta"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
-        <div><b>${lidosAno.length}<small>/${meta}</small></b><span>livros em ${y}</span></div></div>
-      <div class="lp-tiles">
-        ${tileI('pag', pags.toLocaleString('pt-PT'), 'páginas lidas', 'este ano')}
-        ${tileI('eur', eur(gastoAno), 'gastos em livros', gastoTotal > gastoAno ? 'no total: ' + eur(gastoTotal) : 'este ano')}
-        ${tileI('est', media ? media.toFixed(1).replace('.', ',') + ' ★' : '—', 'média de estrelas', notas.length ? notas.length + ' avaliados' : '')}
-        ${tileI('rel', ritmo ? ritmo + ' dias' : '—', 'por livro, em média', 'do início ao fim')}
-        ${tileI('aut', autor ? esc(autor[0]) : '—', 'autor mais lido', autor ? autor[1] + (autor[1] === 1 ? ' livro' : ' livros') : '')}
-        ${tileI('gen', genero ? esc(genero[0]) : '—', 'género favorito', genero ? genero[1] + (genero[1] === 1 ? ' livro' : ' livros') : '')}
-      </div>
-      <div class="lp-meses lp-meses-p" role="img" aria-label="Livros acabados por mês em ${y}">${pilhas}</div>
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const mes = op.mes != null && op.mes !== '' ? Number(op.mes) : (y === String(new Date().getFullYear()) ? new Date().getMonth() : 11);
+  const doMes = lidosAno.filter((b) => Number(b.end.slice(5, 7)) === mes + 1);
+
+  const tit = (t, extra = '') => `<h3 class="bt-tit"><span>${t}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>${extra}</h3>`;
+  const capaB = (b, sub = '') => `<button class="bt-capa" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span>${b.rating ? `<span class="bt-est" aria-label="${b.rating} estrelas">${'★'.repeat(b.rating)}<i>${'★'.repeat(5 - b.rating)}</i></span>` : ''}<b>${esc(b.title)}</b><small>${sub || esc(b.author || '')}</small></button>`;
+  const capas = (xs, vazio, fn = (b) => capaB(b)) => xs.length ? `<div class="bt-capas">${xs.map(fn).join('')}</div>` : `<p class="bt-vazio">${vazio}</p>`;
+  const caixa = (cor, l, v, s = '') => `<div class="bt-caixa ${cor}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+
+  // Gráfico de barras: livros por estrelas; e anel com o estado da biblioteca.
+  const porNota = [1, 2, 3, 4, 5].map((n) => lidosAno.filter((b) => b.rating === n).length);
+  const mxN = Math.max(1, ...porNota);
+  const barras = `<div class="bt-barras" role="img" aria-label="Livros por estrelas em ${y}">${porNota.map((n, i) => `<span><i class="${PASTEL[i]}" style="--v:${Math.max(4, n / mxN * 100)}%"><em>${n || ''}</em></i><small>${i + 1}★</small></span>`).join('')}</div>`;
+  const fatias = [['Lidos', lidos.length, 'p4'], ['A ler', aLer.length, 'p1'], ['Por ler', porLer.length, 'p3'], ['Desejos', desejos.length, 'p2']];
+  const tot = fatias.reduce((s, f) => s + f[1], 0) || 1; let acc = 0; const C = 2 * Math.PI * 34;
+  const anel = `<div class="bt-anel"><svg viewBox="0 0 90 90" role="img" aria-label="Estado da biblioteca"><circle cx="45" cy="45" r="34" class="bt-anel-bg"/>${fatias.map(([, n, c]) => { const l = n / tot * C; const s = `<circle cx="45" cy="45" r="34" class="bt-fatia ${c}" stroke-dasharray="${Math.max(0, l - (n ? 1.5 : 0)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-acc).toFixed(1)}" transform="rotate(-90 45 45)"/>`; acc += l; return n ? s : ''; }).join('')}<text x="45" y="49">${books.length}</text></svg>
+    <ul>${fatias.map(([l, n, c]) => `<li><i class="${c}"></i>${l}<b>${n}</b></li>`).join('')}</ul></div>`;
+
+  // A minha estante: lombadas pastel em duas prateleiras, com plantas e outros enfeites.
+  const naEstante = lidos.slice().sort((a, b) => (a.tags?.[0] || '').localeCompare(b.tags?.[0] || '') || (a.series || a.author || '').localeCompare(b.series || b.author || '') || (a.seriesNo || 0) - (b.seriesNo || 0));
+  const lombada = (b) => { let h = 0; for (const c of b.id + b.title) h = (h * 31 + c.charCodeAt(0)) % 9973; const w = Math.max(18, Math.min(34, Math.round((Number(b.pages) || 280) / 16))); return `<button class="bt-lomb ${PASTEL[h % 6]}${h % 3 === 0 ? ' faixas' : ''}" data-report="${b.id}" style="--w:${w}px;--hh:${78 + h % 20}%" title="${esc(b.title)}${b.author ? ' · ' + esc(b.author) : ''}"><span>${esc(b.title)}</span></button>`; };
+  const ENF = ['<span class="bt-enf cato" aria-hidden="true"><i></i><i></i></span>', '<span class="bt-enf caneca" aria-hidden="true"><i></i></span>', '<span class="bt-enf vaso" aria-hidden="true"><i></i><i></i><i></i></span>', '<span class="bt-enf moldura" aria-hidden="true"><i></i></span>', '<span class="bt-enf laco" aria-hidden="true"></span>'];
+  const prateleira = (xs, n) => { let h = ''; xs.forEach((b, i) => { h += lombada(b); if (i % 7 === 4) h += ENF[(n + i) % ENF.length]; }); if (xs.length < 5) h += ENF[n % ENF.length] + ENF[(n + 2) % ENF.length]; return `<div class="bt-prateleira"><div class="bt-lombs">${h}</div></div>`; };
+  const metade = Math.ceil(naEstante.length / 2);
+  const estante = naEstante.length ? prateleira(naEstante.slice(0, metade), 0) + prateleira(naEstante.slice(metade), 1) : prateleira([], 0) + prateleira([], 3);
+
+  // Encontrar um livro: escolhe um e vês a ficha resumida.
+  const sel = books.find((b) => b.id === op.achar) || aLer[0] || ultimos[0] || books[0];
+  const achar = sel ? `<div class="bt-achar"><select data-lpachar aria-label="Escolher livro">${books.slice().sort((a, b) => a.title.localeCompare(b.title)).map((b) => `<option value="${b.id}"${b.id === sel.id ? ' selected' : ''}>${esc(b.title)}</option>`).join('')}</select>
+      <div class="bt-achar-c"><button class="bt-achar-capa" data-report="${sel.id}"><span class="lv-cover">${coverHtml(sel)}</span></button>
+        <dl><dt>Título</dt><dd>${esc(sel.title)}</dd><dt>Autor</dt><dd>${esc(sel.author || '—')}</dd>${sel.series ? `<dt>Saga</dt><dd>${esc(sel.series)}${sel.seriesNo ? ' #' + sel.seriesNo : ''}</dd>` : ''}<dt>Estado</dt><dd>${sel.desejo ? 'Desejo' : { lido: 'Lido', 'a-ler': 'A ler', 'por-ler': 'Por ler' }[sel.status]}</dd>${sel.pages ? `<dt>Páginas</dt><dd>${sel.pages}</dd>` : ''}<dt>Formato</dt><dd>${esc(sel.format || 'Papel')}</dd>${sel.end ? `<dt>Acabei</dt><dd>${dataCurta(sel.end)}</dd>` : ''}${sel.rating ? `<dt>Nota</dt><dd class="bt-dd-est">${estrelas(sel.rating)}</dd>` : ''}</dl></div></div>` : '<p class="bt-vazio">Junta o primeiro livro.</p>';
+
+  return `<div class="bt">
+    <section class="bt-bloco bt-ano">
+      <div class="bt-ano-t"><h2>O meu ano em livros</h2><select data-lpano aria-label="Ano">${anos.map((a) => `<option${a === y ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
+      <button class="bt-meta" id="lv-meta" aria-label="Mudar a meta de leitura"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" class="bg"/><circle cx="60" cy="60" r="50" class="fg" stroke-dasharray="${(pct * 314.2).toFixed(1)} 314.2" transform="rotate(-90 60 60)"/></svg><span><b>${lidosAno.length}<small> / ${meta}</small></b><em>meta de ${y}</em></span></button>
+      <div class="bt-meta-barra"><i style="width:${Math.round(pct * 100)}%"></i></div>
+      <p class="bt-meta-p">${pct >= 1 ? 'Meta cumprida. Que ano!' : `Faltam ${Math.max(0, meta - lidosAno.length)} livros. Toca no anel para mudar a meta.`}</p>
     </section>
-    ${aLer.length > 3 ? fila('A ler agora', aLer, 'Nenhum livro a ler. Escolhe um da lista «Quero ler a seguir».', (b) => { const p = Number(b.pages) || 0, l = lastPage(b); return capa(b, coverHtml, `<span class="lp-prog"><i style="width:${p ? Math.min(100, Math.round(l / p * 100)) : 0}%"></i></span><small class="lp-cap">${p && l ? Math.round(l / p * 100) + '%' : 'a começar'}</small>`); }) : ''}
-    ${fila('Lidos em ' + y, lidosAno, 'Quando acabares um livro, aparece aqui com as tuas estrelas.', (b) => capa(b, coverHtml, `<small class="lp-cap">${esc(b.author || '')}</small>`))}
-    ${fila('Quero ler a seguir', seguir, 'Junta livros «Por ler» à estante.', (b) => capa(b, coverHtml, b.series ? `<small class="lp-cap">${esc(b.series)}${b.seriesNo ? ' #' + b.seriesNo : ''}</small>` : ''))}
-    ${vemAi.length ? fila('Vem aí', vemAi, '', (b) => { const n = dias(k, b.lancamento); return capa(b, coverHtml, `<small class="lp-cap lp-sai">${n === 0 ? 'sai hoje' : n === 1 ? 'sai amanhã' : 'daqui a ' + n + ' dias'}</small>`); }) : ''}
-    ${emprestados.length ? `<section class="card lp-fila"><h3>Emprestados<small>${emprestados.length}</small></h3><ul class="lp-emp">${emprestados.map((b) => `<li><button data-edit="${b.id}"><b>${esc(b.title)}</b><span>está com ${esc(b.emprestado)}${b.emprestadoEm ? ' desde ' + dataCurta(b.emprestadoEm) + ' (' + dias(b.emprestadoEm, k) + ' dias)' : ''}</span></button></li>`).join('')}</ul></section>` : ''}
+    <section class="bt-bloco bt-numeros">
+      ${caixa('p1', 'Livros lidos', lidosAno.length, 'em ' + y)}
+      ${caixa('p2', 'Páginas lidas', pags.toLocaleString('pt-PT'))}
+      ${caixa('p3', 'Dias por livro', ritmo ? ritmo + ' dias' : '—', 'em média')}
+      ${caixa('p4', 'Gasto em livros', eur(gasto))}
+      ${caixa('p5', 'Lista de desejos', eur(custoDesejos), desejos.length + (desejos.length === 1 ? ' livro' : ' livros'))}
+      ${caixa('p6', 'Nota média', media ? media.toFixed(1).replace('.', ',') + ' ★' : '—')}
+      ${caixa('p3', 'Género preferido', genero ? esc(genero[0]) : '—')}
+      ${caixa('p1', 'Autor preferido', autor ? esc(autor[0]) : '—')}
+      ${caixa('p5', 'Melhor mês', melhorMes >= 0 ? MESES[melhorMes] : '—')}
+      ${caixa('p2', 'Saga preferida', saga ? esc(saga[0]) : '—')}
+      ${caixa('p4', 'Formato', formato ? esc(formato[0]) : '—')}
+      ${caixa('p6', 'A ler agora', aLer.length, porLer.length + ' por ler')}
+    </section>
+    <section class="bt-bloco bt-graf">${tit('Estrelas')}${barras}${tit('A biblioteca')}${anel}</section>
+
+    <section class="bt-bloco bt-span6">${tit('A ler agora')}${capas(aLer, 'Nenhum livro a ler. Escolhe um da estante.', (b) => { const p = Number(b.pages) || 0, l = lastPage(b); const pc = p ? Math.min(100, Math.round(l / p * 100)) : 0; return capaB(b, `<span class="bt-prog"><i style="width:${pc}%"></i></span>${pc ? pc + '% lido' : 'a começar'}`); })}</section>
+    <section class="bt-bloco bt-span6">${tit('Lidos em', `<select data-lpmes aria-label="Mês">${MESES.map((m, i) => `<option value="${i}"${i === mes ? ' selected' : ''}>${m}</option>`).join('')}</select>`)}${capas(doMes, `Nenhum livro acabado em ${MESES[mes]} de ${y}.`)}</section>
+
+    <section class="bt-bloco bt-span7 bt-estante-b">${tit('A minha estante', `<small>${lidos.length} ${lidos.length === 1 ? 'lido' : 'lidos'}</small>`)}<div class="bt-estante">${estante}</div></section>
+    <section class="bt-bloco bt-span5">${tit('Quero comprar', `<small>${eur(custoDesejos)}</small>`)}${capas(desejos.slice(0, 8), 'A tua lista de desejos está vazia. Marca «Está na minha lista de desejos» num livro.', (b) => capaB(b, `${b.preco ? eur(b.preco) : ''}${b.prioridade ? ` <span class="bt-prio ${b.prioridade === 'Alta' ? 'alta' : ''}">${b.prioridade}</span>` : ''}`))}</section>
+
+    <section class="bt-bloco bt-span4">${tit('Para breve')}${capas(vemAi, 'Sem lançamentos marcados. Põe a data «Sai a» num livro.', (b) => { const n = dias(k, b.lancamento); return capaB(b, n === 0 ? 'sai hoje' : n === 1 ? 'sai amanhã' : 'sai a ' + dataCurta(b.lancamento)); })}</section>
+    <section class="bt-bloco bt-span4">${tit('Últimos lidos')}${capas(ultimos, 'Ainda não acabaste nenhum livro.', (b) => capaB(b, b.end ? dataCurta(b.end) : ''))}</section>
+    <section class="bt-bloco bt-span4">${tit('Encontrar um livro')}${achar}</section>
+
+    <section class="bt-bloco bt-span12">${tit('Favoritos', `<small>5 estrelas</small>`)}${capas(favoritos, 'Os livros a que deres 5 estrelas ficam aqui.')}</section>
   </div>`;
 }
 

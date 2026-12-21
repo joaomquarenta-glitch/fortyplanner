@@ -4,7 +4,7 @@
 import { db } from './db.js';
 import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 import { morph } from './toque.js';
-import { painelHtml, desejosHtml } from './livros-painel.js';
+import { painelHtml, desejosHtml, faixaHtml } from './livros-painel.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
 
 const ESTADOS = [['a-ler', 'A ler'], ['por-ler', 'Por ler'], ['lido', 'Lidos']];
@@ -70,14 +70,14 @@ export function renderLivros(main) {
   let curadores = CURADORES_BASE.slice();
   let nome = '';
   let clubes = [];
-  const st = { ano: String(new Date().getFullYear()), club: sessionStorage.getItem('fp-lv-club') || '', vista: localStorage.getItem('fp-lv-vista2') || 'grelha', tab: sessionStorage.getItem('fp-lv-tab') || 'painel', filtro: 'todos', q: '' };
+  const st = { ano: String(new Date().getFullYear()), club: sessionStorage.getItem('fp-lv-club') || '', vista: localStorage.getItem('fp-lv-vista2') || 'grelha', tab: sessionStorage.getItem('fp-lv-tab') || 'painel', filtro: 'todos', q: '', pano: '', mes: '', achar: '' };
 
   main.innerHTML = `
     <div class="lv">
-      <div class="page-head">
-        <div><h1 class="title">Livros</h1><div class="subtitle">A tua biblioteca, as sagas que segues e o que ler a seguir.</div></div>
+      <div id="lv-faixa">${faixaHtml('')}</div>
+      <div class="bt-abas-bar">
         <div class="wk-head-actions">
-          <div class="seg" role="tablist" aria-label="Vista">
+          <div class="seg bt-abas" role="tablist" aria-label="Vista">
             <button role="tab" data-tab="painel">Painel</button><button role="tab" data-tab="biblioteca">Biblioteca</button><button role="tab" data-tab="desejos">Desejos</button><button role="tab" data-tab="sagas">Sagas</button><button role="tab" data-tab="sugestoes">Sugestões</button><button role="tab" data-tab="numeros">Números</button><button role="tab" data-tab="clubes">Clubes</button>
           </div>
           <button class="btn" id="lv-add">Adicionar livro</button>
@@ -440,7 +440,8 @@ export function renderLivros(main) {
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     paintKpis(); $('#lv-kpis').hidden = st.tab === 'painel';
-    if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml, spine);
+    $('#lv-faixa').innerHTML = faixaHtml(nome);
+    if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml, spine, { ano: st.pano, mes: st.mes, achar: st.achar });
     else if (st.tab === 'desejos') $('#lv-body').innerHTML = desejosHtml(books, coverHtml);
     else if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else if (st.tab === 'numeros') $('#lv-body').innerHTML = numerosHtml(books, meta, st.ano); else if (st.tab === 'clubes') $('#lv-body').innerHTML = clubesHtml(clubes, books, st.club); else paintBiblioteca();
     $('#lv-authors').innerHTML = [...new Set(books.map((b) => b.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
@@ -532,7 +533,7 @@ export function renderLivros(main) {
     if (b.dataset.report) { openReport(b.dataset.report, b); return; }
     if (b.dataset.tenho) { const x = books.find((y) => y.id === b.dataset.tenho); if (x) { x.desejo = false; x.status = 'por-ler'; x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa compra! Está agora na estante «Por ler».'); paint(); } return; }
     if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }
-    if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paintKpis(); } return; }
+    if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paint(); } return; }
     if (b.dataset.gosto) { const t = b.dataset.gosto; gostos = gostos.includes(t) ? gostos.filter((x) => x !== t) : [...gostos, t]; await db.set('settings', 'livros-gostos', gostos); paintSugestoes(); return; }
     if (b.dataset.nao) { nao = [...nao, b.dataset.nao]; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }
     if (b.dataset.resetNao) { nao = []; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }
@@ -651,7 +652,7 @@ export function renderLivros(main) {
 
   main.addEventListener('click', onClick);
   main.addEventListener('input', onInput);
-  const onChange = (e) => { const i = e.target.dataset?.clubNote; const c = clubes.find((x) => x.id === st.club); if (i != null && c) clubeNota(Number(i), e.target.value, c); };
+  const onChange = (e) => { const ds = e.target.dataset || {}; if ('lpano' in ds) { st.pano = e.target.value; st.mes = ''; paint(); return; } if ('lpmes' in ds) { st.mes = e.target.value; paint(); return; } if ('lpachar' in ds) { st.achar = e.target.value; paint(); return; } const i = e.target.dataset?.clubNote; const c = clubes.find((x) => x.id === st.club); if (i != null && c) clubeNota(Number(i), e.target.value, c); };
   main.addEventListener('change', onChange);
   load();
   return () => {

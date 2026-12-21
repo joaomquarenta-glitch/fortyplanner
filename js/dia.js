@@ -93,36 +93,52 @@ export function mountDia(host, { toast = () => {} } = {}) {
     const c = corpo(), m = metas();
     const pct = Math.min(1, c.agua / m.agua);
     queueMicrotask(() => { aguaPrev = pct; });
-    // Copo grande: interior de y=14 (cheio) a y=140 (vazio).
-    const Y = (f) => (140 - 126 * f).toFixed(1);
+    // Copo grande: interior de y=56 (cheio) a y=168 (vazio). O jarro deita água pelo bico (100,6).
+    const Y = (f) => (168 - 112 * f).toFixed(1);
     const ml = c.agua * 250, falta = Math.max(0, m.agua - c.agua);
     const litros = (v) => (v / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + ' L';
-    const onda = 'M-80 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 V160 H-80z';
+    const onda = 'M-80 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 q10 -5 20 0 t20 0 V200 H-80z';
+    const marcas = [0.25, 0.5, 0.75, 1].map((f) => `<path d="M${(104 - 6 * (1 - f)).toFixed(1)} ${Y(f)}h-7" class="g-marca"/>`).join('') + [0.125, 0.375, 0.625, 0.875].map((f) => `<path d="M${(104.6 - 6 * (1 - f)).toFixed(1)} ${Y(f)}h-4" class="g-marca"/>`).join('');
+    const bolhas = [[46, 0, 2.2], [58, .7, 1.6], [70, 1.4, 2], [52, 2.1, 1.3], [80, 2.8, 1.7], [64, 3.5, 1.2]].map(([x, dl, r]) => `<circle class="g-bol" cx="${x}" cy="4" r="${r}" style="--dl:${dl}s"/>`).join('');
     const copos = Array.from({ length: m.agua }, (_, i) => { const on = i < c.agua; const dd = (i + 1) - c.agua || -1; return `<button class="dia-cup${on ? ' on' : ''}" data-corpo="agua" data-d="${dd}" aria-label="${i + 1} copos"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 2h12l-1.6 16H3.6z"/><path class="f" d="M3.1 8h9.8l-1 9.8H4.1z"/></svg></button>`; }).join('');
     return `<section class="card dia-card dia-agua${c.agua >= m.agua ? ' meta' : ''}">
       <div class="dia-head">${ic('agua')}<b>Água</b><span class="dia-meta">${litros(ml)} de ${litros(m.agua * 250)}</span></div>
       <div class="dia-agua-body">
-        <svg class="dia-glass" viewBox="0 0 100 160" aria-hidden="true"><defs>
-            <clipPath id="dia-gc"><path d="M14 10h72l-8 132H22z"/></clipPath>
-            <linearGradient id="dia-gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".55" stop-color="#38bdf8"/><stop offset="1" stop-color="#0284c7"/></linearGradient>
-            <linearGradient id="dia-gv" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".25" stop-color="#fff" stop-opacity=".08"/><stop offset=".8" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>
+        <svg class="dia-glass" viewBox="0 0 172 184" aria-hidden="true"><defs>
+            <clipPath id="dia-gc"><path d="M17 49h94l-9.5 120h-75z"/></clipPath>
+            <clipPath id="dia-jc"><path d="M2 1C6 -1 9 -4 12 -6H46L44 0C46 4 48 10 47 18L44 46C43 52 39 54 34 54H20C15 54 11 52 10 46L7 18C6 10 5 5 2 1Z"/></clipPath>
+            <linearGradient id="dia-gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fdcff"/><stop offset=".35" stop-color="#5ab8f0"/><stop offset="1" stop-color="#2f86c9"/></linearGradient>
+            <linearGradient id="dia-gv" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".18" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#fff" stop-opacity=".02"/><stop offset=".92" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+            <linearGradient id="dia-gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d4efff"/><stop offset=".5" stop-color="#7cc8f5"/><stop offset="1" stop-color="#4aa6e0"/></linearGradient>
+            <radialGradient id="dia-gs" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2f86c9" stop-opacity=".35"/><stop offset="1" stop-color="#2f86c9" stop-opacity="0"/></radialGradient>
           </defs>
-          <ellipse class="g-sombra" cx="50" cy="150" rx="34" ry="5"/>
-          <path d="M14 10h72l-8 132H22z" class="g-out"/>
+          <ellipse cx="64" cy="174" rx="54" ry="8" fill="url(#dia-gs)"/>
+          <path d="M14 46h100l-10 124q-.5 6-6.5 6h-67q-6 0-6.5-6z" class="g-out"/>
           <g clip-path="url(#dia-gc)"><g class="g-lvl" data-y="${Y(pct)}" style="transform:translateY(${Y(aguaPrev ?? pct)}px)">
             <path class="g-wave b" d="${onda}"/><path class="g-wave" d="${onda}"/>
-            ${c.agua ? '<g class="g-gelo"><rect x="30" y="-2" width="17" height="15" rx="4" transform="rotate(-14 38 6)"/><rect x="52" y="0" width="15" height="13" rx="3.5" transform="rotate(18 59 6)"/><rect x="42" y="10" width="12" height="11" rx="3" transform="rotate(6 48 15)" opacity=".7"/></g>' : ''}<circle class="g-bol" cx="34" cy="30" r="2.4"/><circle class="g-bol" cx="62" cy="46" r="1.8" style="--dl:.8s"/><circle class="g-bol" cx="48" cy="62" r="1.4" style="--dl:1.6s"/><circle class="g-bol" cx="70" cy="24" r="1.2" style="--dl:2.1s"/>
+            <path class="g-raio" d="M30 6 L22 160 M44 6 L40 160" />
+            ${c.agua ? '<g class="g-gelo"><rect x="34" y="-9" width="19" height="17" rx="4.5" transform="rotate(-14 43 0)"/><rect x="58" y="-7" width="17" height="15" rx="4" transform="rotate(16 66 0)"/><rect x="76" y="-4" width="13" height="12" rx="3.2" transform="rotate(-6 82 2)"/></g>' : ''}${c.agua ? bolhas : ''}
+          </g><path class="g-jorro-in" d="M96 0V170"/></g>
+          <path d="M14 46h100l-10 124q-.5 6-6.5 6h-67q-6 0-6.5-6z" fill="url(#dia-gv)"/>
+          <path d="M22 168.5q42 6 84 0" class="g-fundo"/>
+          ${marcas}
+          <ellipse class="g-boca" cx="64" cy="46" rx="50" ry="5"/>
+          <path d="M24 58l-6.5 100" class="g-brilho"/><path d="M30 60l-1.2 18" class="g-brilho s"/>
+          <path class="g-jorro" d="M100 6C99 22 96.5 34 96 ${Y(pct)}"/><path class="g-jorro fino" d="M100 6C99 22 96.5 34 96 ${Y(pct)}"/>
+          <g class="g-salpico" style="transform:translateY(${Y(pct)}px)"><circle cx="90" cy="-4" r="1.6"/><circle cx="102" cy="-6" r="1.3"/><circle cx="95" cy="-9" r="1"/></g>
+          <g transform="translate(100 6)"><g class="g-jarro">
+            <path d="M44 6C62 3 66 13 64 23C62 34 53 38 45 37" class="j-asa"/>
+            <path d="M2 1C6 -1 9 -4 12 -6H46L44 0C46 4 48 10 47 18L44 46C43 52 39 54 34 54H20C15 54 11 52 10 46L7 18C6 10 5 5 2 1Z" class="j-corpo"/>
+            <g clip-path="url(#dia-jc)"><path d="M-10 20q8 -3 16 0t16 0 16 0 16 0 16 0V70H-10z" fill="url(#dia-gl)" class="j-agua"/></g>
+            <path d="M2 1C6 -1 9 -4 12 -6H46L44 0C46 4 48 10 47 18L44 46C43 52 39 54 34 54H20C15 54 11 52 10 46L7 18C6 10 5 5 2 1Z" class="j-vidro"/>
+            <path d="M14 10l3 34" class="j-brilho"/>
           </g></g>
-          <path d="M14 10h72l-8 132H22z" fill="url(#dia-gv)"/>
-          <ellipse class="g-boca" cx="50" cy="10" rx="36" ry="4"/>
-          <path d="M23 20l-6 104" class="g-brilho"/>
-          <path class="g-jorro" d="M50 -10V${Y(pct)}"/>
-          <text x="50" y="${pct > 0.55 ? 128 : 96}" class="g-txt${pct > 0.55 ? ' in' : ''}">${ml} ml</text>
+          <text x="64" y="${pct > 0.42 ? 150 : 112}" class="g-txt${pct > 0.42 ? ' in' : ''}">${ml} ml</text>
         </svg>
-        <div class="dia-agua-info"><div class="dia-big"><span>${c.agua}</span><small>/${m.agua} copos</small></div>
+        <div class="dia-agua-info"><div class="dia-big"><span>${c.agua}</span><small> de ${m.agua} copos</small></div>
           <p class="dia-agua-msg">${c.agua >= m.agua ? 'Meta cumprida. Muito bem!' : c.agua === 0 ? 'Começa com um copo agora.' : 'Faltam ' + falta + (falta === 1 ? ' copo' : ' copos') + ' · ' + litros(falta * 250)}</p>
           <div class="dia-cups">${copos}</div>
-          <div class="dia-pm"><button class="dia-round" data-corpo="agua" data-d="-1" aria-label="Menos um copo">−</button><button class="dia-round on dia-mais" data-corpo="agua" data-d="1" aria-label="Mais um copo">+ copo</button></div></div>
+          <div class="dia-pm"><button class="dia-round" data-corpo="agua" data-d="-1" aria-label="Menos um copo">−</button><button class="dia-round on dia-mais" data-corpo="agua" data-d="1" aria-label="Deitar mais um copo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Deitar um copo</button></div></div>
       </div>
     </section>`;
   }
@@ -300,7 +316,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
       await set('corpo:' + today, c);
       if (d.corpo === 'mov' && delta > 0) await set('mov-last:' + today, delta);
       vibra(); paint();
-      if (d.corpo === 'agua') { const lv = el.querySelector('.g-lvl'); const g = el.querySelector('.dia-glass'); if (lv) requestAnimationFrame(() => requestAnimationFrame(() => { lv.style.transform = `translateY(${lv.dataset.y}px)`; if (delta > 0 && g) { g.classList.add('deita'); setTimeout(() => g.classList.remove('deita'), 1100); } })); }
+      if (d.corpo === 'agua') { const lv = el.querySelector('.g-lvl'); const g = el.querySelector('.dia-glass'); if (lv) requestAnimationFrame(() => requestAnimationFrame(() => { if (delta > 0 && g) { g.classList.add('deita'); setTimeout(() => g.classList.remove('deita'), 1500); setTimeout(() => { lv.style.transform = `translateY(${lv.dataset.y}px)`; }, 320); } else lv.style.transform = `translateY(${lv.dataset.y}px)`; })); }
       const m = metas();
       if (delta > 0 && d.corpo === 'agua' && c.agua === m.agua) toast('Meta da água cumprida 💧');
       if (delta > 0 && d.corpo === 'mov' && c.mov >= m.mov && c.mov - delta < m.mov) toast('Meta de movimento cumprida');
