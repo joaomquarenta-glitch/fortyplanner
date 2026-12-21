@@ -1,0 +1,45 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 412, height: 860 } });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: false, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await p.goto('http://localhost:8765/'); await p.waitForSelector('.in-hero');
+  // código antigo de 4 números (formato v1)
+  await p.evaluate(async () => { const { db } = await import('./js/db.js'); const salt = '1-2-3-4'; const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':1234')))).map((x) => x.toString(16).padStart(2, '0')).join(''); await db.set('settings', 'diarioPin', { salt, hash: h }); });
+  await p.goto('http://localhost:8765/#/diario'); await p.waitForSelector('.keypad');
+  const tecla = async (s) => { for (const c of s) { await p.click(`[data-k="${c}"]`); } await p.waitForTimeout(900); };
+  console.log('dots', await p.$$eval('.pin-dots span', (e) => e.length));
+  for (let i = 0; i < 4; i++) await tecla('9999');
+  console.log('msg4', await p.textContent('.lock-msg'));
+  await tecla('9999'); console.log('msg5', await p.textContent('.lock-msg'), await p.$eval('.lock-card', (e) => e.className));
+  await p.screenshot({ path: '/tmp/lock-espera.png' });
+  await p.evaluate(() => localStorage.removeItem('fp-pin-falhas'));
+  await p.goto('http://localhost:8765/#/inicio'); await p.goto('http://localhost:8765/#/diario'); await p.waitForSelector('.keypad');
+  await tecla('1234'); await p.waitForTimeout(800);
+  console.log('oferta', (await p.textContent('.lock-card')).replace(/\s+/g, ' ').slice(0, 90));
+  const st = await p.evaluate(async () => (await import('./js/db.js')).db.get('settings', 'diarioPin'));
+  console.log('upgraded v', st.v, st.len);
+  await p.click('[data-of=sim]'); await p.waitForSelector('#lock-title');
+  await tecla('246810'); await tecla('246810'); await p.waitForTimeout(1200);
+  const st2 = await p.evaluate(async () => (await import('./js/db.js')).db.get('settings', 'diarioPin'));
+  console.log('novo', st2.v, st2.len, 'book?', !!(await p.$('.book, .diario, [contenteditable]')));
+  // trancar e voltar: proposta de impressão digital
+  await p.evaluate(async () => (await import('./js/lock.js')).lockNow());
+  await p.goto('http://localhost:8765/#/inicio'); await p.goto('http://localhost:8765/#/diario'); await p.waitForSelector('.keypad');
+  console.log('dots6', await p.$$eval('.pin-dots span', (e) => e.length));
+  await tecla('246810'); await p.waitForTimeout(1000);
+  console.log('oferta2', (await p.textContent('.lock-card').catch(() => 'sem')).replace(/\s+/g, ' ').slice(0, 80));
+  await p.click('[data-of=sim]'); await p.waitForTimeout(1500);
+  console.log('bio ativa', await p.evaluate(() => !!localStorage.getItem('fp-bio')));
+  await p.evaluate(async () => (await import('./js/lock.js')).lockNow());
+  await p.goto('http://localhost:8765/#/inicio'); await p.goto('http://localhost:8765/#/diario'); await p.waitForTimeout(2500);
+  console.log('abriu com dedo?', !(await p.$('.keypad')), await p.evaluate(async () => (await import('./js/lock.js')).isUnlocked()));
+  await p.evaluate(async () => (await import('./js/lock.js')).lockNow());
+  await p.goto('http://localhost:8765/#/inicio'); await p.goto('http://localhost:8765/#/saude'); await p.waitForTimeout(300);
+  await p.screenshot({ path: '/tmp/lock-bio.png' });
+  console.log('errs', errs);
+  await b.close();
+})();

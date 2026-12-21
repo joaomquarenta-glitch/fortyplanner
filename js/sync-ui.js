@@ -36,7 +36,7 @@ export function openSyncDialog() {
   let pushBusy = false;
   let vista = ''; // '', 'rec-pass', 'rec-ver', 'rec-usar'
   let codigo = '', recMsg = '', recEm = null;
-  recuperacaoFeita().then((d) => { recEm = d || null; if (!vista && dlg.open) paint(); });
+  recuperacaoFeita().then((d) => { recEm = d || null; if (!vista && dlg.open && syncState().signedIn) paint(); });
   const recBox = (st) => {
     const outra = /outra palavra-passe/.test(st.error || '');
     return `<section class="push-box rec-box"><div class="push-row"><div><h3>Chave de recuperação</h3><p class="side-small">${outra ? 'Os dados da conta foram cifrados com a palavra-passe antiga. Se tens a chave de recuperação, usa-a para os abrir.' : recEm ? 'Criada a ' + esc(new Date(recEm).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })) + '. Se mudares a palavra-passe, é com ela que os dados voltam a abrir.' : 'Se um dia mudares ou esqueceres a palavra-passe, só esta chave abre os teus dados. Cria-a e guarda-a num sítio seguro.'}</p></div></div>

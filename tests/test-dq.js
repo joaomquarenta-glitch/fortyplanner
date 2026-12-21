@@ -1,0 +1,27 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+(async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+for (const mob of [false, true]) { const tag = mob ? 'mob' : 'pc';
+const ctx = await b.newContext(mob ? { viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } });
+await ctx.route(/supabase|googleapis|open-meteo|deezer/, (r) => r.fulfill({ status: 404, body: '' }));
+const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); p.on('dialog', (d) => d.accept('1500'));
+await p.goto('http://localhost:8765/#/dinheiro'); await p.waitForTimeout(1200);
+await p.evaluate(() => sessionStorage.setItem('fp-din-tab', 'mes')); await p.reload(); await p.waitForTimeout(1000);
+console.log(tag, 'rend form', await p.locator('#din-q-rend').count());
+await p.fill('#din-q-rend [name=r]', '1000'); await p.click('#din-q-rend button'); await p.waitForTimeout(500);
+console.log(tag, 'anel', (await p.textContent('.din-q-meio')).replace(/\s+/g, ' '), 'icones', await p.locator('[data-qcat]').count());
+await p.click('[data-qcat="super"]'); await p.waitForTimeout(150); await p.click('[data-qat="Continente"]');
+for (const k of ['4', '5', ',', '3', '0', '9']) await p.click(`[data-qk="${k}"]`);
+console.log(tag, 'valor', await p.textContent('.din-q-val b'), '|', await p.textContent('.din-q-val small'));
+await p.screenshot({ path: `/tmp/dq-${tag}.jpg`, type: 'jpeg', quality: 60 });
+await p.click('[data-qsave]'); await p.waitForTimeout(1300);
+console.log(tag, 'anel2', (await p.textContent('.din-q-meio')).replace(/\s+/g, ' '), 'dash', await p.getAttribute('.din-q-anel .fg', 'stroke-dasharray'));
+await p.click('[data-qcat="subscricoes"]'); await p.click('[data-qat="Netflix"]'); await p.keyboard.type('13,99'); await p.waitForTimeout(100); console.log(tag, 'teclado', await p.textContent('.din-q-val b'), 'rep', await p.isChecked('[data-qrep]'));
+await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
+console.log(tag, 'movs', await p.locator('.din-movs li').allTextContents().then((a) => a.map((x) => x.replace(/\s+/g, ' ').trim())));
+await p.click('[data-tab="contas"]'); await p.waitForTimeout(400); console.log(tag, 'fixas', (await p.textContent('#din-body')).includes('Netflix'));
+await p.click('[data-tab="mes"]'); await p.waitForTimeout(300); await p.click('[data-qrend]'); await p.waitForTimeout(500); console.log(tag, 'rend novo', (await p.textContent('.din-q-meio')).replace(/\s+/g, ' '));
+await p.click('[data-qkind="receita"]'); console.log(tag, 'receitas ic', await p.locator('[data-qcat]').count());
+console.log(tag, 'overflow', await p.evaluate(() => document.documentElement.scrollWidth));
+await p.evaluate(async () => { const { db } = await import('./js/db.js'); for (const [x] of await db.all('dinheiro')) await db.del('dinheiro', x); });
+console.log(tag, 'ERRORS', errs.length ? errs : 'none'); await ctx.close(); }
+await b.close(); })();

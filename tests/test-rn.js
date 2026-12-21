@@ -1,0 +1,41 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const FRASES = ['Bom dia a todos vamos começar a reunião sobre o orçamento do projeto Lisboa', 'Ficou decidido que o orçamento do projeto fica nos 25 mil euros', 'O João tem de enviar a proposta até sexta-feira', 'Quando é que fazemos a próxima reunião do projeto', 'Vamos avançar com o fornecedor novo para o projeto Lisboa', 'A Maria vai tratar do contrato e da proposta na próxima semana'];
+(async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+for (const mob of [false, true]) { const tag = mob ? 'mob' : 'pc';
+const ctx = await b.newContext(mob ? { viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36' } : { viewport: { width: 1440, height: 900 } });
+await ctx.grantPermissions(['microphone', 'clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
+await ctx.route(/open-meteo|googleapis|supabase/, (r) => r.fulfill({ status: 404, body: '' }));
+await ctx.addInitScript((FRASES) => {
+  class FakeSR { constructor() { this.lang = ''; } start() { window.__srLang = this.lang; let i = 0; this._t = setInterval(() => { if (i >= FRASES.length) { clearInterval(this._t); return; } const txt = FRASES[i++]; const ev = { resultIndex: 0, results: [Object.assign([{ transcript: txt }], { isFinal: true })] }; this.onresult && this.onresult(ev); }, 250); } stop() { clearInterval(this._t); setTimeout(() => this.onend && this.onend(), 10); } }
+  window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;
+  window.Translator = { availability: async () => 'available', create: async () => ({ translate: async (t) => 'EN: ' + t, destroy() {} }) };
+}, FRASES);
+const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); p.on('dialog', (d) => d.accept());
+await p.goto('http://localhost:8765/#/reunioes'); await p.waitForTimeout(1200);
+console.log(tag, 'nova', await p.locator('.rn-nova').count(), 'online opt', await p.locator('input[name=fonte]').count(), 'import', await p.locator('#rn-ficheiro').count());
+await p.screenshot({ path: `/tmp/rn-lista-${tag}.jpg`, type: 'jpeg', quality: 60 });
+await p.fill('#rn-form [name=title]', 'Orçamento Lisboa'); await p.click('.rn-rec-btn'); await p.waitForTimeout(2200);
+console.log(tag, 'live', await p.locator('.rn-live').count(), 'parts', await p.locator('#rn-ao-vivo p').count(), 'lang', await p.evaluate(() => window.__srLang));
+await p.screenshot({ path: `/tmp/rn-live-${tag}.jpg`, type: 'jpeg', quality: 60 });
+await p.click('[data-pausa]'); await p.waitForTimeout(300); console.log(tag, 'pausa', await p.textContent('.rn-rec'));
+await p.click('[data-pausa]'); await p.waitForTimeout(300);
+await p.goto('http://localhost:8765/#/trabalho'); await p.waitForTimeout(1500); console.log(tag, 'pill visible', await p.isVisible('#rn-pill'));
+await p.evaluate(() => { location.hash = '#/reunioes'; }); await p.waitForTimeout(800);
+await p.click('[data-parar]'); await p.waitForTimeout(1500);
+console.log(tag, 'kpis', (await p.textContent('.rn-kpis')).replace(/\s+/g, ' '));
+console.log(tag, 'blocos', await p.locator('.rn-bloco').evaluateAll((els) => els.map((e) => e.querySelector('h2').textContent + ':' + e.querySelectorAll('li').length).join(' | ')));
+console.log(tag, 'mapa visible', await p.isVisible('.rn-mapa'), 'audio', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const [[k]] = await db.all('reunioes'); const bl = await db.get('audio', k.slice(2)); return bl ? bl.size + ' ' + bl.type : 'none'; }));
+await p.screenshot({ path: `/tmp/rn-resumo-${tag}.jpg`, type: 'jpeg', quality: 60, fullPage: true });
+await p.click('[data-tarefa="0"]'); await p.waitForTimeout(300);
+console.log(tag, 'tarefa', await p.evaluate(async () => { const { db } = await import('./js/db.js'); return (await db.all('trabalho')).map(([, v]) => v.title + ' #' + v.tag).filter((x) => x.includes('reunião')).join(';'); }));
+await p.click('[data-vista="texto"]'); await p.waitForTimeout(300); await p.click('[data-traduzir]'); await p.waitForTimeout(1200);
+await p.check('#rn-lado').catch(() => {}); await p.waitForTimeout(300);
+console.log(tag, 'tr', await p.locator('.rn-tr').count(), (await p.textContent('.rn-tr')).slice(0, 30));
+await p.locator('.rn-p p[data-p="0"]').fill('Bom dia, texto corrigido'); await p.waitForTimeout(900);
+console.log(tag, 'edit saved', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const [[, v]] = await db.all('reunioes'); return v.partes[0].text + ' / tr ' + (v.partes[0].tr || 'apagada'); }));
+await p.screenshot({ path: `/tmp/rn-texto-${tag}.jpg`, type: 'jpeg', quality: 60 });
+await p.click('[data-voltar]'); await p.waitForTimeout(400); console.log(tag, 'lista items', await p.locator('.rn-item').count(), (await p.textContent('.rn-item')).replace(/\s+/g, ' ').slice(0, 120));
+console.log(tag, 'overflow', await p.evaluate(() => document.documentElement.scrollWidth));
+await p.evaluate(async () => { const { db } = await import('./js/db.js'); for (const [k] of await db.all('reunioes')) await db.del('reunioes', k); for (const [k, v] of await db.all('trabalho')) if (v.tag === 'reunião') await db.del('trabalho', k); });
+console.log(tag, 'ERRORS', errs.length ? errs : 'none'); await ctx.close(); }
+await b.close(); })();

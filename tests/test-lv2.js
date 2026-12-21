@@ -1,0 +1,24 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const errs = [];
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.route('https://openlibrary.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ docs: [{ title: 'The Idiot', author_name: ['Fyodor Dostoevsky'], first_publish_year: 1869, number_of_pages_median: 650 }] }) }));
+  await ctx.route('https://covers.openlibrary.org/**', (r) => r.abort());
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto('http://localhost:8765/#/livros'); await p.waitForSelector('.lv');
+  await p.click('[data-tab=sugestoes]'); await p.waitForTimeout(200);
+  console.log('cur', (await p.textContent('.lv-cur')).replace(/\s+/g, ' ').slice(0, 160));
+  await p.click('[data-addsug=carolyn]'); await p.fill('#lv-sq', 'the idiot'); await p.waitForSelector('[data-sres="0"]'); await p.click('[data-sres="0"]');
+  await p.fill('#lv-sform [name=note]', 'A ler agora');
+  await p.click('#lv-sform button[type=submit]'); await p.waitForTimeout(300);
+  console.log('after', (await p.textContent('.lv-cur .lv-grid')).replace(/\s+/g, ' '));
+  await p.screenshot({ path: '/tmp/lv-cur.jpg', quality: 70 });
+  await p.click('[data-sugwant]'); await p.waitForTimeout(300);
+  console.log('badge', await p.textContent('.lv-cur .lv-badge'));
+  await p.click('[data-tab=biblioteca]'); await p.waitForTimeout(200);
+  console.log('lib', await p.$$eval('.lv-book .lv-t', (x) => x.map((e) => e.textContent).join(' / ')), 'kpi por ler', await p.textContent('#lv-kpis'));
+  await p.reload(); await p.waitForSelector('.lv'); await p.click('[data-tab=sugestoes]'); await p.waitForTimeout(300);
+  console.log('persist', (await p.textContent('.lv-cur .lv-grid')).replace(/\s+/g, ' ').slice(0, 60));
+  console.log('ERRORS', errs.length ? errs : 'none'); await b.close();
+})();
