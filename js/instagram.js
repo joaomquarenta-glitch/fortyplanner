@@ -420,7 +420,7 @@ export function renderInstagram(main) {
     meta.last = await db.get('settings', 'ig-ultima');
     meta.loading = false;
     if (disposed) return;
-    if (meta.st.projeto_de && (!proj || proj.at !== meta.st.projeto_de)) { try { if (await importaProjeto(meta.st.projeto_de) && !disposed) await load(); } catch (e) { console.warn('projeto', e.message); } if (disposed) return; }
+    if (meta.st.projeto_de && (!proj || proj.at !== meta.st.projeto_de || proj.v !== 2)) { try { if (await importaProjeto(meta.st.projeto_de) && !disposed) await load(); } catch (e) { console.warn('projeto', e.message); } if (disposed) return; }
     if (meta.st.connected && !meta.auto && (!meta.last || (meta.st.via === 'metricool' ? meta.last.dados !== meta.st.dados_de : Date.now() - new Date(meta.last.at).getTime() > 6 * 3600e3))) { meta.auto = true; runImport(true); return; }
     if (st.tab === 'numeros' || (st.tab === 'projeto' && !proj)) paint();
   }

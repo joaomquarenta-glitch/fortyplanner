@@ -19,16 +19,21 @@ const diaS = (k) => { const d = fromKey(k); return `${DIAS[d.getDay()].slice(0, 
 // se forem mudadas ou apagadas na app, não voltam.
 export async function importaProjeto(at) {
   const cur = await db.get('instagram', 'cfg:projeto');
-  if (!at || (cur && cur.at === at)) return false;
+  if (!at || (cur && cur.at === at && cur.v === 2)) return false; // v 2: traz também as fotos
   const r = await callFunction('planner-instagram', { action: 'projeto' });
   const d = r && r.projeto; if (!d) return false;
   const postos = new Set((cur && cur.postos) || []);
   const posts = (await db.all('instagram')).filter(([k]) => !String(k).includes(':')).map(([, v]) => v);
   for (const { t, ...p } of d.posts || []) {
-    if (postos.has(p.id)) continue;
+    if (postos.has(p.id)) {
+      // Já entrou: só recebe a foto, se ainda estiver sem nenhuma.
+      const ja = posts.find((x) => x.id === p.id);
+      if (ja && !ja.image && p.image) await db.set('instagram', p.id, { ...ja, image: p.image, updated: new Date().toISOString() });
+      continue;
+    }
     postos.add(p.id);
     if (posts.some((x) => x.id === p.id || (x.date === p.date && inicio(x.caption) === inicio(p.caption)))) continue;
-    await db.set('instagram', p.id, { ...p, status: 'Agendado', image: null, updated: new Date().toISOString() });
+    await db.set('instagram', p.id, { ...p, status: 'Agendado', image: p.image || null, updated: new Date().toISOString() });
   }
   // Os pilares só entram se ainda estiverem os de origem.
   const marca = await db.get('instagram', 'cfg:marca');
@@ -36,7 +41,8 @@ export async function importaProjeto(at) {
   if ((d.pilares || []).length && deOrigem(marca && marca.pilares)) {
     await db.set('instagram', 'cfg:marca', { ...(marca || {}), pilares: d.pilares, ctas: marca && marca.ctas && marca.ctas.join() !== MARCA_BASE.ctas.join() ? marca.ctas : d.ctas || MARCA_BASE.ctas });
   }
-  await db.set('instagram', 'cfg:projeto', { at: r.at || at, d, postos: [...postos] });
+  d.posts = (d.posts || []).map(({ image, ...p }) => p); // as fotos ficam só nas publicações
+  await db.set('instagram', 'cfg:projeto', { at: r.at || at, v: 2, d, postos: [...postos] });
   return true;
 }
 
