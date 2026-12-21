@@ -63,7 +63,7 @@ export function painelHtml(books, meta, coverHtml, spineFn, op = {}) {
   const doMes = lidosAno.filter((b) => Number(b.end.slice(5, 7)) === mes + 1);
 
   const tit = (t, extra = '') => `<h3 class="bt-tit"><span>${t}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>${extra}</h3>`;
-  const capaB = (b, sub = '') => `<button class="bt-capa" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span>${b.rating ? `<span class="bt-est" aria-label="${b.rating} estrelas">${'★'.repeat(b.rating)}<i>${'★'.repeat(5 - b.rating)}</i></span>` : ''}<b>${esc(b.title)}</b><small>${sub || esc(b.author || '')}</small></button>`;
+  const capaB = (b, sub = '') => `<button class="bt-capa" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span>${b.rating ? `<span class="bt-est" aria-label="${b.rating} estrelas">${'★'.repeat(b.rating)}<i>${'★'.repeat(5 - b.rating)}</i></span>` : '<span class="bt-est" aria-hidden="true">&nbsp;</span>'}<b>${esc(b.title)}</b><small>${sub || esc(b.author || '')}</small></button>`;
   const capas = (xs, vazio, fn = (b) => capaB(b)) => xs.length ? `<div class="bt-capas">${xs.map(fn).join('')}</div>` : `<p class="bt-vazio">${vazio}</p>`;
   const caixa = (cor, l, v, s = '') => `<div class="bt-caixa ${cor}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
 
