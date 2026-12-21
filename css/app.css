@@ -4379,3 +4379,12 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
   .in-btns { display: flex; width: 100%; }
   .in-btn { flex: 1 1 0; min-height: 42px; padding: 0 10px; }
 }
+
+/* Cadeado: impressão digital no teclado, espera após erros, propostas */
+.keypad .kp-bio { display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface2)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.keypad .kp-bio svg { width: 30px; height: 30px; }
+.lock-card.espera .keypad { opacity: .35; pointer-events: none; filter: grayscale(.6); }
+.lock-card.espera .lock-msg { color: var(--text); }
+.lock-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.lock-icon svg { width: 26px; height: 26px; }
+@media (max-width: 380px) { .keypad { grid-template-columns: repeat(3, 64px); } .keypad button { height: 58px; } }
