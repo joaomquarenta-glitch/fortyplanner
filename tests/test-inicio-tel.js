@@ -49,7 +49,7 @@ const semear = async () => { const { db } = await import('./js/db.js'); const d 
   const guardada = async () => { const p = await abre(400, 880, { order: ['habitos', 'top3'], span: { agua: 6 }, hidden: ['sono', 'hero'] });
     const v = await p.evaluate(vistos); ok('disposição antiga respeitada: ' + v, v.join() === 'in-habits,dia-top' && await p.locator('[data-bt-mais=sono],[data-bt-mais=hero]').count() === 0); ok('sem erros ' + p.errs, !p.errs.length); };
 
-  const pc = async () => { const p = await abre(1440, 900); const v = await p.evaluate(vistos); ok('no computador ficam os 20 cartões', v.length === 20 && await p.locator('[data-bt-mais]:visible,.bt-mais-t:visible').count() === 0);
+  const pc = async () => { const p = await abre(1440, 900); const v = await p.evaluate(vistos); ok('no computador ficam os 20 cartões e a faixa', v.length === 21 && v.includes('in-faixa') && await p.locator('[data-bt-mais]:visible,.bt-mais-t:visible').count() === 0);
     await p.click('#in-org'); await p.waitForTimeout(400); ok('sem alfinetes no computador', await p.locator('.bt-pin:visible').count() === 0);
     await p.screenshot({ path: '/tmp/in-pc.png' }); await p.click('[data-bt-fim]'); await p.setViewportSize({ width: 400, height: 880 }); await p.waitForTimeout(400); ok('ao estreitar a janela aparece «Mais»', await p.locator('[data-bt-mais]:visible').count() === 17); ok('sem erros ' + p.errs, !p.errs.length); };
 

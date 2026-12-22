@@ -4995,6 +4995,8 @@ button.rv-col:hover { transform: translateY(-3px); }
 /* ---------- Fluidez em todos os temas (js/fluidez.js) ---------- */
 /* Camada própria: o que está dentro da secção nunca passa por cima do menu. */
 #main { isolation: isolate; }
+/* A foto em janela inteira tapa tudo, também o menu. */
+#main:has(.fam-viewer:not([hidden])) { z-index: 60; }
 /* Enquanto os cartões entram, o vidro não desfoca o fundo: são muitos ao mesmo tempo e o telemóvel perdia imagens. */
 .a-entrar #main :is(.card, .seg) { backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* A marca que desliza entre separadores e no menu. */
@@ -5276,7 +5278,7 @@ button.rl-fila:hover { background: var(--soft); }
   .tp-veu.on { opacity: 1; visibility: visible; }
   main { width: 100%; padding: 30px max(34px, calc((100% - 1480px) / 2)) 40px; scroll-margin-top: 52px; }
   html { scroll-padding-top: 66px; }
-  .bt-panel { top: 66px; }
+  .bt-panel { top: 66px; } .foco-pill { top: 64px; } .rx-pill { top: 108px; } .update-banner { top: 62px; }
   .mn-eu, .mn-ficha { top: 76px; } .rl-indice { top: 70px; max-height: calc(100dvh - 112px); }
   body.screen-mode .tp-veu { display: none; }
 }

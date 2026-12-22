@@ -15,9 +15,9 @@ await p.evaluate(() => document.querySelector('.in-kpi-ig').click()); await p.wa
 // hide post-its
 await p.click('[data-bt-vis="postits"]'); await p.waitForTimeout(200);
 // wider agua
-if (!mob) { await p.click('[data-bt-w="1"][data-id="agua"]'); await p.click('[data-bt-w="1"][data-id="agua"]'); } await p.waitForTimeout(200);
+if (!mob) await p.click('[data-bt-w="1"][data-id="agua"]'); // no computador há dois tamanhos: meia largura e largura inteira await p.waitForTimeout(200);
 // move hero up 7 times to top
-for (let i = 0; i < 7; i++) { await p.click('[data-bt-up="hero"]'); await p.waitForTimeout(60); }
+for (let i = 0; i < 7 && await p.isEnabled('[data-bt-up="hero"]'); i++) { await p.click('[data-bt-up="hero"]'); await p.waitForTimeout(60); }
 await p.waitForTimeout(400);
 await p.screenshot({ path: `/tmp/bento-${tag}.jpg`, type: 'jpeg', quality: 60 });
 if (!mob) { // drag numeros onto cabeca on the grid

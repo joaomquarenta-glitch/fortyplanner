@@ -49,12 +49,13 @@ const semear = async () => {
     ok('nove hábitos à vista', await p.evaluate(() => { const c = document.querySelector('.cx-hab').getBoundingClientRect(); const h = [...document.querySelectorAll('.cx-hab .in-hab')].map((e) => e.getBoundingClientRect()); return h.length === 9 && h.every((r) => r.bottom <= c.bottom + 1 && r.left >= c.left - 1 && r.right <= c.right + 1); }));
     // faixa
     const F = () => p.evaluate(() => { const R = document.querySelector('.fx-rolo'), m = R.getBoundingClientRect(), i = [...R.children].findIndex((s) => Math.abs((s.getBoundingClientRect().left + s.getBoundingClientRect().right) / 2 - (m.left + m.right) / 2) < 4); return [i, [...document.querySelectorAll('.fx-pts button')].findIndex((x) => x.getAttribute('aria-current') === 'true'), R.children.length].join(); });
+    const espera = async (q) => { let v; for (let i = 0; i < 40; i++) { v = await F(); if (v === q) break; await p.waitForTimeout(100); } return v; }; // o deslizar acaba quando acaba, não a uma hora certa
     await p.locator('.in-faixa').scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
-    ok('faixa começa na primeira ' + await F(), await F() === '0,0,5' && await p.isHidden('.fx-seta.e') && /Quioto/.test(await t('.fx-sl')) && /Daqui a 10 dias/.test(await t('.fx-sl')));
-    await p.click('.fx-seta.d'); await p.waitForTimeout(900); ok('seta passa à seguinte ' + await F(), await F() === '1,1,5');
-    await p.click('.fx-pts button >> nth=3'); await p.waitForTimeout(1000); ok('pontos ' + await F(), await F() === '3,3,5' && /O Livro <i>/.test(await p.textContent('.fx-sl >> nth=3')));
-    await p.focus('.fx-rolo'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); ok('teclado ' + await F(), await F() === '2,2,5');
-    await p.evaluate(() => window.dispatchEvent(new Event('fp-sync'))); await p.waitForTimeout(900); ok('um redesenho não a faz voltar ao princípio ' + await F(), await F() === '2,2,5');
+    ok('faixa começa na primeira ' + await F(), (await espera('0,0,5')) === '0,0,5' && await p.isHidden('.fx-seta.e') && /Quioto/.test(await t('.fx-sl')) && /Daqui a 10 dias/.test(await t('.fx-sl')));
+    await p.click('.fx-seta.d'); await p.waitForTimeout(900); ok('seta passa à seguinte ' + await F(), (await espera('1,1,5')) === '1,1,5');
+    await p.click('.fx-pts button >> nth=3'); await p.waitForTimeout(1000); ok('pontos ' + await F(), (await espera('3,3,5')) === '3,3,5' && /O Livro <i>/.test(await p.textContent('.fx-sl >> nth=3')));
+    await p.focus('.fx-rolo'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); ok('teclado ' + await F(), (await espera('2,2,5')) === '2,2,5');
+    await p.evaluate(() => window.dispatchEvent(new Event('fp-sync'))); await p.waitForTimeout(900); ok('um redesenho não a faz voltar ao princípio ' + await F(), (await espera('2,2,5')) === '2,2,5');
     // Organizar no computador tem ordem própria
     await p.evaluate(() => scrollTo(0, 0)); await p.click('#in-org'); await p.waitForTimeout(400); ok('lista com a faixa', await p.locator('.bt-row').count() === 21);
     ok('com o painel aberto nada sai da janela', !(await medidas(p)).larga);
