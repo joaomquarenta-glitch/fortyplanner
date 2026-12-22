@@ -87,8 +87,8 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.click('[data-tab=desejos]'); await p.waitForTimeout(300);
     const d0 = (await ids('desejo')).split(' '); const D = '.lp-des-l [data-oid=';
     await p.evaluate(() => document.querySelector('.lp-des-l').scrollIntoView({ block: 'center' }));
-    await arrasta(`${D}${d0[0]}]`, `${D}${d0[2]}]`, .5, `/tmp/ordem-des-${mob ? 'mob' : 'pc'}.png`);
-    assert.equal(await ids('desejo'), [d0[1], d0[2], d0[0], d0[3]].join(' '));
+    await arrasta(`${D}${d0[2]}]`, `${D}${d0[0]}]`, .5, `/tmp/ordem-des-${mob ? 'mob' : 'pc'}.png`);
+    assert.equal(await ids('desejo'), [d0[2], d0[0], d0[1], d0[3]].join(' '));
     // livro ao longe: junto à ponta do ecrã a página desliza
     await p.click('[data-tab=biblioteca]'); await p.click('[data-vista=grelha]'); await p.waitForTimeout(300);
     // chega outra ordem de outro aparelho a meio de um arrasto: não o interrompe, e aparece ao largar
