@@ -4,7 +4,7 @@ import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
 import {
-  esc, uid, dataTxt, hoje, relogio, lerTempo, palavras, ESTADOS, PAIS_BASE, nomeDe, TEMAS, nomeTema, perguntasDe,
+  esc, uid, dataTxt, hoje, relogio, lerTempo, palavras, ESTADOS, PAIS_BASE, nomeDe, TEMAS, nomeTema, perguntasDe, mudaPergunta, tiraPergunta,
   guarda, guardaJa, guardaTudo, porGuardar, aoGuardar, apaga, lerTudo, citacoes, lerLink, linkNoMinuto, reduzFoto
 } from './her-dados.js';
 
@@ -48,6 +48,7 @@ export function renderHerois(main) {
     if (st.tab === 'livro' && st.cap) { b.innerHTML = vCap(cap()); revisao(false); }
     else if (st.tab === 'entrevistas' && st.ent) { b.innerHTML = vEnt(ent()); abreVideo(); }
     else b.innerHTML = cabeca() + `<div class="he-vista">${st.tab === 'livro' ? vLivro() : st.tab === 'entrevistas' ? vEnts() : vPerg()}</div>`;
+    const f = $('.he-temas'), a = f?.querySelector('[aria-selected="true"]'); if (a) f.scrollLeft = a.offsetLeft - f.offsetLeft - (f.clientWidth - a.offsetWidth) / 2;
   }
   const vai = (muda) => { Object.assign(st, muda); paint(); window.scrollTo(0, 0); };
 
@@ -128,7 +129,7 @@ export function renderHerois(main) {
     abreAjuda({
       pedido, livro: { ...D.livro, pais: pais() }, material: pedido === 'rever' ? (parte ? c.texto.slice(a, b) : c.texto) : base,
       usos: pedido === 'rever' ? [[parte ? 'Trocar a parte escolhida' : 'Trocar o texto', troca]] : pedido === 'rascunho' ? [['Juntar ao fim', junta]]
-        : [['Guardar nas perguntas', (t) => { const tema = c.tema || 'raizes'; juntaPerguntas(tema, t.split('\n')); toast(`Guardadas em «${nomeTema(tema)}».`); }]]
+        : [['Guardar nas perguntas', (t) => { const tema = c.tema || 'raizes'; juntaPerguntas(tema, t.split('\n')); toast(`Guardadas em «${nomeT(tema)}».`); }]]
     });
   }
   async function juntaFotos(files) {
@@ -149,13 +150,13 @@ export function renderHerois(main) {
   function vEnt(e) {
     const segs = [...(e.segs || [])].sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9)); const l = lerLink(e.link);
     const quem = (v) => [...pais().map((p) => [p.id, p.nome || p.papel]), ['', 'Outra pessoa']].map(([i, n]) => `<option value="${i}"${v === i ? ' selected' : ''}>${esc(n)}</option>`).join('');
-    const perg = perguntasDe(D.perg, e.tema);
+    const perg = pergs(e.tema);
     return `<div class="he-barra"><button type="button" class="btn ghost small" data-a="volta">‹ Entrevistas</button><span class="saved" id="he-saved" role="status"></span><span class="spacer"></span><button type="button" class="btn ghost small" data-a="editent">Editar</button></div>
       <div class="he-ent-t"><h1 class="title">${esc(e.titulo || 'Entrevista')}</h1><div class="subtitle">${[nomeDe(D.livro, e.quem), dataTxt(e.data), e.local].filter(Boolean).map(esc).join(' · ')}</div></div>
       <div class="he-entv">
         <div class="he-esq"><section class="card he-video" id="he-video"><p class="hint">A abrir o vídeo…</p></section>
           <div class="he-vbts" id="he-vbts"></div>
-          ${perg.length ? `<details class="card he-dicas"><summary>Perguntas: ${esc(nomeTema(e.tema))}</summary>${listaPerg(e.tema)}<button type="button" class="btn ghost small" data-cartoes="${e.tema}">Ver em cartões</button></details>` : ''}
+          ${perg.length ? `<details class="card he-dicas"><summary>Perguntas: ${esc(nomeT(e.tema))}</summary>${listaPerg(e.tema)}<button type="button" class="btn ghost small" data-cartoes="${e.tema}">Ver em cartões</button></details>` : ''}
           <section class="card he-bloco"><h3>Notas</h3><textarea id="he-enotas" rows="3" maxlength="8000" aria-label="Notas da entrevista" placeholder="Quem estava, o que ficou por perguntar…">${esc(e.notas)}</textarea></section></div>
         <section class="card he-trans"><h2>Falas ao minuto</h2>
           <form id="he-nova" autocomplete="off"><input name="t" class="he-t" inputmode="numeric" maxlength="8" placeholder="0:00" aria-label="Minuto"><textarea name="txt" rows="2" lang="pt-PT" spellcheck="true" placeholder="Escreve a fala e carrega em Enter" aria-label="Nova fala"></textarea><select name="quem" aria-label="Quem fala">${quem(e.quem === 'ambos' ? pais()[0].id : e.quem)}</select><button class="btn small">Juntar</button></form>
@@ -232,32 +233,98 @@ export function renderHerois(main) {
   function paraTranscricao() { if (!transc) return; const t = transc; transc = null; delete main.dataset.ocupado; t.sinal.parar?.(); }
 
   // ---------- perguntas ----------
+  const pergs = (tema) => perguntasDe(D.perg, tema, D.resps);
+  const nomeT = (id) => nomeTema(id, D.perg);
+  const contaT = (id) => { const p = pergs(id); return `${p.filter((q) => D.perg.feitas.includes(q)).length}/${p.length}`; };
+  const respsDe = (tema, q) => D.resps.filter((r) => r.tema === tema && r.q === q);
+  const respDe = (tema, q) => respsDe(tema, q).map((r) => r.txt.trim()).filter(Boolean).join('\n\n');
+  // O quadrado marca como feita; tocar na pergunta abre-a para mudar, responder ou apagar.
   function listaPerg(tema) {
-    const minhas = (D.perg.minhas || {})[tema] || [];
-    return `<ul class="he-perg">${perguntasDe(D.perg, tema).map((q) => `<li><label><input type="checkbox" data-perg="${esc(q)}" ${D.perg.feitas.includes(q) ? 'checked' : ''}><span>${esc(q)}</span></label>${minhas.includes(q) ? `<button type="button" class="he-x" data-delperg="${esc(q)}" data-tema="${tema}" aria-label="Apagar a pergunta">${icon('fechar')}</button>` : ''}</li>`).join('')}</ul>`;
+    return `<ul class="he-perg">${pergs(tema).map((q) => { const r = respDe(tema, q); return `<li><label><input type="checkbox" data-perg="${esc(q)}" aria-label="Feita: ${esc(q)}" ${D.perg.feitas.includes(q) ? 'checked' : ''}></label><button type="button" data-editperg="${esc(q)}" data-tema="${tema}"><span>${esc(q)}${r ? `<small>${esc(r)}</small>` : ''}</span>${icon('lapis')}</button></li>`; }).join('') || '<li class="hint">Este tema está sem perguntas.</li>'}</ul>`;
   }
   function vPerg() {
-    return `<div class="he-temas" role="tablist" aria-label="Tema">${TEMAS.map(([id, n]) => { const p = perguntasDe(D.perg, id); return `<button type="button" role="tab" data-tema-b="${id}" aria-selected="${st.tema === id}">${n}<small>${p.filter((q) => D.perg.feitas.includes(q)).length}/${p.length}</small></button>`; }).join('')}</div>
-      <section class="card he-pbox"><div class="he-sec"><h2>${nomeTema(st.tema)}</h2><button type="button" class="btn small" data-cartoes="${st.tema}">Ver em cartões</button></div>${listaPerg(st.tema)}
+    return `<div class="he-temas" role="tablist" aria-label="Tema">${TEMAS.map(([id]) => `<button type="button" role="tab" data-tema-b="${id}" aria-selected="${st.tema === id}">${esc(nomeT(id))}<small>${contaT(id)}</small></button>`).join('')}</div>
+      <section class="card he-pbox"><div class="he-sec"><h2>${esc(nomeT(st.tema))}<button type="button" class="he-x" data-a="nometema" aria-label="Mudar o nome do tema">${icon('lapis')}</button></h2>${pergs(st.tema).length ? `<button type="button" class="btn small" data-cartoes="${st.tema}">Ver em cartões</button>` : ''}</div>
+      <p class="hint">Toca numa pergunta para a mudares, escreveres a resposta ou a apagares.</p>${listaPerg(st.tema)}
       <form id="he-pnova" autocomplete="off"><input name="q" maxlength="240" lang="pt-PT" placeholder="Escreve uma pergunta tua" aria-label="Nova pergunta"><button class="btn ghost small">Juntar</button></form></section>`;
   }
   const gPerg = () => guarda('perguntas', D.perg, 300);
   function juntaPerguntas(tema, linhas) {
-    const novas = linhas.map((x) => x.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').trim().slice(0, 240)).filter((x) => x && !perguntasDe(D.perg, tema).includes(x));
+    const ha = pergs(tema), novas = [...new Set(linhas.map((x) => x.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').trim().slice(0, 240)).filter((x) => x && !ha.includes(x)))];
     if (!novas.length) return;
-    D.perg.minhas = { ...D.perg.minhas, [tema]: [...((D.perg.minhas || {})[tema] || []), ...new Set(novas)] }; gPerg();
+    const onde = (D.perg.listas || {})[tema] ? 'listas' : 'minhas';
+    D.perg[onde] = { ...D.perg[onde], [tema]: [...((D.perg[onde] || {})[tema] || []), ...novas] }; gPerg();
   }
   const marca = (q, on) => { D.perg.feitas = on ? [...new Set([...D.perg.feitas, q])] : D.perg.feitas.filter((x) => x !== q); gPerg(); };
+  // Na entrevista só se refaz a lista: o vídeo continua a tocar.
+  function pintaPerg(tema, q) {
+    if (disposed) return;
+    if (st.tab === 'perguntas') paint(); else { const l = $('.he-dicas .he-perg'); if (l) l.outerHTML = listaPerg(tema); }
+    $$('[data-editperg]').find((b) => b.dataset.editperg === q)?.focus({ preventScroll: true });
+  }
+  // Mudar uma pergunta (também as que vêm com a app), responder ou apagar. A resposta guarda-se enquanto se escreve;
+  // a pergunta fica guardada ao fechar, seja como for que se feche.
+  function janelaPerg(tema, q, depois) {
+    const tinha = respDe(tema, q); let r = null, apagada = false;
+    const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog he-dlg he-qdlg'; d.setAttribute('aria-label', 'Editar a pergunta');
+    d.innerHTML = `<form method="dialog" class="lx-cf" autocomplete="off"><h2 tabindex="-1" autofocus>Pergunta e resposta</h2>
+      <label>Pergunta<textarea name="q" rows="2" maxlength="240" lang="pt-PT" spellcheck="true">${esc(q)}</textarea></label>
+      <label>Resposta<textarea name="txt" rows="8" maxlength="20000" lang="pt-PT" spellcheck="true" placeholder="Escreve aqui o que te contaram…">${esc(tinha)}</textarea></label>
+      <p class="sync-msg warn" role="alert" hidden></p>
+      <div class="ig-dlg-actions"><button type="button" class="btn danger" data-a="delperg">Apagar a pergunta</button><span class="spacer"></span><button type="submit" class="btn">Guardar</button></div></form>`;
+    const f = d.querySelector('form'), nova = () => f.q.value.replace(/\s+/g, ' ').trim();
+    const mal = () => { const n = nova(); return !n ? 'A pergunta está vazia. Escreve-a, ou apaga-a no botão.' : n !== q && pergs(tema).includes(n) ? 'Já tens uma pergunta igual neste tema.' : ''; };
+    const gResp = () => {
+      if (!r) {
+        const [a, ...mais] = respsDe(tema, q);
+        r = a || { id: uid(), tema, q }; if (!a) D.resps.push(r);
+        D.resps = D.resps.filter((x) => !mais.includes(x)); mais.forEach((x) => apaga('resp:' + x.id));
+      }
+      r.txt = f.txt.value; r.updated = new Date().toISOString(); guarda('resp:' + r.id, r);
+    };
+    f.txt.addEventListener('input', gResp);
+    f.q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); f.txt.focus(); } });
+    f.addEventListener('submit', (e) => { const m = mal(); if (!m) return; e.preventDefault(); const p = f.querySelector('.sync-msg'); p.hidden = false; p.textContent = m; f.q.focus(); });
+    d.querySelector('[data-a=delperg]').addEventListener('click', () => {
+      if (!confirm(f.txt.value.trim() ? 'Apagar esta pergunta e a resposta que escreveste?' : 'Apagar esta pergunta?')) return;
+      apagada = true; const rs = respsDe(tema, q);
+      D.perg = tiraPergunta(D.perg, tema, q, D.resps); D.resps = D.resps.filter((x) => !rs.includes(x));
+      guardaJa('perguntas', D.perg); rs.forEach((x) => apaga('resp:' + x.id)); d.close();
+    });
+    d.addEventListener('close', () => {
+      let fica = q;
+      if (!apagada) {
+        const n = nova(), m = mal();
+        if (m) toast('A pergunta ficou como estava.');
+        else if (n !== q) {
+          D.perg = mudaPergunta(D.perg, tema, q, n, D.resps); fica = n;
+          respsDe(tema, q).forEach((x) => { x.q = n; guardaJa('resp:' + x.id, x); });
+        }
+        if (r && !r.txt.trim()) { D.resps = D.resps.filter((x) => x !== r); apaga('resp:' + r.id); } else if (r) guardaJa('resp:' + r.id, r);
+        if (r && r.txt.trim() && !tinha) D.perg.feitas = [...new Set([...D.perg.feitas, fica])];
+        if (fica !== q || (r && !tinha)) guardaJa('perguntas', D.perg);
+        if (!m && (r || fica !== q)) toast('Guardado.');
+      } else toast('Pergunta apagada.');
+      setTimeout(() => d.remove(), 300); if (depois) depois(); else pintaPerg(tema, fica);
+    });
+    document.body.appendChild(d); d.showModal();
+  }
+  function janelaTema(tema) {
+    janela('Nome do tema', `<label>Nome<input name="nome" maxlength="40" value="${esc(nomeT(tema))}"></label>`, async (f) => {
+      const n = f.nome.value.trim(), nomes = { ...D.perg.nomes }; if (n && n !== nomeTema(tema)) nomes[tema] = n; else delete nomes[tema];
+      D.perg = { ...D.perg, nomes }; await guardaJa('perguntas', D.perg); pintaPerg(tema);
+    });
+  }
   // Letras grandes para ler durante a conversa, enquanto outro aparelho filma.
   function cartoes(tema) {
-    const ps = perguntasDe(D.perg, tema); let i = Math.max(0, ps.findIndex((q) => !D.perg.feitas.includes(q)));
+    let ps = pergs(tema); if (!ps.length) return; let i = Math.max(0, ps.findIndex((q) => !D.perg.feitas.includes(q)));
     const d = document.createElement('dialog'); d.className = 'he-cartoes'; d.setAttribute('aria-label', 'Perguntas em cartões');
-    const p = () => { const f = D.perg.feitas.includes(ps[i]); d.innerHTML = `<header><span>${nomeTema(tema)} · ${i + 1} de ${ps.length}</span><button type="button" class="btn ghost small" data-c="fecha">Fechar</button></header><p aria-live="polite">${esc(ps[i])}</p><footer><button type="button" class="btn ghost" data-c="-1" ${i ? '' : 'disabled'}>Anterior</button><button type="button" class="btn ghost" data-c="feita" aria-pressed="${f}">${f ? 'Feita ✓' : 'Marcar feita'}</button><button type="button" class="btn" data-c="1" ${i < ps.length - 1 ? '' : 'disabled'}>Seguinte</button></footer>`; };
+    const p = () => { const f = D.perg.feitas.includes(ps[i]); d.innerHTML = `<header><span>${esc(nomeT(tema))} · ${i + 1} de ${ps.length}</span><button type="button" class="btn ghost small" data-c="edita">Editar</button><button type="button" class="btn ghost small" data-c="fecha">Fechar</button></header><p aria-live="polite">${esc(ps[i])}</p><footer><button type="button" class="btn ghost" data-c="-1" ${i ? '' : 'disabled'}>Anterior</button><button type="button" class="btn ghost" data-c="feita" aria-pressed="${f}">${f ? 'Feita ✓' : 'Marcar feita'}</button><button type="button" class="btn" data-c="1" ${i < ps.length - 1 ? '' : 'disabled'}>Seguinte</button></footer>`; };
     const passo = (n) => { i = Math.max(0, Math.min(ps.length - 1, i + n)); p(); };
-    d.addEventListener('click', (e) => { const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return; if (c === 'fecha') d.close(); else if (c === 'feita') { marca(ps[i], !D.perg.feitas.includes(ps[i])); vibra('leve'); p(); } else passo(Number(c)); });
+    d.addEventListener('click', (e) => { const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return; if (c === 'fecha') d.close(); else if (c === 'edita') janelaPerg(tema, ps[i], () => { ps = pergs(tema); if (ps.length) passo(0); else d.close(); }); else if (c === 'feita') { marca(ps[i], !D.perg.feitas.includes(ps[i])); vibra('leve'); p(); } else passo(Number(c)); });
     d.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') passo(1); if (e.key === 'ArrowLeft') passo(-1); });
     let lock = null; navigator.wakeLock?.request('screen').then((l) => { lock = l; if (!d.open) l.release(); }).catch(() => {});
-    d.addEventListener('close', () => { lock?.release().catch(() => {}); d.remove(); if (!disposed && !video()) paint(); });
+    d.addEventListener('close', () => { lock?.release().catch(() => {}); d.remove(); if (!video()) pintaPerg(tema); else if (!disposed) $('.he-dicas .he-perg').outerHTML = listaPerg(tema); });
     document.body.appendChild(d); p(); d.showModal();
   }
 
@@ -291,7 +358,7 @@ export function renderHerois(main) {
     const x = e || { titulo: '', quem: 'pai', data: hoje(), local: '', tema: 'raizes', link: '' };
     const d = janela(e ? 'Editar a entrevista' : 'Nova entrevista', `<label>Título<input name="titulo" maxlength="100" required value="${esc(x.titulo)}" placeholder="Ex.: A casa da avó"></label>
       <div class="row2"><label>Com quem<select name="quem">${[...pais().map((p) => [p.id, p.nome || p.papel]), ['ambos', 'Os dois'], ['', 'Outra pessoa']].map(([v, l]) => `<option value="${v}"${x.quem === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label>Data<input name="data" type="date" value="${esc(x.data)}"></label></div>
-      <div class="row2"><label>Onde<input name="local" maxlength="100" value="${esc(x.local)}"></label><label>Tema<select name="tema">${TEMAS.map(([v, l]) => `<option value="${v}"${x.tema === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div class="row2"><label>Onde<input name="local" maxlength="100" value="${esc(x.local)}"></label><label>Tema<select name="tema">${TEMAS.map(([v]) => `<option value="${v}"${x.tema === v ? ' selected' : ''}>${esc(nomeT(v))}</option>`).join('')}</select></label></div>
       <label>Ligação do vídeo<input name="link" type="url" inputmode="url" maxlength="500" value="${esc(x.link)}" placeholder="Google Drive ou YouTube"><small>Opcional. Assim vês o vídeo em todos os aparelhos e o livro impresso leva um código QR.</small></label>
       <p class="sync-msg warn" role="alert" hidden></p>${e ? '<button type="button" class="btn danger small" data-a="delent">Apagar a entrevista</button>' : ''}`,
     async (f) => {
@@ -313,7 +380,7 @@ export function renderHerois(main) {
     capa: janelaCapa,
     ler: async () => { const { abreLivro } = await import('./her-livro.js'); if (!disposed) abreLivro({ ...D, livro: { ...D.livro, pais: pais() } }); },
     novocap: async () => { const c = await novoCap(''); vai({ cap: c.id }); $('#he-titulo')?.focus(); },
-    estrutura: async () => { for (const [id, n] of TEMAS) await novoCap(n, id); vibra('feito'); paint(); },
+    estrutura: async () => { for (const [id] of TEMAS) await novoCap(nomeT(id), id); vibra('feito'); paint(); },
     volta: () => vai(st.tab === 'livro' ? { cap: null } : { ent: null }),
     rev: () => revisao(true),
     anula: () => { const c = cap(); [c.texto, c.antes] = [c.antes, c.texto]; gCap(c, 0); paint(); toast('Texto trocado.'); },
@@ -324,6 +391,7 @@ export function renderHerois(main) {
       D.ents.forEach((e) => { if ((e.segs || []).some((s) => s.cap === c.id)) { e.segs.forEach((s) => { if (s.cap === c.id) s.cap = ''; }); gEnt(e, 0); } });
       vai({ cap: null }); await apaga('cap:' + c.id); for (const f of fs) await apaga('foto:' + f.id);
     },
+    nometema: () => janelaTema(st.tema),
     novaent: () => janelaEnt(), editent: () => janelaEnt(ent()),
     escolhe: async () => { try { const [h] = await window.showOpenFilePicker({ types: [{ description: 'Vídeo ou áudio', accept: { 'video/*': ['.mp4', '.mov', '.mkv', '.webm', '.m4v', '.3gp'], 'audio/*': ['.m4a', '.mp3', '.wav', '.ogg'] } }] }); await juntaVideo(await h.getFile(), h); } catch (e) { if (e.name !== 'AbortError') toast('Não consegui abrir o ficheiro.'); } },
     licenca: () => abreVideo(true),
@@ -352,7 +420,7 @@ export function renderHerois(main) {
     if (x.delseg) { const en = ent(), li = b.closest('li'); if (!confirm('Apagar esta fala?')) return; en.segs = en.segs.filter((s) => s.id !== x.delseg); gEnt(en); li.remove(); return; }
     if (x.temaB) { st.tema = x.temaB; paint(); return; }
     if (x.cartoes) { cartoes(x.cartoes); return; }
-    if (x.delperg) { D.perg.minhas[x.tema] = D.perg.minhas[x.tema].filter((q) => q !== x.delperg); gPerg(); b.closest('li').remove(); }
+    if (x.editperg) janelaPerg(x.tema, x.editperg);
   };
   const onInput = (e) => {
     const t = e.target; if (!D) return; const s = $('#he-saved');
@@ -371,7 +439,7 @@ export function renderHerois(main) {
     else if (t.id === 'he-foto') juntaFotos([...t.files]);
     else if (t.id === 'he-vid') juntaVideo(t.files[0]);
     else if (t.dataset.s && t.tagName === 'SELECT') { const li = t.closest('li'), g = ent().segs.find((y) => y.id === li.dataset.seg); g[t.dataset.s] = t.value; li.classList.toggle('com-cap', !!g.cap); gEnt(ent(), 0); }
-    else if (t.dataset.perg !== undefined) { marca(t.dataset.perg, t.checked); const n = $(`[data-tema-b="${st.tema}"] small`); if (n) { const p = perguntasDe(D.perg, st.tema); n.textContent = `${p.filter((q) => D.perg.feitas.includes(q)).length}/${p.length}`; } }
+    else if (t.dataset.perg !== undefined) { marca(t.dataset.perg, t.checked); const n = $(`[data-tema-b="${st.tema}"] small`); if (n) n.textContent = contaT(st.tema); }
   };
   const onSubmit = (e) => {
     if (e.target.id === 'he-pnova') { e.preventDefault(); const q = e.target.q.value.trim(); if (q) { juntaPerguntas(st.tema, [q]); paint(); $('#he-pnova input').focus(); } }
@@ -401,6 +469,8 @@ export function renderHerois(main) {
       const velhos = D[l].filter(meu), ids = new Set(velhos.map((x) => x.id));
       D[l] = [...velhos, ...[...m].filter(([k, v]) => String(k).startsWith(p) && v && !ids.has(v.id)).map(([, v]) => v)].sort(l === 'caps' ? (a, b) => a.n - b.n : (a, b) => String(b.data).localeCompare(String(a.data)));
     });
+    const minhas = D.resps.filter((x) => porGuardar('resp:' + x.id)), ids = new Set(minhas.map((x) => x.id));
+    D.resps = [...[...m].filter(([k, v]) => String(k).startsWith('resp:') && v && !ids.has(v.id)).map(([, v]) => v), ...minhas].sort((a, b) => String(a.updated).localeCompare(String(b.updated)));
     if (!porGuardar('perguntas') && m.get('perguntas')) D.perg = { feitas: [], minhas: {}, ...m.get('perguntas') };
   };
   const sai = () => { guardaTudo(); };
@@ -413,7 +483,7 @@ export function renderHerois(main) {
   window.addEventListener('message', onMsg); window.addEventListener('fp-sync', onSync); window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', escondido);
   load();
   return () => {
-    disposed = true; paraTranscricao(); guardaTudo(); tira(); delete main.dataset.ocupado; urls.forEach((u) => URL.revokeObjectURL(u));
+    disposed = true; document.querySelector('.he-qdlg[open]')?.close(); paraTranscricao(); guardaTudo(); tira(); delete main.dataset.ocupado; urls.forEach((u) => URL.revokeObjectURL(u));
     evs.forEach(([n, f]) => main.removeEventListener(n, f));
     main.removeEventListener('play', onPlay, true); main.removeEventListener('pause', onPause, true);
     window.removeEventListener('message', onMsg); window.removeEventListener('fp-sync', onSync); window.removeEventListener('pagehide', sai); document.removeEventListener('visibilitychange', escondido);

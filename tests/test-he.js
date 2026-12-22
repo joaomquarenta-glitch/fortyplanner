@@ -100,6 +100,41 @@ async function mock(route) {
   await p.check('.he-perg input >> nth=0'); await p.waitForTimeout(500); await foto(p, 'pc-perguntas');
   await p.click('.he-pbox [data-cartoes]'); assert((await p.textContent('.he-cartoes header')).includes('2 de')); await p.screenshot({ path: '/tmp/he-pc-cartoes.png' }); await p.click('[data-c=feita]'); await p.click('[data-c=fecha]'); await p.waitForTimeout(400);
   assert((await p.textContent('[data-tema-b=infancia] small')).startsWith('2/'));
+  // mudar, responder e apagar, também as que vêm com a app
+  const naBase = (x) => x.evaluate(async () => { const { db } = await import('./js/db.js'); const a = await db.all('herois'); return { perg: a.find(([k]) => k === 'perguntas')[1], resps: a.filter(([k]) => k.startsWith('resp:')).map(([, v]) => v) }; });
+  const linhas = (x) => x.$$eval('.he-perg [data-editperg]', (l) => l.map((y) => y.dataset.editperg));
+  const antesL = await linhas(p), n0 = antesL.length;
+  await p.click('[data-editperg="Como era a casa onde cresceste?"]'); await p.fill('.he-qdlg [name=q]', 'Como era a casa da aldeia?'); await p.fill('.he-qdlg [name=txt]', 'Tinha um forno.\nE uma figueira.'); await p.screenshot({ path: '/tmp/he-pc-editar.png' });
+  await p.click('.he-qdlg [type=submit]'); await p.waitForTimeout(500);
+  assert.deepEqual(await linhas(p), ['Como era a casa da aldeia?', ...antesL.slice(1)], 'muda no mesmo sítio');
+  assert(await p.isChecked('[data-perg="Como era a casa da aldeia?"]'), 'continua feita'); assert.equal(await p.textContent('.he-perg li:first-child small'), 'Tinha um forno.\nE uma figueira.');
+  let bd = await naBase(p); assert.equal(bd.resps.length, 1); assert.equal(bd.resps[0].q, 'Como era a casa da aldeia?'); assert(!bd.perg.feitas.includes('Como era a casa onde cresceste?'));
+  // vazia ou repetida: avisa; ao fechar com Escape fica a que estava
+  await p.click('.he-perg li:nth-child(2) [data-editperg]'); await p.fill('.he-qdlg [name=q]', ' '); await p.click('.he-qdlg [type=submit]'); assert(await p.isVisible('.he-qdlg .sync-msg'));
+  await p.fill('.he-qdlg [name=q]', 'Como era a casa da aldeia?'); await p.click('.he-qdlg [type=submit]'); assert((await p.textContent('.he-qdlg .sync-msg')).includes('igual')); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  assert.equal((await linhas(p))[1], antesL[1]);
+  // Escape não perde a resposta, e responder marca como feita
+  await p.click('.he-perg li:nth-child(3) [data-editperg]'); await p.fill('.he-qdlg [name=txt]', 'Ao pião.'); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  assert.equal(await p.textContent('.he-perg li:nth-child(3) small'), 'Ao pião.'); assert(await p.isChecked('.he-perg li:nth-child(3) input'));
+  // apagar a resposta toda apaga o registo; apagar a pergunta leva a resposta
+  await p.click('.he-perg li:nth-child(3) [data-editperg]'); await p.fill('.he-qdlg [name=txt]', ''); await p.click('.he-qdlg [type=submit]'); await p.waitForTimeout(500); assert.equal((await naBase(p)).resps.length, 1);
+  await p.click('.he-perg li:nth-child(4) [data-editperg]'); await p.fill('.he-qdlg [name=txt]', 'Vai fora.'); await p.waitForTimeout(900); await p.click('.he-qdlg [data-a=delperg]'); await p.waitForTimeout(500);
+  assert.deepEqual(await linhas(p), ['Como era a casa da aldeia?', antesL[1], antesL[2], ...antesL.slice(4)]); assert.equal((await naBase(p)).resps.length, 1);
+  await p.fill('#he-pnova input', 'Havia rio?'); await p.press('#he-pnova input', 'Enter'); await p.waitForTimeout(200); assert.equal((await linhas(p)).at(-1), 'Havia rio?'); assert.equal((await linhas(p)).length, n0);
+  // nos cartões
+  await p.click('.he-pbox [data-cartoes]'); const nc = await p.textContent('.he-cartoes > p'); await p.click('[data-c=edita]'); await p.fill('.he-qdlg [name=q]', 'Mudada no cartão?'); await p.click('.he-qdlg [type=submit]'); await p.waitForTimeout(200);
+  assert.equal(await p.textContent('.he-cartoes > p'), 'Mudada no cartão?'); await p.click('[data-c=fecha]'); await p.waitForTimeout(400); const lc = await linhas(p); assert(lc.includes('Mudada no cartão?') && !lc.includes(nc));
+  // nome do tema
+  await p.click('[data-a=nometema]'); await p.fill('.he-dlg [name=nome]', 'Em pequenos'); await p.click('.he-dlg [type=submit]'); await p.waitForTimeout(400); assert((await p.textContent('[data-tema-b=infancia]')).startsWith('Em pequenos')); await foto(p, 'pc-perguntas2');
+  // na entrevista: mudar uma pergunta não mexe no vídeo
+  await p.click('[data-tab=entrevistas]'); await p.click('.he-ent'); await p.waitForSelector('#he-video video'); await p.click('.he-dicas summary'); assert((await p.textContent('.he-dicas summary')).includes('Em pequenos'));
+  await p.evaluate(() => { document.querySelector('#he-video video').dataset.eu = '1'; }); await p.click('[data-editperg="Havia rio?"]'); await p.fill('.he-qdlg [name=q]', 'Havia um rio?'); await p.click('.he-qdlg [type=submit]'); await p.waitForTimeout(400);
+  assert((await linhas(p)).includes('Havia um rio?')); assert.equal(await p.locator('#he-video video[data-eu]').count(), 1); assert.equal(await p.getAttribute('.he-dicas', 'open'), '');
+  // sair da secção com a janela aberta guarda; uma resposta sem pergunta (mudada noutro aparelho) aparece na mesma
+  await p.click('[data-editperg="Havia um rio?"]'); await p.fill('.he-qdlg [name=txt]', 'Havia, e fundo.'); await p.evaluate(() => { location.hash = '#/trabalho'; }); await p.waitForTimeout(700); assert.equal(await p.locator('dialog[open]').count(), 0);
+  bd = await naBase(p); assert(bd.resps.some((x) => x.q === 'Havia um rio?' && x.txt === 'Havia, e fundo.'));
+  await p.evaluate(async () => { const { db } = await import('./js/db.js'); await db.set('herois', 'resp:orfa', { id: 'orfa', tema: 'infancia', q: 'Pergunta de outro aparelho?', txt: 'Guardada.', updated: '2026-01-01' }); location.hash = '#/herois'; });
+  await p.waitForSelector('#he-video'); await p.click('[data-a=volta]'); await p.click('[data-tab=perguntas]'); assert((await linhas(p)).includes('Pergunta de outro aparelho?')); const noPc = await linhas(p);
   // pesquisa e cópia de segurança (o vídeo fica de fora)
   const cop = await p.evaluate(async () => { const { backup } = await import('./js/db.js'); const c = await backup(); return [c.stores.herois.length, 'videos' in c.stores]; }); assert(cop[0] > 11 && cop[1] === false);
   await p.evaluate(async () => { const s = await import('./js/sync.js'); await s.syncNow(); await s.syncNow(); });
@@ -112,7 +147,9 @@ async function mock(route) {
   await t.tap('.he-falas .he-min >> nth=0'); await t.waitForSelector('#he-video iframe'); await semRolar(t, 'entrevista'); await foto(t, 'mob-entrevista');
   await t.setInputFiles('#he-vid', '/tmp/he.webm'); await t.waitForSelector('#he-video video'); await t.waitForFunction(() => document.querySelector('#he-video video').readyState >= 1);
   await t.fill('.he-segs li >> nth=0 >> textarea', 'Mudado no telemóvel.'); await t.waitForTimeout(900);
-  await t.tap('[data-a=volta]'); await t.waitForTimeout(200); await t.tap('[data-tab=perguntas]'); await semRolar(t, 'perguntas'); await foto(t, 'mob-perguntas');
+  await t.tap('[data-a=volta]'); await t.waitForTimeout(200); await t.tap('[data-tab=perguntas]'); await t.tap('[data-tema-b=infancia]'); await semRolar(t, 'perguntas'); await foto(t, 'mob-perguntas'); assert.deepEqual(await linhas(t), noPc, 'o telemóvel recebe as mudanças');
+  assert(await t.$$eval('.he-perg button, .he-perg label', (l) => l.every((y) => y.getBoundingClientRect().height >= 44)), 'alvos de toque');
+  await t.tap('.he-perg li:first-child [data-editperg]'); await t.waitForTimeout(400); await t.screenshot({ path: '/tmp/he-mob-editar.png' }); assert(await t.evaluate(() => { const d = document.querySelector('.he-qdlg'); return d.scrollWidth <= d.clientWidth + 1; })); await t.tap('.he-qdlg [type=submit]'); await t.waitForTimeout(300);
   // sair a meio da escrita não perde texto; fica aberto no mesmo sítio
   await t.tap('[data-tab=livro]'); await t.tap('.he-caps li:nth-child(2) .he-cap-b'); await t.fill('#he-texto', 'Escrito e saí logo.'); await t.evaluate(() => { location.hash = '#/trabalho'; }); await t.waitForTimeout(700);
   assert(await t.evaluate(async () => { const { db } = await import('./js/db.js'); return (await db.all('herois')).some(([, v]) => v.texto === 'Escrito e saí logo.'); }));
