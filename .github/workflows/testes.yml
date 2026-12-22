@@ -1,0 +1,42 @@
+# Corre os testes da app em cada pull request e em cada publicação (push para main).
+# Grátis: o repositório é público e usa as máquinas normais do GitHub.
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  parte:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    env:
+      TZ: Europe/Lisbon
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y ffmpeg
+      # No pull request, o commit testado é a junção com a main: HEAD^1 é a main sem a mudança.
+      - run: node tests/ci/correr.js --parte ${{ matrix.parte }}/3 --base "$(git rev-parse HEAD^1)"
+  # Um só resultado para ver antes de juntar.
+  testes:
+    name: Seguro publicar
+    needs: parte
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.parte.result }}" = success
