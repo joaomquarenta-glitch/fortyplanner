@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Só lê contactos. Não pede acesso à internet: nada pode sair do telemóvel por aqui. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pt.fortyplanner.fotografias" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <application android:label="@string/nome" android:icon="@drawable/icone" android:allowBackup="false" android:theme="@style/Tema">
+        <activity android:name=".Principal" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
