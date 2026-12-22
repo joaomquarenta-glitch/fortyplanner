@@ -1,6 +1,6 @@
 import { db } from './db.js';
 import { icon } from './icones.js';
-import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo, porCompletar, completaContactos, cartaoCompleta, resumoCompleta, temApp, semGrande, cartaoFotos, cartaoFeito, trazFotos } from './fam-importar.js';
+import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo, porCompletar, completaContactos, cartaoCompleta, resumoCompleta, temApp, semGrande, cartaoFotos, cartaoFeito, trazFotos, ligaApp } from './fam-importar.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const AVISOS = [['0', 'No próprio dia'], ['1', 'Na véspera e no dia'], ['7', 'Uma semana antes e no dia'], ['off', 'Sem aviso']];
@@ -284,7 +284,7 @@ export function renderFamilia(main) {
         ${grande ? `<button class="fam-pill" id="fam-full">${ICON_EXPAND}Ecrã inteiro</button>` : ''}
         <button class="fam-pill" id="fam-edit">Editar</button>
       </div>
-      ${grande ? '' : `<button class="fam-escolhe" id="fam-trocar"><span class="fam-escolhe-i" aria-hidden="true">${icon('foto')}</span><b>Escolher fotografia</b><span>${temApp() ? 'Da galeria. Para trazer as dos contactos, volta atrás.' : 'Da galeria, para ocupar o ecrã todo'}</span></button>`}
+      ${grande ? '' : `<button class="fam-escolhe" id="fam-trocar"><span class="fam-escolhe-i" aria-hidden="true">${icon('foto')}</span><b>Escolher fotografia</b><span>Da galeria, para ocupar o ecrã todo</span></button>${temApp() ? `<a class="fam-pill fam-traz" id="fam-traz" href="${esc(ligaApp())}">Trazer dos contactos</a>` : ''}`}
       <div class="fam-glass">
         <div class="fam-who">
           <div class="fam-who-t">
@@ -322,7 +322,9 @@ export function renderFamilia(main) {
   // Só no telemóvel: oferece as fotografias grandes, e os números de quem ainda não os tem.
   function paintCompleta() {
     const s = $('#fi-slot'); if (s.querySelector('#fi-ver')) return;
-const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.feito) : n && (st.fotos || (temApp() && !localStorage.getItem('fp-fam-fotos3'))) ? cartaoFotos(n, st.fotos) : '';
+    // Quem já se procurou e não tem fotografia nos contactos não volta a pedir; alguém novo sim.
+    let ja = []; try { ja = JSON.parse(localStorage.getItem('fp-fam-sem')) || []; } catch (e) { /* recomeça */ }
+    const n = semGrande(contacts).filter((c) => !ja.includes(c.id)).length; const fotos = st.feito ? cartaoFeito(st.feito) : n && (st.fotos || temApp()) ? cartaoFotos(n, st.fotos) : '';
     s.innerHTML = fotos + (temContactos() && porCompletar(contacts).length && !localStorage.getItem('fp-fam-comp') ? cartaoCompleta() : '');
   }
 
@@ -371,7 +373,7 @@ const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.fe
   }
 
   // Pessoas juntadas do Google Calendar ou dos contactos do telemóvel.
-  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) { localStorage.removeItem('fp-fam-comp'); localStorage.removeItem('fp-fam-fotos3'); } paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
+  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) { localStorage.removeItem('fp-fam-comp'); } paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
   aEspera().then((xs) => { if (xs && !disposed) $('#fi-slot').innerHTML = cartaoEspera(xs.length); });
   const onClick = async (e) => {
     const t = e.target.closest('button');
@@ -460,7 +462,7 @@ const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.fe
 
   load().then(async () => {
     if (!liga || disposed) return; st.fotos = 'vem'; paintCompleta(); const r = await trazFotos(liga); st.fotos = r ? '' : 'nao';
-    if (r) { if (!r.soMini.length) localStorage.setItem('fp-fam-fotos3', '1'); st.feito = r; } if (!disposed) await load();
+    if (r) { localStorage.setItem('fp-fam-sem', JSON.stringify(r.semIds)); st.feito = r; } if (!disposed) await load();
   });
   return () => {
     disposed = true;

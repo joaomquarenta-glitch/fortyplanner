@@ -4843,6 +4843,7 @@ button.rv-col:hover { transform: translateY(-3px); }
 .fam-detail.has-photo { touch-action: none; cursor: grab; } .fam-detail.has-photo .fam-glass { cursor: auto; touch-action: pan-y; }
 .fam-detail { scrollbar-width: none; } .fam-detail::-webkit-scrollbar { display: none; }
 .fam-escolhe { position: relative; flex: 1; min-height: 170px; margin: 4px 18px 0; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed rgba(255,255,255,.32); border-radius: 20px; background: rgba(255,255,255,.05); color: #fff; font-size: 14px; text-align: center; }
+.fam-traz { align-self: center; margin: 12px 18px 0; min-height: 44px; display: inline-flex; align-items: center; padding: 0 20px; text-decoration: none; }
 .fam-escolhe b { font-size: 18px; } .fam-escolhe > span:last-child { opacity: .8; }
 .fam-escolhe-i { width: 60px; height: 60px; margin-bottom: 8px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.14); } .fam-escolhe-i svg { width: 28px; height: 28px; }
 .fam-who-t { flex: 1; min-width: 0; }
