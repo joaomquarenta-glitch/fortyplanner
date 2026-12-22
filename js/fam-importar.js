@@ -79,7 +79,7 @@ export const temApp = () => /Android/i.test(navigator.userAgent);
 export const semGrande = (lista) => lista.filter((c) => !c.photo || c.mini);
 const APK = 'app/forty-fotografias.apk';
 // Com a app já instalada, o botão abre-a; sem ela, o Android recebe o ficheiro para a instalar.
-const ligaApp = () => (localStorage.getItem('fp-fam-app') ? `intent://trazer#Intent;scheme=fortyfotos;package=pt.fortyplanner.fotografias;S.browser_fallback_url=${encodeURIComponent(new URL(APK, location.href.split(/[?#]/)[0]).href)};end` : APK);
+export const ligaApp = () => (localStorage.getItem('fp-fam-app') ? `intent://trazer#Intent;scheme=fortyfotos;package=pt.fortyplanner.fotografias;S.browser_fallback_url=${encodeURIComponent(new URL(APK, location.href.split(/[?#]/)[0]).href)};end` : APK);
 const ESTADOS = { vem: ['A trazer as fotografias…', 'Se o Chrome perguntar, toca em «Permitir». Pode demorar meio minuto.'], nao: ['As fotografias não chegaram', 'Toca no botão e, quando o Chrome perguntar, escolhe «Permitir».'] };
 export const cartaoFotos = (n, estado) => {
   const [t, s] = ESTADOS[estado] || ['Trazer as fotografias do telemóvel', localStorage.getItem('fp-fam-app') ? `Para ${n === 1 ? 'uma pessoa' : n + ' pessoas'}, em ecrã inteiro.` : 'Só da primeira vez: instala a app de ajuda e toca em «Abrir». O resto é automático.'];
@@ -112,13 +112,13 @@ export async function trazFotos(ligacao) {
     const xs = (await pede1('lista')).filter((x) => x && Number.isInteger(x.i) && typeof x.n === 'string' && Array.isArray(x.t)).map((x) => ({ ...x, t: x.t.map(String) }));
     const pares = casaContactos(semGrande((await db.all('familia')).map(([, c]) => c).filter((c) => c && c.name)), xs); const ids = [...new Set(pares.flatMap(([, l]) => l.map((x) => x.i)))];
     const fs = await pede1('fotos/' + ids.join('-')); const boa = (f) => f && Math.min(f.w, f.h) >= 240 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(f.f);
-    const agora = new Date().toISOString(), semFoto = [], soMini = []; let fotos = 0;
+    const agora = new Date().toISOString(), semFoto = [], semIds = [], soMini = []; let fotos = 0;
     for (const [c, l] of pares) {
-      if (!l.length) { semFoto.push(c.name); continue; } const cand = l.map((x) => ({ x, f: fs.find((f) => f && f.i === x.i) })).filter((k) => boa(k.f)); if (!cand.length) { soMini.push(c.name); continue; }
+      if (!l.length) { semFoto.push(c.name); semIds.push(c.id); continue; } const cand = l.map((x) => ({ x, f: fs.find((f) => f && f.i === x.i) })).filter((k) => boa(k.f)); if (!cand.length) { soMini.push(c.name); continue; }
       const k = cand.reduce((a, b) => (Math.min(b.f.w, b.f.h) > Math.min(a.f.w, a.f.h) ? b : a)); const tel = c.phone ? {} : { phone: telemovel(k.x.t) };
       await db.set('familia', c.id, { ...c, ...tel, photo: k.f.f, mini: false, px: 50, py: 30, updated: agora }); fotos++;
     }
-    return { fotos, semFoto, soMini };
+    return { fotos, semFoto, semIds, soMini };
   } catch (e) { return null; }
 }
 

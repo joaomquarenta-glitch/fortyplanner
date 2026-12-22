@@ -49,6 +49,11 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
     ok(q + 'o perfil no menu mostra nome e percentagem', /Quarenta.*9%/s.test(await p.textContent((tel ? '#settings-sheet' : '.side') + ' .nv-eu')));
     await p.click((tel ? '#settings-sheet' : '.side') + ' .nv-ideia'); await p.waitForTimeout(1800);
     ok(q + '«Começar uma ideia» abre o campo pronto a escrever', await p.evaluate(() => document.activeElement.id === 'dia-cabeca'));
+    // Filmes: a barra fica por baixo da imagem, também ao descer a página
+    await vai('filmes'); await p.waitForSelector('.sv-hero'); await p.waitForTimeout(1500);
+    const fi = await p.evaluate(() => { const h = document.querySelector('.sv-hero').getBoundingClientRect(), a = document.querySelector('.sv-bar'); return { folga: a.getBoundingClientRect().top - h.bottom, pos: getComputedStyle(a).position }; });
+    ok(q + 'Filmes: a barra não tapa a imagem', fi.folga >= 10 && fi.pos !== 'sticky', JSON.stringify(fi));
+    if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + (tel ? 't' : 'p') + '.png' });
     // movimento reduzido
     await p.emulateMedia({ reducedMotion: 'reduce' }); await vai('fotografia'); await p.waitForTimeout(900); await p.click('#main [data-tab="albuns"]'); await p.waitForTimeout(200);
     ok(q + 'com movimento reduzido nada voa', await p.evaluate(() => !document.getAnimations().some((a) => a.id === 'fp-voo') && !document.querySelector('.nv-monte')));
