@@ -100,7 +100,7 @@ export async function buildAvisos(now = new Date()) {
 
   // Saúde: consultas e tomas. O texto não mostra pormenores de saúde no ecrã bloqueado.
   try {
-    const rows = await db.all('saude');
+    const rows = await db.resumos('saude');
     const tomas = new Set(rows.filter(([k]) => k.startsWith('toma:')).map(([k]) => k));
     const vals = rows.filter(([k]) => !k.startsWith('toma:')).map(([, v]) => v).filter(Boolean);
     vals.filter((c) => c.type === 'consulta' && !c.done && c.notify !== 'off' && c.date && c.time).forEach((c) => {

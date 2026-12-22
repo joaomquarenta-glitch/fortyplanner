@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { palavras } from './cofre.js';
 import { mountDia } from './dia.js';
 import { mountMetas } from './metas.js';
 import { montaPaisagem } from './paisagem.js';
@@ -68,7 +69,7 @@ async function gather() {
   ]);
   const today = keyOf(new Date());
   const year = today.slice(0, 4);
-  const [tasks, posts, fam, diario, settings] = await Promise.all(['trabalho', 'instagram', 'familia', 'diario', 'settings'].map((s) => db.all(s).catch(() => [])));
+  const [tasks, posts, fam, diario, settings] = await Promise.all(['trabalho', 'instagram', 'familia', 'diario', 'settings'].map((s) => (s === 'diario' ? db.resumos(s) : db.all(s)).catch(() => [])));
   const S = new Map(settings);
   const t = tasks.map(([, v]) => v);
   const plan = (x) => x.plan || x.due || x.assigned;
@@ -83,7 +84,7 @@ async function gather() {
   const publicadosAno = allPosts.filter((p) => p.status === 'Publicado' && p.date.startsWith(year)).length;
   const bdays = fam.map(([, v]) => v).map((c) => ({ c, d: nextBirthday(c) })).filter((x) => x.d).sort((a, b) => a.d - b.d);
   const words = {};
-  diario.forEach(([k, v]) => { words[k] = (String(v.text || '').match(/[\p{L}\p{N}]+/gu) || []).length; });
+  diario.forEach(([k, v]) => { words[k] = palavras(v); });
   const diasEscritosAno = Object.keys(words).filter((k) => k.startsWith(year) && words[k] > 0).length;
   const pick = (p) => settings.filter(([k]) => String(k).startsWith(p)).map(([, v]) => v);
   const notas = pick('nota:').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created || '').localeCompare(b.created || ''));

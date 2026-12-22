@@ -78,7 +78,7 @@ export function renderCalendario(main) {
   const $ = (s) => main.querySelector(s);
 
   async function load() {
-    const [settings, tasks, posts, fam, saude, diario] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'saude', 'diario'].map((s) => db.all(s).catch(() => [])));
+    const [settings, tasks, posts, fam, saude, diario] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'saude', 'diario'].map((s) => (s === 'saude' || s === 'diario' ? db.resumos(s) : db.all(s)).catch(() => [])));
     const sget = (k) => (settings.find(([kk]) => kk === k) || [])[1];
     st.opts = { carnaval: sget('cal-carnaval') !== false, lisboa: sget('cal-lisboa') !== false };
     for (const y of Object.keys(hol)) delete hol[y];

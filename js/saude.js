@@ -32,8 +32,8 @@ const ICON = {
 };
 const svg = (d) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"></path></svg>`;
 
-async function loadAll() {
-  const rows = await db.all('saude');
+async function loadAll(rows) {
+  rows = rows || await db.all('saude');
   const out = { docs: [], consultas: [], meds: [], valores: [], tomas: {} };
   rows.forEach(([k, v]) => {
     if (k.startsWith('toma:')) out.tomas[k] = v;
@@ -44,7 +44,7 @@ async function loadAll() {
   });
   out.docs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   out.consultas.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  out.meds.sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+  out.meds.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt'));
   return out;
 }
 
@@ -97,7 +97,7 @@ function medIcs(m) {
 
 // Avisos quando a app é aberta: consultas próximas e tomas em atraso. O texto não mostra pormenores de saúde no ecrã bloqueado.
 export async function saudeAlerts() {
-  const data = await loadAll();
+  const data = await loadAll(await db.resumos('saude')); // funciona com a Saúde trancada: só datas e horas
   const today = todayKey();
   const now = new Date(); const hm = pad(now.getHours()) + ':' + pad(now.getMinutes());
   const consultas = data.consultas.filter((c) => !c.done && c.notify !== 'off' && c.date >= today && daysUntil(c.date) <= (c.notify === '7' ? 7 : 1));
@@ -161,7 +161,7 @@ export function renderSaude(main) {
     const form = $('#sd-form');
     const toast = (msg) => { const t = $('#sd-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); };
 
-    async function load() { data = await loadAll(); if (!disposed) paint(); }
+    async function load() { try { data = await loadAll(); } catch (e) { if (e.trancado) return; throw e; } if (!disposed) paint(); }
 
     // ---------- Pedaços ----------
     const docRow = (d) => `<button class="sd-doc" data-doc="${d.id}">
@@ -443,7 +443,11 @@ export function renderSaude(main) {
       if (t.dataset.tab) { st.tab = t.dataset.tab; paint(); return; }
       if (t.id === 'sd-lock') { lockNow(); teardown(); showLock(); return; }
       if (t.dataset.new) { openEditor(t.dataset.new); return; }
-      if (t.dataset.doc) { openEditor('doc', data.docs.find((d) => d.id === t.dataset.doc)); return; }
+      if (t.dataset.doc) { // a lista não traz os ficheiros: abre-se aqui o relatório inteiro
+        const d = data.docs.find((x) => x.id === t.dataset.doc);
+        try { const inteiro = (await db.get('saude', d.id)) || d; if (!disposed) openEditor('doc', inteiro); } catch (err) { toast('Este relatório está guardado, mas não abriu. Tranca a Saúde e abre outra vez.'); }
+        return;
+      }
       if (t.dataset.cons) { openEditor('consulta', data.consultas.find((d) => d.id === t.dataset.cons)); return; }
       if (t.dataset.med) { openEditor('med', data.meds.find((d) => d.id === t.dataset.med)); return; }
       if (t.dataset.filter) { st.filter = t.dataset.filter; paint(); return; }

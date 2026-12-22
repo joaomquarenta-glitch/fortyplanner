@@ -84,7 +84,7 @@ async function resumoDia(dia) {
   if (posts.length) parts.push(`${plural(posts.length, 'publicação', 'publicações')} no Instagram${posts[0].time ? ', a primeira às ' + posts[0].time : ''}`);
   const fam = (await db.all('familia')).map(([, v]) => v).filter((c) => c && c.bMonth === dia.getMonth() + 1 && c.bDay === dia.getDate());
   if (fam.length) parts.push(`${fam.length === 1 ? 'faz anos' : 'fazem anos'} ${lista(fam.map((c) => c.name))}`);
-  const cons = (await db.all('saude')).filter(([kk]) => String(kk).startsWith('consulta:')).map(([, v]) => v).filter((c) => c && c.date === k && !c.done);
+  const cons = (await db.resumos('saude')).filter(([kk]) => String(kk).startsWith('consulta:')).map(([, v]) => v).filter((c) => c && c.date === k && !c.done);
   if (cons.length) parts.push(`${plural(cons.length, 'consulta', 'consultas')}, às ${lista(cons.map((c) => c.time))}`);
   const evs = eventosDoDia(await loadEventos(), k);
   const comHora = evs.filter((x) => !x.allDay && x.start); const semHora = evs.filter((x) => x.allDay || !x.start);
