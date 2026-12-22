@@ -4,7 +4,9 @@
 //   'cap:<id>' {id, n, titulo, tema, estado, texto, antes, notas, updated}
 //   'ent:<id>' {id, titulo, quem, data, local, tema, link, ficheiro: {nome, tam}|null, dur, notas, segs: [{id, t (s), quem, txt, cap}], created}
 //   'foto:<id>' {id, cap, img: Blob, leg, created}
-//   'perguntas' {feitas: [texto], minhas: {tema: [texto]}}
+//   'perguntas' {feitas: [texto], minhas: {tema: [texto]}, listas: {tema: [texto]}, nomes: {tema: nome}}
+//      listas: a lista inteira de um tema, a partir da primeira pergunta mudada ou apagada (as da app incluídas)
+//   'resp:<id>' {id, tema, q: texto da pergunta, txt, updated}  (uma por registo, para dois aparelhos não se atropelarem)
 // Store 'videos' (só neste aparelho, nunca sai): <id da entrevista> → File | {handle}
 import { db } from './db.js';
 
@@ -32,8 +34,25 @@ export const TEMAS = [
   ['alegrias', 'As alegrias', ['Qual foi o dia mais feliz da tua vida?', 'Que viagem repetias amanhã?', 'O que é que te faz rir sempre?', 'Que tradição da família não pode acabar?', 'Qual é a tua fotografia preferida, e porquê?']],
   ['licoes', 'O que fica', ['Que conselho davas a ti com 20 anos?', 'O que é que aprendeste com os teus pais?', 'O que é para ti uma vida boa?', 'Como gostavas de ser lembrado?', 'O que queres dizer aos netos e a quem vier depois?', 'Quem são os teus heróis?']]
 ];
-export const nomeTema = (id) => (TEMAS.find((t) => t[0] === id) || [])[1] || '';
-export const perguntasDe = (perg, tema) => [...((TEMAS.find((t) => t[0] === tema) || [])[2] || []), ...((perg.minhas || {})[tema] || [])];
+export const nomeTema = (id, perg) => ((perg && perg.nomes) || {})[id] || (TEMAS.find((t) => t[0] === id) || [])[1] || '';
+// Uma resposta cuja pergunta já não está na lista (mudada noutro aparelho) traz a pergunta dela: nada fica escondido.
+export const perguntasDe = (perg, tema, resps = []) => [...new Set([
+  ...((perg.listas || {})[tema] || (TEMAS.find((t) => t[0] === tema) || [])[2] || []), ...((perg.minhas || {})[tema] || []),
+  ...resps.filter((r) => r.tema === tema && r.txt.trim()).map((r) => r.q)])];
+const comLista = (perg, tema, lista) => { const minhas = { ...perg.minhas }; delete minhas[tema]; return { ...perg, minhas, listas: { ...perg.listas, [tema]: lista } }; };
+// As marcas «feita» vão pelo texto, e o mesmo texto pode estar em dois temas.
+const noutroTema = (perg, tema, q) => TEMAS.some(([id]) => id !== tema && perguntasDe(perg, id).includes(q));
+export function mudaPergunta(perg, tema, velha, nova, resps) {
+  const p = comLista(perg, tema, perguntasDe(perg, tema, resps).map((q) => (q === velha ? nova : q)));
+  const feita = perg.feitas.includes(velha), fica = noutroTema(perg, tema, velha);
+  p.feitas = [...new Set([...perg.feitas.filter((q) => fica || q !== velha), ...(feita ? [nova] : [])])];
+  return p;
+}
+export function tiraPergunta(perg, tema, q, resps) {
+  const p = comLista(perg, tema, perguntasDe(perg, tema, resps).filter((x) => x !== q));
+  if (!noutroTema(perg, tema, q)) p.feitas = perg.feitas.filter((x) => x !== q);
+  return p;
+}
 
 // ---------- guardar: espera uma pausa na escrita; quem lê espera primeiro pelo que está por guardar ----------
 const fila = new Map();
@@ -65,6 +84,7 @@ export async function lerTudo() {
     caps: de('cap:').sort((a, b) => a.n - b.n || String(a.id).localeCompare(b.id)),
     ents: de('ent:').sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.created).localeCompare(String(a.created))),
     fotos: de('foto:').sort((a, b) => String(a.created).localeCompare(String(b.created))),
+    resps: de('resp:').sort((a, b) => String(a.updated).localeCompare(String(b.updated))),
     perg: { feitas: [], minhas: {}, ...(m.get('perguntas') || {}) }
   };
 }

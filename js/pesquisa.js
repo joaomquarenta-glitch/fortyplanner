@@ -58,6 +58,7 @@ async function indice() {
   herois.forEach(([k, v]) => {
     const sk = String(k);
     if (sk.startsWith('cap:') && v) add('Heróis', v.titulo || 'Capítulo sem título', 'Capítulo', [v.texto, v.notas].join(' '), '#/herois');
+    else if (sk.startsWith('resp:') && v) add('Heróis', v.q, 'Resposta', v.txt, '#/herois');
     else if (sk.startsWith('ent:') && v) add('Heróis', v.titulo || 'Entrevista', 'Entrevista · ' + dataTxt(v.data), [v.notas, ...(v.segs || []).map((s) => s.txt)].join(' '), '#/herois');
   });
   const { ORACOES } = await import('./rel-oracoes-txt.js');
