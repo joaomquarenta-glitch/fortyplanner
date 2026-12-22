@@ -8,6 +8,7 @@ O meu planner pessoal, feito de raiz. Funciona no computador (Windows) e no tele
 - **Diário**: protegido por um código de 4 números, aspeto de livro aberto, data discreta no topo, páginas numeradas em baixo, e gravação automática enquanto escreves. Só escrita.
 - **Instagram**: agenda por mês e por dia, próximas publicações com legenda e estado.
 - **Trabalho**: folhas diária, semanal, mensal e anual; quadro Tarefa / Em curso / Finalizada com datas; painel de resumo; prioridades; energia do dia que passa tarefas para os dias mais leves; exportação para Excel.
+- **A minha mente**: onze fichas sobre ti, ligadas a uma flor com a tua fotografia que se enche à medida que as completas.
 - Funciona sem internet depois da primeira visita.
 
 ## Onde ficam os dados

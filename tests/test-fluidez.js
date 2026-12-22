@@ -24,7 +24,7 @@ const SECOES = ['diario', 'instagram', 'trabalho', 'reunioes', 'familia', 'casa'
     ok(q + 'as secções entram em cascata e acabam nítidas', !mal.length, mal.join(' '));
     // separador: só o conteúdo novo entra, a marca desliza
     await p.evaluate(() => { location.hash = '#/dinheiro'; }); await p.waitForTimeout(2300);
-    await p.click('#main [data-tab="orcamento"]'); await p.waitForTimeout(40);
+    await p.click('#main [data-tab="orcamento"]'); await p.waitForFunction(() => document.getAnimations().some((a) => a.id === 'fp-marca'), null, { polling: 8, timeout: 2000 }).catch(() => {});
     const s = await p.evaluate(() => ({ e: document.getAnimations().filter((a) => a.id === 'fp-entra').length, m: document.getAnimations().filter((a) => a.id === 'fp-marca').length, cab: document.getAnimations().some((a) => a.id === 'fp-entra' && a.effect.target.closest('.page-head')) }));
     ok(q + 'separador: conteúdo em cascata, marca a deslizar, cabeçalho quieto', s.e > 2 && s.m === 1 && !s.cab, JSON.stringify(s));
     await p.waitForTimeout(2300); ok(q + 'a marca sai de cena', await p.evaluate(() => !document.querySelector('.a-marca, .a-deslizar') && !document.documentElement.classList.contains('a-entrar')));
