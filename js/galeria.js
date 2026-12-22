@@ -81,7 +81,25 @@ export const temApp = () => localStorage.getItem('fp-gal-app') === '1';
 const APK = 'app/forty-fotografias.apk';
 export const ligacaoApp = () => (temApp() ? `intent://galeria#Intent;scheme=fortyfotos;package=pt.fortyplanner.fotografias;S.browser_fallback_url=${encodeURIComponent(new URL(APK, location.href.split(/[?#]/)[0]).href)};end` : APK);
 
-let passo = null; // {fase: lista|mini|grande|feito|erro, n, total, novas, mal, cheio}
+// ---------- as novas entram sozinhas ----------
+// Uma página não consegue ler a galeria do telemóvel: quem lê é a app Android, e o Chrome só a deixa abrir com um toque da pessoa.
+// Por isso, o toque que abre a Fotografia serve também para ir buscar as novas, quando se esteve fora do FortyPlanner desde a última vez.
+let voltou = Date.now(), saiuEm = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) saiuEm = Date.now(); else if (saiuEm && Date.now() - saiuEm > 5000) voltou = Date.now(); });
+const vez = (k) => Number(localStorage.getItem(k)) || 0;
+export const podeSozinha = () => naAndroid() && temApp() && !olhar && !(passo && passo.fase !== 'feito') && !!navigator.userActivation?.isActive && navigator.onLine !== false
+  && Date.now() - vez('fp-gal-ult') > 120000 && voltou > vez('fp-gal-ult') && Date.now() - vez('fp-gal-falta') > 864e5;
+/** Abre a app Android, que volta aqui com ?galeria=porta-código. «onde» é o sítio da Fotografia em que se estava. */
+export function vaiBuscar(onde) {
+  localStorage.setItem('fp-gal-ult', Date.now()); localStorage.setItem('fp-gal-volta', JSON.stringify({ t: Date.now(), onde }));
+  // Se a app já não estiver instalada, o Chrome vem para esta ligação em vez de descarregar o ficheiro sem ninguém pedir.
+  location.href = `intent://galeria#Intent;scheme=fortyfotos;package=pt.fortyplanner.fotografias;S.browser_fallback_url=${encodeURIComponent(new URL('./?galeria=falta#/fotografia', location.href.split(/[?#]/)[0]).href)};end`;
+}
+/** O sítio onde se estava, se foi a Fotografia a ir buscar as novas sozinha. */
+export function deVolta() { let v = null; try { v = JSON.parse(localStorage.getItem('fp-gal-volta')); } catch (e) { /* nada */ } localStorage.removeItem('fp-gal-volta'); return v && Date.now() - v.t < 60000 ? v.onde || {} : null; }
+export const semApp = () => localStorage.setItem('fp-gal-falta', Date.now());
+
+let passo = null; // {fase: lista|mini|grande|feito|erro, n, total, novas, mal, cheio, auto}
 export const passagem = () => passo;
 export const esquece = () => { passo = null; };
 const diz = (p, novas) => { passo = { ...passo, ...p }; window.dispatchEvent(new CustomEvent('fp-galeria', { detail: { novas: !!novas } })); };
@@ -103,7 +121,7 @@ function parte(buf) {
 const lotes = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n));
 
 /** A app abriu esta página com ?galeria=porta-código. Primeiro chegam todas em pequeno, já arrumadas; depois, as cópias para ecrã inteiro. */
-export async function recebe(ligacao) {
+export async function recebe(ligacao, auto = false) {
   if (passo && ['lista', 'mini', 'grande'].includes(passo.fase)) return;
   const [porta, codigo] = ligacao.split('-'); let luz = null; passo = null;
   const pede = async (q, vezes = 3) => {
@@ -115,8 +133,8 @@ export async function recebe(ligacao) {
   const acende = async () => { try { if (!document.hidden) luz = await navigator.wakeLock.request('screen'); } catch (e) { /* sem suporte */ } };
   document.addEventListener('visibilitychange', acende);
   try {
-    diz({ fase: 'lista', n: 0, total: 0, novas: 0, mal: 0, cheio: false }); acende();
-    const l = await (await pede('lista')).json(); localStorage.setItem('fp-gal-app', '1');
+    diz({ fase: 'lista', n: 0, total: 0, novas: 0, mal: 0, cheio: false, auto }); acende();
+    const l = await (await pede('lista')).json(); localStorage.setItem('fp-gal-app', '1'); localStorage.setItem('fp-gal-ult', Date.now());
     const tem = await todasFichas(); const xs = [], vistos = new Set(), porId = new Map();
     for (const x of l.fotos) { if (!Number.isInteger(x.i)) continue; const id = `${x.n}|${x.s}`; if (vistos.has(id)) continue; vistos.add(id); porId.set(id, x.i); if (!tem.has(id)) xs.push({ ...x, id }); }
     const terra = xs.length ? await lugares().catch(() => null) : null;
@@ -146,6 +164,6 @@ export async function recebe(ligacao) {
       diz({ n: passo.n + g.length, cheio: resta <= 0 && passo.n + g.length < falta.length });
     });
     await pede('fim', 1).catch(() => {});
-    diz({ fase: 'feito' }, true);
+    localStorage.setItem('fp-gal-ult', Date.now()); const novas = passo.novas; if (auto && !novas) { passo = null; window.dispatchEvent(new CustomEvent('fp-galeria', { detail: { novas: false } })); } else diz({ fase: 'feito' }, true);
   } catch (e) { console.warn('galeria', e); diz({ fase: 'erro' }, true); } finally { document.removeEventListener('visibilitychange', acende); luz?.release?.().catch?.(() => {}); }
 }
