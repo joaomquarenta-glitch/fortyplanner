@@ -4,6 +4,7 @@ import { mountMetas } from './metas.js';
 import { montaPaisagem } from './paisagem.js';
 import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
+import { eNuvens, montaPalco } from './nv-palco.js';
 import { initBento } from './bento.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
@@ -156,6 +157,7 @@ export function renderInicio(main) {
   let editing = null;
   let diaCards = null;
   let metasCards = null;
+  let palco = null; // só no tema «Nuvens»
   const bento = initBento(main);
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
@@ -378,6 +380,8 @@ export function renderInicio(main) {
     diaCards.attach($('#dia-slot'));
     if (!metasCards) metasCards = mountMetas(main, { toast });
     metasCards.attach($('#mt-slot'));
+    if (eNuvens() && !palco) palco = montaPalco(main);
+    if (palco) palco.poe(data);
     bento.pinta();
     if (paisStop) paisStop();
     paisStop = montaPaisagem($('#in-cena'), tempoAtual);
@@ -395,7 +399,9 @@ export function renderInicio(main) {
   }
 
   async function load() {
-    const fresh = await gather();
+    if (eNuvens() && !palco) palco = montaPalco(main);
+    const [fresh] = await Promise.all([gather(), palco && firstPaint ? Promise.race([palco.pronto, new Promise((r) => setTimeout(r, 500))]) : null]);
+    if (disposed) return;
     if (data) fresh.notas.forEach((nt) => { const mine = data.notas.find((x) => x.id === nt.id); if (mine) nt.text = mine.text; });
     data = fresh; paint();
   }
@@ -552,12 +558,15 @@ export function renderInicio(main) {
   }, 5000);
   load();
 
+  // Mudar de tema com o Início aberto põe ou tira a fila e os passos.
+  on(window, 'fp-tema', () => { if (palco && !eNuvens()) { palco.fim(); palco = null; } paint(); });
+
   return () => {
     disposed = true;
     offs.forEach((f) => f());
     if (diaCards) diaCards.destroy();
     if (metasCards) metasCards.destroy();
-    bento.destroy();
+    bento.destroy(); if (palco) palco.fim();
     clearInterval(clockTimer); if (paisStop) paisStop(); clearInterval(refreshTimer); flushNotes();
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();

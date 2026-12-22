@@ -35,6 +35,7 @@ const LOADERS = {
   festivais: () => import('./festivais.js').then((m) => m.renderFestivais),
   viagens: () => import('./viagens.js').then((m) => m.renderViagens),
   sonhos: () => import('./sonhos.js').then((m) => m.renderSonhos),
+  mente: () => import('./mente.js').then((m) => m.renderMente),
   casa: () => import('./casa.js').then((m) => m.renderCasa)
 };
 const loaded = {};
@@ -71,6 +72,7 @@ const ICONS = {
   filmes: 'M3 5h18v12H3z M8 21h8 M12 17v4 M10 8.5v5.5l4.8-2.75z',
   festivais: 'M3 20h18 M5 20l7-15 7 15 M9 12h6 M12 5V2 M12 2l4 1.5-4 1.5',
   casa: 'M3 11l9-7 9 7 M5 9.5V20h5v-6h4v6h5V9.5',
+  mente: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M12 9.5C9.5 7 10 3.5 12 3c2 .5 2.5 4 0 6.5 M14.5 12c2.5-2.5 6-2 6.5 0-.5 2-4 2.5-6.5 0 M12 14.5c2.5 2.5 2 6 0 6.5-2-.5-2.5-4 0-6.5 M9.5 12C7 14.5 3.5 14 3 12c.5-2 4-2.5 6.5 0',
   sonhos: 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z',
   viagens: 'M10.5 13.5L3 11l1.5-1.5 8 .5 4-4.5c1-1 2.6-1.3 3.2-.7.6.6.3 2.2-.7 3.2l-4.5 4 .5 8L13.5 21 11 13.5 7.5 17v2.5L6 21l-1-3-3-1 1.5-1.5H6z',
   relaxar: 'M12 20c-4.5-2.5-7-6-7-10.5 3 .3 5.2 2 7 4.6 1.8-2.6 4-4.3 7-4.6 0 4.5-2.5 8-7 10.5z M12 14V5.5 M8.5 7.5C9.7 6 10.8 5 12 4.5c1.2.5 2.3 1.5 3.5 3',
@@ -91,6 +93,7 @@ const SECTIONS = [
   ['religiao', 'Religião'],
   ['livros', 'Livros'],
   ['dinheiro', 'Dinheiro'],
+  ['mente', 'A minha mente'],
   ['sonhos', 'Sonhos'],
   ['herois', 'Heróis'],
   ['podcast', 'Podcast'],
