@@ -2,7 +2,8 @@
 import { icon } from './icones.js';
 import { vibra } from './toque.js';
 import { lockNow } from './lock.js';
-import { esc, ler, guarda, apaga, toast, hojeK, dataTxt, maiuscula } from './rel-comum.js';
+import { db } from './db.js';
+import { esc, guarda, apaga, toast, hojeK, dataTxt, maiuscula } from './rel-comum.js';
 import { oracao, linhas } from './rel-oracoes-txt.js';
 
 const EXAME = [
@@ -13,7 +14,12 @@ const EXAME = [
 const PASSOS = [['Preparar', 'Fica em silêncio, pede luz ao Espírito Santo e olha para a tua vida desde a última confissão.'], ['Arrepender-se', 'Pede perdão por amor a Deus e decide mudar. É o mais importante.'], ['Confessar', 'Diz ao sacerdote há quanto tempo foi a última vez e conta os pecados de forma clara, concreta, breve e completa. Os graves dizem-se todos.'], ['Rezar e cumprir', 'Reza o ato de contrição, recebe a absolvição e cumpre a penitência que te for dada.']];
 
 export async function tabPrivado(el, { on, repinta }) {
-  let [ex, conf, ints] = await Promise.all([ler('priv:exame', { m: [], n: '' }), ler('priv:confissoes', []), ler('priv:intencoes', [])]); let aba = 'conf'; let t = null;
+  // Aqui um erro não pode passar por «vazio»: guardar a seguir apagava o que lá está.
+  const ler = (k, def) => db.get('settings', 'rel:' + k).then((v) => v ?? def);
+  let ex, conf, ints;
+  try { [ex, conf, ints] = await Promise.all([ler('priv:exame', { m: [], n: '' }), ler('priv:confissoes', []), ler('priv:intencoes', [])]); }
+  catch (e) { el.innerHTML = '<p class="rl-vazio">O teu espaço está guardado, mas não abriu. Tranca e abre outra vez com o teu código.</p>'; return () => {}; }
+  let aba = 'conf'; let t = null;
   const gExame = () => { clearTimeout(t); t = setTimeout(() => { t = null; guarda('priv:exame', ex); }, 400); };
   const ult = () => conf[conf.length - 1];
   const ha = (d) => { const n = Math.round((Date.parse(hojeK()) - Date.parse(d)) / 864e5); return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`; };
