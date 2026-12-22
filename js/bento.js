@@ -2,6 +2,7 @@
 // A disposição é só CSS (order, largura, esconder), por isso sobrevive a cada redesenho dos cartões.
 // No telemóvel só o essencial fica aberto; os outros cartões são botões em «Mais cartões», com o resumo à vista, e abrem no sítio.
 // Guarda-se em settings 'inicio-layout' {order, span, hidden, dobra, pcOrdem, pcLargo} (vai para os outros aparelhos) e em localStorage para abrir logo certo.
+import { re } from './reais.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
@@ -62,6 +63,7 @@ const MAIS = {
   objetivos: ['alvo', (c) => txt(c, '.in-sub-num')],
   postits: ['postit', (c) => { const n = c.querySelectorAll('.in-note').length; return n ? n + (n === 1 ? ' post-it' : ' post-its') : 'Nenhum'; }]
 };
+const FOTO = { cabeca: 'sonhos', agua: 'agua', sono: 'sono-dia', mov: 'corrida', check: 'mente', ano: 'calendario', contadores: 'cascata', consist: 'acores', revisao: 'revisao', hero: 'trabalho', top3: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'lisboa-dia', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude', objetivos: 'madeira-4', postits: 'reunioes' };
 const chama = (id, v) => (id === 'revisao' && v === 'Está na hora') || (id === 'saude' && v.includes('por marcar'));
 const SIZES = [3, 4, 5, 6, 7, 8, 12];
 const LS = 'fp-inicio-layout';
@@ -154,7 +156,7 @@ export function initBento(main) {
     const h = ids.map((id) => {
       const c = $in().querySelector(T[id][1]); if (!c) return '';
       const [ic, resumo, ir] = MAIS[id], v = resumo(c);
-      const dentro = `<span class="dia-ic" aria-hidden="true">${icon(ic)}</span><span class="bt-mais-x"><b>${T[id][2]}</b><small></small></span>`;
+      const dentro = `${re(FOTO[id], 'mini m')}<span class="dia-ic" aria-hidden="true">${icon(ic)}</span><span class="bt-mais-x"><b>${T[id][2]}</b><small></small></span>`;
       const cls = `bt-mais-b${chama(id, v) ? ' chama' : ''}`;
       return (ir ? `<a class="${cls}" href="#/${ir}" data-bt-mais="${id}">${dentro}</a>` : `<button type="button" class="${cls}" data-bt-mais="${id}" aria-expanded="${id === aberto}">${dentro}</button>`) + `<!--${encodeURIComponent(v)}-->`;
     }).join('');

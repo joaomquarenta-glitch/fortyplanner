@@ -1,0 +1,78 @@
+// Fotografias reais: no topo de todas as secções (menos no Diário), nas caixas do Início, nas viagens, nos filmes e nos menus.
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+let mal = 0; const ok = (n, c, x = '') => { if (!c) mal = 1; console.log(c ? '✓' : '✗ FALHOU', n, x); };
+const D = path.join(__dirname, '..');
+const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i.complete && i.naturalWidth > 0).map((i) => decodeURI(i.currentSrc).replace(/.*img\\/real\\//, ''))`;
+(async () => {
+  // Cada nome usado no código tem os três tamanhos (e o vídeo, se o prometer).
+  const cod = fs.readFileSync(D + '/js/reais.js', 'utf8'), nomes = new Set([...cod.matchAll(/'([a-z0-9|-]+)'/g)].flatMap((m) => m[1].split('|')).filter((n) => fs.existsSync(`${D}/img/real/${n}.webp`)));
+  const usados = new Set([...cod.match(/SECCAO = \{([^}]*)\}/)[1].matchAll(/: '([^']+)'/g)].flatMap((m) => m[1].split('|')).concat([...cod.match(/SITIOS = \[([\s\S]*?)\n\];/)[1].matchAll(/, '([a-z0-9|-]+)'\]/g)].flatMap((m) => m[1].split('|'))));
+  const faltam = [...usados, ...nomes].flatMap((n) => ['', '-p', '-m'].map((s) => n + s + '.webp')).concat([...cod.match(/VIDEOS = new Set\(\[([^\]]*)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1] + '.mp4')).filter((f) => !fs.existsSync(D + '/img/real/' + f));
+  ok('todas as imagens e vídeos existem', usados.size > 30 && !faltam.length, faltam.join(' '));
+
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const abre = async (w, h) => {
+    const c = await b.newContext({ viewport: { width: w, height: h }, locale: 'pt-PT' }); const pedidos = [];
+    const jpg = fs.readFileSync(D + '/img/real/roma-m.webp');
+    await c.route(/^https:/, (r) => {
+      const u = r.request().url();
+      if (/commons\.wikimedia\.org/.test(u)) { pedidos.push(u); const pg = (t, w2, h2, i, url) => ({ title: 'File:' + t, index: i, imageinfo: [{ width: w2, height: h2, thumburl: url, descriptionurl: 'https://commons.wikimedia.org/wiki/x', extmetadata: { Artist: { value: '<a href="x">Ana <b>Lima</b></a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] });
+        return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: { 1: pg('Map of Reiquiavique.jpg', 4000, 2600, 1, 'https://upload.wikimedia.org/mapa.jpg'), 2: pg('Reiquiavique ao alto.jpg', 2000, 3000, 2, 'https://upload.wikimedia.org/alto.jpg'), 3: pg('Reiquiavique porto.jpg', 4000, 2600, 3, 'https://upload.wikimedia.org/boa.jpg') } } } }); }
+      if (/upload\.wikimedia\.org\/boa|metahub\.space\/background\/big\/tt0000001/.test(u)) return r.fulfill({ body: jpg, contentType: 'image/webp' });
+      return r.abort();
+    });
+    const p = await c.newPage(); p.on('pageerror', (e) => ok('sem erros na página', /waiting/.test(e.message), e.message));
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('#main .in-dash');
+    return { p, pedidos };
+  };
+  const vai = async (p, s) => { await p.evaluate((x) => { location.hash = '#/' + x; }, s); await p.waitForTimeout(500); };
+  const SEC = ['instagram', 'trabalho', 'reunioes', 'familia', 'casa', 'relaxar', 'religiao', 'livros', 'dinheiro', 'mente', 'sonhos', 'herois', 'podcast', 'calendario', 'revisao', 'fotografia', 'filmes', 'musica', 'festivais', 'viagens', 'personalizar'];
+
+  await Promise.all([[1440, 900], [412, 860]].map(async ([w, h]) => {
+    const { p, pedidos } = await abre(w, h), q = w + ' px: ';
+    for (const s of SEC) {
+      await vai(p, s);
+      const r = await p.waitForFunction(`(${vista('#main :is(.page-head, .bt-faixa, .rx-hero, .sv-hero) > .re img')}).length`, null, { timeout: 8000 }).then(() => true, () => false);
+      await p.waitForFunction(() => { const e = document.querySelector('#main :is(.re-topo, .bt-faixa)'); return !e || Math.abs(e.getBoundingClientRect().left) < 0.6; }, null, { timeout: 3000 }).catch(() => {}); // a página acaba de entrar
+      const m = await p.evaluate(() => { const e = document.querySelector('#main :is(.re-topo, .bt-faixa)'), x = e && e.getBoundingClientRect(); return { larg: document.documentElement.scrollWidth - innerWidth, borda: x ? [Math.round(x.left), Math.round(innerWidth - x.right)] : [0, 0] }; });
+      ok(q + s + ' tem fotografia no topo, de um lado ao outro', r && m.larg <= 0 && m.borda.every((v) => Math.abs(v) <= 1), JSON.stringify(m));
+    }
+    await vai(p, 'diario'); ok(q + 'o Diário não tem fotografias', (await p.locator('#main .re').count()) === 0);
+
+    // Viagens: a Madeira mostra a Madeira; um destino fora da lista procura-se, sem mapas nem fotografias ao alto.
+    await p.evaluate(async () => {
+      const { db } = await import('./js/db.js'), v = (id, destino, pais, estado, inicio) => db.set('viagens', id, { id, destino, pais, estado, inicio, fim: inicio, cor: '#0ea5e9', roteiro: [], mala: [], reservas: [] });
+      const d = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+      await v('v1', 'Madeira', 'Portugal', 'marcada', d); await v('v2', 'Reiquiavique', 'Islândia', 'sonho', '');
+      await db.set('cinema', 'sv:tt0000001', { id: 'tt0000001', type: 'series', name: 'Série de teste', estado: 'aver', lastWatched: '2026-12-20T20:00:00Z', vistos: { '1:1': 1 }, temporadas: [{ s: 1, n: 8 }], prox: [] });
+    });
+    await vai(p, 'viagens');
+    await p.waitForFunction(() => /boa\.jpg/.test(document.querySelector('[data-abrir="v2"] .re img')?.src || ''), null, { timeout: 8000 }).catch(() => {});
+    const vg = await p.evaluate(() => ['v1', 'v2'].map((i) => document.querySelector(`[data-abrir="${i}"] .re img`)?.src || ''));
+    ok(q + 'a viagem à Madeira tem fotografias da Madeira', /madeira-1/.test(vg[0]) && /madeira/.test(await p.evaluate(() => document.querySelector('#main .page-head .re img')?.src || '')), vg[0]);
+    ok(q + 'outro destino usa a primeira fotografia que serve', /boa\.jpg/.test(vg[1]) && pedidos.length === 1, vg[1] + ' ' + pedidos.length);
+    await p.click('[data-abrir="v2"]'); await p.waitForTimeout(400);
+    ok(q + 'com o nome do autor, sem código dentro', /^Foto: Ana Lima, CC BY-SA 4\.0/.test(await p.evaluate(() => document.querySelector('.fs-hero .re-cred')?.textContent || '')));
+
+    // Início
+    await vai(p, 'inicio'); await p.waitForTimeout(700);
+    if (w > 860) {
+      const cx = await p.$$eval('.grande .in-dash .cx', (l) => l.map((e) => [e.className.match(/cx-(?!escuro|cima|baixo)[a-z]+/)?.[0], !!e.querySelector(':scope > .re img')]));
+      ok('Início: todas as caixas têm imagem real', cx.length >= 9 && cx.every((x) => x[1]), JSON.stringify(cx));
+      ok('Início: a faixa mostra a série que se está a ver', /metahub\.space\/background\/big\/tt0000001/.test(await p.evaluate(() => [...document.querySelectorAll('.fx-sl .re img')].map((i) => i.src).join(' '))));
+      const antes = await p.evaluateHandle(() => document.querySelector('.cx-agua .re img'));
+      await p.click('.cx-agua .btn'); await p.waitForTimeout(400);
+      ok('Um toque na água não volta a carregar a imagem', await p.evaluate((i) => i === document.querySelector('.cx-agua .re img'), antes));
+      await p.hover('[data-grupo="casa"]'); await p.waitForTimeout(600);
+      ok('Menu de cima: o painel tem a fotografia da secção', (await p.evaluate(() => document.querySelector('.tp-foto .re img')?.src || '')).includes('/casa'));
+    } else {
+      ok('Telemóvel: «Mais cartões» com fotografias', await p.$$eval('.bt-mais-b', (l) => l.length > 5 && l.every((e) => e.querySelector('.re img'))));
+      ok('Telemóvel: sem vídeos fora do Wi-Fi', (await p.locator('video[src]').count()) === 0);
+      await p.click('#tab-more'); await p.waitForTimeout(300);
+      ok('Telemóvel: menu «Mais» com fotografias', await p.$$eval('#more-sections a', (l) => l.length > 10 && l.every((e) => e.querySelector('.re img') && e.textContent.trim())));
+    }
+    await p.context().close();
+  }));
+  await b.close(); process.exit(mal);
+})().catch((e) => { console.log('✗ FALHOU', e.message); process.exit(1); });
