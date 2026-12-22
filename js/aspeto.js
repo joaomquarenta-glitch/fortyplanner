@@ -140,6 +140,7 @@ export function applyAspeto(a, { save = true } = {}) {
   if (SO_ESCURO.includes(a.estilo)) a.modo = 'escuro';
   const theme = themeOf(a);
   const root = document.documentElement;
+  const mudou = root.dataset.theme !== theme;
   root.dataset.theme = theme;
   let css = '';
   const p = a.paleta && PALETAS.find((x) => x[0] === a.paleta);
@@ -158,6 +159,7 @@ export function applyAspeto(a, { save = true } = {}) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = BG_OF[theme];
   localStorage.setItem('fp-theme', theme);
+  if (mudou) window.dispatchEvent(new Event('fp-tema'));
   document.querySelectorAll('.theme-pick').forEach((s) => { s.value = theme; });
   if (save) {
     localStorage.setItem('fp-aspeto', JSON.stringify(a));

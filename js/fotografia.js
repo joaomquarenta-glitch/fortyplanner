@@ -3,6 +3,8 @@
 // Campos: {id, date AAAA-MM-DD, cat, title, place, fav, img Blob, thumb Blob, w, h, created}.
 import { db } from './db.js';
 import { vibra } from './toque.js';
+import { eNuvens } from './nv-palco.js';
+import { fluido } from './fluidez.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -121,7 +123,34 @@ export function renderFotografia(main) {
     return `<section class="card lv-empty ft-empty"><h2>Começa a tua fototeca</h2><p>Carrega em «Juntar fotos» e escolhe uma ou várias. A data vem da própria foto e escolhes a categoria. Ficam guardadas neste aparelho, e nos outros se ligares a sincronização.</p></section>`;
   }
 
+  // Tema «Nuvens»: as categorias são pastas e as fotografias voam do monte para dentro delas.
+  function pastas() {
+    const nova = '<button class="card nv-pasta nv-pasta-nova" data-novacat="1"><span class="nv-pasta-h"><b>+ Nova categoria</b></span></button>';
+    return `<div class="nv-pastas">${cats.map((c, i) => { const l = fotos.filter((f) => f.cat === c.id); return `<button class="card nv-pasta t${i % 3}" data-cat="${c.id}" style="--c:${c.color}"><span class="nv-pasta-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><b>${esc(c.name)}</b><small>${l.length}</small></span><span class="nv-pasta-f">${l.slice(0, 12).map((f) => `<img src="${url(f)}" alt="" decoding="async">`).join('')}</span></button>`; }).join('')}${nova}</div>
+      ${fotos.length ? `<div class="nv-monte" aria-hidden="true">${fotos.slice(0, 3).map((f) => `<img src="${url(f)}" alt="">`).join('')}</div>` : vazio()}`;
+  }
+  function voa() {
+    const monte = $('.nv-monte'); if (!monte) return;
+    if (!fluido()) { monte.remove(); return; }
+    const o = monte.getBoundingClientRect(), ox = o.left + o.width / 2, oy = Math.min(o.top + o.height / 2, innerHeight - 90);
+    monte.style.translate = `0 ${oy - (o.top + o.height / 2)}px`;
+    const pastasF = [...main.querySelectorAll('.nv-pasta-f')].map((p) => [...p.children]), ordem = [];
+    for (let i = 0; i < 12; i++) pastasF.forEach((p) => { if (p[i]) ordem.push(p[i]); }); // uma para cada pasta, à vez
+    const passo = Math.min(85, 2600 / Math.max(1, ordem.length)); let ultima = null;
+    ordem.forEach((im, i) => {
+      const r = im.getBoundingClientRect(), dx = ox - (r.left + r.width / 2), dy = oy - (r.top + r.height / 2), lado = i % 2 ? 1 : -1;
+      ultima = im.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(1.5)`, borderRadius: '45%', opacity: 0, offset: 0 },
+        { opacity: 1, offset: .12 },
+        { transform: `translate(${dx * .42 + lado * 34}px, ${dy * .5 - 40}px) scale(1.35)`, borderRadius: '40%', offset: .5 },
+        { transform: 'none', borderRadius: '8px', opacity: 1, offset: 1 }
+      ], { duration: 950, delay: 420 + i * passo, easing: 'cubic-bezier(.45, .05, .2, 1)', fill: 'backwards', id: 'fp-voo' });
+    });
+    if (ultima) ultima.finished.catch(() => {}).then(() => { if (monte.isConnected) monte.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .6 }], { duration: 420, easing: 'ease-in' }).finished.finally(() => monte.remove()); }); else monte.remove();
+  }
+
   function albuns() {
+    if (eNuvens()) return pastas();
     return `<div class="ft-albs">${cats.map((c) => {
       const l = fotos.filter((f) => f.cat === c.id); const capa = l.find((f) => f.fav) || l[0];
       return `<button class="card ft-alb" data-cat="${c.id}" style="--c:${c.color}">${capa ? `<img src="${url(capa)}" alt="" loading="lazy">` : '<span class="ft-alb-vazio" aria-hidden="true"></span>'}<span class="ft-alb-t"><b>${esc(c.name)}</b><small>${l.length} ${l.length === 1 ? 'foto' : 'fotos'}</small></span></button>`;
@@ -140,6 +169,7 @@ export function renderFotografia(main) {
     if (disposed) return;
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     $('#ft-body').innerHTML = st.tab === 'calendario' ? calendario() : st.tab === 'albuns' ? albuns() : todas();
+    if (st.tab === 'albuns' && eNuvens()) voa();
     if (st.tab === 'todas' && navigator.storage?.estimate) navigator.storage.estimate().then((e) => { const el = $('#ft-espaco'); if (el && e.quota) el.textContent = `Espaço usado pela app neste aparelho: ${(e.usage / 1e9).toFixed(2).replace('.', ',')} GB de ${(e.quota / 1e9).toFixed(0)} GB disponíveis.`; });
   }
 
