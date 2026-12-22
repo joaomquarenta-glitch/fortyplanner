@@ -8,7 +8,7 @@ const RAIZ = path.resolve(__dirname, '../..');
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : ''; };
 const PORTA = 8765, LIMITE = 170000, AO_MESMO_TEMPO = +process.env.FP_PARALELO || Math.max(2, os.cpus().length);
 const SOZINHOS = ['test-upd.js', 'test-fluidez.js']; // um muda o sw.js, o outro mede a fluidez
-const TIPOS = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg' };
+const TIPOS = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', css: 'text/css', json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg' };
 
 // Os testes correm numa cópia: o test-upd.js muda o sw.js da pasta onde está.
 function copia(ref) {
