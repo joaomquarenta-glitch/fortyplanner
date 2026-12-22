@@ -18,8 +18,19 @@ function banner(show) {
 
 function reload() { if (!reloading) { reloading = true; location.reload(); } }
 
+// A app acabou de abrir com uma versão nova já guardada: entra sozinha, se ninguém tocou em nada.
+// O segundo e meio não é enfeite: pedida logo ao abrir, com ficheiros ainda a chegar, a troca às vezes fica presa.
+function entraJa(nova) {
+  let tocou = false; const toque = () => { tocou = true; };
+  const quais = ['pointerdown', 'keydown', 'input']; quais.forEach((n) => addEventListener(n, toque, { capture: true, passive: true }));
+  setTimeout(() => { quais.forEach((n) => removeEventListener(n, toque, { capture: true })); if (!tocou) nova.postMessage('ENTRA_SE_SOZINHA'); }, 1500);
+}
+
 function watch(r) {
-  if (r.waiting && navigator.serviceWorker.controller) banner(true);
+  if (r.waiting && navigator.serviceWorker.controller) {
+    banner(true);
+    if (!location.search) entraJa(r.waiting); // com ?… na morada há um pedido a meio (atalho, galeria, conta)
+  }
   r.addEventListener('updatefound', () => {
     const w = r.installing;
     if (!w) return;
@@ -62,6 +73,7 @@ export function initUpdates() {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then((r) => {
     reg = r; watch(r);
+    if (navigator.serviceWorker.controller) setTimeout(() => navigator.serviceWorker.controller.postMessage('CONFERE'), 20000);
     // Procura versões novas ao abrir, ao voltar à app e de 30 em 30 minutos.
     setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
