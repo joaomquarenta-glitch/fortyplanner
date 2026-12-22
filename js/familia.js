@@ -1,3 +1,4 @@
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { icon } from './icones.js';
 import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo, porCompletar, completaContactos, cartaoCompleta, resumoCompleta, temApp, semGrande, cartaoFotos, cartaoFeito, trazFotos, ligaApp } from './fam-importar.js';
@@ -435,7 +436,7 @@ export function renderFamilia(main) {
   $('#fam-cancel').addEventListener('click', () => dlg.close());
   $('#fam-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar ' + editing.name + ' dos contactos?')) return;
-    await db.del('familia', editing.id);
+    await comAnular('Contacto apagado', () => db.del('familia', editing.id));
     st.sel = null; st.detail = false;
     dlg.close(); load();
   });

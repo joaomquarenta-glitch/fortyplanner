@@ -6,6 +6,7 @@
 //   flagged, season, episode, videoId, fonte stremio|manual, estado null|visto|aver|quero|desisti, nota 0-5, notas,
 //   hist {AAAA-MM: ms}, oculto, metaAt, tmdb, onde}. Sem número do IMDb, o id é 'tm-m-<tmdb>', 'tm-s-<tmdb>' ou 'mao-<id>'.
 // A ligação ao Stremio e a leitura da biblioteca estão em stremio.js.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { atualizaEpisodios, estadoDe, novosEpisodios, proximosDe, segue } from './episodios.js';
@@ -436,7 +437,7 @@ export function renderFilmes(main) {
       const s = ev.target.closest('[data-n]'); if (s) { nota = Number(s.dataset.n) === nota ? 0 : Number(s.dataset.n); d.querySelectorAll('.sv-stars button').forEach((b) => { const n = Number(b.dataset.n); b.textContent = n <= nota ? '★' : '☆'; b.setAttribute('aria-checked', String(n === nota)); }); return; }
       const eb = ev.target.closest('[data-e]'); if (eb) { estado = eb.dataset.e || null; const ef = estado || estadoDe({ ...x, estado: null }); d.querySelectorAll('.sv-chip[data-e]').forEach((b) => { b.classList.toggle('on', b.dataset.e === ef); b.setAttribute('aria-checked', String(b.dataset.e === ef)); }); if (ef === 'visto' && diaEl && !diaEl.value) diaEl.value = diaK(new Date()); return; }
       if (ev.target.closest('[data-a="del"]')) {
-        if (x.fonte === 'manual') { if (!confirm('Apagar da lista?')) return; await db.del('cinema', 'sv:' + x.id); lista = lista.filter((y) => y.id !== x.id); }
+        if (x.fonte === 'manual') { if (!confirm('Apagar da lista?')) return; await comAnular('Apagado da lista', () => db.del('cinema', 'sv:' + x.id)); lista = lista.filter((y) => y.id !== x.id); }
         else { const nx = { ...x, oculto: true }; await db.set('cinema', 'sv:' + x.id, nx); lista = lista.map((y) => (y.id === x.id ? nx : y)); toast('Escondido. Continua no teu Stremio.'); }
         d.close(); paint();
       }

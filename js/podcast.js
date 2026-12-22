@@ -1,5 +1,6 @@
 // Podcast: guia em 6 fases para quem começa do zero, a ficha do podcast e o percurso de cada episódio.
 // Tudo fica em settings (sincroniza): 'pod-info', 'pod-feito' {fase: [índices]}, 'pod-ep:<id>'.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 
@@ -188,7 +189,7 @@ export function renderPodcast(main) {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'cancel') d.close();
       if (a === 'estrutura') { f.notes.value = f.notes.value.trim() ? f.notes.value.trim() + '\n\n' + ESTRUTURA : ESTRUTURA; f.notes.focus(); }
-      if (a === 'del' && confirm('Apagar este episódio?')) { await db.del('settings', 'pod-ep:' + ep.id); d.close(); load(); }
+      if (a === 'del' && confirm('Apagar este episódio?')) { await comAnular('Episódio apagado', () => db.del('settings', 'pod-ep:' + ep.id)); d.close(); load(); }
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();

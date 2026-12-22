@@ -1,6 +1,7 @@
 // Análises ao longo dos anos: um gráfico por valor (colesterol, glicose…), com o intervalo de referência do relatório.
 // Store saude, 'valor:<id>' {id, type:'valor', name, unit, value, date, min, max}. Fica dentro da Saúde, atrás do código:
 // nada daqui aparece no Início, nos avisos, na pesquisa ou no calendário.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { lerNumero, semAcentos } from './tabela.js';
 
@@ -96,6 +97,6 @@ function corrigir(v, onChange) {
   const d = janela(v.name, `<div class="row2"><label>Valor<input name="value" inputmode="decimal" required value="${cx(v.value)}"></label><label>Unidade<input name="unit" maxlength="16" value="${esc(v.unit)}"></label></div><label>Data<input type="date" name="date" required value="${v.date}" max="${hoje()}"></label><div class="row2"><label>Referência mínima<input name="min" inputmode="decimal" value="${cx(v.min)}"></label><label>Referência máxima<input name="max" inputmode="decimal" value="${cx(v.max)}"></label></div>
     <div class="ig-dlg-actions"><button type="button" class="btn danger" data-a="del">Apagar</button><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`);
   const f = d.querySelector('form').elements;
-  d.addEventListener('click', async (e) => { if (e.target.closest('[data-a="del"]') && confirm('Apagar este valor?')) { await db.del('saude', v.id); d.close(); onChange?.(); } });
+  d.addEventListener('click', async (e) => { if (e.target.closest('[data-a="del"]') && confirm('Apagar este valor?')) { await comAnular('Valor apagado', () => db.del('saude', v.id)); d.close(); onChange?.(); } });
   d.querySelector('form').addEventListener('submit', async (e) => { e.preventDefault(); try { const nx = { ...v, value: le(f.value), unit: f.unit.value.trim(), date: f.date.value, min: le(f.min), max: le(f.max) }; if (nx.value === null) return; await db.set('saude', v.id, nx); d.close(); onChange?.(); } catch (x) { /* número inválido: o campo já avisou */ } });
 }

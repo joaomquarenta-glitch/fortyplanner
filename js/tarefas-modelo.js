@@ -2,6 +2,7 @@
 // Modelos em settings 'tarefa-modelo:<id>'. Cada modelo tem só uma tarefa aberta de cada vez: a seguinte
 // aparece quando a anterior fica feita, por isso nada se acumula. O id da tarefa (rep-<modelo>-<dia>) é igual
 // em todos os aparelhos e «ultimo» impede que uma tarefa apagada volte.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { syncState } from './sync.js';
 
@@ -82,7 +83,7 @@ export function openModelos({ onChange } = {}) {
     if (s.ex) { const [c, v, t] = s.ex.split('|'); editor({ title: t, cada: c, dias: c === 'semana' ? [Number(v)] : [1], dia: 1, priority: 'Média', tag: '', notes: '' }); }
     if (s.ed) editor((await loadModelos()).find((m) => m.id === s.ed));
     if (s.liga) { const m = (await loadModelos()).find((y) => y.id === s.liga); await db.set('settings', 'tarefa-modelo:' + m.id, { ...m, ativo: m.ativo === false }); await gerarTarefas(); onChange?.(); lista(); }
-    if (s.a === 'del' && confirm('Apagar esta repetição? As tarefas já criadas ficam.')) { await db.del('settings', 'tarefa-modelo:' + d.modelo.id); onChange?.(); lista(); }
+    if (s.a === 'del' && confirm('Apagar esta repetição? As tarefas já criadas ficam.')) { await comAnular('Repetição apagada', () => db.del('settings', 'tarefa-modelo:' + d.modelo.id), { depois: () => onChange?.() }); onChange?.(); lista(); }
   });
   lista().then(() => d.showModal());
 }

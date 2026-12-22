@@ -105,6 +105,13 @@ async function chaveDeCodigo(codigo) {
   if ((await controlo(raw)) !== b[32]) throw new Error('A chave não está certa. Confirma letra a letra.');
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
+// O som das entrevistas (js/her-som.js) não vem em `files`: a ficha só diz onde está. Se já lá não estiver, segue-se em frente.
+async function somParaNova(v, velha) {
+  const som = v?.conta || v?.som?.conta; if (!som) return;
+  if (await galeriaConta.abre(som.c).then(() => true, () => false)) return;
+  let b = null; try { b = await galeriaConta.baixa(som.p, velha); } catch (e) { if (e.name !== 'OperationError' && e.status !== 400 && e.status !== 404) throw e; }
+  if (b) { await galeriaConta.poe(som.p, b); som.c = await galeriaConta.sela(1); }
+}
 // Depois de mudar a palavra-passe: abre tudo o que está na conta com a chave antiga e volta a cifrar com a nova.
 export async function recuperar(codigo, progresso = () => {}) {
   if (!state.session || !state.key) throw new Error('Primeiro entra com a palavra-passe nova.');
@@ -118,13 +125,16 @@ export async function recuperar(codigo, progresso = () => {}) {
     for (const r of rows) {
       let dados;
       try { dados = JSON.parse(new TextDecoder().decode(await open(unb64(r.value.c), velha))); provou = true; } catch (e) {
-        try { await open(unb64(r.value.c)); continue; } catch (e2) { if (!provou) throw new Error('Esta chave de recuperação não abre os dados desta conta.'); continue; }
+        try { // já está com a chave nova (este aparelho enviou-a ao entrar), mas o som pode ter ficado com a antiga
+          const v = JSON.parse(new TextDecoder().decode(await open(unb64(r.value.c)))).v; if (itens && r.store === 'herois') await somParaNova(v, velha); continue;
+        } catch (e2) { if (e2.name !== 'OperationError') throw e2; if (!provou) throw new Error('Esta chave de recuperação não abre os dados desta conta.'); continue; }
       }
       for (const f of dados.files || []) {
         const res = await api('/storage/v1/object/authenticated/' + BUCKET + '/' + f.p, { raw: true });
         const claro = await open(new Uint8Array(await res.arrayBuffer()), velha);
         await api('/storage/v1/object/' + BUCKET + '/' + f.p, { method: 'POST', body: await seal(claro), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, raw: true });
       }
+      if (itens && r.store === 'herois') await somParaNova(dados.v, velha);
       const value = { c: b64(await seal(enc.encode(JSON.stringify(dados)))) };
       novas.push(itens ? { store: r.store, key: r.key, value, enc: true, deleted: false, client_at: r.client_at } : { key: r.key, value, deleted: false });
       feitos++;
@@ -478,7 +488,7 @@ export const galeriaConta = {
   linhas: (de) => api(`/rest/v1/${GALERIA}?select=key,value,deleted,server_at&server_at=gte.${encodeURIComponent(de)}&order=server_at.asc&limit=300`),
   envia: (ls) => api(`/rest/v1/${GALERIA}?on_conflict=user_id,key`, { method: 'POST', body: ls, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }),
   poe: async (p, b) => api(`/storage/v1/object/${BUCKET}/${p}`, { method: 'POST', body: await seal(b), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, raw: true }),
-  baixa: async (p) => open(new Uint8Array(await (await api(`/storage/v1/object/authenticated/${BUCKET}/${p}`, { raw: true })).arrayBuffer())),
+  baixa: async (p, chave) => open(new Uint8Array(await (await api(`/storage/v1/object/authenticated/${BUCKET}/${p}`, { raw: true })).arrayBuffer()), chave),
   tira: (ps) => api('/storage/v1/object/' + BUCKET, { method: 'DELETE', body: { prefixes: ps } })
 };
 

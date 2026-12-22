@@ -71,6 +71,13 @@ async function fechado(store, key, value) {
 }
 const guarda = (store, key, value) => (protegido(store, key) ? naFila(async () => put(store, key, await fechado(store, key, value))) : put(store, key, value));
 const tira = (store, key) => { const f = () => tx(store, 'readwrite', (s) => wrap(s.delete(key))); return protegido(store, key) ? naFila(f) : f(); };
+// Para o «Anular» (js/anular.js): enquanto há um bloco aberto, cada registo que se grava ou apaga deixa antes o valor que tinha.
+let bloco = null;
+const nota = async (store, key) => {
+  const b = bloco; if (protegido(store, key)) await fila;
+  const antes = await cru(store, key); if (!b.some((n) => n.store === store && n.key === key)) b.push({ store, key, antes });
+};
+const comNota = (store, key, fn) => (bloco && STORES.includes(store) ? nota(store, key).then(fn) : fn());
 const forma = (v) => JSON.stringify(v, (k, x) => (x instanceof Blob ? { tam: x.size, tipo: x.type } : x));
 
 export const db = {
@@ -82,10 +89,22 @@ export const db = {
     return selado(v) ? abre(store, key, v) : v;
   },
   // `claro`: o valor original, quando `value` já vem fechado por prepara().
-  set: (store, key, value, claro = value) => guarda(store, key, value).then((r) => { changed(store, key, claro); return r; }),
+  set: (store, key, value, claro = value) => comNota(store, key, () => guarda(store, key, value)).then((r) => { changed(store, key, claro); return r; }),
   // Fecha um registo sem o gravar. Assim, se a app fechar de repente, gravar é imediato.
   prepara: (store, key, value) => fechado(store, key, value),
-  del: (store, key) => tira(store, key).then((r) => { changed(store, key); return r; }),
+  del: (store, key) => comNota(store, key, () => tira(store, key)).then((r) => { changed(store, key); return r; }),
+  // Corre `fn` e devolve o que ela mudou. Um bloco de cada vez.
+  comNotas: async (fn) => {
+    const b = bloco = []; let r;
+    try { r = await fn(); } finally { if (bloco === b) bloco = null; }
+    await fila; for (const n of b) n.ficou = forma(await cru(n.store, n.key));
+    return { notas: b.filter((n) => forma(n.antes) !== n.ficou), r };
+  },
+  // Põe um registo como estava. Se ele mudou entretanto (aqui ou noutro aparelho), não lhe mexe e devolve false.
+  repoe: async ({ store, key, antes, ficou }) => {
+    await fila; if (forma(await cru(store, key)) !== ficou) return false;
+    await (antes === undefined ? db.del(store, key) : db.set(store, key, antes)); return true;
+  },
   // Escritas vindas da sincronização: não voltam a ser enviadas.
   setQuiet: guarda,
   delQuiet: tira,

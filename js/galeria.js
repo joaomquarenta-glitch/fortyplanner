@@ -24,9 +24,11 @@ export async function escreve(lojas, fn) {
 let fichas = null, aLer = null; // Map id → ficha
 // Uma só leitura, mesmo que duas partes da app a peçam ao mesmo tempo: com dois mapas, as que chegavam entravam num e viam-se no outro.
 export const todasFichas = () => (aLer ||= (async () => { const l = await quer((await abre()).transaction('ficha').objectStore('ficha').getAll()); return (fichas = new Map(l.map((f) => [f.id, f]))); })().catch((e) => { aLer = null; throw e; }));
+// Acabadas de apagar, enquanto ainda dá para anular: não se mostram, e só depois se apagam mesmo.
+export const ocultas = new Set();
 /** As fotografias, já com categorias (cats; cat é a principal) e lugar. O que a pessoa mudou à mão ganha sempre. */
 export async function galeria(fora = []) {
-  const l = [...(await todasFichas()).values()].filter((f) => !f.off); const casa = acharCasa(l), cb = await cabecas().catch(() => null);
+  const l = [...(await todasFichas()).values()].filter((f) => !f.off && !ocultas.has(f.id)); const casa = acharCasa(l), cb = await cabecas().catch(() => null);
   return l.map((f) => {
     let cats = f.catm ? [f.catm] : categorias(f, casa, cb).filter((c) => !fora.includes(c)); if (!cats.length) cats = ['outras'];
     return { ...f, gal: true, cats, cat: cats[0], place: f.placem ?? f.terra ?? '', title: f.title || '' };

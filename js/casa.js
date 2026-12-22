@@ -6,6 +6,7 @@
 //   'casa-plano:AAAA-Www' {0..6: {almoco, jantar, treino}}  (0 = segunda)
 //   'casa-compras' [{id,t,ok,cat}]
 //   'casa-proj:<id>' {id,titulo,divisao,estado ideia|curso|feito,antes,depois (dataURL),passos:[{t,ok}],orcamento,gasto,notas,created}
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 
@@ -125,7 +126,7 @@ export function renderCasa(main) {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.fechar) d.close();
       if (b.dataset.pdel) { lerForm(); p.passos.splice(+b.dataset.pdel, 1); draw(); }
-      if (b.dataset.del && confirm('Apagar este projeto?')) { await db.del('settings', 'casa-proj:' + p.id); S.delete('casa-proj:' + p.id); d.close(); paint(); }
+      if (b.dataset.del && confirm('Apagar este projeto?')) { await comAnular('Projeto apagado', () => db.del('settings', 'casa-proj:' + p.id)); S.delete('casa-proj:' + p.id); d.close(); paint(); }
     });
     d.addEventListener('submit', async (e) => {
       e.preventDefault(); lerForm(); const nv = d.querySelector('[data-pnovo]').value.trim(); if (nv) p.passos.push({ t: nv, ok: false });
@@ -149,12 +150,12 @@ export function renderCasa(main) {
     if (d.rot) { const [tipo, id] = d.rot.split('|'); const k = chave(tipo); const ok = get(k, []).slice(); const i = ok.indexOf(id); if (i >= 0) ok.splice(i, 1); else { ok.push(id); vibra(); } await set(k, ok); const R = rotinas(); paint(); if (i < 0 && (R[tipo] || []).every((x) => ok.includes(x.id))) toast('Tudo feito ✓'); return; }
     if (d.a === 'editrot') { if (st.editRot) { const R = rotinas(); main.querySelectorAll('[data-rotnome]').forEach((el) => { const [tipo, id] = el.dataset.rotnome.split('|'); const x = R[tipo].find((y) => y.id === id); if (x && el.value.trim()) x.t = el.value.trim(); }); timers.forEach((t) => clearTimeout(t)); timers.clear(); await set('casa-rot', R); } st.editRot = !st.editRot; paint(); return; }
     if (d.rotadd) { const R = rotinas(); R[d.rotadd].push({ id: uid(), t: 'Nova tarefa' }); await set('casa-rot', R); paint(); const xs = main.querySelectorAll(`[data-rotnome^="${d.rotadd}|"]`); const last = xs[xs.length - 1]; if (last) { last.focus(); last.select(); } return; }
-    if (d.rotdel) { const [tipo, id] = d.rotdel.split('|'); const R = rotinas(); R[tipo] = R[tipo].filter((x) => x.id !== id); await set('casa-rot', R); paint(); return; }
+    if (d.rotdel) { const [tipo, id] = d.rotdel.split('|'); const R = rotinas(); R[tipo] = R[tipo].filter((x) => x.id !== id); await comAnular('Tarefa apagada', () => set('casa-rot', R)); paint(); return; }
     if (d.sem) { const n = Number(d.sem); st.semana = n === 0 ? segundaDe(new Date()) : new Date(st.semana.getFullYear(), st.semana.getMonth(), st.semana.getDate() + 7 * n); paint(); return; }
     if (d.a === 'copiasem') { const ant = new Date(st.semana); ant.setDate(ant.getDate() - 7); const P = get('casa-plano:' + isoSemana(ant), null); if (!P) { toast('A semana anterior está vazia'); return; } const cur = get('casa-plano:' + isoSemana(st.semana), {}); if (Object.keys(cur).length && !confirm('Substituir o plano desta semana?')) return; await set('casa-plano:' + isoSemana(st.semana), JSON.parse(JSON.stringify(P))); paint(); toast('Copiado'); return; }
     if (d.comp) { const L = get('casa-compras', []).map((x) => x.id === d.comp ? { ...x, ok: !x.ok } : x); await set('casa-compras', L); paint(); return; }
-    if (d.compdel) { await set('casa-compras', get('casa-compras', []).filter((x) => x.id !== d.compdel)); paint(); return; }
-    if (d.a === 'limpacomp') { await set('casa-compras', get('casa-compras', []).filter((x) => !x.ok)); paint(); return; }
+    if (d.compdel) { await comAnular('Tirado da lista', () => set('casa-compras', get('casa-compras', []).filter((x) => x.id !== d.compdel))); paint(); return; }
+    if (d.a === 'limpacomp') { await comAnular('Comprados apagados', () => set('casa-compras', get('casa-compras', []).filter((x) => !x.ok))); paint(); return; }
     if (d.a === 'novoproj') { projEditor(); return; }
     if (d.proj) { projEditor(get('casa-proj:' + d.proj)); }
   };

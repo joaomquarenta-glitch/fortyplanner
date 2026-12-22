@@ -1,3 +1,4 @@
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { MAX_HASHTAGS, METRICAS, ETAPAS, hasMetrics, checkHtml, auditHtml, statsHtml, ideasHtml, tagsHtml, hashtagsOf, IDEA_HELP } from './ig-extra.js';
 import { onSyncState } from './sync.js';
@@ -405,7 +406,7 @@ export function renderInstagram(main) {
   }
   iform.caption.addEventListener('input', () => { $('#ig-idea-check').innerHTML = checkHtml(iform.caption.value); });
   $('#ig-idea-cancel').addEventListener('click', () => idlg.close());
-  $('#ig-idea-del').addEventListener('click', async () => { if (editingIdea && confirm('Apagar esta ideia?')) { await db.del('instagram', 'ideia:' + editingIdea.id); idlg.close(); load(); } });
+  $('#ig-idea-del').addEventListener('click', async () => { if (editingIdea && confirm('Apagar esta ideia?')) { await comAnular('Ideia apagada', () => db.del('instagram', 'ideia:' + editingIdea.id)); idlg.close(); load(); } });
   iform.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!iform.reportValidity()) return;
@@ -435,7 +436,7 @@ export function renderInstagram(main) {
   }
   sform.tags.addEventListener('input', paintSetCount);
   $('#ig-set-cancel').addEventListener('click', () => sdlg.close());
-  $('#ig-set-del').addEventListener('click', async () => { if (editingSet && confirm('Apagar este grupo?')) { await db.del('instagram', 'tags:' + editingSet.id); sdlg.close(); load(); } });
+  $('#ig-set-del').addEventListener('click', async () => { if (editingSet && confirm('Apagar este grupo?')) { await comAnular('Grupo apagado', () => db.del('instagram', 'tags:' + editingSet.id)); sdlg.close(); load(); } });
   sform.addEventListener('submit', async (e) => {
     e.preventDefault();
     const tags = parseTags(sform.tags.value);
@@ -556,7 +557,7 @@ export function renderInstagram(main) {
     if (t.dataset.mprep) { prepararMissao(t.dataset.mprep); return; }
     if (t.dataset.mperg) { perguntar(t.dataset.mperg); return; }
     if (t.dataset.menvia) { const i = $('#im-txt'); const q = i.value; if (!aPensar) i.value = ''; perguntar(q); return; }
-    if (t.dataset.mlimpa) { if (!aPensar && confirm('Limpar a conversa com o mentor?')) { conversa = []; db.set('instagram', 'cfg:mentor-conversa', { msgs: [] }).then(paint); } return; }
+    if (t.dataset.mlimpa) { if (!aPensar && confirm('Limpar a conversa com o mentor?')) { conversa = []; comAnular('Conversa apagada', () => db.set('instagram', 'cfg:mentor-conversa', { msgs: [] })).then(paint); } return; }
     if (t.dataset.mfeita && plano) { const f = new Set(plano.feitas); f.has(t.dataset.mfeita) ? f.delete(t.dataset.mfeita) : f.add(t.dataset.mfeita); plano = { ...plano, feitas: [...f] }; db.set('instagram', 'cfg:mentor:' + segundaDe(today), plano).then(paint); return; }
     if (t.dataset.mlicao) { const f = new Set(licoes.feitas); f.has(t.dataset.mlicao) ? f.delete(t.dataset.mlicao) : f.add(t.dataset.mlicao); licoes = { feitas: [...f] }; db.set('instagram', 'cfg:mentor-licoes', licoes).then(paint); return; }
     if (t.dataset.tab) { st.tab = t.dataset.tab; sessionStorage.setItem('fp-ig-tab', st.tab); paint(); return; }
@@ -564,7 +565,7 @@ export function renderInstagram(main) {
     if (t.dataset.pilfiltro !== undefined) { pilFiltro = t.dataset.pilfiltro; paint(); return; }
     if (t.dataset.desafio) { const M = marcaDe(marca); M.desafio = { inicio: today, dias: Number(t.dataset.desafio) }; marca = M; db.set('instagram', 'cfg:marca', M).then(() => { toast('Desafio começado: dia 1'); paint(); }); return; }
     if (t.dataset.padd) { const M = leMarca(main.querySelector('.ig-marca'), marca); M.pilares.push({ nome: 'Novo pilar', cor: ['#0a84ff', '#ff2d92', '#00b3a4', '#7c5cff', '#ff375f'][M.pilares.length % 5], topicos: '' }); marca = M; db.set('instagram', 'cfg:marca', M).then(paint); return; }
-    if (t.dataset.pdel !== undefined) { const M = leMarca(main.querySelector('.ig-marca'), marca); M.pilares.splice(+t.dataset.pdel, 1); marca = M; db.set('instagram', 'cfg:marca', M).then(paint); return; }
+    if (t.dataset.pdel !== undefined) { const M = leMarca(main.querySelector('.ig-marca'), marca); M.pilares.splice(+t.dataset.pdel, 1); marca = M; comAnular('Pilar apagado', () => db.set('instagram', 'cfg:marca', M)).then(paint); return; }
     if (t.dataset.move && card) { const x = ideas.find((i) => i.id === card.dataset.idea); const ix = ETAPAS.findIndex(([id]) => id === (x.stage || 'ideia')); x.stage = ETAPAS[Math.max(0, Math.min(ETAPAS.length - 1, ix + Number(t.dataset.move)))][0]; db.set('instagram', 'ideia:' + x.id, x).then(load); return; }
     if (t.dataset.ig === 'agendar' && card) { scheduleIdea(ideas.find((x) => x.id === card.dataset.idea)); return; }
     if (t.dataset.ig === 'nova-ideia' || (t.id === 'ig-new' && st.tab === 'ideias')) { openIdea(null); return; }
@@ -621,7 +622,7 @@ export function renderInstagram(main) {
   $('#ig-cancel').addEventListener('click', () => { pendingIdea = null; dlg.close(); });
   $('#ig-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar esta publicação?')) return;
-    await db.del('instagram', editing.id);
+    await comAnular('Publicação apagada', () => db.del('instagram', editing.id));
     dlg.close(); load();
   });
   form.addEventListener('submit', async (e) => {

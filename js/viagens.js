@@ -3,6 +3,7 @@
 // Store 'viagens': 'v:<id>' {id,destino,pais,inicio,fim,estado sonho|marcada|feita,cor,quem,
 //   roteiro:[{id,dia,hora,t,tipo,local}], reservas:[{id,tipo,nome,codigo,data,hora,notas}], mala:[{t,ok}],
 //   orcamento, despesas:[{id,cat,desc,valor,data}], rating, melhor, notas, created}
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon, weatherSvg } from './icones.js';
@@ -357,7 +358,7 @@ export function renderViagens(main) {
     document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
     const fm = d.querySelector('form');
     fm.inicio.addEventListener('change', () => { if (!fm.fim.value || fm.fim.value < fm.inicio.value) fm.fim.value = fm.inicio.value; });
-    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta viagem?')) { await db.del('viagens', 'v:' + v.id); d.close(); aberto = null; load(); } });
+    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta viagem?')) { await comAnular('Viagem apagada', () => db.del('viagens', 'v:' + v.id)); d.close(); aberto = null; load(); } });
     fm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nx = { roteiro: [], reservas: [], mala: MALA.map((t) => ({ t, ok: false })), despesas: [], orcamento: '', created: new Date().toISOString(), ...v, id: v.id || uid(), destino: fm.destino.value.trim(), pais: fm.pais.value.trim(), inicio: fm.inicio.value, fim: fm.fim.value || fm.inicio.value, estado: fm.estado.value, quem: fm.quem.value.trim(), cor: fm.cor.value || CORES[0] };
@@ -397,10 +398,10 @@ export function renderViagens(main) {
       if (b.dataset.guardaassist) { guardaAssist(); return; }
     }
     if (b.dataset.dia !== undefined) { st.dia = b.dataset.dia; paint(); return; }
-    if (b.dataset.delrot) { v.roteiro = v.roteiro.filter((x) => x.id !== b.dataset.delrot); await guarda(v); paint(); return; }
-    if (b.dataset.delres) { v.reservas = v.reservas.filter((x) => x.id !== b.dataset.delres); await guarda(v); paint(); return; }
-    if (b.dataset.deldes) { v.despesas = v.despesas.filter((x) => x.id !== b.dataset.deldes); await guarda(v); paint(); return; }
-    if (b.dataset.delmala !== undefined) { v.mala.splice(Number(b.dataset.delmala), 1); await guarda(v); paint(); return; }
+    if (b.dataset.delrot) { v.roteiro = v.roteiro.filter((x) => x.id !== b.dataset.delrot); await comAnular('Apagado do roteiro', () => guarda(v)); paint(); return; }
+    if (b.dataset.delres) { v.reservas = v.reservas.filter((x) => x.id !== b.dataset.delres); await comAnular('Reserva apagada', () => guarda(v)); paint(); return; }
+    if (b.dataset.deldes) { v.despesas = v.despesas.filter((x) => x.id !== b.dataset.deldes); await comAnular('Despesa apagada', () => guarda(v)); paint(); return; }
+    if (b.dataset.delmala !== undefined) { v.mala.splice(Number(b.dataset.delmala), 1); await comAnular('Tirado da mala', () => guarda(v)); paint(); return; }
     if (b.dataset.rate) { const k = Number(b.dataset.rate); v.rating = v.rating === k ? 0 : k; await guarda(v); paint(); return; }
     if (b.dataset.copiar) { try { await navigator.clipboard.writeText(b.dataset.copiar); toast('Código copiado.'); } catch { toast(b.dataset.copiar); } return; }
     if (b.dataset.agenda) {

@@ -1,3 +1,4 @@
+import { comAnular } from './anular.js';
 // Instagram · Projeto: editar tudo na app. As mudanças da pessoa ficam em 'cfg:projeto-meu' {campo: {de, meu}},
 // ao lado do que vem do projeto, e juntam-se por item: uma versão nova nunca apaga o que ela mudou.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -72,7 +73,7 @@ export function edita(d, campo, pos, guarda) {
   g.innerHTML = `<form method="dialog"><h2 id="ip-dlg-t">${esc(C.t)}</h2>${corpo}<div class="ig-dlg-actions">${lista && !novo ? '<button type="button" class="btn danger" data-x="apaga">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-x="nao">Cancelar</button><button type="submit" class="btn">Guardar</button></div></form>`;
   document.body.append(g); const F = g.querySelector('form'); const val = (k) => F.elements['c' + k].value;
   g.addEventListener('close', () => g.remove());
-  g.addEventListener('click', (e) => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'nao') g.close(); else if (confirm('Apagar?')) { g.close(); guarda(v.filter((_, k) => k !== i)); } });
+  g.addEventListener('click', (e) => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'nao') g.close(); else if (confirm('Apagar?')) { g.close(); comAnular('Apagado', () => guarda(v.filter((_, k) => k !== i))); } });
   F.addEventListener('submit', (e) => {
     e.preventDefault(); if (!F.reportValidity()) return; let r;
     if (C.tipo === 'texto') r = val(0).trim(); else if (C.tipo === 'linhas') r = linhasDe(val(0)); else if (C.tipo === 'dias') r = SEMANA.map((_, k) => val(k).trim());

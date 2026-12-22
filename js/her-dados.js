@@ -2,11 +2,12 @@
 // Store 'herois' (sincroniza, cifrado):
 //   'livro' {titulo, subtitulo, autor, dedicatoria, nomes, pais: [{id, papel, nome}], capa: Blob|null}
 //   'cap:<id>' {id, n, titulo, tema, estado, texto, antes, notas, updated}
-//   'ent:<id>' {id, titulo, quem, data, local, tema, link, ficheiro: {nome, tam}|null, dur, notas, segs: [{id, t (s), quem, txt, cap}], created}
+//   'ent:<id>' {id, titulo, quem, data, local, tema, link, ficheiro: {nome, tam, em: [aparelhos onde está], copia: data em que a pessoa disse ter cópia}|null, dur, notas, segs: [{id, t (s), quem, txt, cap}], created}
 //   'foto:<id>' {id, cap, img: Blob, leg, created}
 //   'perguntas' {feitas: [texto], minhas: {tema: [texto]}, listas: {tema: [texto]}, nomes: {tema: nome}}
 //      listas: a lista inteira de um tema, a partir da primeira pergunta mudada ou apagada (as da app incluídas)
 //   'resp:<id>' {id, tema, q: texto da pergunta, txt, updated}  (uma por registo, para dois aparelhos não se atropelarem)
+//   'som:<id>' e 'lixo:<id>': o som guardado na conta e as entrevistas apagadas (js/her-som.js)
 // Store 'videos' (só neste aparelho, nunca sai): <id da entrevista> → File | {handle}
 import { db } from './db.js';
 
@@ -85,7 +86,9 @@ export async function lerTudo() {
     ents: de('ent:').sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.created).localeCompare(String(a.created))),
     fotos: de('foto:').sort((a, b) => String(a.created).localeCompare(String(b.created))),
     resps: de('resp:').sort((a, b) => String(a.updated).localeCompare(String(b.updated))),
-    perg: { feitas: [], minhas: {}, ...(m.get('perguntas') || {}) }
+    perg: { feitas: [], minhas: {}, ...(m.get('perguntas') || {}) },
+    sons: new Map(de('som:').map((s) => [s.id, s])),
+    lixo: de('lixo:').sort((a, b) => String(b.em).localeCompare(String(a.em)))
   };
 }
 // Citações de um capítulo: as falas das entrevistas que lhe foram entregues.
