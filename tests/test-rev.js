@@ -6,7 +6,7 @@ const HOJE = '2026-12-16';
 for (const mob of process.argv[2] ? [process.argv[2] === 'mob'] : [false, true]) { const tag = mob ? 'mob' : 'pc'; console.log('---', tag);
 const ctx = await b.newContext({ timezoneId: 'Europe/Lisbon', ...(mob ? { viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } }) });
 await ctx.route(/supabase|googleapis|open-meteo|deezer|strem|cinemeta|openlibrary/, (r) => r.fulfill({ status: 404, body: '' }));
-const p = await ctx.newPage(); p.setDefaultTimeout(6000); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */ p.setDefaultTimeout(6000); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
 await p.clock.setFixedTime(new Date(HOJE + 'T15:00:00Z'));
 await p.goto('http://localhost:8765/#/revisao'); await p.waitForSelector('.rv-hero');
 ok(/Ainda não há registos/.test(await p.textContent('.rv-hl p')), 'vazio: mensagem clara'); ok(await p.locator('.rv-b').count() === 0, 'vazio: sem cartões');

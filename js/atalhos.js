@@ -24,6 +24,7 @@ export async function runAtalho(nome) {
   if (nome === 'cabeca') {
     if (location.hash !== '#/inicio' && location.hash !== '') location.hash = '#/inicio';
     const ta = await waitFor('#dia-cabeca');
+    window.dispatchEvent(new CustomEvent('fp-inicio-abre', { detail: 'cabeca' }));
     if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); }
   } else if (nome === 'evento') {
     location.hash = '#/calendario';
@@ -78,7 +79,7 @@ export function openPartilha({ title = '', text = '', url = '' }) {
       const cur = (await db.get('settings', 'cabeca')) || '';
       await db.set('settings', 'cabeca', (cur ? cur.replace(/\s+$/, '') + '\n' : '') + titulo);
       dlg.close(); location.hash = '#/inicio'; window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
-      const ta = await waitFor('#dia-cabeca'); if (ta) { ta.focus(); }
+      const ta = await waitFor('#dia-cabeca'); window.dispatchEvent(new CustomEvent('fp-inicio-abre', { detail: 'cabeca' })); if (ta) { ta.focus(); }
       toast('Juntei a «Despejar a cabeça». Carrega em Organizar quando quiseres.');
       return;
     }

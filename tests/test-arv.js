@@ -4,7 +4,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   const errs = [];
   for (const [w, mins, theme] of [[1400, [40, 60], 'vidro-claro'], [1400, [120, 200], 'nexus'], [412, [], 'vidro-claro']]) {
     const ctx = await b.newContext({ viewport: { width: w, height: 1000 } });
-    const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+    const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */ p.on('pageerror', (e) => errs.push(e.message));
     await ctx.route('**/api.open-meteo.com/**', (r) => r.fulfill({ json: { current: { temperature_2m: 14, weather_code: 1 }, daily: { temperature_2m_max: [16], temperature_2m_min: [9] } } }));
     await p.addInitScript((t) => localStorage.setItem('fp-theme', t), theme);
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForSelector('.dia-check');

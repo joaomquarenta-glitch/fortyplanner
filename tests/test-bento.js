@@ -4,7 +4,7 @@ for (const mob of [false, true]) {
 const tag = mob ? 'mob' : 'pc';
 const ctx = await b.newContext(mob ? { viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 } });
 await ctx.route(/open-meteo|googleapis|supabase/, (r) => r.fulfill({ status: 404, body: '' }));
-const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */ const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
 await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(1800);
 const order = () => p.evaluate(() => [...document.querySelectorAll('#in .in-dash .card')].filter((c) => getComputedStyle(c).display !== 'none').map((c) => ({ c: c.className.split(' ').find((x) => /^(dia|in)-(?!a$|kpi$|kpi-invert$)/.test(x) && x !== 'dia-card'), o: +getComputedStyle(c).order, top: Math.round(c.getBoundingClientRect().top + scrollY), w: Math.round(c.getBoundingClientRect().width) })).sort((a, b) => a.o - b.o));
 const o0 = await order(); console.log(tag, 'tiles', o0.length, o0.slice(0, 4).map((x) => x.c + ':' + x.w).join(' '));
@@ -31,6 +31,6 @@ const o2 = await order(); console.log(tag, 'reload same', JSON.stringify(o2.map(
 await p.screenshot({ path: `/tmp/bento2-${tag}.jpg`, type: 'jpeg', quality: 60, fullPage: false });
 const ov = await p.evaluate(() => document.documentElement.scrollWidth); console.log(tag, 'overflow', ov);
 await p.click('#in-org'); await p.click('[data-bt-repor]'); await p.waitForTimeout(300); await p.click('[data-bt-fim]');
-const o3 = await order(); console.log(tag, 'reset', JSON.stringify(o3.map((x) => x.c)) === JSON.stringify(o0.map((x) => x.c)));
+const o3 = await order(); console.log(tag, 'reset', mob ? o3.length === 3 : JSON.stringify(o3.map((x) => x.c)) === JSON.stringify(o0.map((x) => x.c))); // no telemóvel, de origem só o essencial fica aberto
 console.log(tag, 'ERRORS', errs.length ? errs : 'none'); await ctx.close(); }
 await b.close(); })();

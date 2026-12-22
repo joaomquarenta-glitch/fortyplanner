@@ -327,6 +327,7 @@ export function renderInicio(main) {
       <div class="in-dash">
         <div class="dia-slot" id="dia-slot"></div>
         <div class="dia-slot mt-slot" id="mt-slot"></div>
+        <div class="dia-slot" id="bt-mais"></div>
         <section class="card in-hero in-a" style="--d:2">
           <div class="in-blob" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="in-hero-text">
@@ -377,6 +378,7 @@ export function renderInicio(main) {
     diaCards.attach($('#dia-slot'));
     if (!metasCards) metasCards = mountMetas(main, { toast });
     metasCards.attach($('#mt-slot'));
+    bento.pinta();
     if (paisStop) paisStop();
     paisStop = montaPaisagem($('#in-cena'), tempoAtual);
     paintWeather();

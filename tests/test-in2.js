@@ -4,7 +4,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   const errs = [];
   async function run(w, h, name, theme, mobile) {
     const ctx = await b.newContext({ viewport: { width: w, height: h } });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */
     p.on('pageerror', (e) => errs.push(name + ': ' + e.message));
     p.on('console', (m) => { if (m.type() === 'error' && !/open-meteo|ERR_|Failed to load/.test(m.text())) errs.push(name + ' console: ' + m.text()); });
     p.on('dialog', (d) => d.type() === 'prompt' ? d.accept('Quarenta') : d.accept());
