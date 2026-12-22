@@ -2,6 +2,7 @@
 // a rodar sozinho. Topo com saudação, a Angel ao centro, «precisam de ti», tempo com qualidade do ar e relógio.
 // Saúde é privada: no ecrã só aparecem contagens, nunca nomes de medicamentos ou especialidades.
 import { db } from './db.js';
+import { palavras } from './cofre.js';
 import { weatherSvg } from './icones.js';
 import { saudeAlerts } from './saude.js';
 import { holidays } from './feriados.js';
@@ -71,7 +72,7 @@ function nextBirthday(c, today) {
 async function gather() {
   const today = keyOf(new Date());
   const year = today.slice(0, 4);
-  const all = (s) => db.all(s).catch(() => []);
+  const all = (s) => (s === 'diario' ? db.resumos(s) : db.all(s)).catch(() => []);
   const [tasksR, igR, famR, diarioR, setR, livR] = await Promise.all(['trabalho', 'instagram', 'familia', 'diario', 'settings', 'livros'].map(all));
   const S = new Map(setR);
   const tasks = tasksR.map(([, v]) => v);
@@ -90,7 +91,7 @@ async function gather() {
   const anosHoje = fam.filter((c) => nextBirthday(c, today) === today);
   const proxAnos = fam.map((c) => ({ c, k: nextBirthday(c, today) })).filter((x) => x.k).sort((a, b) => a.k.localeCompare(b.k)).slice(0, 3);
   const words = {};
-  diarioR.forEach(([k, v]) => { words[k] = (String(v.text || '').match(/[\p{L}\p{N}]+/gu) || []).length; });
+  diarioR.forEach(([k, v]) => { words[k] = palavras(v); });
   const pick = (p) => setR.filter(([k]) => String(k).startsWith(p)).map(([, v]) => v);
   const objetivos = pick('objetivo:');
   const habitos = pick('habito:');

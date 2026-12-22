@@ -4381,6 +4381,9 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
 .keypad .kp-bio svg { width: 30px; height: 30px; }
 .lock-card.espera .keypad { opacity: .35; pointer-events: none; filter: grayscale(.6); }
 .lock-card.espera .lock-msg { color: var(--text); }
+.lock-esq { align-self: center; margin: 0; padding: 10px 8px; min-height: 40px; font-size: 13px; text-align: center; color: var(--muted); }
+.lock-conta { width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.lock-conta input { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--soft); border-radius: 12px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 16px; }
 .lock-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .lock-icon svg { width: 26px; height: 26px; }
 @media (max-width: 380px) { .keypad { grid-template-columns: repeat(3, 64px); } .keypad button { height: 58px; } }

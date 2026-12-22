@@ -3,7 +3,8 @@
 //    ficam as últimas 7 diárias e 4 semanais (segundas-feiras). Protege contra apagar sem querer.
 // 2) No PC (Chrome/Edge), pode copiar também para uma pasta à escolha (ex.: OneDrive), uma vez por semana.
 // 3) Repor: de uma cópia guardada ou de um ficheiro. Junta ao que existe (não apaga nada).
-import { db, STORES, backup } from './db.js';
+import { db, STORES, backup, plain } from './db.js';
+import { protegido, selado, sela, escolhe } from './cofre.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -58,6 +59,26 @@ export async function copiaAutomatica(force = false) {
   return feito;
 }
 
+// Cópias diárias feitas antes de haver cofre: cifra nelas o Diário, a Saúde e «O meu espaço».
+export async function selaCopias() {
+  if (!opfsOk()) return 0;
+  const cs = await db.cofres(); if (!cs.length) return 0;
+  const c = escolhe(cs); const d = await dir(); let n = 0;
+  for (const f of await listarCopias()) {
+    const data = await lerCopia(f.name).catch(() => null); if (!data || !data.stores) continue;
+    let mudou = false;
+    for (const store of ['diario', 'saude', 'settings']) for (const r of data.stores[store] || []) {
+      if (!protegido(store, r[0]) || selado(r[1]) || r[1] == null) continue;
+      r[1] = await plain(await sela(store, r[0], await revive(r[1]), c)); mudou = true;
+    }
+    if (!mudou) continue;
+    const def = data.stores.settings = data.stores.settings || [];
+    for (const x of cs) if (!def.some(([k]) => k === 'cofre:' + x.id)) def.push(['cofre:' + x.id, x]);
+    await escrever(d, f.name, JSON.stringify(data)); n++;
+  }
+  return n;
+}
+
 export async function lerCopia(name) {
   const d = await dir(); const f = await (await d.getFileHandle(name)).getFile();
   return JSON.parse(await f.text());
@@ -103,7 +124,11 @@ export async function repor(data) {
   for (const store of STORES) {
     const rows = data.stores[store];
     if (!Array.isArray(rows)) continue;
-    for (const [k, v] of rows) { await db.set(store, k, await revive(v)); n++; }
+    for (const [k, v] of rows) {
+      // O código e os cofres deste aparelho mandam: os da cópia só entram se aqui não houver.
+      if (store === 'settings' && (k === 'diarioPin' || String(k).startsWith('cofre:')) && (await db.cru(store, k)) !== undefined) continue;
+      await db.set(store, k, await revive(v)); n++;
+    }
   }
   window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: STORES } }));
   return n;
@@ -123,7 +148,7 @@ export async function openCopias(download) {
     const ps = await pastaEstado();
     dlg.innerHTML = `
       <h2 id="cp-title">Cópias de segurança</h2>
-      <p class="side-small">${opfsOk() ? 'Todos os dias a app guarda sozinha uma cópia neste aparelho. Ficam as últimas 7 e uma por semana do último mês.' : 'Este navegador não deixa guardar cópias automáticas. Descarrega uma de vez em quando.'}</p>
+      <p class="side-small">${opfsOk() ? 'Todos os dias a app guarda sozinha uma cópia neste aparelho. Ficam as últimas 7 e uma por semana do último mês. O Diário e a Saúde vão cifrados e abrem com o teu código.' : 'Este navegador não deixa guardar cópias automáticas. Descarrega uma de vez em quando.'}</p>
       ${list.length ? `<ul class="cp-list">${list.map((c) => `<li><span><b>${quando(c.date)}</b><small>${tam(c.size)}</small></span><button class="btn ghost small" data-repor="${esc(c.name)}">Repor</button></li>`).join('')}</ul>` : opfsOk() ? '<p class="hint">A primeira cópia automática é feita hoje.</p>' : ''}
       ${ps.ok ? `<section class="cp-pasta"><h3>Também numa pasta do PC</h3>
         ${ps.h ? `<p class="side-small">Pasta: <b>${esc(ps.nome)}</b> · ${ps.perm === 'granted' ? 'cópia semanal ativa' + (ps.ultima ? ', a última foi ' + quando(ps.ultima).toLowerCase() : '') : 'o navegador pede licença outra vez'}.</p>

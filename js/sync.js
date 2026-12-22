@@ -4,6 +4,7 @@
 // - Funciona sem rede: as alterações ficam numa fila e seguem quando houver ligação.
 // - Em conflito ganha a alteração mais recente (por item).
 import { db, STORES, onLocalChange } from './db.js';
+import { protegido, selado, temFicheiros } from './cofre.js';
 
 export const URL_BASE = 'https://wciykayydkunczegjenz.supabase.co';
 const API_KEY = 'sb_publishable__giiy-Dgr_E60GbfSjf8Iw_Z-33EfTG'; // chave pública (as regras RLS protegem os dados)
@@ -64,6 +65,18 @@ async function seal(bytes, key = state.key) {
 async function open(bytes, key = state.key) {
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12)));
 }
+
+// ---------- a conta também abre o cofre (js/lock.js) ----------
+const chaveConta = async () => state.key || (await mget('kv', 'cryptoKey')) || null;
+export async function contaSela(raw) { const k = await chaveConta(); return k ? b64(await seal(raw, k)) : null; }
+export async function contaAbre(c) { const k = await chaveConta(); try { return k ? await open(unb64(c), k) : null; } catch (e) { return null; } }
+// A palavra-passe escrita é a da conta ligada neste aparelho? Funciona sem internet. null: não há conta.
+export async function contaConfirma(password) {
+  const s = state.session || (await mget('kv', 'session')), k = await chaveConta();
+  if (!s || !k) return null;
+  try { await open(await seal(enc.encode('ok'), await deriveKey(password, s.user.id)), k); return true; } catch (e) { return false; }
+}
+export const temConta = async () => !!((state.session || (await mget('kv', 'session'))) && (await chaveConta()));
 
 // ---------- chave de recuperação ----------
 // A chave dos dados vem da palavra-passe. A chave de recuperação é essa mesma chave escrita em letras e números
@@ -193,11 +206,20 @@ export async function signOut(silent) {
 
 // ---------- fila de alterações locais ----------
 let timer = null;
-onLocalChange((store, key) => {
+let avisos = Promise.resolve(); // uma alteração de cada vez, pela ordem em que aconteceram
+onLocalChange((store, key, value) => {
   const at = Date.now();
-  mset('outbox', store + SEP + key, { store, key, at }).then(() => mset('stamps', store + SEP + key, at)).then(countPending);
+  avisos = avisos.then(() => anota(store, key, value, at)).catch(() => {});
   if (state.session) { clearTimeout(timer); timer = setTimeout(syncNow, 2500); }
 });
+async function anota(store, key, value, at) {
+  // O que está no cofre deixa logo pronta a versão para a conta: assim segue mesmo que a app tranque antes de enviar.
+  // (Os ficheiros da Saúde são grandes; esses esperam por estar aberto.)
+  if (state.key && value !== undefined && protegido(store, key) && !selado(value) && !temFicheiros(value)) await mset('kv', 'pend:' + store + SEP + key, { at, c: b64(await seal(enc.encode(JSON.stringify({ v: value, files: [] })))) }).catch(() => {});
+  await mset('outbox', store + SEP + key, { store, key, at });
+  await mset('stamps', store + SEP + key, at);
+  await countPending();
+}
 async function countPending() { state.pending = (await mall('outbox')).length; emit(); }
 
 // ---------- ficheiros (fotos, PDF) ----------
@@ -253,15 +275,20 @@ async function push() {
   };
   for (const [id, it] of items) {
     if (!STORES.includes(it.store)) { await mdel('outbox', id); continue; }
-    const value = await db.get(it.store, it.key);
-    const packed = await packRow(it.store, it.key, value, it.at);
+    let packed;
+    try { packed = await packRow(it.store, it.key, await db.get(it.store, it.key), it.at); } catch (e) {
+      if (!e.trancado) throw e;
+      const p = await mget('kv', 'pend:' + id);
+      if (!p || p.at !== it.at) continue; // está trancado: fica na fila e segue quando abrir
+      packed = { row: { store: it.store, key: it.key, value: { c: p.c }, enc: true, deleted: false, client_at: it.at }, paths: [] };
+    }
     batch.push({ id, at: it.at, ...packed });
     size += packed.row.value ? packed.row.value.c.length : 50;
     if (size > 1500000 || batch.length >= 200) await flush();
   }
   await flush();
   // Só sai da fila o que não voltou a mudar entretanto.
-  for (const b of done) { const cur = await mget('outbox', b.id); if (cur && cur.at === b.at) await mdel('outbox', b.id); }
+  for (const b of done) { const cur = await mget('outbox', b.id); if (cur && cur.at === b.at) { await mdel('outbox', b.id); await mdel('kv', 'pend:' + b.id); } }
 }
 
 // ---------- receber ----------
@@ -280,6 +307,7 @@ async function pull() {
   let since = (await mget('kv', 'lastPull')) || '1970-01-01T00:00:00Z';
   let changedStores = new Set();
   let maxSeen = since;
+  let adiado = false;
   for (;;) {
     // Margem de 5 s para não perder linhas gravadas ao mesmo tempo; repetir uma linha não faz mal.
     const from = new Date(new Date(since).getTime() - 5000).toISOString();
@@ -302,7 +330,8 @@ async function pull() {
         } else {
           const { value, paths } = await unpack(r);
           let final = value;
-          const local = mergeDiary ? await db.get(r.store, r.key) : null;
+          let local = null;
+          if (mergeDiary) try { local = await db.get(r.store, r.key); } catch (e) { if (!e.trancado) throw e; adiado = true; continue; } // junta-se quando o Diário for aberto
           // Primeira ligação deste aparelho: se o mesmo dia do Diário foi escrito nos dois sítios, juntam-se os textos.
           if (local && value && local.text && value.text && !value.text.includes(local.text) && !local.text.includes(value.text)) {
             final = { ...value, text: value.text + '\n\n' + local.text };
@@ -326,13 +355,13 @@ async function pull() {
     if (rows.length < 300 || !progressed) break;
     since = maxSeen;
   }
-  await mset('kv', 'lastPull', maxSeen);
-  return changedStores;
+  if (!adiado) await mset('kv', 'lastPull', maxSeen);
+  return { changed: changedStores, adiado };
 }
 
 async function queueAllLocal() {
   for (const store of STORES) {
-    for (const [key] of await db.all(store)) {
+    for (const key of await db.chaves(store)) {
       const id = store + SEP + key;
       if (!(await mget('outbox', id))) await mset('outbox', id, { store, key, at: (await mget('stamps', id)) || 1 });
     }
@@ -347,11 +376,12 @@ export function syncNow() {
   running = (async () => {
     state.busy = true; emit();
     try {
+      await avisos;
       const first = !!(await mget('kv', 'firstMerge'));
       if (first) await queueAllLocal();
-      const changed = await pull();
+      const { changed, adiado } = await pull();
       await push();
-      if (first) await mdel('kv', 'firstMerge');
+      if (first && !adiado) await mdel('kv', 'firstMerge');
       state.last = new Date(); state.error = '';
       await mset('kv', 'last', state.last.toISOString());
       if (changed.size) window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: [...changed] } }));
@@ -378,6 +408,7 @@ export async function initSync() {
   setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); else if (state.pending) syncNow(); });
   window.addEventListener('online', () => syncNow());
+  window.addEventListener('fp-aberto', () => setTimeout(async () => { await running; syncNow(); }, 800)); // o Diário e a Saúde abriram: segue o que esperava por isso
 }
 
 // Para os avisos com a app fechada (js/push.js): cifra um texto com a chave da conta.

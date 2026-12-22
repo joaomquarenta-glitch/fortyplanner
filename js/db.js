@@ -1,7 +1,12 @@
 // Armazenamento local (IndexedDB): os dados vivem no aparelho. Com a sincronização ligada,
 // cada alteração é avisada a js/sync.js, que a envia (cifrada) para a conta.
+// O Diário, a Saúde e «O meu espaço» ficam cifrados também aqui (js/cofre.js).
+import { protegido, selado, sela, abre, oResumo, escolhe, temAbertos, Trancado } from './cofre.js';
+
 const DB_NAME = 'fortyplanner';
-const DB_VERSION = 10;
+// 11: não muda nada na estrutura. Serve para um separador esquecido com uma versão antiga da app
+// deixar de escrever aqui, porque ela não conhece o cofre e podia gravar por cima.
+const DB_VERSION = 11;
 let dbPromise;
 
 function open() {
@@ -45,19 +50,64 @@ const wrap = (req) => new Promise((resolve, reject) => { req.onsuccess = () => r
 export const STORES = ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude', 'livros', 'dinheiro', 'fotos', 'cinema', 'musica', 'festivais', 'viagens', 'reunioes', 'herois'];
 let changeHook = null;
 export const onLocalChange = (fn) => { changeHook = fn; };
-const changed = (store, key) => { if (changeHook) try { changeHook(store, key); } catch (e) { /* a sincronização nunca bloqueia a escrita */ } };
+const changed = (store, key, value) => { if (changeHook) try { changeHook(store, key, value); } catch (e) { /* a sincronização nunca bloqueia a escrita */ } };
+
+// ---------- registos protegidos ----------
+// Fechar leva um instante, por isso as escritas entram numa fila: ficam pela ordem em que foram pedidas
+// e quem lê a seguir já apanha o valor novo.
+let fila = Promise.resolve();
+const naFila = (fn) => { const p = fila.then(fn); fila = p.catch(() => {}); return p; };
+const put = (store, key, value) => tx(store, 'readwrite', (s) => wrap(s.put(value, key)));
+const cru = (store, key) => tx(store, 'readonly', (s) => wrap(s.get(key)));
+const crus = (store) => tx(store, 'readonly', async (s) => {
+  const [keys, values] = await Promise.all([wrap(s.getAllKeys()), wrap(s.getAll())]);
+  return keys.map((k, i) => [k, values[i]]);
+});
+const cofres = () => tx('settings', 'readonly', (s) => wrap(s.getAll(IDBKeyRange.bound('cofre:', 'cofre;'))));
+async function fechado(store, key, value) {
+  if (selado(value) || value === undefined) return value;
+  const cs = await cofres();
+  return cs.length ? sela(store, key, value, escolhe(cs)) : value; // sem código criado ainda não há cofre
+}
+const guarda = (store, key, value) => (protegido(store, key) ? naFila(async () => put(store, key, await fechado(store, key, value))) : put(store, key, value));
+const tira = (store, key) => { const f = () => tx(store, 'readwrite', (s) => wrap(s.delete(key))); return protegido(store, key) ? naFila(f) : f(); };
+const forma = (v) => JSON.stringify(v, (k, x) => (x instanceof Blob ? { tam: x.size, tipo: x.type } : x));
 
 export const db = {
-  get: (store, key) => tx(store, 'readonly', (s) => wrap(s.get(key))),
-  set: (store, key, value) => tx(store, 'readwrite', (s) => wrap(s.put(value, key))).then((r) => { changed(store, key); return r; }),
-  del: (store, key) => tx(store, 'readwrite', (s) => wrap(s.delete(key))).then((r) => { changed(store, key); return r; }),
+  // Um registo fechado que não se consegue abrir dá erro. Nunca devolve vazio, para ninguém escrever por cima.
+  get: async (store, key) => {
+    if (!protegido(store, key)) return cru(store, key);
+    await fila;
+    const v = await cru(store, key);
+    return selado(v) ? abre(store, key, v) : v;
+  },
+  // `claro`: o valor original, quando `value` já vem fechado por prepara().
+  set: (store, key, value, claro = value) => guarda(store, key, value).then((r) => { changed(store, key, claro); return r; }),
+  // Fecha um registo sem o gravar. Assim, se a app fechar de repente, gravar é imediato.
+  prepara: (store, key, value) => fechado(store, key, value),
+  del: (store, key) => tira(store, key).then((r) => { changed(store, key); return r; }),
   // Escritas vindas da sincronização: não voltam a ser enviadas.
-  setQuiet: (store, key, value) => tx(store, 'readwrite', (s) => wrap(s.put(value, key))),
-  delQuiet: (store, key) => tx(store, 'readwrite', (s) => wrap(s.delete(key))),
-  all: (store) => tx(store, 'readonly', async (s) => {
-    const [keys, values] = await Promise.all([wrap(s.getAllKeys()), wrap(s.getAll())]);
-    return keys.map((k, i) => [k, values[i]]);
-  })
+  setQuiet: guarda,
+  delQuiet: tira,
+  // Os ficheiros da Saúde não vêm aqui (seria abrir tudo de uma vez): para os ter, get().
+  all: async (store) => {
+    if (store !== 'diario' && store !== 'saude') return (await crus(store)).filter(([, v]) => !selado(v));
+    await fila;
+    const rows = await crus(store);
+    if (!temAbertos() && rows.some(([, v]) => selado(v))) throw new Trancado();
+    const out = [];
+    for (const [k, v] of rows) { try { out.push([k, selado(v) ? await abre(store, k, v, false) : v]); } catch (e) { console.warn('Registo por abrir:', store, k); } }
+    return out;
+  },
+  // Só o que se pode mostrar com tudo trancado (datas, horas e número de palavras).
+  resumos: async (store) => { await fila; return (await crus(store)).map(([k, v]) => [k, oResumo(v)]); },
+  chaves: (store) => tx(store, 'readonly', (s) => wrap(s.getAllKeys())),
+  cofres, cru,
+  crus: async (store) => { await fila; return crus(store); },
+  // Várias definições de uma vez: ou ficam todas ou nenhuma (o código e os cofres mudam juntos).
+  setVarios: (store, rows) => tx(store, 'readwrite', (s) => Promise.all(rows.map(([k, v]) => wrap(s.put(v, k))))).then(() => rows.forEach(([k, v]) => changed(store, k, v))),
+  // Troca um registo só se ele não mudou entretanto. Usado para cifrar o que já existia.
+  troca: (store, key, de, para) => { const era = forma(de); return tx(store, 'readwrite', async (s) => { if (forma(await wrap(s.get(key))) !== era) return false; await wrap(s.put(para, key)); return true; }); }
 };
 
 // Pede ao navegador para não apagar os dados quando o disco estiver cheio.
@@ -69,15 +119,16 @@ export async function keepData() {
 
 // Os ficheiros (PDF, fotos) são convertidos em texto para caberem na cópia de segurança.
 const blobToData = (b) => new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsDataURL(b); });
-async function plain(v) {
+export async function plain(v) {
   if (v instanceof Blob) return { blob: await blobToData(v), type: v.type };
   if (Array.isArray(v)) return Promise.all(v.map(plain));
   if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = await plain(x); return o; }
   return v;
 }
 
+// O que está no cofre vai para a cópia tal como está, cifrado, e os cofres vão nas definições: abre com o código.
 export async function backup() {
-  const out = { app: 'FortyPlanner', version: 2, created: new Date().toISOString(), stores: {} };
-  for (const store of STORES) out.stores[store] = await plain(await db.all(store));
+  const out = { app: 'FortyPlanner', version: 3, created: new Date().toISOString(), stores: {} };
+  for (const store of STORES) out.stores[store] = await plain(await db.crus(store));
   return out;
 }
