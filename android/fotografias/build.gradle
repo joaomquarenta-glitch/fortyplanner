@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+android {
+    namespace 'pt.fortyplanner.fotografias'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'pt.fortyplanner.fotografias'
+        minSdk 29
+        targetSdk 36
+        versionCode 4
+        versionName '4.0'
+        // O telemóvel é arm64; o emulador dos testes precisa de x86_64 (-Pabi=x86_64).
+        ndk { abiFilters project.findProperty('abi') ?: 'arm64-v8a' }
+    }
+    sourceSets { main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    signingConfigs {
+        dono { storeFile file(System.getenv('CHAVE') ?: 'falta-a-chave'); storePassword System.getenv('CHAVE_SENHA'); keyPassword System.getenv('CHAVE_SENHA'); keyAlias System.getenv('CHAVE_NOME') }
+    }
+    buildTypes { release { signingConfig signingConfigs.dono; minifyEnabled true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies {
+    // Reconhece o que está na fotografia (praia, comida, cão…) dentro do telemóvel: o modelo vai na app.
+    implementation 'com.google.mlkit:image-labeling:17.0.9'
+}
