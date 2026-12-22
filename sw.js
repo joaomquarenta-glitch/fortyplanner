@@ -6,14 +6,39 @@ const BIBLIA = 'fortyplanner-biblia-1'; // os livros da Bíblia não mudam: fica
 const VE = 'fortyplanner-ve-1'; // o modelo que vê as fotografias (js/gal-ve.js): 100 MB, não se descarregam outra vez a cada versão
 const FILES = ['./', 'index.html', 'css/app.min.css', 'js/app.js', 'js/db.js', 'js/cofre.js', 'js/cofre-caixa.js', 'js/cofre-passagem.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/fam-importar.js', 'js/saude.js', 'js/tabela.js', 'js/din-extrato.js', 'js/livros-importar.js', 'js/cal-ligacao.js', 'js/episodios.js', 'js/tarefas-modelo.js', 'js/saude-valores.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'js/sync.js', 'js/ig-extra.js', 'js/ig-meta.js', 'js/ig-mentor.js', 'js/ig-projeto.js', 'js/ig-publicar.js', 'js/ig-editar.js', 'js/ig-estudio.js', 'js/ig-quadro.js', 'js/ig-semana.js', 'js/aspeto.js', 'js/calendario.js', 'js/foco.js', 'js/voz.js', 'js/livros.js', 'js/capas-pt.js', 'js/livros-extra.js', 'js/livros-ordem.js', 'js/dinheiro.js', 'js/ecra.js', 'js/scan.js', 'js/eventos.js', 'js/sync-ui.js', 'js/push.js', 'js/feriados.js', 'js/dia.js', 'js/metas.js', 'js/revisao.js', 'js/rev-dados.js', 'js/atalhos.js', 'js/pesquisa.js', 'js/copias.js', 'js/icones.js', 'js/toque.js', 'js/nuvens.js', 'js/fluidez.js', 'js/nv-palco.js', 'js/mente.js', 'js/bento.js', 'js/menu.js', 'js/ilustra.js', 'js/podcast.js', 'js/herois.js', 'js/her-dados.js', 'js/her-escrita.js', 'js/her-livro.js', 'js/qr.js', 'js/fotografia.js', 'js/galeria.js', 'js/gal-nuvem.js', 'js/gal-arruma.js', 'js/gal-ve.js', 'js/gal-ve-w.js', 've/categorias.json', 've/ort.wasm.min.mjs', 've/ort-wasm-simd-threaded.mjs', 'js/cinema.js', 'js/filmes.js', 'js/stremio.js', 'js/sv-sugere.js', 'js/sv-generos.js', 'js/sv-pessoa.js', 'js/musica.js', 'js/reunioes.js', 'js/sons.js', 'js/relaxar.js', 'js/rel-biblia.js', 'js/rel-calendario.js', 'js/rel-comum.js', 'js/rel-explica.js', 'js/rel-hoje.js', 'js/rel-lembretes.js', 'js/rel-missa.js', 'js/rel-play.js', 'js/rel-oracoes-txt.js', 'js/rel-oracoes.js', 'js/rel-privado.js', 'js/rel-santos.js', 'js/rel-terco.js', 'js/religiao.js', 'data/leituras.json', 'js/festivais.js', 'js/viagens.js', 'js/vg-plano.js', 'js/vg-assist.js', 'js/fs-net.js', 'js/paisagem.js', 'js/sonhos.js', 'js/livros-painel.js', 'js/casa.js', 'data/festivais.json', 'img/nuvem-a-claro.webp', 'img/nuvem-b-claro.webp', 'img/nuvem-c-claro.webp', 'img/nuvem-a-escuro.webp', 'img/nuvem-b-escuro.webp', 'img/nuvem-c-escuro.webp', 'icons/sc-cabeca.png', 'icons/sc-evento.png', 'icons/sc-despesa.png', 'icons/sc-angel.png', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
+// Endereços que fazem parte desta versão: são servidos da cópia guardada (ver o 'fetch').
+const DA_VERSAO = new Set(FILES.map((f) => new URL(f, location.href).href));
+const GUARDADA = './__guardada'; // hora a que esta versão foi guardada; apaga-se depois de conferida
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))).then(() => c.put(GUARDADA, new Response(String(Date.now()))))));
 });
+// Uma vez por versão, com a publicação já assente: confirma que a cópia é mesmo a publicada e corrige o que não for.
+// Só mexe se o servidor ainda tiver esta versão; se já houver outra, essa traz os ficheiros dela.
+async function confere(espera) {
+  const c = await caches.open(CACHE); const m = await c.match(GUARDADA);
+  if (!m || Date.now() - Number(await m.text()) < espera) return;
+  const pede = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u); return r; });
+  const mesma = async () => (await (await pede('sw.js')).text()).includes(`VERSION = '${VERSION}'`);
+  if (!await mesma()) return;
+  const mudar = [];
+  for (const u of DA_VERSAO) {
+    const nova = await pede(u); const velha = await c.match(u);
+    const [x, y] = [new Uint8Array(await nova.clone().arrayBuffer()), velha ? new Uint8Array(await velha.arrayBuffer()) : null];
+    if (!y || x.length !== y.length || x.some((v, i) => v !== y[i])) mudar.push([u, nova]);
+  }
+  if (!await mesma()) return;
+  await Promise.all(mudar.map(([u, r]) => c.put(u, r)));
+  await c.delete(GUARDADA);
+}
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== BIBLIA && k !== VE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', (e) => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
+  // Ao abrir: se só há esta janela, a versão nova entra já. Com outra janela aberta fica o aviso, para não apagar o que lá se escreve.
+  if (e.data === 'ENTRA_SE_SOZINHA') e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => { if (l.length < 2) return self.skipWaiting(); }));
+  if (e.data === 'CONFERE') e.waitUntil(confere(15 * 60 * 1000).catch(() => {})); // sem rede fica para a próxima abertura
   if (e.data === 'VERSION' && e.source) e.source.postMessage({ version: VERSION });
 });
 self.addEventListener('fetch', (e) => {
@@ -28,7 +53,15 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(VE).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { if (res.ok && /wasm$/.test(e.request.url)) c.put(e.request, res.clone()); return res; }))));
     return;
   }
-  // Primeiro a rede (sempre a versão mais recente); sem internet, a cópia guardada.
+  // Os ficheiros da app vêm sempre da cópia guardada, inteira e da mesma versão: abre logo, haja ou não rede.
+  // A versão nova chega pelo próprio sw.js, que a app procura ao abrir (js/update.js).
+  const url = new URL(e.request.url); url.hash = '';
+  const pagina = e.request.mode === 'navigate' && (url.pathname === new URL('./', location.href).pathname || url.pathname === new URL('index.html', location.href).pathname);
+  if (pagina || DA_VERSAO.has(url.href)) {
+    e.respondWith(caches.open(CACHE).then((c) => c.match(pagina ? 'index.html' : e.request, { ignoreVary: true })).catch(() => null).then((r) => r || fetch(e.request)));
+    return;
+  }
+  // O resto: primeiro a rede; sem internet, a cópia guardada.
   e.respondWith(fetch(e.request, same ? { cache: 'no-cache' } : undefined).then((res) => {
     if (res.ok && same) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return res;

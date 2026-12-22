@@ -332,7 +332,7 @@ export function renderInicio(main) {
         <div class="dia-slot mt-slot" id="mt-slot"></div>
         <div class="dia-slot" id="bt-mais"></div>
         <section class="card in-hero in-a" style="--d:2">
-          <div class="in-blob" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="in-nuvem" aria-hidden="true"></div>
           <div class="in-hero-text">
             <div class="eyebrow">O meu dia</div>
             <div class="in-hero-big">${n ? '<span data-count="' + n + '">' + n + '</span> ' + (n === 1 ? 'tarefa' : 'tarefas') : 'Tudo em dia'}</div>
