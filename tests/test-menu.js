@@ -14,11 +14,11 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const abre = async () => { if (mob) { await p.tap('#tab-more'); await p.tap('#menu-org-mob'); } else await p.click('#menu-org-side'); await p.waitForTimeout(450); };
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(1500);
     const n0 = await nav();
-    assert.equal(n0.length, 22); assert.equal(n0[16], '~');
+    assert.equal(n0.length, 23); assert.equal(n0[17], '~');
     assert.deepEqual(await barra(), ['inicio', 'diario', 'instagram', 'trabalho', 'tab-more']);
 
     await abre();
-    assert.equal(await p.locator('.mn-row').count(), 22);
+    assert.equal(await p.locator('.mn-row').count(), 23);
     assert(await p.locator('[data-mn-vis="inicio"]').isDisabled());
     // esconder uma da barra: a seguinte ocupa o lugar
     await p.click('[data-mn-vis="instagram"]');
