@@ -27,10 +27,10 @@ export async function juntaPessoas(gente) {
   for (const g of gente) {
     const name = String(g.name || '').trim().slice(0, 80); if (!name) continue; const c = encontra(name, lista);
     if (c) {
-      const add = {}; if (!c.phone && g.phone) add.phone = g.phone; if (!c.photo && g.photo) add.photo = g.photo; if (!c.bDay && !c.bMonth && g.bDay && g.bMonth) Object.assign(add, { bDay: g.bDay, bMonth: g.bMonth, notify: c.notify && c.notify !== 'off' ? c.notify : '0' });
+      const add = {}; if (!c.phone && g.phone) add.phone = g.phone; if (!c.photo && g.photo) Object.assign(add, { photo: g.photo, mini: !!g.mini }); if (!c.bDay && !c.bMonth && g.bDay && g.bMonth) Object.assign(add, { bDay: g.bDay, bMonth: g.bMonth, notify: c.notify && c.notify !== 'off' ? c.notify : '0' });
       if (Object.keys(add).length) { Object.assign(c, add, { updated: agora }); await db.set('familia', c.id, c); completados++; }
     } else {
-      const n = { id: uid(), name, relation: '', phone: g.phone || '', bDay: g.bDay || null, bMonth: g.bMonth || null, bYear: null, notify: '0', notes: '', photo: g.photo || null, contactoCada: 0, contactoDesde: null, updated: agora };
+      const n = { id: uid(), name, relation: '', phone: g.phone || '', bDay: g.bDay || null, bMonth: g.bMonth || null, bYear: null, notify: '0', notes: '', photo: g.photo || null, mini: !!g.mini, contactoCada: 0, contactoDesde: null, updated: agora };
       await db.set('familia', n.id, n); lista.push(n); novos++;
     }
   }
@@ -41,18 +41,38 @@ export const resumo = ({ novos, completados }) => [novos ? `${novos} ${novos ===
 // ---------- contactos do telemóvel ----------
 export const temContactos = () => 'contacts' in navigator && 'ContactsManager' in window;
 const telemovel = (ts) => { const xs = [...new Set((ts || []).map((t) => String(t).trim()).filter(Boolean))]; return xs.find((t) => /^(\+351|00351)?9\d{8}$/.test(t.replace(/[^\d+]/g, ''))) || xs[0] || ''; };
-export async function escolheContactos(reduz) {
+// O Android dá uma miniatura (cerca de 100 a 150 px). Fica marcada com `mini`, para a página da pessoa a mostrar pequena e nítida.
+async function fotoDe(x, reduz) {
+  try { const b = x.icon && x.icon[0]; if (!b) return {}; const im = await createImageBitmap(b); const mini = Math.min(im.width, im.height) < 240; im.close(); return { photo: await reduz(b), mini }; } catch (e) { return {}; }
+}
+const nomeDe = (x) => (x.name || []).find((n) => n && n.trim()) || '';
+async function pede() {
   const pode = await navigator.contacts.getProperties().catch(() => ['name', 'tel']);
-  const xs = await navigator.contacts.select(['name', 'tel', 'icon'].filter((p) => pode.includes(p)), { multiple: true }); if (!xs.length) return null;
-  const gente = [];
-  for (const x of xs) {
-    let photo = null;
-    // Miniaturas muito pequenas ficavam desfocadas na página da pessoa: nesse caso ficam as iniciais.
-    try { const b = x.icon && x.icon[0]; if (b) { const im = await createImageBitmap(b); if (Math.min(im.width, im.height) >= 240) photo = await reduz(b); im.close(); } } catch (e) { /* fica sem foto */ }
-    gente.push({ name: (x.name || []).find((n) => n && n.trim()) || '', phone: telemovel(x.tel), photo });
-  }
+  return navigator.contacts.select(['name', 'tel', 'icon'].filter((p) => pode.includes(p)), { multiple: true });
+}
+export async function escolheContactos(reduz) {
+  const xs = await pede(); if (!xs.length) return null; const gente = [];
+  for (const x of xs) gente.push({ name: nomeDe(x), phone: telemovel(x.tel), ...await fotoDe(x, reduz) });
   return juntaPessoas(gente);
 }
+// Completa só quem já está na Família, mesmo que se escolham os contactos todos: os outros não são guardados.
+export const porCompletar = (lista) => lista.filter((c) => !c.photo || !c.phone);
+export async function completaContactos(reduz) {
+  const xs = (await pede()).filter((x) => nomeDe(x)); if (!xs.length) return null;
+  const lista = porCompletar((await db.all('familia')).map(([, c]) => c).filter((c) => c && c.name)); const agora = new Date().toISOString(); let fotos = 0, numeros = 0; const usados = new Set();
+  const iguais = (c) => xs.filter((x) => nomes(nomeDe(x)).join(' ') === nomes(c.name).join(' '));
+  const pares = lista.map((c) => [c, iguais(c)]); pares.forEach(([, l]) => l.forEach((x) => usados.add(x)));
+  for (const [c, l] of pares) {
+    const perto = l.length ? l : xs.filter((x) => !usados.has(x) && mesma(nomeDe(x), c.name)); const nums = [...new Set(perto.map((x) => telemovel(x.tel)).filter(Boolean).map((t) => t.replace(/[^\d+]/g, '').replace(/^(\+|00)351/, '')))];
+    if (!perto.length || nums.length > 1) continue; // havendo dúvida entre duas pessoas, não mistura
+    const add = {}; if (!c.phone) { const t = perto.map((x) => telemovel(x.tel)).find(Boolean); if (t) { add.phone = t; numeros++; } }
+    if (!c.photo) { const x = perto.find((y) => y.icon && y.icon[0]); const f = x ? await fotoDe(x, reduz) : {}; if (f.photo) { Object.assign(add, f); fotos++; } }
+    if (Object.keys(add).length) await db.set('familia', c.id, { ...c, ...add, updated: agora });
+  }
+  return { fotos, numeros };
+}
+export const resumoCompleta = ({ fotos, numeros }) => [fotos ? `${fotos} ${fotos === 1 ? 'fotografia' : 'fotografias'}` : '', numeros ? `${numeros} ${numeros === 1 ? 'número' : 'números'}` : ''].filter(Boolean).join(' e ') || 'Não encontrei fotografias nem números para estas pessoas';
+export const cartaoCompleta = () => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>Juntar fotografias e números</b><span>Escolhe todos os contactos do telemóvel. Só entra quem já está aqui.</span></div><button class="btn small" id="fi-comp">Juntar</button></div>`;
 
 // ---------- aniversários do Google Calendar ----------
 let espera = null;

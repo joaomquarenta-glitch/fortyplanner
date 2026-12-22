@@ -1,6 +1,6 @@
 import { db } from './db.js';
 import { icon } from './icones.js';
-import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo } from './fam-importar.js';
+import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo, porCompletar, completaContactos, cartaoCompleta, resumoCompleta } from './fam-importar.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const AVISOS = [['0', 'No próprio dia'], ['1', 'Na véspera e no dia'], ['7', 'Uma semana antes e no dia'], ['off', 'Sem aviso']];
@@ -270,16 +270,17 @@ export function renderFamilia(main) {
     const n = daysTo(c);
     const age = turning(c);
     const notify = (AVISOS.find((a) => a[0] === (c.notify || '0')) || AVISOS[0])[1];
-    box.className = 'fam-detail' + (c.photo ? ' has-photo' : '');
-    box.style.backgroundImage = c.photo ? `url('${c.photo}')` : '';
+    box.className = 'fam-detail' + (c.photo && !c.mini ? ' has-photo' : '');
+    box.style.backgroundImage = c.photo && !c.mini ? `url('${c.photo}')` : '';
     box.innerHTML = `
       ${c.photo ? '' : `<div class="fam-big-initials" aria-hidden="true">${esc(initials(c.name))}</div>`}
       <div class="fam-top">
         <button class="fam-pill fam-back" id="fam-back">‹ Contactos</button>
         <span class="spacer"></span>
-        ${c.photo ? `<button class="fam-pill" id="fam-full">${ICON_EXPAND}Ecrã inteiro</button>` : ''}
+        ${c.photo && !c.mini ? `<button class="fam-pill" id="fam-full">${ICON_EXPAND}Ecrã inteiro</button>` : ''}
         <button class="fam-pill" id="fam-edit">Editar</button>
       </div>
+      ${c.photo && c.mini ? `<div class="fam-retrato"><img src="${c.photo}" alt="Fotografia de ${esc(c.name)}"></div>` : ''}
       <div class="fam-glass">
         <div class="fam-who">
           <div>
@@ -314,7 +315,13 @@ export function renderFamilia(main) {
     b.hidden = !('Notification' in window) || Notification.permission !== 'default' || !contacts.length;
   }
 
-  function paint() { paintToday(); paintList(); paintDetail(); paintNotifBtn(); }
+  // Só no telemóvel: oferece as fotografias e os números de quem ainda não os tem.
+  function paintCompleta() {
+    const s = $('#fi-slot'); if (s.querySelector('#fi-ver')) return;
+    s.innerHTML = temContactos() && porCompletar(contacts).length && !localStorage.getItem('fp-fam-comp') ? cartaoCompleta() : '';
+  }
+
+  function paint() { paintCompleta(); paintToday(); paintList(); paintDetail(); paintNotifBtn(); }
 
   async function load() {
     contacts = await loadContacts();
@@ -359,7 +366,7 @@ export function renderFamilia(main) {
   }
 
   // Pessoas juntadas do Google Calendar ou dos contactos do telemóvel.
-  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
+  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) localStorage.removeItem('fp-fam-comp'); paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
   aEspera().then((xs) => { if (xs && !disposed) $('#fi-slot').innerHTML = cartaoEspera(xs.length); });
   const onClick = async (e) => {
     const t = e.target.closest('button');
@@ -369,6 +376,7 @@ export function renderFamilia(main) {
     if (t.dataset.id) { st.sel = t.dataset.id; st.detail = true; paintList(); paintDetail(); if (matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0 }); return; }
     if (t.id === 'fam-new') { openEditor(null); return; }
     if (t.id === 'fi-ver') { const xs = await aEspera(); if (xs) openAniversarios(xs, { onDone: feito }); return; }
+    if (t.id === 'fi-comp') { try { const r = await completaContactos(resizeImage); if (r && !disposed) { if (r.fotos || r.numeros) localStorage.setItem('fp-fam-comp', '1'); await load(); toast(resumoCompleta(r) + '.'); } } catch (x) { toast('Não consegui abrir os contactos do telemóvel.'); } return; }
     if (t.id === 'fam-tel') { try { const r = await escolheContactos(resizeImage); if (r) feito(r); } catch (x) { toast('Não consegui abrir os contactos do telemóvel.'); } return; }
     if (t.id === 'fam-edit' && c) { openEditor(c); return; }
     if (t.id === 'fam-back') { st.detail = false; paintDetail(); return; }
@@ -418,7 +426,7 @@ export function renderFamilia(main) {
       id: editing ? editing.id : uid(),
       name: form.name.value.trim(), relation: form.relation.value.trim(), phone: form.phone.value.trim(),
       bDay, bMonth, bYear: Number(form.bYear.value) || null, notify: form.notify.value,
-      notes: form.notes.value.trim(), photo: photoData, updated: new Date().toISOString()
+      notes: form.notes.value.trim(), photo: photoData, mini: !!(photoData && editing && editing.mini && editing.photo === photoData), updated: new Date().toISOString()
     };
     await db.set('familia', c.id, c);
     st.sel = c.id; st.detail = true;
