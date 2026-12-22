@@ -4,7 +4,7 @@ const pad = (n) => String(n).padStart(2, '0'); const k = (o) => { const d = new 
 for (const mob of [false, true]) { const tag = mob ? 'mob' : 'pc';
 const ctx = await b.newContext(mob ? { viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } });
 await ctx.route(/supabase|googleapis|open-meteo|deezer/, (r) => r.fulfill({ status: 404, body: '' }));
-const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); p.on('dialog', (d) => d.accept());
+const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */ const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); p.on('dialog', (d) => d.accept());
 await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(1200);
 console.log(tag, 'vazio modelos', await p.locator('.mt-trk [data-modelo]').count(), 'cons', (await p.textContent('.mt-cons .dia-head b')));
 // seed history

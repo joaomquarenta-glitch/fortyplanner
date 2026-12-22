@@ -4828,3 +4828,51 @@ button.rv-col:hover { transform: translateY(-3px); }
 .fi-corpo:focus, .fi-corpo:focus-visible { outline: none; }
 .fam-retrato { position: relative; flex: 1; display: grid; place-items: center; min-height: 150px; padding: 12px; }
 .fam-retrato img { width: 136px; height: 136px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+
+/* ---------- Início no telemóvel: o essencial aberto, o resto em «Mais cartões» (js/bento.js) ---------- */
+.bt-mais-t, .bt-mais-b, .bt-pin { display: none; }
+@media (max-width: 860px) {
+  .bt-mais-t { display: block; grid-column: span 12; margin: 10px 4px 0; font-size: 18px; color: var(--ink); }
+  .bt-mais-b { grid-column: span 6; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 68px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color .2s var(--ease); }
+  .bt-mais-b:active { transform: scale(.98); }
+  .bt-mais-b[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .bt-mais-b .dia-ic { width: 32px; height: 32px; border-radius: 10px; }
+  .bt-mais-x { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .bt-mais-x b { font-size: 14px; font-weight: 650; line-height: 1.2; color: var(--ink); }
+  .bt-mais-x small { font-size: 12px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt-mais-b.chama small { color: var(--accent); font-weight: 700; }
+  .in-editing .bt-mais-b, .in-editing .bt-mais-t { opacity: .6; }
+  .bt-row { grid-template-columns: 16px 40px minmax(0, 1fr) auto auto; }
+  .bt-pin { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--muted); }
+  .bt-pin[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .bt-pin:disabled { opacity: .3; }
+  .bt-move button { width: 40px; height: 40px; }
+  /* Alvos para o dedo: pelo menos 40 px em todos os cartões do Início */
+  .in .btn.small, .in .icon-btn.sm, .in .mt-b, .in .dia-mini, .in .mt-rev-ir a, .in .in-link, .in .dia-mov-act .link-btn, .in .seg.seg-mini button, .in .mt-meses button { min-height: 40px; }
+  .in .icon-btn.sm, .in .dia-x, .in .mt-nav, .in .mt-ed, .in .in-note-btn, .in .dia-round:not(.dia-mais) { width: 40px; height: 40px; min-width: 40px; }
+  .in .dia-round.dia-mais { height: 40px; }
+  .in .in-link { display: inline-flex; align-items: center; margin: -12px 0; }
+  .in .in-lema { min-height: 40px; }
+  .in .dia-in { min-height: 40px; }
+  .in .mt-rev-ir a { min-width: 40px; justify-content: center; }
+  .in .mt-meses button { padding: 5px 14px; min-width: 40px; }
+  .in .mt-nota { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .in .mt-nota button { aspect-ratio: auto; height: 42px; max-height: none; }
+  .in .mt-wk { gap: 0; } .in .mt-wk button { min-width: 0; padding-left: 2px; padding-right: 2px; }
+  .in .dia-cups { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .in .dia-cup { width: 100%; height: 40px; display: grid; place-items: center; } .in .dia-cup svg { width: 24px; height: 30px; }
+  .in .dia-tick:not(.ghost) { position: relative; width: 40px; height: 40px; margin: 0 -7px; border-color: transparent; background: transparent; }
+  .in .dia-tick:not(.ghost)::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; border: 2px solid var(--muted); }
+  .in .dia-tick.on::before { background: var(--accent); border-color: var(--accent); }
+  .in .dia-tick svg { position: relative; }
+  .in .in-hab .in-check { width: 40px; height: 40px; }
+  .in .in-hab-name { min-height: 40px; align-content: end; }
+  .in .in-hab.multi { grid-column: 1 / -1; }
+  .in .in-hab .in-count { flex: 1; max-width: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; margin: -6px -6px 4px; }
+  .in .in-hab.multi .in-hab-st { position: absolute; right: 58px; bottom: 12px; }
+  .in .in-drop { width: 100%; height: 40px; display: grid; place-items: center; border: 0; border-radius: 0; background: none; }
+  .in .in-drop::before { content: ''; width: 18px; height: 23px; border: 1.5px solid color-mix(in srgb, var(--ac) 65%, var(--line)); border-radius: 50% 50% 50% 50% / 62% 62% 40% 40%; }
+  .in .in-drop.on::before { background: var(--ac); border-color: var(--ac); }
+  .in .in-roda-eu input { min-height: 40px; }
+  .in .mt-cal-g, .in .mt-cal-h { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

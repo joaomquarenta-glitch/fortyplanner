@@ -6,7 +6,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: name === 'pc' ? 1 : 2 });
     await ctx.route(/open-meteo|googleapis|gstatic|supabase/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
     await ctx.addInitScript(() => { if (!localStorage.getItem('fp-aspeto')) localStorage.setItem('fp-aspeto', JSON.stringify({ estilo: 'brasa', modo: 'escuro', paleta: null, letra: 'estilo', cantos: 'estilo' })); });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */
     p.on('pageerror', (e) => errs.push(name + ': ' + e.message)); p.on('dialog', (d) => d.accept());
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.dia-cabeca');
     console.log(name, 'theme', await p.evaluate(() => document.documentElement.dataset.theme));

@@ -29,9 +29,9 @@ async function indice() {
   settings.forEach(([k, v]) => {
     const sk = String(k);
     if (sk.startsWith('evento:') && v) add('Agenda', v.title, dataTxt(v.date) + (v.start ? ' às ' + v.start : '') + (v.repeat && v.repeat !== 'none' ? ' · repete' : ''), v.notes, { evento: v });
-    else if (sk.startsWith('nota:') && v && v.text) add('Post-its', v.text.slice(0, 80), 'Post-it no Início', v.text, '#/inicio');
+    else if (sk.startsWith('nota:') && v && v.text) add('Post-its', v.text.slice(0, 80), 'Post-it no Início', v.text, '#/inicio/postits');
     else if (/^revisao(-sem)?:/.test(sk) && v) { const sem = sk.startsWith('revisao-sem:'); const t = [v.certo, v.travou, v.repetir, v.mudar].filter(Boolean).join(' '); if (t) add('Revisão', t.slice(0, 80), sem ? 'Semana de ' + dataTxt(sk.slice(12)) : 'Mês ' + sk.slice(13) + '/' + sk.slice(8, 12), t, '#/revisao/' + (sem ? 'semana' : 'mes')); }
-    else if (sk.startsWith('objetivo:') && v) add('Objetivos', v.title, 'Objetivo', (v.steps || []).map((s) => s.t).join(' '), '#/inicio');
+    else if (sk.startsWith('objetivo:') && v) add('Objetivos', v.title, 'Objetivo', (v.steps || []).map((s) => s.t).join(' '), '#/inicio/objetivos');
     else if (sk.startsWith('habito:') && v) add('Hábitos', (v.icon ? v.icon + ' ' : '') + v.name, 'Hábito', '', '#/inicio');
     else if (sk.startsWith('top3:') && Array.isArray(v)) v.forEach((x) => add('Top 3', x.t, 'Top 3 de ' + dataTxt(sk.slice(5)), '', '#/inicio'));
   });
