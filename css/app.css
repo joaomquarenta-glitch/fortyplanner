@@ -4818,3 +4818,11 @@ button.rv-col:hover { transform: translateY(-3px); }
 .in-manha { display: flex; align-items: center; gap: 8px; align-self: flex-start; } .in-manha .btn { display: inline-flex; align-items: center; gap: 9px; } .in-manha .ic { width: 18px; height: 18px; }
 /* Angel: frases compridas (resumo da manhã) em letra mais pequena, para caberem no ecrã */
 .voz-caption.longa { font-size: clamp(16px, 2vw, 26px); line-height: 1.45; max-width: min(900px, 90vw); }
+/* Família: juntar pessoas do Google Calendar e dos contactos */
+#fi-slot:empty, #fam-today:empty { display: none; }
+.fi-dlg { width: min(620px, calc(100vw - 24px)); } .fi-dlg section { display: grid; gap: 10px; } .fi-dlg h3 { margin: 0; font-size: 16px; } .fi-dlg .hint { margin: 2px 0 0; }
+.fi-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .fi-ls { display: grid; border-top: 1px solid var(--line); }
+.ig-dialog .fi-l { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 15px; color: var(--text); } .ig-dialog .fi-l input { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; accent-color: var(--accent); } .fi-l b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .fi-l span { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.fi-corpo { display: grid; gap: 22px; max-height: min(60vh, 620px); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+@media (max-width: 600px) { .fi-dlg form { padding: 18px 16px; } .fi-dlg .ig-dlg-actions { flex-wrap: wrap; } .fi-dlg .ig-dlg-actions [type=submit] { order: -1; flex: 1 1 100%; } .fi-card { flex-wrap: wrap; } .fi-card .btn { width: 100%; justify-content: center; text-align: center; } .fam-head-actions { flex-wrap: wrap; } .fam-head-actions .btn { flex: 1 1 auto; } }
+.fi-corpo:focus, .fi-corpo:focus-visible { outline: none; }

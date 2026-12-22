@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { icon } from './icones.js';
+import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo } from './fam-importar.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const AVISOS = [['0', 'No próprio dia'], ['1', 'Na véspera e no dia'], ['7', 'Uma semana antes e no dia'], ['off', 'Sem aviso']];
@@ -154,9 +155,11 @@ export function renderFamilia(main) {
         <div><h1 class="title">Família</h1><div class="subtitle">Contactos, aniversários com aviso e chamadas num toque.</div></div>
         <div class="fam-head-actions">
           <button class="btn ghost" id="fam-notif" hidden>Ativar avisos</button>
+          ${temContactos() ? '<button class="btn ghost" id="fam-tel">Dos contactos do telemóvel</button>' : ''}
           <button class="btn" id="fam-new">Novo contacto</button>
         </div>
       </div>
+      <div id="fi-slot"></div>
       <div id="fam-today"></div>
       <div class="fam-grid">
         <section class="card fam-list" aria-labelledby="fam-list-title">
@@ -355,6 +358,9 @@ export function renderFamilia(main) {
     toast('Abre o ficheiro para o juntar ao calendário com alarme anual.');
   }
 
+  // Pessoas juntadas do Google Calendar ou dos contactos do telemóvel.
+  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
+  aEspera().then((xs) => { if (xs && !disposed) $('#fi-slot').innerHTML = cartaoEspera(xs.length); });
   const onClick = async (e) => {
     const t = e.target.closest('button');
     if (!t || !main.contains(t) || dlg.contains(t)) return;
@@ -362,6 +368,8 @@ export function renderFamilia(main) {
     if (t.dataset.sort) { st.sort = t.dataset.sort; paintList(); return; }
     if (t.dataset.id) { st.sel = t.dataset.id; st.detail = true; paintList(); paintDetail(); if (matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0 }); return; }
     if (t.id === 'fam-new') { openEditor(null); return; }
+    if (t.id === 'fi-ver') { const xs = await aEspera(); if (xs) openAniversarios(xs, { onDone: feito }); return; }
+    if (t.id === 'fam-tel') { try { const r = await escolheContactos(resizeImage); if (r) feito(r); } catch (x) { toast('Não consegui abrir os contactos do telemóvel.'); } return; }
     if (t.id === 'fam-edit' && c) { openEditor(c); return; }
     if (t.id === 'fam-back') { st.detail = false; paintDetail(); return; }
     if (t.id === 'fam-ics' && c) { downloadIcs(c); return; }
