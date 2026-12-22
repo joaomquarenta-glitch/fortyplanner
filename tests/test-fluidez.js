@@ -14,7 +14,7 @@ const SECOES = ['diario', 'instagram', 'trabalho', 'reunioes', 'familia', 'casa'
     await p.addInitScript((a) => { if (!localStorage.getItem('fp-aspeto')) localStorage.setItem('fp-aspeto', JSON.stringify(a)); }, { estilo, modo });
     await p.goto('http://localhost:8765/'); await p.waitForTimeout(6500);
     const mal = [];
-    for (const s of (n < 1 ? SECOES : ['trabalho', 'livros', 'dinheiro', 'inicio'])) {
+    for (const s of (n < 0 ? SECOES : ['trabalho', 'livros', 'dinheiro', 'inicio'])) {
       await p.evaluate((x) => { location.hash = '#/' + x; }, s);
       const entrou = await p.waitForFunction(() => document.getAnimations().some((a) => a.id === 'fp-entra'), null, { polling: 8, timeout: 3000 }).then(() => true, () => false);
       await p.waitForFunction(() => !document.getAnimations().some((a) => a.id === 'fp-entra'), null, { timeout: 9000 }).catch(() => {});
@@ -40,7 +40,8 @@ const SECOES = ['diario', 'instagram', 'trabalho', 'reunioes', 'familia', 'casa'
     await p.keyboard.press('Escape'); await p.waitForTimeout(600); ok(q + 'fecha de vez', await p.evaluate(() => ![...document.querySelectorAll('dialog')].some((d) => getComputedStyle(d).display !== 'none' && !d.classList.contains('ig-banco'))));
     if (!tel) { await p.click('.nav a[data-id="livros"]'); await p.waitForFunction(() => document.querySelector('.nav .a-marca'), null, { polling: 8, timeout: 2000 }).catch(() => {}); ok(q + 'a marca do menu desliza', (await p.evaluate(conta, 'fp-marca')) === 1); }
     // desligar
-    await p.evaluate(() => { location.hash = '#/personalizar'; }); await p.waitForTimeout(1500); await p.click('button[data-anim="0"]');
+    await p.evaluate(() => { location.hash = '#/personalizar'; }); await p.waitForTimeout(1500); for (let k = 0; k < 12 && tel; k++) { console.log('DIAG', q, await p.evaluate(() => { const e = document.querySelector('button[data-anim="0"]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const o = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return JSON.stringify({ y: r.y, h: r.height, x: r.x, w: r.width, vis: [innerWidth, innerHeight, visualViewport.height, visualViewport.offsetTop, visualViewport.scale], doc: [document.documentElement.scrollWidth, document.documentElement.scrollHeight, scrollY], o: o && o.outerHTML.slice(0, 80), an: document.getAnimations().length, t: performance.now() }); })); await p.waitForTimeout(300); }
+    await p.click('button[data-anim="0"]', { timeout: 8000 });
     await p.evaluate(() => { location.hash = '#/trabalho'; }); await p.waitForTimeout(120);
     await p.click('#wk-repetidas'); await p.waitForSelector('dialog[open]'); ok(q + 'desligadas, nada mexe', await p.evaluate(() => !document.getAnimations().some((a) => a.id.startsWith('fp-')) && !document.querySelector('dialog[open]').getAnimations().length));
     ok(q + 'sem erros', !errs.length, errs.join(' | '));

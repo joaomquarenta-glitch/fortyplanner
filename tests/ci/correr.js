@@ -83,7 +83,7 @@ async function teimosos(dir, lista, base) { // sozinhos e até 2 vezes: só sobr
   fs.rmSync(dir, { recursive: true, force: true });
 
   const novos = maus.filter((r) => !antigos.has(r.t));
-  for (const r of maus) console.log(`\n===== ${r.t} =====\n${r.txt.slice(-6000)}`);
+  for (const r of maus) console.log(`\n===== ${r.t} =====\n${r.txt.slice(-14000)}`);
   const linhas = [`Passaram ${todos.length - maus.length} de ${todos.length} testes.`];
   if (novos.length) linhas.push('', 'Falhas novas, não publicar:', ...novos.map((r) => '- ' + r.t));
   if (antigos.size) linhas.push('', 'Já falhavam antes, não bloqueiam:', ...[...antigos].map((t) => '- ' + t));

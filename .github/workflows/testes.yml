@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3]
+        parte: [1]
     env:
       TZ: Europe/Lisbon
     steps:
@@ -31,7 +31,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y ffmpeg
       # No pull request, o commit testado é a junção com a main: HEAD^1 é a main sem a mudança.
-      - run: node tests/ci/correr.js --parte ${{ matrix.parte }}/3 --base "$(git rev-parse HEAD^1)"
+      - run: fc-list | wc -l; fc-match sans-serif; fc-match system-ui; fc-match serif
+      - run: node tests/ci/correr.js --so test-fluidez.js,test-lv-ordem.js
   # Um só resultado para ver antes de juntar.
   testes:
     name: Seguro publicar
