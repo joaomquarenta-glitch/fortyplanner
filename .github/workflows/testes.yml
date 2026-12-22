@@ -13,7 +13,7 @@ concurrency:
 jobs:
   parte:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -28,10 +28,15 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.63.0
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       # A mesma letra (Inter) das máquinas onde os testes são escritos: com outra, os textos mudam de largura e os cliques falham.
       - run: |
-          sudo apt-get install -y ffmpeg fonts-inter
+          # O servidor do Ubuntu às vezes encrava: desiste depressa e tenta outra vez.
+          for i in 1 2 3 4; do
+            sudo timeout -k 5 75 apt-get install -y --no-install-recommends -o Acquire::http::Timeout=10 -o Acquire::Retries=3 -o DPkg::Lock::Timeout=30 ffmpeg fonts-inter && break
+            sudo dpkg --configure -a; sudo apt-get update -o Acquire::http::Timeout=10 || true
+          done
+          ffmpeg -version | head -1
           sudo cp tests/ci/letra.conf /etc/fonts/local.conf
           sudo fc-cache -f
           fc-match sans-serif | grep Inter
