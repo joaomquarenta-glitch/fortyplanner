@@ -190,6 +190,7 @@ function marcaAtual() {
 let routeToken = 0;
 let lastSection = null;
 function route() {
+  window.dispatchEvent(new Event('fp-rota')); // o Diário, a Saúde e «O meu espaço» trancam-se ao sair (js/lock.js)
   // O Cinema juntou-se aos Filmes e séries: ligações antigas abrem logo o separador «Em cartaz».
   if (/^#\/?cinema(\/|$)/.test(location.hash)) { sessionStorage.setItem('fp-sv-tab', 'cartaz'); history.replaceState(null, '', '#/filmes'); }
   const section = secaoAtual();
@@ -292,6 +293,7 @@ window.addEventListener('fp-sync', () => {
   const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   if (id === 'inicio') return; // o Painel atualiza-se sozinho
   const a = document.activeElement;
+  if (document.querySelector('#main .lock-card[data-abrir]')) return; // está a escrever o código: não se apaga a meio
   if (document.getElementById('main').dataset.ocupado) return; // vídeo a tocar ou transcrição em curso
   if (document.querySelector('dialog[open]') || (a && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName)))) return;
   route();

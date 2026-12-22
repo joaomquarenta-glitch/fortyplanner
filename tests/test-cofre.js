@@ -67,7 +67,7 @@ const url = 'http://localhost:8765/';
   ok('nada legível na base de dados', !bruto.includes('SEGREDO') && !bruto.includes('135790'));
 
   // relatório aberto e guardado pela interface não perde o ficheiro
-  await vai(A, '#/saude'); await A.click('[data-tab=docs]'); await A.click('[data-doc="doc:1"]'); await A.waitForSelector('#sd-dialog[open] .sd-file'); await A.fill('#sd-form [name=title]', 'SEGREDO exame 2'); await A.click('#sd-form [type=submit]'); await A.waitForTimeout(500);
+  await vai(A, '#/saude'); await tecla(A, '135790'); await A.click('[data-tab=docs]'); await A.click('[data-doc="doc:1"]'); await A.waitForSelector('#sd-dialog[open] .sd-file'); await A.fill('#sd-form [name=title]', 'SEGREDO exame 2'); await A.click('#sd-form [type=submit]'); await A.waitForTimeout(500);
   ok('editar um relatório mantém o ficheiro', await f(A, `async ({ db }) => { const d = await db.get('saude', 'doc:1'); return d.title === 'SEGREDO exame 2' && d.files[0].blob.size === 300000; }`));
 
   // ---------- 2. trancado ----------
@@ -160,8 +160,11 @@ const url = 'http://localhost:8765/';
   await f(A, `async ({ db, S }) => { await db.set('diario', '2026-11-30', { text: 'do telemóvel' }); await S.syncNow(); }`);
   await H.evaluate(() => new Promise((r) => { const q = indexedDB.open('fortyplanner-sync'); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(true, 'firstMerge'); t.objectStore('kv').delete('lastPull'); t.oncomplete = () => { q.result.close(); r(); }; }; }));
   await f(H, `async ({ db, S }) => { await db.set('diario', '2026-11-30', { text: 'do computador' }); await S.syncNow(); }`);
-  await vai(H, '#/diario'); await tecla(H, '777777'); await aberto(H); await H.waitForTimeout(1500); await f(H, `({ S }) => S.syncNow()`); await f(A, `({ S }) => S.syncNow()`);
-  const dois = await f(A, `async ({ db }) => (await db.get('diario', '2026-11-30')).text`); ok('primeira ligação com tudo trancado: ficam os dois textos', dois.includes('do telemóvel') && dois.includes('do computador'));
+  await vai(H, '#/diario'); await tecla(H, '777777'); await aberto(H); await H.waitForTimeout(1500); 
+  // Uma sincronização que já ia a meio não leva o texto novo: repete até os dois aparelhos estarem iguais. Se um texto se perdesse, nunca chegava aqui.
+  const ambos = (p) => f(p, `async ({ db, S }) => { await S.syncNow(); const t = (await db.get('diario', '2026-11-30')).text; return t.includes('do telemóvel') && t.includes('do computador'); }`);
+  let voltas = 0, juntos = false; while (!juntos && voltas++ < 8) { juntos = await ambos(H) && await ambos(A); if (!juntos) await H.waitForTimeout(500); }
+  ok('primeira ligação com tudo trancado: ficam os dois textos, nos dois aparelhos (' + voltas + ')', juntos);
   await b.close();
   console.log(falhas ? falhas + ' ERROS' : 'Tudo certo');
   process.exit(falhas ? 1 : 0);
