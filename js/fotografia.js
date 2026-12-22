@@ -70,7 +70,9 @@ export function renderFotografia(main) {
   const st = { tab: sessionStorage.getItem('fp-foto-tab') || '', ym: [now.getFullYear(), now.getMonth()], cat: '', fav: false, ano: '', mes: '', lugar: '' };
   const liga = (location.search.match(/[?&]galeria=(\d{4,5}-[0-9a-f]{32})(&|$)/) || [])[1];
   if (/[?&]galeria=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); // vem da app das fotografias
-  let vista = [], grupos = new Map(), velha = false; // vista: a lista que está no ecrã, para passar de foto em foto
+  let vista = [], grupos = new Map(), velha = false, foraCats = [], comDados = false;
+  let sel = null; // Set com as fotografias escolhidas, quando se está a escolher
+  // vista: a lista que está no ecrã, para passar de foto em foto
   main.innerHTML = `<div class="ft">
     <div class="page-head">
       <div><h1 class="title">Fotografia</h1><div class="subtitle">As tuas fotos por ano, dia, lugar e categoria, e o que fotografaste neste dia noutros anos.</div></div>
@@ -91,16 +93,18 @@ export function renderFotografia(main) {
     const [all, c, fora] = await Promise.all([db.all('fotos').catch(() => []), db.get('settings', 'foto-cats').catch(() => null), db.get('settings', 'foto-cats-fora').catch(() => null)]);
     const tel = await gal.galeria(fora || []).catch(() => []);
     if (disposed) return;
-    velha = false;
+    velha = false; foraCats = fora || [];
     fotos = all.map(([, v]) => v).filter((v) => v && v.id).map((v) => Object.assign(v, { cats: [v.cat] })).concat(tel).sort((a, b) => b.date.localeCompare(a.date) || String(b.time || '').localeCompare(String(a.time || '')) || String(b.created || '').localeCompare(String(a.created || '')));
     cats = Array.isArray(c) && c.length ? c : CATS0;
     // Categorias que a app reconhece sozinha: entram antes da última («Outras») quando há fotografias para elas.
-    const usadas = new Set(tel.flatMap((f) => f.cats)); const mais = [...gal.AUTO, ...CATS0].filter((k) => usadas.has(k.id) && !cats.some((x) => x.id === k.id));
+    const usadas = new Set(fotos.flatMap((f) => f.cats)); const mais = [...gal.AUTO, ...CATS0].filter((k) => usadas.has(k.id) && !cats.some((x) => x.id === k.id));
     if (mais.length) cats = [...cats.filter((k) => k.id !== 'outras'), ...mais.filter((k) => k.id !== 'outras'), cats.find((k) => k.id === 'outras') || CATS0[6]];
+    if (sel) { const ha = new Set(fotos.map((f) => f.id)); sel = new Set([...sel].filter((id) => ha.has(id))); }
     if (!st.tab) st.tab = tel.length ? 'anos' : 'calendario';
     const vivos = new Set(fotos.map((f) => f.id));
     for (const [id, u] of urls) if (!vivos.has(id)) { URL.revokeObjectURL(u); urls.delete(id); }
     paint();
+    if (tel.length) gal.ve(() => !disposed, comDados);
   }
 
   // As do telemóvel ficam com data-g e são lidas da base de dados quando se aproximam do ecrã.
@@ -123,7 +127,7 @@ export function renderFotografia(main) {
   // Para capa, uma favorita; senão, uma fotografia a sério antes de uma captura de ecrã ou de um papel.
   const capaDe = (l) => l.find((f) => f.fav) || l.find((f) => !['capturas', 'documentos'].includes(f.cat)) || l[0];
 
-  const tile = (f, i, list) => `<button class="ft-tile" data-ver="${esc(f.id)}" data-list="${list}" aria-label="${esc(f.title || 'Foto de ' + dlabel(f.date))}">${img(f)}${f.fav ? '<span class="ft-fav" aria-hidden="true">★</span>' : ''}</button>`;
+  const tile = (f, i, list) => `<button class="ft-tile" data-ver="${esc(f.id)}" data-list="${list}"${sel ? ` aria-pressed="${sel.has(f.id)}"` : ''} aria-label="${esc(f.title || 'Foto de ' + dlabel(f.date))}">${img(f)}${f.fav ? '<span class="ft-fav" aria-hidden="true">★</span>' : ''}</button>`;
 
   function nesteDia() {
     const md = keyOf(now).slice(5);
@@ -197,7 +201,7 @@ export function renderFotografia(main) {
   function todas() {
     const list = fotos.filter((f) => (!st.cat || f.cats.includes(st.cat)) && (!st.fav || f.fav));
     return `<div class="ft-filtros" role="group" aria-label="Filtrar"><button class="ft-chip" data-fcat="" aria-pressed="${!st.cat && !st.fav}">Todas · ${fotos.length}</button><button class="ft-chip" data-ffav="1" aria-pressed="${st.fav}">★ Favoritas</button>${cats.map((c) => `<button class="ft-chip" data-fcat="${c.id}" aria-pressed="${st.cat === c.id}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`).join('')}${st.cat ? `<button class="link-btn" data-editcat="${st.cat}">Editar categoria</button>` : ''}</div>
-      ${blocos(list, (f) => f.date.slice(0, 7), mesDe) || (fotos.length ? '<p class="hint">Nenhuma foto com este filtro.</p>' : vazio())}
+      ${escolher(list)}${blocos(list, (f) => f.date.slice(0, 7), mesDe) || (fotos.length ? '<p class="hint">Nenhuma foto com este filtro.</p>' : vazio())}
       <p class="hint ft-espaco" id="ft-espaco"></p>`;
   }
 
@@ -205,11 +209,12 @@ export function renderFotografia(main) {
   const cartao = (attr, l, t, sub) => `<button class="card ft-alb" ${attr}>${img(capaDe(l))}<span class="ft-alb-t"><b>${esc(t)}</b><small>${sub || conta(l.length)}</small></span></button>`;
   const cartoes = (l, chave, faz) => { const g = new Map(); l.forEach((f) => { const k = chave(f); if (g.has(k)) g.get(k).push(f); else g.set(k, [f]); }); return [...g].map(([k, x]) => faz(k, x)).join(''); };
   const volta = (attr, para, t, n) => `<div class="ft-volta"><button class="btn ghost small" ${attr}>‹ ${esc(para)}</button><h2>${esc(t)}</h2><span class="ft-cal-n">${conta(n)}</span></div>`;
+  const escolher = (l) => (l.length ? `<div class="ft-escolher"><button class="btn ghost small" data-escolher="1">${sel ? 'Cancelar' : 'Escolher fotos'}</button>${sel ? '' : '<span>para mudar a categoria</span>'}</div>` : '');
   const ondes = (l) => { const c = new Map(); l.forEach((f) => { if (f.place) c.set(f.place, (c.get(f.place) || 0) + 1); }); return [...c].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => esc(p)).join(' e '); };
   function anos() {
     if (!fotos.length) return vazio();
     if (st.mes) {
-      const l = fotos.filter((f) => f.date.startsWith(st.mes)); if (l.length) return volta('data-mesv=""', st.mes.slice(0, 4), mesDe(st.mes), l.length) + blocos(l, (f) => f.date, (k, x) => { const d = new Date(k + 'T12:00'); const o = ondes(x); return `${maius(DIAS_S[d.getDay()])}, ${d.getDate()}${o ? ` <span class="ft-onde">${o}</span>` : ''}`; });
+      const l = fotos.filter((f) => f.date.startsWith(st.mes)); if (l.length) return volta('data-mesv=""', st.mes.slice(0, 4), mesDe(st.mes), l.length) + escolher(l) + blocos(l, (f) => f.date, (k, x) => { const d = new Date(k + 'T12:00'); const o = ondes(x); return `${maius(DIAS_S[d.getDay()])}, ${d.getDate()}${o ? ` <span class="ft-onde">${o}</span>` : ''}`; });
       st.mes = '';
     }
     if (st.ano) {
@@ -221,7 +226,7 @@ export function renderFotografia(main) {
   // ---- Lugares ----
   function sitios() {
     const com = fotos.filter((f) => f.place), sem = fotos.length - com.length;
-    if (st.lugar) { const l = com.filter((f) => f.place === st.lugar); if (l.length) return volta('data-lugar=""', 'Lugares', st.lugar, l.length) + blocos(l, (f) => f.date.slice(0, 7), mesDe); st.lugar = ''; }
+    if (st.lugar) { const l = com.filter((f) => f.place === st.lugar); if (l.length) return volta('data-lugar=""', 'Lugares', st.lugar, l.length) + escolher(l) + blocos(l, (f) => f.date.slice(0, 7), mesDe); st.lugar = ''; }
     if (!com.length) return fotos.length ? '<section class="card lv-empty ft-empty"><h2>Ainda sem lugares</h2><p>Aparecem aqui as fotos tiradas com a localização ligada e aquelas em que escreveres onde foi.</p></section>' : vazio();
     const g = new Map(); com.forEach((f) => { const p = f.pais || ''; if (!g.has(p)) g.set(p, new Map()); const m = g.get(p); if (m.has(f.place)) m.get(f.place).push(f); else m.set(f.place, [f]); });
     const n = (m) => [...m.values()].reduce((s, l) => s + l.length, 0);
@@ -230,8 +235,8 @@ export function renderFotografia(main) {
 
   // ---- As fotografias do telemóvel ----
   function telemovel() {
-    const el = $('#ft-gal'); if (!el) return; const p = gal.passagem(); const l = fotos.filter((f) => f.gal); const N = (n) => n.toLocaleString('pt-PT', { useGrouping: 'always' });
-    const card = (t, s, resto = '') => `<div class="card fam-alert fi-card ft-tel"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${t}</b><span>${s}</span>${p && ['mini', 'grande'].includes(p.fase) ? `<progress max="${p.total || 1}" value="${p.n}"></progress>` : ''}</div>${resto}</div>`;
+    const el = $('#ft-gal'); if (!el) return; const p = gal.passagem(), o = gal.visao(); const l = fotos.filter((f) => f.gal); const N = (n) => n.toLocaleString('pt-PT', { useGrouping: 'always' });
+    const card = (t, s, resto = '') => `<div class="card fam-alert fi-card ft-tel"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${t}</b><span>${s}</span>${p && ['mini', 'grande'].includes(p.fase) ? `<progress max="${p.total || 1}" value="${p.n}"></progress>` : (!p || p.fase === 'feito') && ['modelo', 'ver'].includes(o?.fase) ? `<progress max="${o.total || 1}" value="${o.n}"></progress>` : ''}</div>${resto}</div>`;
     const botao = (t) => `<a class="btn small" href="${esc(gal.ligacaoApp())}">${t}</a>`; const anosL = l.length ? [l[l.length - 1].date.slice(0, 4), l[0].date.slice(0, 4)] : []; const de = anosL[0] === anosL[1] ? `de ${anosL[0]}` : `de ${anosL[0]} a ${anosL[1]}`;
     let h = '';
     if (p?.fase === 'lista') h = card('A procurar as fotografias…', 'Se o Chrome perguntar, toca em «Permitir».');
@@ -239,6 +244,10 @@ export function renderFotografia(main) {
     else if (p?.fase === 'grande') h = card('Já estão todas arrumadas', `A guardar as cópias para ecrã inteiro: ${N(p.n)} de ${N(p.total)}. Se saíres, continua na próxima vez.`);
     else if (p?.fase === 'erro') h = card('A passagem parou', 'Toca no botão: continua de onde ficou. Se o Chrome perguntar, escolhe «Permitir».', botao('Continuar'));
     else if (p?.fase === 'feito') h = card(p.novas ? `${N(p.novas)} ${p.novas === 1 ? 'fotografia nova arrumada' : 'fotografias novas arrumadas'}` : 'Não há fotografias novas', l.length ? `Tens aqui ${N(l.length)}, ${de}.${p.mal ? ` ${N(p.mal)} não se ${p.mal === 1 ? 'conseguiu' : 'conseguiram'} ler.` : ''}${p.cheio ? ' As mais antigas ficam em tamanho pequeno, para não encher o telemóvel.' : ''}` : 'Não encontrei fotografias neste telemóvel.', '<button class="btn ghost small" data-galok="1">Fechar</button>');
+    else if (o?.fase === 'modelo') h = card('A preparar as categorias', `${o.n ? `A descarregar o reconhecimento de imagem: ${Math.round(o.n * 100)}%.` : 'Um momento.'} Só é preciso uma vez.`);
+    else if (o?.fase === 'ver') h = card(`A ver as fotografias: ${N(o.n)} de ${N(o.total)}`, 'Vão entrando nas categorias certas. Deixa a Fotografia aberta; se saíres, continua na próxima vez.', '');
+    else if (o?.fase === 'espera') h = card('As categorias esperam pelo Wi-Fi', 'É preciso descarregar 100 MB, só uma vez.', '<button class="btn small" data-dados="1">Usar dados móveis</button>');
+    else if (o?.fase === 'erro') h = card('Não consegui ver as fotografias', 'As que faltam ficam em «Outras» até dar.', '<button class="btn small" data-dados="1">Tentar outra vez</button>');
     else if (gal.naAndroid() && !l.length) h = card('Trazer as fotografias do telemóvel', gal.temApp() ? 'Ficam arrumadas sozinhas por ano, dia, lugar e categoria.' : 'Só da primeira vez: instala a nova Forty Fotografias, toca em «Abrir» e escolhe «Permitir tudo». O resto é automático.', botao('Trazer'));
     else if (l.length) h = `<div class="ft-linha"><span>${N(l.length)} do telemóvel, ${de}</span>${gal.naAndroid() ? botao('Trazer as novas') : ''}</div>`;
     el.innerHTML = h;
@@ -251,6 +260,7 @@ export function renderFotografia(main) {
     $('#ft-body').innerHTML = { anos, calendario, lugares: sitios, albuns, todas }[st.tab]();
     [...$('#ft-body').querySelectorAll('[data-gr]')].slice(0, 2).forEach(enche);
     vigia($('#ft-body'));
+    barra();
     if (st.tab === 'albuns' && eNuvens()) voa();
     if (st.tab === 'todas' && navigator.storage?.estimate) navigator.storage.estimate().then((e) => { const el = $('#ft-espaco'); if (el && e.quota) el.textContent = `Espaço usado pela app neste aparelho: ${(e.usage / 1e9).toFixed(2).replace('.', ',')} GB de ${(e.quota / 1e9).toFixed(0)} GB disponíveis.`; });
   }
@@ -307,22 +317,22 @@ export function renderFotografia(main) {
     const show = () => {
       const f = list[i]; if (!f) { d.close(); return; }
       if (big) URL.revokeObjectURL(big); big = f.gal ? null : URL.createObjectURL(f.img || f.thumb);
-      const cs = f.gal && !f.catm ? f.cats.map((c) => catOf(c).name) : []; const det = f.gal ? [dlabel(f.date) + (f.time ? ', ' + f.time : ''), f.place && f.pais && f.pais !== 'PT' ? pais(f.pais) : '', cs.length > 1 ? cs.join(' e ') : ''].filter(Boolean).join(' · ') : '';
+      const det = f.gal ? [dlabel(f.date) + (f.time ? ', ' + f.time : ''), f.place && f.pais && f.pais !== 'PT' ? pais(f.pais) : ''].filter(Boolean).join(' · ') : '';
       d.innerHTML = `<div class="ft-v-img"><img ${big ? `src="${big}"` : urls.has(f.id) ? `src="${urls.get(f.id)}" class="ft-v-mini"` : ''} alt="${esc(f.title || '')}"></div>
         ${i > 0 ? '<button class="ft-v-nav prev" data-v="prev" aria-label="Anterior">‹</button>' : ''}${i < list.length - 1 ? '<button class="ft-v-nav next" data-v="next" aria-label="Seguinte">›</button>' : ''}
         <button class="ft-v-x" data-v="close" aria-label="Fechar">✕</button>
         <form class="ft-v-info" autocomplete="off">
           <input name="title" maxlength="120" value="${esc(f.title)}" placeholder="Sem título" aria-label="Título">${det ? `<span class="ft-v-det">${esc(det)}</span>` : ''}
-          <div class="ft-v-row"><input type="date" name="date" value="${f.date}" aria-label="Data"><select name="cat" aria-label="Categoria">${cats.map((c) => `<option value="${c.id}"${c.id === f.cat ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><input name="place" maxlength="80" value="${esc(f.place)}" placeholder="Onde" aria-label="Onde"></div>
+          <button type="button" class="ft-v-cat" data-v="cat" style="--c:${catOf(f.cat).color}"><i></i><span>${esc(f.cats.map((c) => catOf(c).name).join(' e '))}</span><b>Mudar categoria</b></button>
+          <div class="ft-v-row"><input type="date" name="date" value="${f.date}" aria-label="Data"><input name="place" maxlength="80" value="${esc(f.place)}" placeholder="Onde" aria-label="Onde"></div>
           <div class="ft-v-row"><button type="button" class="btn ghost small" data-v="fav" aria-pressed="${!!f.fav}">${f.fav ? '★ Favorita' : '☆ Favorita'}</button><a class="btn ghost small" data-baixa href="${big || '#'}" download="foto-${f.date}.jpg">Descarregar</a><button type="button" class="btn ghost small danger" data-v="del">Apagar</button><span class="ft-v-n">${i + 1} de ${list.length}</span></div>
         </form>`;
       if (f.gal) gal.grande(f.id).then((b) => { if (!b || list[i] !== f || !d.isConnected) return; const im = d.querySelector('.ft-v-img img'); if (big) URL.revokeObjectURL(big); big = URL.createObjectURL(b); im.src = big; im.className = ''; d.querySelector('[data-baixa]').href = big; }).catch(() => {});
       if (!d.contains(document.activeElement) || document.activeElement === document.body) d.querySelector('.ft-v-x')?.focus({ preventScroll: true });
     };
-    const save = async () => { const f = list[i]; const fm = d.querySelector('form'); if (!fm) return; const nx = { ...f, title: fm.title.value.trim(), date: fm.date.value || f.date, cat: fm.cat.value, place: fm.place.value.trim() }; if (nx.title !== f.title || nx.date !== f.date || nx.cat !== f.cat || nx.place !== f.place) await guarda(f, { title: nx.title, date: nx.date, cat: nx.cat, place: nx.place }); };
+    const save = async () => { const f = list[i]; const fm = d.querySelector('form'); if (!fm) return; const nx = { ...f, title: fm.title.value.trim(), date: fm.date.value || f.date, place: fm.place.value.trim() }; if (nx.title !== f.title || nx.date !== f.date || nx.place !== f.place) await guarda(f, { title: nx.title, date: nx.date, place: nx.place }); };
     const guarda = async (f, m) => {
-      if (f.gal) await gal.muda(f.id, { ...(m.title !== undefined ? { title: m.title } : {}), ...(m.date ? { date: m.date } : {}), ...(m.fav !== undefined ? { fav: m.fav } : {}), ...(m.cat && m.cat !== f.cat ? { catm: m.cat } : {}), ...(m.place !== undefined && m.place !== f.place ? { placem: m.place, pais: '' } : {}) });
-      if (m.cat && m.cat !== f.cat) { f.cats = [m.cat]; if (f.gal) f.catm = m.cat; }
+      if (f.gal) await gal.muda(f.id, { ...(m.title !== undefined ? { title: m.title } : {}), ...(m.date ? { date: m.date } : {}), ...(m.fav !== undefined ? { fav: m.fav } : {}), ...(m.place !== undefined && m.place !== f.place ? { placem: m.place, pais: '' } : {}) });
       Object.assign(f, m); if (!f.gal) { const { cats: _, ...x } = f; await db.set('fotos', f.id, x); }
     };
     const go = async (k) => { await save(); i = Math.max(0, Math.min(list.length - 1, i + k)); show(); };
@@ -332,6 +342,7 @@ export function renderFotografia(main) {
       if (!b) { if (e.target === d || e.target.classList.contains('ft-v-img')) { await save(); d.close(); } return; }
       const v = b.dataset.v;
       if (v === 'close') { await save(); d.close(); }
+      if (v === 'cat') { await save(); const f = list[i]; escolheCat([f], (c) => { if (list[i] === f && d.isConnected) show(); toast(`Passou para «${c.name}».`); }); }
       if (v === 'prev') go(-1); if (v === 'next') go(1);
       if (v === 'fav') { const f = list[i]; await save(); await guarda(f, { fav: !f.fav }); vibra('leve'); show(); }
       if (v === 'del' && confirm('Apagar esta foto da app? A original na tua galeria não é apagada.')) { const f = list[i]; await (f.gal ? gal.apaga(f.id) : db.del('fotos', f.id)); list.splice(i, 1); if (!list.length) d.close(); else { i = Math.min(i, list.length - 1); show(); } }
@@ -344,7 +355,34 @@ export function renderFotografia(main) {
     document.body.appendChild(d); show(); d.showModal();
   }
 
-  function editarCat(c) {
+  // ---- Mudar a categoria ----
+  // Todas as categorias para onde se pode mudar, mesmo as que ainda não têm fotografias.
+  const paraOnde = () => { const l = [...cats, ...[...CATS0, ...gal.AUTO].filter((k) => !foraCats.includes(k.id) && !cats.some((x) => x.id === k.id))]; return [...l.filter((k) => k.id !== 'outras'), ...l.filter((k) => k.id === 'outras')]; };
+  async function mudaCat(fs, c) {
+    await gal.mudaCats(fs.filter((f) => f.gal).map((f) => [f.id, c.id]));
+    for (const f of fs) { f.cat = c.id; f.cats = [c.id]; if (f.gal) f.catm = c.id; else { const { cats: _, ...x } = f; await db.set('fotos', f.id, x); } }
+  }
+  function escolheCat(fs, feito) {
+    const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog ft-dlg ft-mudar'; const igual = fs.every((f) => f.cat === fs[0].cat && f.cats.length === 1) ? fs[0].cat : '';
+    const pinta = () => { d.innerHTML = `<div class="lx-cf"><h2>${fs.length === 1 ? 'Mudar a categoria' : `Mudar ${conta(fs.length)}`}</h2><p class="hint">A app não torna a mexer nas que mudares.</p><div class="ft-paraonde">${paraOnde().map((c) => `<button type="button" data-para="${esc(c.id)}" style="--c:${c.color}"${c.id === igual ? ' aria-current="true"' : ''}><i></i>${esc(c.name)}</button>`).join('')}<button type="button" data-nova="1"><i></i>+ Nova categoria</button></div><div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel">Cancelar</button></div></div>`; };
+    pinta(); document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
+    const vai = async (c) => { await mudaCat(fs, c); d.close(); vibra('feito'); feito(c); };
+    d.addEventListener('click', (e) => {
+      if (e.target.closest('[data-a]')) { d.close(); return; }
+      if (e.target.closest('[data-nova]')) { editarCat(null, vai); return; }
+      const b = e.target.closest('[data-para]'); if (b) vai(paraOnde().find((c) => c.id === b.dataset.para));
+    });
+  }
+  // A barra de baixo enquanto se escolhem fotografias.
+  function barra() {
+    let b = $('.ft-barra'); if (!sel || !vista.length || !['anos', 'lugares', 'todas'].includes(st.tab)) { sel = null; b?.remove(); main.querySelector('.ft').classList.remove('ft-aescolher'); return; }
+    main.querySelector('.ft').classList.add('ft-aescolher'); if (!b) { b = document.createElement('div'); b.className = 'ft-barra'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Fotografias escolhidas'); main.querySelector('.ft').appendChild(b); }
+    const todas = vista.every((f) => sel.has(f.id));
+    b.innerHTML = `<span aria-live="polite">${sel.size ? `${sel.size.toLocaleString('pt-PT')} ${sel.size === 1 ? 'escolhida' : 'escolhidas'}` : 'Toca nas fotos'}</span><button class="btn ghost small" data-seltodas="1">${todas ? 'Nenhuma' : 'Todas'}</button><button class="btn small" data-selmuda="1"${sel.size ? '' : ' disabled'}>Mudar categoria</button><button class="ft-barra-x" data-escolher="1" aria-label="Cancelar a escolha">✕</button>`;
+  }
+  const marca = () => { main.querySelectorAll('.ft-tile').forEach((t) => { if (sel) t.setAttribute('aria-pressed', String(sel.has(t.dataset.ver))); else t.removeAttribute('aria-pressed'); }); barra(); };
+
+  function editarCat(c, depois) {
     const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog ft-dlg';
     const CORES = ['#ff6b8b', '#3fb6ff', '#34c779', '#a77bff', '#ff9f1c', '#ff4d5e', '#00c2b8', '#f25cc1', '#8e97a8'];
     d.innerHTML = `<form method="dialog" class="lx-cf"><h2>${c ? 'Editar categoria' : 'Nova categoria'}</h2>
@@ -367,15 +405,21 @@ export function renderFotografia(main) {
     d.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;
       if (c) Object.assign(c, { name: f.name.value.trim(), color: f.color.value }); else cats = [...cats, { id: uid().slice(0, 8), name: f.name.value.trim(), color: f.color.value }];
-      await db.set('settings', 'foto-cats', cats); d.close(); paint();
+      await db.set('settings', 'foto-cats', cats); d.close(); if (depois) depois(cats[cats.length - 1]); else paint();
     });
   }
 
   const onClick = (e) => {
     const b = e.target.closest('button'); if (!b || !main.contains(b)) return;
+    if (sel && (b.dataset.tab || b.dataset.fcat !== undefined || b.dataset.ffav || b.dataset.ano !== undefined || b.dataset.mesv !== undefined || b.dataset.lugar !== undefined)) sel = null;
     if (b.dataset.tab) { st.tab = b.dataset.tab; st.ano = st.mes = st.lugar = ''; if (velha) { sessionStorage.setItem('fp-foto-tab', st.tab); load(); return; } sessionStorage.setItem('fp-foto-tab', st.tab); paint(); return; }
     if (b.dataset.mes) { const k = Number(b.dataset.mes); st.ym = k ? (() => { const d = new Date(st.ym[0], st.ym[1] + k, 1); return [d.getFullYear(), d.getMonth()]; })() : [now.getFullYear(), now.getMonth()]; st.dia = null; paint(); return; }
     if (b.dataset.dia) { st.dia = st.dia === b.dataset.dia ? null : b.dataset.dia; paint(); if (st.dia) $('.ft-diasel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    if (b.dataset.dados) { comDados = true; gal.ve(() => !disposed, true, true); return; }
+    if (b.dataset.escolher) { sel = sel ? null : new Set(); paint(); return; }
+    if (b.dataset.seltodas) { sel = vista.every((f) => sel.has(f.id)) ? new Set() : new Set(vista.map((f) => f.id)); marca(); return; }
+    if (b.dataset.selmuda) { const fs = fotos.filter((f) => sel.has(f.id)); escolheCat(fs, (c) => { sel = null; toast(`${conta(fs.length)} em «${c.name}».`); load(); }); return; }
+    if (sel && b.dataset.ver) { if (sel.has(b.dataset.ver)) sel.delete(b.dataset.ver); else sel.add(b.dataset.ver); b.setAttribute('aria-pressed', String(sel.has(b.dataset.ver))); barra(); return; }
     if (b.dataset.galok) { gal.esquece(); telemovel(); return; }
     const sobe = () => { paint(); const t = main.querySelector('.page-head').getBoundingClientRect().bottom; if (t < 0) scrollBy(0, t - 80); };
     if (b.dataset.ano !== undefined) { st.ano = b.dataset.ano; st.mes = ''; sobe(); return; }
@@ -388,12 +432,14 @@ export function renderFotografia(main) {
     if (b.dataset.novacat) { editarCat(null); return; }
     if (b.dataset.editcat) { editarCat(cats.find((c) => c.id === b.dataset.editcat)); }
   };
+  // Toque demorado numa fotografia: começa a escolher por ela, como na galeria do telemóvel.
+  const onDemorado = (e) => { const t = e.target.closest('.ft-mes .ft-tile'); if (!t) return; e.preventDefault(); if (sel) return; sel = new Set([t.dataset.ver]); vibra('leve'); const c = $('.ft-escolher [data-escolher]'); if (c) { c.textContent = 'Cancelar'; c.nextElementSibling?.remove(); } marca(); };
   const onChange = (e) => { if (e.target.id === 'ft-add') { juntar(e.target.files); e.target.value = ''; } };
   // Arrastar fotos do computador para a página.
   const onDrop = (e) => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); main.classList.remove('ft-drop'); juntar(e.dataTransfer.files); };
   const onOver = (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); main.classList.add('ft-drop'); } };
   const onLeave = (e) => { if (e.target === main) main.classList.remove('ft-drop'); };
-  main.addEventListener('click', onClick); main.addEventListener('change', onChange);
+  main.addEventListener('click', onClick); main.addEventListener('change', onChange); main.addEventListener('contextmenu', onDemorado);
   main.addEventListener('drop', onDrop); main.addEventListener('dragover', onOver); main.addEventListener('dragleave', onLeave);
   // As que vão chegando entram na página, mas nunca a meio de se estar a ver outra coisa.
   const onGal = (e) => { telemovel(); if (!e.detail.novas) return; if (scrollY < 300 && !document.querySelector('dialog[open]')) load(); else velha = true; };
@@ -402,7 +448,7 @@ export function renderFotografia(main) {
   if (liga) gal.recebe(liga);
   return () => {
     disposed = true; olho.disconnect(); removeEventListener('fp-galeria', onGal);
-    main.removeEventListener('click', onClick); main.removeEventListener('change', onChange);
+    main.removeEventListener('click', onClick); main.removeEventListener('change', onChange); main.removeEventListener('contextmenu', onDemorado);
     main.removeEventListener('drop', onDrop); main.removeEventListener('dragover', onOver); main.removeEventListener('dragleave', onLeave);
     main.classList.remove('ft-drop');
     for (const u of urls.values()) URL.revokeObjectURL(u);
