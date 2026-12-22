@@ -3,7 +3,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
 let mal = 0; const ok = (n, c, x = '') => { if (!c) mal = 1; console.log(c ? '✓' : '✗ FALHOU', n, x); };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const abre = async (w, h) => { const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' }); await c.route(/^https:/, (r) => r.abort()); const p = await c.newPage(); await p.goto('http://localhost:8765/'); await p.waitForSelector('.voz-btn', { state: 'attached' }); return p; };
+  const abre = async (w, h) => { const c = await b.newContext({ viewport: { width: w, height: h } }); await c.route(/^https:/, (r) => r.abort()); const p = await c.newPage(); await p.goto('http://localhost:8765/'); await p.waitForSelector('.voz-btn', { state: 'attached' }); return p; };
   const vai = async (p, s) => { await p.evaluate((x) => { location.hash = '#/' + x; }, s); await p.waitForTimeout(700); };
   for (const w of [360, 412]) {
     const p = await abre(w, 800);
