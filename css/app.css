@@ -457,7 +457,7 @@ h1.title { margin: 0; font-family: var(--display); font-weight: var(--dw); font-
 .fam-row-text span { font-size: 12px; color: var(--muted); }
 .fam-row-text em { font-style: normal; font-weight: 700; color: var(--accent); }
 .fam-av { width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; background: var(--surface2) center / cover no-repeat; }
-.fam-av-empty { display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #7a5cff)); color: var(--on-accent); font-weight: 700; font-size: 15px; }
+.fam-av-empty { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 15px; }
 .fam-detail { position: relative; overflow: hidden; border-radius: var(--r); box-shadow: var(--shadow); min-height: 560px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(150deg, #4f74bd, #1d2433 72%) center / cover no-repeat; }
 .fam-detail.has-photo { background-color: #000; background-size: cover; background-position: center 30%; }
 .fam-detail-empty { display: grid; place-items: center; background: var(--surface); padding: 24px; text-align: center; justify-content: center; }
@@ -4797,7 +4797,7 @@ button.rv-col:hover { transform: translateY(-3px); }
 .sv-epd { position: absolute; top: 12px; left: 12px; z-index: 2; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(12,14,28,.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .sv-ep.ja .sv-epd { background: var(--sv-a, #ff2d92); }
 /* Família: lembrete de contacto */
-#fam-today, #fi-slot { display: grid; gap: 12px; } .fi-bs { display: flex; gap: 8px; } .fam-falar { flex-wrap: wrap; } .fam-falar .fam-alert-text { min-width: 180px; } .fam-falar-b { display: flex; gap: 8px; flex-wrap: wrap; }
+#fam-today, #fi-slot { display: grid; gap: 12px; } .fam-falar { flex-wrap: wrap; } .fam-falar .fam-alert-text { min-width: 180px; } .fam-falar-b { display: flex; gap: 8px; flex-wrap: wrap; }
 .fam-tile-l { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; } .fam-tile-l > div { display: flex; flex-direction: column; gap: 2px; }
 /* Trabalho: tarefas repetidas */
 .wk-rep { margin-left: auto; color: var(--muted); display: inline-flex; } .wk-rep .ic { width: 16px; height: 16px; }
@@ -4838,7 +4838,7 @@ button.rv-col:hover { transform: translateY(-3px); }
 .fi-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .fi-ls { display: grid; border-top: 1px solid var(--line); }
 .ig-dialog .fi-l { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 15px; color: var(--text); } .ig-dialog .fi-l input { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; accent-color: var(--accent); } .fi-l b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .fi-l span { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .fi-corpo { display: grid; gap: 22px; max-height: min(60vh, 620px); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
-@media (max-width: 600px) { .fi-dlg form { padding: 18px 16px; } .fi-dlg .ig-dlg-actions { flex-wrap: wrap; } .fi-dlg .ig-dlg-actions [type=submit] { order: -1; flex: 1 1 100%; } .fi-card { flex-wrap: wrap; } .fi-bs { width: 100%; } .fi-card .btn { width: 100%; justify-content: center; text-align: center; } .fam-head-actions { flex-wrap: wrap; } .fam-head-actions .btn { flex: 1 1 auto; } }
+@media (max-width: 600px) { .fi-dlg form { padding: 18px 16px; } .fi-dlg .ig-dlg-actions { flex-wrap: wrap; } .fi-dlg .ig-dlg-actions [type=submit] { order: -1; flex: 1 1 100%; } .fi-card { flex-wrap: wrap; } .fi-card .btn { width: 100%; justify-content: center; text-align: center; } .fam-head-actions { flex-wrap: wrap; } .fam-head-actions .btn { flex: 1 1 auto; } }
 .fi-corpo:focus, .fi-corpo:focus-visible { outline: none; }
 .fam-detail.has-photo { touch-action: none; cursor: grab; } .fam-detail.has-photo .fam-glass { cursor: auto; touch-action: pan-y; }
 .fam-detail { scrollbar-width: none; } .fam-detail::-webkit-scrollbar { display: none; }
