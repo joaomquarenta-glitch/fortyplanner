@@ -1,5 +1,6 @@
 // A minha mente: quem és, em onze fichas que vais enchendo. A flor abre à medida que respondes.
 // Guarda-se em settings: 'mente:<id>' {linhas: [texto], at} e 'perfil-foto' (imagem de 512 px).
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { fluido, SUAVE } from './fluidez.js';
 import { vibra } from './toque.js';
@@ -117,7 +118,7 @@ export function renderMente(main) {
     if (b.dataset.ficha) { if (sel === b.dataset.ficha) return; sel = b.dataset.ficha; main.querySelectorAll('.mn-f').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); pintaFicha(); fios(false);
       if (fluido()) $('#mn-ficha').animate([{ opacity: 0, filter: 'blur(8px)', translate: '0 10px' }, { opacity: 1, filter: 'blur(0px)', translate: '0 0' }], { duration: 420, easing: SUAVE }); return; }
     if ('guarda' in b.dataset) { const ta = $('#mn-ficha textarea'), t = ta.value.trim(); if (!t) { ta.focus(); return; } const antes = pct(); await grava([...linhas(sel), t]); vibra('feito'); pinta(); toast(pct() > antes ? 'Guardado: ' + pct() + '% de ti' : 'Guardado'); return; }
-    if (b.dataset.tira != null) { const t = b.previousElementSibling.textContent; if (!confirm('Apagar esta linha?')) return; const l = linhas(sel).slice(), i = l[b.dataset.tira] === t ? Number(b.dataset.tira) : l.indexOf(t); if (i >= 0) l.splice(i, 1); await grava(l); pinta(); return; }
+    if (b.dataset.tira != null) { const t = b.previousElementSibling.textContent; if (!confirm('Apagar esta linha?')) return; const l = linhas(sel).slice(), i = l[b.dataset.tira] === t ? Number(b.dataset.tira) : l.indexOf(t); if (i >= 0) l.splice(i, 1); await comAnular('Linha apagada', () => grava(l)); pinta(); return; }
     if ('foto' in b.dataset) { $('#mn-foto').click(); return; }
     if ('nome' in b.dataset) { const n = prompt('Como te devo chamar?', S.get('nome') || ''); if (n !== null) { S.set('nome', n.trim()); await db.set('settings', 'nome', n.trim()); avisa(); pinta(); } }
   };

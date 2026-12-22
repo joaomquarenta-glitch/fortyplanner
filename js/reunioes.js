@@ -3,6 +3,7 @@
 // o tradutor que vem no Chrome do computador.
 // Store 'reunioes' (sincroniza): 'r:<id>' {id,title,date,dur,lang,fonte,partes:[{t,lang,text,tr}],participantes,notas,audio,trLang}
 // Store 'audio' (só neste aparelho, escrita sem sincronizar): <id> → Blob
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
@@ -406,7 +407,7 @@ export function renderReunioes(main) {
     if (b.dataset.baixaudio) { const bl = await db.get('audio', r.id).catch(() => null); if (!bl) { toast('O áudio não está neste aparelho.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = (r.title.replace(/[^\p{L}\d -]/gu, '').trim() || 'reuniao') + (bl.type.includes('mp4') ? '.m4a' : bl.type.includes('ogg') ? '.ogg' : '.webm'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
     if (b.dataset.retranscrever) { const bl = await db.get('audio', r.id).catch(() => null); if (!bl) { toast('O áudio não está neste aparelho.'); return; } if ((r.partes || []).length && !confirm('Substituir a transcrição atual?')) return; transcreverDe(bl, r); return; }
     if (b.dataset.traduzir) { traduzir(r); return; }
-    if (b.dataset.apagar) { if (!confirm('Apagar esta reunião e o áudio?')) return; await db.del('reunioes', 'r:' + r.id); await db.delQuiet('audio', r.id).catch(() => {}); aberta = null; toast('Apagada.'); load(); }
+    if (b.dataset.apagar) { if (!confirm('Apagar esta reunião e o áudio?')) return; await comAnular('Reunião apagada', () => db.del('reunioes', 'r:' + r.id), { fim: () => db.delQuiet('audio', r.id).catch(() => {}) }); aberta = null; load(); }
   };
   const onSubmit = async (e) => {
     if (e.target.id !== 'rn-form') return;

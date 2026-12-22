@@ -4,6 +4,7 @@
 //  'trkv:AAAA-MM-DD:<id>'     valor do dia (contar/tempo: número; semana/sem: 1)
 //  'revisao:AAAA-MM'          {certo, travou, repetir, mudar, nota 1-10} (o mesmo registo da secção Revisão)
 // As dicas são regras locais sobre o teu histórico (sem IA paga).
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra as vib } from './toque.js';
 
@@ -254,7 +255,7 @@ export function mountMetas(host, { toast = () => {} } = {}) {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mod !== undefined) { const m = JSON.parse(JSON.stringify(MODELOS[+b.dataset.mod])); delete m.txt; Object.assign(t, m); draw(); return; }
       if (b.dataset.a === 'cancel') d.close();
-      if (b.dataset.a === 'del' && confirm(`Apagar «${t.nome}» e o seu histórico?`)) { for (const k of [...S.keys()]) if (String(k).startsWith('trkv:') && String(k).endsWith(':' + t.id)) await del(k); await del('trk:' + t.id); d.close(); paint(); }
+      if (b.dataset.a === 'del' && confirm(`Apagar «${t.nome}» e o seu histórico?`)) { await comAnular('Apagado, com o histórico', async () => { for (const k of [...S.keys()]) if (String(k).startsWith('trkv:') && String(k).endsWith(':' + t.id)) await del(k); await del('trk:' + t.id); }); d.close(); paint(); }
     });
     d.addEventListener('submit', async (e) => { e.preventDefault(); le(); if (!t.nome) return; await set('trk:' + t.id, t); d.close(); vibra('feito'); paint(); });
   }

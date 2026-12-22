@@ -1,4 +1,5 @@
 // Bíblia: leitor, procura, favoritos, planos de leitura e a Bíblia explicada.
+import { comAnular } from './anular.js';
 import { icon } from './icones.js';
 import { vibra } from './toque.js';
 import { esc, norm, ler, guarda, GRUPOS, LIVROS, livro, carrega, trazTudo, capTxt, refTxt, abreRef, janela, fala, cala, semVoz, toast, hojeK, CREDITO, salmoOutro } from './rel-comum.js';
@@ -63,7 +64,7 @@ export async function tabBiblia(el, { on, arg, vai }) {
     else if ((x = g('[data-ir]'))) vai('biblia/' + x.dataset.ir.split(' ').join('/')); else if ((x = g('[data-pas]'))) abrePas(...x.dataset.pas.split(','));
     else if ((x = g('[data-plano]'))) { await guarda('plano', { id: x.dataset.plano, inicio: hojeK(), feitos: [] }); plano = await planoAtual(); vibra('feito'); pinta(); scrollTo({ top: 0 }); }
     else if (g('[data-largar]')) { await guarda('plano-antigo', plano.st); await guarda('plano', null); plano = null; pinta(); }
-    else if ((x = g('[data-tira]'))) { favs = favs.filter((f) => `${f.ab} ${f.c} ${f.v}` !== x.dataset.tira); await guarda('versos', favs); pinta(); }
+    else if ((x = g('[data-tira]'))) { favs = favs.filter((f) => `${f.ab} ${f.c} ${f.v}` !== x.dataset.tira); await comAnular('Versículo tirado', () => guarda('versos', favs)); pinta(); }
   });
 }
 

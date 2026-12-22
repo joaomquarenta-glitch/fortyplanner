@@ -2,6 +2,7 @@
 // movimento, check-in e o ano em quadradinhos. Tudo em settings (sincroniza):
 // 'cabeca' (rascunho), 'top3:AAAA-MM-DD' [{t, done}], 'corpo:AAAA-MM-DD' {agua, sono, mov},
 // 'corpo-metas' {agua, sono, mov}, 'checkin:AAAA-MM-DD' {humor, energia} (0 a 4).
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -283,7 +284,7 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
       return;
     }
     if (d.top != null) { const list = get('top3:' + today, []).slice(); const i = Number(d.top); list[i] = { ...list[i], done: !list[i].done }; await set('top3:' + today, list); vibra(); paint(); return; }
-    if (d.topdel != null) { const list = get('top3:' + today, []).slice(); list.splice(Number(d.topdel), 1); await set('top3:' + today, list); paint(); return; }
+    if (d.topdel != null) { const list = get('top3:' + today, []).slice(); list.splice(Number(d.topdel), 1); await comAnular('Tirado do top 3', () => set('top3:' + today, list)); paint(); return; }
     if (d.corpo) {
       const c = corpo(); const delta = Number(d.d);
       const max = { agua: 30, sono: 14, mov: 600 }[d.corpo];

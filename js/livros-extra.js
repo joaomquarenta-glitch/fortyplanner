@@ -2,6 +2,7 @@
 // avaliação guiada (nota, como te fez sentir, suspense, picante, como descreves, avisos),
 // progresso da leitura por página, números do ano (gráficos, mapa de dias, perfil de leitor, o teu ano em livros),
 // lições e citações que viram hábitos ou tarefas, e clubes de leitura com plano por capítulos e votação.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -308,7 +309,7 @@ export function openClubeEditor(c, books, onSaved) {
   d.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-cf]'); if (!t) return;
     if (t.dataset.cf === 'cancel') d.close();
-    if (t.dataset.cf === 'del' && confirm('Apagar este clube?')) { await db.del('livros', 'clube:' + x.id); window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['livros'] } })); d.close(); onSaved && onSaved(null); }
+    if (t.dataset.cf === 'del' && confirm('Apagar este clube?')) { await comAnular('Clube apagado', () => db.del('livros', 'clube:' + x.id)); window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['livros'] } })); d.close(); onSaved && onSaved(null); }
   });
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); if (!f.reportValidity()) return;

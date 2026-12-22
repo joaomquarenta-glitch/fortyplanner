@@ -2,6 +2,7 @@
 // Cada foto fica no aparelho (store 'fotos') numa cópia de 2048 px e numa miniatura de 480 px.
 // Campos: {id, date AAAA-MM-DD, cat, title, place, fav, img Blob, thumb Blob, w, h, created}.
 // As fotografias do telemóvel (gal: true) vêm de js/galeria.js: podem ser milhares, por isso as imagens só são lidas quando aparecem no ecrã.
+import { comAnular, mostraAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { eNuvens } from './nv-palco.js';
@@ -98,7 +99,7 @@ export function renderFotografia(main) {
     const tel = await gal.galeria(fora || []).catch(() => []);
     if (disposed) return;
     velha = false; foraCats = fora || [];
-    fotos = all.map(([, v]) => v).filter((v) => v && v.id).map((v) => Object.assign(v, { cats: [v.cat] })).concat(tel).sort((a, b) => b.date.localeCompare(a.date) || String(b.time || '').localeCompare(String(a.time || '')) || String(b.created || '').localeCompare(String(a.created || '')));
+    fotos = all.map(([, v]) => v).filter((v) => v && v.id && !gal.ocultas.has(v.id)).map((v) => Object.assign(v, { cats: [v.cat] })).concat(tel).sort((a, b) => b.date.localeCompare(a.date) || String(b.time || '').localeCompare(String(a.time || '')) || String(b.created || '').localeCompare(String(a.created || '')));
     cats = Array.isArray(c) && c.length ? c : CATS0;
     // Categorias que a app reconhece sozinha: entram antes da última («Outras») quando há fotografias para elas.
     const usadas = new Set(fotos.flatMap((f) => f.cats)); const mais = [...gal.AUTO, ...CATS0].filter((k) => usadas.has(k.id) && !cats.some((x) => x.id === k.id));
@@ -383,13 +384,15 @@ export function renderFotografia(main) {
   function apagaFotos(fs, feito) {
     const n = fs.length, uma = n === 1, mao = fs.filter((f) => !f.gal).length;
     const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog ft-dlg ft-apaga'; d.setAttribute('aria-label', 'Apagar');
-    d.innerHTML = `<div class="lx-cf"><h2>Apagar ${conta(n)}?</h2><p>${uma ? 'Sai' : 'Saem'} do FortyPlanner e não ${uma ? 'volta' : 'voltam'} quando trouxeres mais do telemóvel.${mao || syncState().signedIn ? ` ${uma ? 'Sai também' : mao && mao < n && !syncState().signedIn ? `As que juntaste à mão (${mao.toLocaleString('pt-PT')}) saem também` : 'Saem também'} dos outros aparelhos.` : ''}</p><p>Na galeria do telemóvel não se apaga nada.</p><p class="sync-msg warn" role="alert" hidden></p><div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel" autofocus>Cancelar</button><button type="button" class="btn danger" data-a="apaga">Apagar</button></div></div>`;
+    d.innerHTML = `<div class="lx-cf"><h2>Apagar ${conta(n)}?</h2><p>${uma ? 'Sai' : 'Saem'} do FortyPlanner e não ${uma ? 'volta' : 'voltam'} quando trouxeres mais do telemóvel.${mao || syncState().signedIn ? ` ${uma ? 'Sai também' : mao && mao < n && !syncState().signedIn ? `As que juntaste à mão (${mao.toLocaleString('pt-PT')}) saem também` : 'Saem também'} dos outros aparelhos.` : ''}</p><p>Na galeria do telemóvel não se apaga nada.</p><div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel" autofocus>Cancelar</button><button type="button" class="btn danger" data-a="apaga">Apagar</button></div></div>`;
     document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
-    d.addEventListener('click', async (e) => {
+    d.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'cancel') { d.close(); return; }
-      a.disabled = true;
-      try { await gal.apaga(fs.filter((f) => f.gal).map((f) => f.id)); for (const f of fs) if (!f.gal) await db.del('fotos', f.id); } catch (er) { a.disabled = false; const m = d.querySelector('.sync-msg'); m.hidden = false; m.textContent = 'Não consegui apagar. Tenta outra vez.'; return; }
-      const foi = new Set(fs.map((f) => f.id)); fotos = fotos.filter((f) => !foi.has(f.id)); d.close(); vibra('feito'); toast(uma ? 'Foto apagada.' : `${conta(n)} apagadas.`); feito();
+      const foi = new Set(fs.map((f) => f.id)); fotos = fotos.filter((f) => !foi.has(f.id)); foi.forEach((id) => gal.ocultas.add(id)); d.close(); vibra('feito'); feito();
+      const mostra = () => { foi.forEach((id) => gal.ocultas.delete(id)); if (!disposed) load(); };
+      mostraAnular(uma ? 'Foto apagada' : `${conta(n)} apagadas`, mostra, { fim: async () => {
+        try { await gal.apaga(fs.filter((f) => f.gal).map((f) => f.id)); for (const f of fs) if (!f.gal) await db.del('fotos', f.id); foi.forEach((id) => gal.ocultas.delete(id)); } catch (er) { mostra(); if (!disposed) toast('Não consegui apagar. Tenta outra vez.'); }
+      } });
     });
   }
   // A barra de baixo enquanto se escolhem fotografias.
@@ -416,9 +419,12 @@ export function renderFotografia(main) {
         const n = fotos.filter((f) => f.cat === c.id && (!f.gal || f.catm)).length; const resto = cats.filter((x) => x.id !== c.id);
         if (!confirm(n ? `As ${n} fotos desta categoria passam para «${resto[resto.length - 1].name}». Apagar a categoria?` : 'Apagar esta categoria?')) return;
         const para = resto[resto.length - 1].id;
+        const doTel = fotos.filter((x) => x.gal && x.cat === c.id && x.catm).map((x) => x.id);
+        await comAnular('Categoria apagada', async () => {
         for (const f of fotos.filter((x) => x.cat === c.id && (!x.gal || x.catm))) { if (f.gal) await gal.muda(f.id, { catm: para }); else { const { cats: _, ...x } = f; await db.set('fotos', f.id, { ...x, cat: para }); } }
         await db.set('settings', 'foto-cats-fora', [...new Set([...((await db.get('settings', 'foto-cats-fora').catch(() => null)) || []), c.id])]);
-        cats = resto; await db.set('settings', 'foto-cats', cats); st.cat = ''; d.close(); load();
+        cats = resto; await db.set('settings', 'foto-cats', cats);
+        }, { depois: async () => { await gal.mudaCats(doTel.map((id) => [id, c.id])); if (!disposed) load(); } }); st.cat = ''; d.close(); load();
       }
     });
     d.querySelector('form').addEventListener('submit', async (e) => {

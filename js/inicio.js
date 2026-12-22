@@ -1,3 +1,4 @@
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { palavras } from './cofre.js';
 import { mountDia } from './dia.js';
@@ -470,7 +471,7 @@ export function renderInicio(main) {
     if (t.hasAttribute('data-rmstep')) { t.parentElement.remove(); return; }
     if (t.id === 'in-del' && editing.item) {
       if (!confirm('Apagar de vez?')) return;
-      await db.del('settings', editing.type + ':' + editing.item.id);
+      await comAnular(editing.type === 'habito' ? 'Hábito apagado' : 'Objetivo apagado', () => db.del('settings', editing.type + ':' + editing.item.id));
       dlg.close(); load();
     }
   });
@@ -568,7 +569,8 @@ export function renderInicio(main) {
     if (t.dataset.delnote) {
       const nt = data.notas.find((x) => x.id === t.dataset.delnote);
       if (nt.text && !confirm('Apagar este post-it?')) return;
-      await db.del('settings', 'nota:' + nt.id); data.notas = data.notas.filter((x) => x !== nt); paint();
+      if (nt.text) await comAnular('Post-it apagado', () => db.del('settings', 'nota:' + nt.id)); else await db.del('settings', 'nota:' + nt.id);
+      data.notas = data.notas.filter((x) => x !== nt); paint();
     }
   });
   on(document, 'visibilitychange', async () => {

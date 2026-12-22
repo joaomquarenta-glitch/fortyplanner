@@ -4,6 +4,7 @@
 //   mala:[{t,ok}], custos:{bilhete,transporte,dormida,comida,outros}, rating, melhor, notas, created,
 //   mbid (edição no MusicBrainz), poster (imagem), sync (último ts de atualização automática do cartaz)}
 // O cartaz vem da internet (MusicBrainz + Event Art Archive + Wikipédia + fotos Deezer): ver fs-net.js.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
@@ -256,7 +257,7 @@ export function renderFestivais(main) {
     document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
     const fm = d.querySelector('form');
     fm.inicio.addEventListener('change', () => { if (!fm.fim.value || fm.fim.value < fm.inicio.value) fm.fim.value = fm.inicio.value; });
-    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar este festival?')) { await db.del('festivais', 'f:' + f.id); d.close(); aberto = null; load(); } });
+    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar este festival?')) { await comAnular('Festival apagado', () => db.del('festivais', 'f:' + f.id)); d.close(); aberto = null; load(); } });
     fm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const site = fm.site.value.trim();
@@ -285,8 +286,8 @@ export function renderFestivais(main) {
     if (b.dataset.modo) { st.modo = b.dataset.modo; sessionStorage.setItem('fp-fs-modo', st.modo); paint(); return; }
     if (b.dataset.dia !== undefined) { st.dia = b.dataset.dia; paint(); return; }
     if (b.dataset.quero) { const c = f.cartaz.find((x) => x.id === b.dataset.quero); c.quero = !c.quero; if (c.quero) vibra('leve'); await guarda(f); paint(); return; }
-    if (b.dataset.delart) { f.cartaz = f.cartaz.filter((x) => x.id !== b.dataset.delart); await guarda(f); paint(); return; }
-    if (b.dataset.delmala !== undefined) { f.mala.splice(Number(b.dataset.delmala), 1); await guarda(f); paint(); return; }
+    if (b.dataset.delart) { f.cartaz = f.cartaz.filter((x) => x.id !== b.dataset.delart); await comAnular('Concerto apagado', () => guarda(f)); paint(); return; }
+    if (b.dataset.delmala !== undefined) { f.mala.splice(Number(b.dataset.delmala), 1); await comAnular('Tirado da mala', () => guarda(f)); paint(); return; }
     if (b.dataset.rate) { const k = Number(b.dataset.rate); f.rating = f.rating === k ? 0 : k; await guarda(f); paint(); return; }
     if (b.dataset.agenda) {
       await saveEvento({ title: f.nome, date: f.inicio, allDay: true, start: '', end: '', remind: 1440, sound: true, repeat: f.fim && f.fim !== f.inicio ? 'daily' : 'none', until: f.fim && f.fim !== f.inicio ? f.fim : '', skip: [], color: '#ff6b8b', notes: [f.local, 'Festival'].filter(Boolean).join(' · ') });

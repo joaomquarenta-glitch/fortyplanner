@@ -323,6 +323,7 @@ setTimeout(() => import('./gal-nuvem.js').catch(() => {}), 3000);
 // O que se viu no Stremio, sem ser preciso abrir a secção.
 const stremio = () => import('./stremio.js').then((m) => m.stremioSozinho()).catch(() => {});
 setTimeout(stremio, 10000); setInterval(stremio, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(stremio, 2000); });
+setTimeout(() => import('./her-som.js').catch(() => {}), 10000); // o som das entrevistas dos Heróis
 // Ligação do calendário (se estiver ligada): volta a enviar os eventos quando mudam.
 const calFeed = (ms) => import('./cal-ligacao.js').then((m) => m.manterFeed(ms)).catch(() => {});
 setTimeout(() => calFeed(0), 15000);

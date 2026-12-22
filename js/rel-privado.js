@@ -1,4 +1,5 @@
 // O meu espaço: exame de consciência e intenções. Fica atrás do mesmo código do Diário e da Saúde e segue cifrado para a conta.
+import { comAnular } from './anular.js';
 import { icon } from './icones.js';
 import { vibra } from './toque.js';
 import { lockNow } from './lock.js';
@@ -47,9 +48,9 @@ export async function tabPrivado(el, { on, repinta }) {
   on(el, 'click', async (e) => {
     const g = (s) => e.target.closest(s); let x;
     if ((x = g('[data-aba]'))) { aba = x.dataset.aba; pinta(); } else if (g('[data-tranca]')) { if (t) { clearTimeout(t); await guarda('priv:exame', ex); } lockNow(); repinta(); }
-    else if ((x = g('[data-limpa]'))) { if (Date.now() - certeza > 4000) { certeza = Date.now(); x.textContent = 'Toca outra vez para apagar'; return; } certeza = 0; await limpa(); pinta(); toast('Apagado.'); }
+    else if ((x = g('[data-limpa]'))) { if (Date.now() - certeza > 4000) { certeza = Date.now(); x.textContent = 'Toca outra vez para apagar'; return; } certeza = 0; if (t) { clearTimeout(t); t = null; await guarda('priv:exame', ex); } await comAnular('Apagado', limpa); pinta(); }
     else if (g('[data-feito]')) { await limpa(); if (ult() !== hojeK()) conf = [...conf, hojeK()].slice(-200); await guarda('priv:confissoes', conf); vibra('feito'); pinta(); toast('Data guardada e exame apagado.'); }
-    else if ((x = g('[data-x]'))) { ints = ints.filter((y) => y.id !== x.dataset.x); await guarda('priv:intencoes', ints); pinta(); }
+    else if ((x = g('[data-x]'))) { ints = ints.filter((y) => y.id !== x.dataset.x); await comAnular('Intenção apagada', () => guarda('priv:intencoes', ints)); pinta(); }
   });
   return () => { if (t) { clearTimeout(t); guarda('priv:exame', ex); } };
 }

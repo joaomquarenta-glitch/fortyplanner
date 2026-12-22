@@ -1,6 +1,8 @@
 // Heróis: o livro de memórias dos pais. Capítulos, entrevistas em vídeo com as falas ao minuto,
 // perguntas para as conversas, ajuda na escrita e o livro pronto a imprimir. Dados em her-dados.js.
 import { db } from './db.js';
+import { comAnular, mostraAnular } from './anular.js';
+import { estadoSom, somLocal, ouve, voltaSom, tentaOutraVez, aparelho, apagaDeVez, repoeEntrevista, DIAS } from './her-som.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
 import {
@@ -10,6 +12,7 @@ import {
 
 // Fica em memória para a secção voltar ao mesmo sítio quando é redesenhada.
 const st = { tab: 'livro', cap: null, ent: null, tema: 'raizes' };
+const aTirar = new Set(); // vídeos tirados há instantes: ainda dá para anular
 const PC_FICHEIRO = 'showOpenFilePicker' in window && !/Android|Mobile/i.test(navigator.userAgent);
 const mudaUm = (n, um, varios) => n.toLocaleString('pt-PT') + ' ' + (n === 1 ? um : varios);
 const tamanho = (b) => (b > 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
@@ -46,9 +49,19 @@ export function renderHerois(main) {
     if (st.ent && !ent()) st.ent = null;
     const b = $('#he-body');
     if (st.tab === 'livro' && st.cap) { b.innerHTML = vCap(cap()); revisao(false); }
-    else if (st.tab === 'entrevistas' && st.ent) { b.innerHTML = vEnt(ent()); abreVideo(); }
+    else if (st.tab === 'entrevistas' && st.ent) { b.innerHTML = vEnt(ent()); pintaCopia(); abreVideo(); }
     else b.innerHTML = cabeca() + `<div class="he-vista">${st.tab === 'livro' ? vLivro() : st.tab === 'entrevistas' ? vEnts() : vPerg()}</div>`;
     const f = $('.he-temas'), a = f?.querySelector('[aria-selected="true"]'); if (a) f.scrollLeft = a.offsetLeft - f.offsetLeft - (f.clientWidth - a.offsetWidth) / 2;
+  }
+  // Depois de anular: lê tudo outra vez. Com um vídeo a tocar, só se refaz a lista de falas.
+  async function volta() {
+    if (disposed) return; const toca = video() && !video().paused; if (!toca) { await load(); return; }
+    const d = await lerTudo().catch(() => null); if (!d || disposed) return; D = d; if (ent()) { refazFalas(); pintaCopia(); }
+  }
+  function refazFalas() { const n = document.createElement('div'); n.innerHTML = vEnt(ent()); $('.he-trans')?.replaceWith(n.querySelector('.he-trans')); }
+  async function mudaEnt(id, muda) {
+    await guardaTudo(); const x = await db.get('herois', 'ent:' + id); if (!x) return 'Esta entrevista já não existe.';
+    muda(x); await db.set('herois', 'ent:' + id, x); await volta(); if (disposed) window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['herois'] } }));
   }
   const vai = (muda) => { Object.assign(st, muda); paint(); window.scrollTo(0, 0); };
 
@@ -144,8 +157,27 @@ export function renderHerois(main) {
   // ---------- entrevistas ----------
   function vEnts() {
     return `<div class="he-sec"><h2>Entrevistas</h2><button type="button" class="btn small" data-a="novaent">Nova entrevista</button></div>
-      ${D.ents.length ? `<ul class="he-ents">${D.ents.map((e) => { const l = lerLink(e.link), f = (e.segs || []).length; return `<li><button type="button" class="card he-ent" data-ent="${e.id}"><span class="he-ent-i">${icon('play')}</span><b>${esc(e.titulo || 'Entrevista')}</b><small>${[nomeDe(D.livro, e.quem), dataTxt(e.data)].filter(Boolean).map(esc).join(' · ')}</small><span>${[e.dur ? relogio(e.dur) : '', f ? mudaUm(f, 'fala', 'falas') : 'Sem falas', e.ficheiro ? 'vídeo' : l ? 'ligação' : 'sem vídeo'].filter(Boolean).join(' · ')}</span></button></li>`; }).join('')}</ul>` : '<section class="card he-vazio"><h3>A primeira conversa</h3><p>Filma com o telemóvel, junta o vídeo aqui e escreve as melhores falas com o minuto certo.</p><button type="button" class="btn" data-a="novaent">Nova entrevista</button></section>'}
-      <details class="card he-dicas"><summary>Como filmar uma boa entrevista</summary><ul><li>Telemóvel na horizontal, num tripé ou apoiado, à altura dos olhos.</li><li>Luz da janela de frente para a pessoa, nunca por trás.</li><li>Televisão desligada e telemóvel em «Não incomodar».</li><li>O mais perto possível: o som conta mais do que a imagem.</li><li>Conversas de 30 a 40 minutos. É melhor voltar outro dia do que cansar.</li><li>Depois de cada resposta, espera três segundos. É aí que vêm as melhores histórias.</li><li>Um álbum antigo na mesa ajuda a lembrar.</li></ul></details>`;
+      ${avisoCopias()}${D.ents.length ? `<ul class="he-ents">${D.ents.map((e) => { const l = lerLink(e.link), f = (e.segs || []).length; return `<li><button type="button" class="card he-ent" data-ent="${e.id}"><span class="he-ent-i">${icon('play')}</span><b>${esc(e.titulo || 'Entrevista')}</b><small>${[nomeDe(D.livro, e.quem), dataTxt(e.data)].filter(Boolean).map(esc).join(' · ')}</small><span>${[e.dur ? relogio(e.dur) : '', f ? mudaUm(f, 'fala', 'falas') : 'Sem falas', e.ficheiro ? 'vídeo' : l ? 'ligação' : D.sons.has(e.id) ? 'só o som' : 'sem vídeo'].filter(Boolean).join(' · ')}</span>${semCopia(e) ? '<em class="he-semc">Vídeo sem cópia</em>' : ''}</button></li>`; }).join('')}</ul>` : '<section class="card he-vazio"><h3>A primeira conversa</h3><p>Filma com o telemóvel, junta o vídeo aqui e escreve as melhores falas com o minuto certo.</p><button type="button" class="btn" data-a="novaent">Nova entrevista</button></section>'}
+      <details class="card he-dicas"><summary>Como filmar uma boa entrevista</summary><ul><li>Telemóvel na horizontal, num tripé ou apoiado, à altura dos olhos.</li><li>Luz da janela de frente para a pessoa, nunca por trás.</li><li>Televisão desligada e telemóvel em «Não incomodar».</li><li>O mais perto possível: o som conta mais do que a imagem.</li><li>Conversas de 30 a 40 minutos. É melhor voltar outro dia do que cansar.</li><li>Depois de cada resposta, espera três segundos. É aí que vêm as melhores histórias.</li><li>Um álbum antigo na mesa ajuda a lembrar.</li></ul></details>
+      ${D.lixo.length ? `<details class="card he-dicas he-lixo"><summary>Apagadas (${D.lixo.length})</summary><p class="hint">Ficam aqui ${DIAS} dias e depois saem de vez.</p><ul>${D.lixo.map((l) => `<li><span><b>${esc(l.ent.titulo || 'Entrevista')}</b><small>Apagada a ${dataTxt(String(l.em).slice(0, 10))}</small></span><button type="button" class="btn ghost small" data-repoe="${l.id}">Repor</button><button type="button" class="link-btn" data-devez="${l.id}">Apagar já</button></li>`).join('')}</ul></details>` : ''}`;
+  }
+  // Um vídeo tem cópia se está em dois aparelhos, se há uma ligação para ele ou se a pessoa disse que o guardou noutro sítio.
+  const semCopia = (e) => !!e.ficheiro && !lerLink(e.link) && !e.ficheiro.copia && !((e.ficheiro.em || []).length > 1);
+  function avisoCopias() {
+    const n = D.ents.filter(semCopia).length; if (!n) return '';
+    return `<p class="sync-msg warn he-aviso">${n === 1 ? 'Há um vídeo que só existe num aparelho. Se ele se perder, perde-se o vídeo.' : `Há ${n} vídeos que só existem num aparelho. Se ele se perder, perdem-se os vídeos.`} Abre a entrevista para guardares uma cópia.</p>`;
+  }
+  // O estado das cópias, por baixo do vídeo.
+  function pintaCopia() {
+    const e = ent(), el = $('#he-copia'); if (!e || !el) return;
+    const s = D.sons.get(e.id), x = estadoSom(e.id), feito = s && (!e.ficheiro || s.tam === e.ficheiro.tam); el.hidden = !e.ficheiro && !s; if (el.hidden) return;
+    const mal = { 'sem-som': 'Este vídeo não tem som.', formato: 'Não consigo ler o som deste tipo de vídeo.' };
+    const som = x ? ({ le: `A tirar o som do vídeo… ${Math.round((x.p || 0) * 100)}%`, envia: 'A guardar o som na tua conta…', wifi: 'O som segue para a tua conta quando houver Wi-Fi.', rede: 'O som segue para a tua conta quando houver internet.', conta: 'Para guardar o som na tua conta, entra em «Sincronizar aparelhos».', cheio: 'Não há mais espaço na conta para o som das entrevistas.', mal: mal[x.mal] || 'Não consegui tirar o som deste vídeo.' }[x.fase])
+      : feito ? 'Guardado na tua conta, cifrado. Ouve-se em todos os teus aparelhos.' : e.ficheiro ? 'Ainda não está guardado. É guardado quando abrires o vídeo no aparelho onde ele está.' : '';
+    const sc = semCopia(e), c = e.ficheiro?.copia, aqui = (e.ficheiro?.em || []).includes(aparelho());
+    const vid = sc ? `Só existe ${aqui ? 'neste aparelho' : 'no aparelho onde o juntaste'}. Guarda-o também no Google Drive, no Google Fotos ou num disco.` : c ? `Tens uma cópia desde ${dataTxt(c)}.` : lerLink(e.link) ? 'Está também na ligação que juntaste.' : 'Está em dois aparelhos.';
+    el.innerHTML = `<h3>Cópias</h3><dl><div class="${feito && !x ? 'ok' : ''}"><dt>Som</dt><dd>${som}${x?.fase === 'mal' && !mal[x.mal] ? ' <button type="button" class="link-btn" data-a="somoutra">Tentar outra vez</button>' : ''}</dd></div>${e.ficheiro ? `<div class="${sc ? 'falta' : 'ok'}"><dt>Vídeo</dt><dd>${vid}</dd></div>` : ''}</dl>
+      ${e.ficheiro ? `<div class="he-botoes">${sc ? `${PC_FICHEIRO && aqui ? '<button type="button" class="btn small" data-a="copiavid">Guardar uma cópia</button>' : ''}<button type="button" class="btn ghost small" data-a="jacopia">Já tenho uma cópia</button><button type="button" class="btn ghost small" data-a="editent">Juntar a ligação</button>` : c ? '<button type="button" class="link-btn" data-a="naocopia">Afinal não tenho</button>' : ''}</div>` : ''}`;
   }
   function vEnt(e) {
     const segs = [...(e.segs || [])].sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9)); const l = lerLink(e.link);
@@ -156,6 +188,7 @@ export function renderHerois(main) {
       <div class="he-entv">
         <div class="he-esq"><section class="card he-video" id="he-video"><p class="hint">A abrir o vídeo…</p></section>
           <div class="he-vbts" id="he-vbts"></div>
+          <section class="card he-bloco he-copia" id="he-copia" hidden></section>
           ${perg.length ? `<details class="card he-dicas"><summary>Perguntas: ${esc(nomeT(e.tema))}</summary>${listaPerg(e.tema)}<button type="button" class="btn ghost small" data-cartoes="${e.tema}">Ver em cartões</button></details>` : ''}
           <section class="card he-bloco"><h3>Notas</h3><textarea id="he-enotas" rows="3" maxlength="8000" aria-label="Notas da entrevista" placeholder="Quem estava, o que ficou por perguntar…">${esc(e.notas)}</textarea></section></div>
         <section class="card he-trans"><h2>Falas ao minuto</h2>
@@ -166,27 +199,29 @@ export function renderHerois(main) {
   }
 
   // ---------- vídeo: ficheiro neste aparelho, ou ligação que abre em todos ----------
-  const video = () => $('#he-video video');
+  const video = () => $('#he-video video, #he-video audio');
   const agora = () => { const v = video(); if (v) return v.currentTime; return $('#he-video iframe[data-yt]') ? ytTempo : null; };
   async function abreVideo(pedir) {
     const e = ent(), box = $('#he-video'), bts = $('#he-vbts'); if (!e || !box) return;
-    const l = lerLink(e.link); let v = await db.get('videos', e.id).catch(() => null), falta = '';
+    const l = lerLink(e.link); let v = aTirar.has(e.id) ? null : await db.get('videos', e.id).catch(() => null), falta = '';
     if (v && v.handle) {
       try {
         let p = await v.handle.queryPermission({ mode: 'read' });
         if (p !== 'granted' && pedir) p = await v.handle.requestPermission({ mode: 'read' });
-        if (p === 'granted') v = await v.handle.getFile(); else { v = null; falta = 'licenca'; }
+        if (p === 'granted') { v = await v.handle.getFile(); voltaSom(); } else { v = null; falta = 'licenca'; }
       } catch (er) { v = null; falta = 'mudou'; }
     }
+    // Sem o vídeo aqui, ouve-se o som guardado.
+    const som = v || falta === 'licenca' || l?.embed ? null : await somLocal(e.id), temSom = D.sons.has(e.id) || !!som;
     if (disposed || ent() !== e || !box.isConnected) return;
     const junta = (txt) => (PC_FICHEIRO ? `<button type="button" class="btn small" data-a="escolhe">${txt}</button>` : `<label class="btn small he-ficheiro">${txt}<input type="file" id="he-vid" accept="video/*,audio/*" hidden></label>`);
-    if (v instanceof Blob) {
-      box.innerHTML = `<video controls playsinline preload="metadata" src="${urlDe(v)}"></video>`;
+    if (v instanceof Blob || som) {
+      box.innerHTML = v ? `<video controls playsinline preload="metadata" src="${urlDe(v)}"></video>` : `<div class="he-semv he-som"><p>${e.ficheiro ? 'O vídeo está no aparelho onde o juntaste. Aqui ouves o som.' : 'O som desta entrevista.'}</p><audio controls preload="metadata" src="${urlDe(som)}"></audio></div>`;
       const el = video();
       el.addEventListener('loadedmetadata', () => { if (isFinite(el.duration) && Math.round(el.duration) !== e.dur) { e.dur = Math.round(el.duration); gEnt(e); } if (st.salta != null) { el.currentTime = st.salta; st.salta = null; } });
       el.addEventListener('error', () => { if (el.isConnected) box.insertAdjacentHTML('beforeend', '<p class="hint">Este navegador não consegue abrir este vídeo. Experimenta noutro aparelho ou grava em «Mais compatível» (H.264).</p>'); });
       const { faixaOK } = await import('./reunioes.js'); if (disposed || !box.isConnected) return;
-      bts.innerHTML = `<button type="button" class="btn ghost small" data-salta="-10">−10 s</button><button type="button" class="btn ghost small" data-salta="10">+10 s</button>${faixaOK ? '<button type="button" class="btn ghost small" data-a="transcreve">Transcrever sozinho</button>' : ''}<button type="button" class="link-btn" data-a="tiravid">Tirar o vídeo</button><p class="hint">O vídeo fica só neste aparelho e não entra nas cópias da app. Guarda o original noutro sítio.${faixaOK ? '' : ' A transcrição automática só funciona no Chrome do computador.'}</p>`;
+      bts.innerHTML = `<button type="button" class="btn ghost small" data-salta="-10">−10 s</button><button type="button" class="btn ghost small" data-salta="10">+10 s</button>${faixaOK ? '<button type="button" class="btn ghost small" data-a="transcreve">Transcrever sozinho</button>' : ''}${v ? '<button type="button" class="link-btn" data-a="tiravid">Tirar o vídeo</button>' : junta(e.ficheiro ? 'Juntar o vídeo aqui' : 'Juntar o vídeo')}${faixaOK ? '' : '<p class="hint">A transcrição automática só funciona no Chrome do computador.</p>'}`;
     } else if (falta === 'licenca') {
       box.innerHTML = `<div class="he-semv"><p>${esc(e.ficheiro?.nome || 'O vídeo')} está neste computador.</p><button type="button" class="btn small" data-a="licenca">Abrir o vídeo</button></div>`;
     } else if (l && l.embed) {
@@ -195,7 +230,7 @@ export function renderHerois(main) {
       if (l.tipo === 'youtube') f.addEventListener('load', () => { f.contentWindow.postMessage('{"event":"listening","id":1}', 'https://www.youtube-nocookie.com'); if (st.salta != null) { const s = st.salta; st.salta = null; setTimeout(() => saltaPara(s), 800); } });
       bts.innerHTML = `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir numa janela nova</a>${junta(e.ficheiro ? 'Juntar também aqui' : 'Juntar o ficheiro')}`;
     } else {
-      box.innerHTML = `<div class="he-semv">${icon('play')}<p>${falta === 'mudou' ? 'O ficheiro mudou de sítio ou foi apagado.' : e.ficheiro ? `O vídeo «${esc(e.ficheiro.nome)}» está no aparelho onde o juntaste.` : 'Ainda sem vídeo.'}</p>${junta(e.ficheiro ? 'Juntar também aqui' : 'Juntar o vídeo')}${l ? `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir a ligação</a>` : '<button type="button" class="btn ghost small" data-a="editent">Usar uma ligação</button>'}</div>`;
+      box.innerHTML = `<div class="he-semv">${icon('play')}<p>${falta === 'mudou' ? 'O ficheiro mudou de sítio ou foi apagado.' : e.ficheiro ? `O vídeo «${esc(e.ficheiro.nome)}» está no aparelho onde o juntaste.` : 'Ainda sem vídeo.'}</p>${temSom ? '<button type="button" class="btn small" data-a="ouvesom">Ouvir o som</button>' : ''}${junta(e.ficheiro ? 'Juntar também aqui' : 'Juntar o vídeo')}${l ? `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir a ligação</a>` : '<button type="button" class="btn ghost small" data-a="editent">Usar uma ligação</button>'}</div>`;
       bts.innerHTML = '<p class="hint">Para o veres em todos os aparelhos, põe-no no Google Drive ou no YouTube como «Não listado» e cola aqui a ligação.</p>';
     }
   }
@@ -209,7 +244,8 @@ export function renderHerois(main) {
     const e = ent(); if (!e || !ficheiro) return;
     if (!handle) { const q = await navigator.storage?.estimate?.().catch(() => null); if (q && q.quota - q.usage < ficheiro.size * 1.05) { toast('Não há espaço para este vídeo no aparelho. Usa uma ligação.'); return; } toast('A guardar o vídeo…'); }
     try { await db.setQuiet('videos', e.id, handle ? { handle } : ficheiro); } catch (er) { toast('Não consegui guardar o vídeo. Usa uma ligação.'); return; }
-    e.ficheiro = { nome: ficheiro.name, tam: ficheiro.size }; await guardaJa('ent:' + e.id, e);
+    aTirar.delete(e.id); const era = e.ficheiro?.tam === ficheiro.size ? e.ficheiro : null;
+    e.ficheiro = { nome: ficheiro.name, tam: ficheiro.size, em: [...new Set([...(era?.em || []), aparelho()])], ...(era?.copia ? { copia: era.copia } : {}) }; await guardaJa('ent:' + e.id, e); voltaSom();
     if (disposed) return;
     paint(); toast(`Vídeo junto (${tamanho(ficheiro.size)}).`);
   }
@@ -218,7 +254,7 @@ export function renderHerois(main) {
     const e = ent(), b = $('[data-a="transcreve"]');
     if (transc) { paraTranscricao(); return; }
     if (!confirm('O som da entrevista vai para o serviço de voz do Chrome (Google), que o passa a texto. Demora tanto como o vídeo e a app tem de ficar aberta nesta página. Continuar?')) return;
-    let v = await db.get('videos', e.id); if (v && v.handle) v = await v.handle.getFile();
+    let v = await db.get('videos', e.id); if (v && v.handle) v = await v.handle.getFile(); v = v || await somLocal(e.id);
     video()?.pause(); main.dataset.ocupado = '1';
     const t = transc = { sinal: {}, novas: 0 }; b.textContent = 'Parar (0%)';
     const { transcreverAudio } = await import('./reunioes.js');
@@ -287,9 +323,9 @@ export function renderHerois(main) {
     f.addEventListener('submit', (e) => { const m = mal(); if (!m) return; e.preventDefault(); const p = f.querySelector('.sync-msg'); p.hidden = false; p.textContent = m; f.q.focus(); });
     d.querySelector('[data-a=delperg]').addEventListener('click', () => {
       if (!confirm(f.txt.value.trim() ? 'Apagar esta pergunta e a resposta que escreveste?' : 'Apagar esta pergunta?')) return;
-      apagada = true; const rs = respsDe(tema, q);
-      D.perg = tiraPergunta(D.perg, tema, q, D.resps); D.resps = D.resps.filter((x) => !rs.includes(x));
-      guardaJa('perguntas', D.perg); rs.forEach((x) => apaga('resp:' + x.id)); d.close();
+      apagada = true; const rs = respsDe(tema, q), era = D.perg; if (r) guardaJa('resp:' + r.id, r);
+      D.perg = tiraPergunta(D.perg, tema, q, D.resps); D.resps = D.resps.filter((x) => !rs.includes(x)); const nova = D.perg;
+      guardaJa('perguntas', era).then(() => comAnular('Pergunta apagada', async () => { await guardaJa('perguntas', nova); for (const x of rs) await apaga('resp:' + x.id); }, { depois: volta })); d.close();
     });
     d.addEventListener('close', () => {
       let fica = q;
@@ -304,7 +340,7 @@ export function renderHerois(main) {
         if (r && r.txt.trim() && !tinha) D.perg.feitas = [...new Set([...D.perg.feitas, fica])];
         if (fica !== q || (r && !tinha)) guardaJa('perguntas', D.perg);
         if (!m && (r || fica !== q)) toast('Guardado.');
-      } else toast('Pergunta apagada.');
+      }
       setTimeout(() => d.remove(), 300); if (depois) depois(); else pintaPerg(tema, fica);
     });
     document.body.appendChild(d); d.showModal();
@@ -369,9 +405,14 @@ export function renderHerois(main) {
       await guardaJa('ent:' + n.id, n); vai({ tab: 'entrevistas', ent: n.id });
     });
     d.querySelector('[data-a=delent]')?.addEventListener('click', async () => {
-      if (!confirm('Apagar esta entrevista e as falas dela? Se copiaste o vídeo para a app, essa cópia também se apaga.')) return;
+      if (!confirm(`Apagar esta entrevista e as falas dela? Fica ${DIAS} dias em «Apagadas», no fundo das Entrevistas, e depois sai de vez, com o som guardado e o vídeo que está na app.`)) return;
+      await guardaTudo(); const som = D.sons.get(e.id);
       D.ents = D.ents.filter((y) => y !== e); d.close(); vai({ ent: null });
-      await apaga('ent:' + e.id); await db.delQuiet('videos', e.id).catch(() => {});
+      await comAnular('Entrevista apagada', async () => {
+        await db.set('herois', 'lixo:' + e.id, { id: e.id, em: new Date().toISOString(), ent: e, ...(som ? { som } : {}) });
+        await apaga('ent:' + e.id); if (som) await apaga('som:' + e.id);
+      }, { depois: volta });
+      volta();
     });
   }
 
@@ -386,17 +427,40 @@ export function renderHerois(main) {
     anula: () => { const c = cap(); [c.texto, c.antes] = [c.antes, c.texto]; gCap(c, 0); paint(); toast('Texto trocado.'); },
     delcap: async () => {
       const c = cap(); if (!confirm(`Apagar o capítulo «${c.titulo || 'Sem título'}», com o texto e as fotografias?`)) return;
-      const fs = D.fotos.filter((f) => f.cap === c.id);
+      await guardaTudo(); const fs = D.fotos.filter((f) => f.cap === c.id), es = D.ents.filter((e) => (e.segs || []).some((s) => s.cap === c.id));
       D.caps = D.caps.filter((x) => x !== c); D.fotos = D.fotos.filter((f) => f.cap !== c.id);
-      D.ents.forEach((e) => { if ((e.segs || []).some((s) => s.cap === c.id)) { e.segs.forEach((s) => { if (s.cap === c.id) s.cap = ''; }); gEnt(e, 0); } });
-      vai({ cap: null }); await apaga('cap:' + c.id); for (const f of fs) await apaga('foto:' + f.id);
+      es.forEach((e) => { e.segs = e.segs.map((s) => (s.cap === c.id ? { ...s, cap: '' } : s)); });
+      vai({ cap: null });
+      await comAnular('Capítulo apagado', async () => { for (const e of es) await guardaJa('ent:' + e.id, e); await apaga('cap:' + c.id); for (const f of fs) await apaga('foto:' + f.id); }, { depois: volta });
     },
     nometema: () => janelaTema(st.tema),
     novaent: () => janelaEnt(), editent: () => janelaEnt(ent()),
     escolhe: async () => { try { const [h] = await window.showOpenFilePicker({ types: [{ description: 'Vídeo ou áudio', accept: { 'video/*': ['.mp4', '.mov', '.mkv', '.webm', '.m4v', '.3gp'], 'audio/*': ['.m4a', '.mp3', '.wav', '.ogg'] } }] }); await juntaVideo(await h.getFile(), h); } catch (e) { if (e.name !== 'AbortError') toast('Não consegui abrir o ficheiro.'); } },
     licenca: () => abreVideo(true),
     transcreve,
-    tiravid: async () => { const e = ent(); if (!confirm('Tirar o vídeo desta entrevista neste aparelho? As falas ficam.')) return; await db.delQuiet('videos', e.id); e.ficheiro = null; await guardaJa('ent:' + e.id, e); paint(); }
+    tiravid: async () => {
+      const e = ent(), era = e.ficheiro; if (!confirm(`Tirar o vídeo desta entrevista neste aparelho? As falas ${D.sons.has(e.id) ? 'e o som guardado ' : ''}ficam.`)) return;
+      const outros = (era?.em || []).filter((a) => a !== aparelho());
+      aTirar.add(e.id); e.ficheiro = era && outros.length ? { ...era, em: outros } : null; await guardaJa('ent:' + e.id, e); paint();
+      mostraAnular('Vídeo tirado', async () => { if (!aTirar.delete(e.id)) return 'Já tinha mudado entretanto. Ficou como está.'; await mudaEnt(e.id, (x) => { x.ficheiro = era; }); }, { fim: async () => { if (aTirar.delete(e.id)) await db.delQuiet('videos', e.id); } });
+    },
+    ouvesom: async () => {
+      const e = ent(), b = $('[data-a=ouvesom]'); b.disabled = true; b.textContent = 'A ir buscar o som…';
+      try { if (!await ouve(e.id)) throw new Error('Já não há som guardado.'); if (!disposed && ent() === e) await abreVideo(); } catch (er) { if (b.isConnected) { b.disabled = false; b.textContent = 'Ouvir o som'; } toast(er instanceof TypeError ? 'Sem internet. Tenta mais tarde.' : er.status ? 'Não encontrei o som na conta.' : er.message); }
+    },
+    somoutra: () => tentaOutraVez(st.ent),
+    jacopia: () => { const e = ent(); e.ficheiro.copia = hoje(); gEnt(e, 0); pintaCopia(); },
+    naocopia: () => { const e = ent(); delete e.ficheiro.copia; gEnt(e, 0); pintaCopia(); },
+    copiavid: async () => {
+      const e = ent(), b = $('[data-a=copiavid]');
+      try {
+        const v = await db.get('videos', e.id), f = v?.handle ? await v.handle.getFile() : v; if (!f) { toast('Abre primeiro o vídeo.'); return; }
+        const h = await window.showSaveFilePicker({ suggestedName: e.ficheiro.nome }); if (v.handle && await h.isSameEntry(v.handle)) { toast('Esse é o próprio vídeo. Escolhe outra pasta ou um disco.'); return; }
+        b.disabled = true; b.textContent = 'A copiar…'; main.dataset.ocupado = '1';
+        await f.stream().pipeTo(await h.createWritable()); if ((await h.getFile()).size !== f.size) throw new Error('tamanho');
+        e.ficheiro.copia = hoje(); await guardaJa('ent:' + e.id, e); toast('Cópia guardada.');
+      } catch (er) { if (er.name !== 'AbortError') toast('Não consegui guardar a cópia.'); } finally { delete main.dataset.ocupado; if (!disposed) pintaCopia(); }
+    }
   };
   const onClick = async (e) => {
     const b = e.target.closest('button'); if (!b || !main.contains(b) || !D) return; const x = b.dataset;
@@ -414,10 +478,12 @@ export function renderHerois(main) {
     if (x.ia) { ajudaIA(x.ia); return; }
     if (x.poe) { const s = citacoes(D.ents, st.cap).find((y) => y.id === x.poe); if (s) poeTexto(`«${s.txt.trim()}»${s.quem ? ' — ' + nomeDe(D.livro, s.quem) : ''}`); return; }
     if (x.acha) { const ta = $('#he-texto'), i = ta.value.indexOf(x.acha); if (i >= 0) { ta.focus(); ta.setSelectionRange(i, i + x.acha.length); ta.scrollIntoView({ block: 'nearest' }); } return; }
-    if (x.delfoto) { if (!confirm('Apagar esta fotografia do livro?')) return; D.fotos = D.fotos.filter((f) => f.id !== x.delfoto); paint(); apaga('foto:' + x.delfoto); return; }
+    if (x.delfoto) { if (!confirm('Apagar esta fotografia do livro?')) return; await guardaTudo(); D.fotos = D.fotos.filter((f) => f.id !== x.delfoto); paint(); comAnular('Fotografia apagada', () => apaga('foto:' + x.delfoto), { depois: volta }); return; }
+    if (x.repoe) { await repoeEntrevista(x.repoe); await volta(); toast('Entrevista reposta.'); return; }
+    if (x.devez) { if (!confirm('Apagar já esta entrevista, com o som guardado e o vídeo que está na app? Não dá para voltar atrás.')) return; try { await apagaDeVez(x.devez); } catch (er) { toast(er instanceof TypeError ? 'Sem internet. Tenta mais tarde.' : er.message); return; } await volta(); return; }
     if (x.ir) { saltaPara(Number(x.ir)); return; }
     if (x.salta) { const v = video(); if (v) v.currentTime = Math.max(0, v.currentTime + Number(x.salta)); return; }
-    if (x.delseg) { const en = ent(), li = b.closest('li'); if (!confirm('Apagar esta fala?')) return; en.segs = en.segs.filter((s) => s.id !== x.delseg); gEnt(en); li.remove(); return; }
+    if (x.delseg) { const en = ent(), li = b.closest('li'); if (!confirm('Apagar esta fala?')) return; const s = en.segs.find((y) => y.id === x.delseg); en.segs = en.segs.filter((y) => y !== s); gEnt(en, 0); li.remove(); mostraAnular('Fala apagada', () => mudaEnt(en.id, (y) => { if (!y.segs.some((z) => z.id === s.id)) y.segs = [...y.segs, s]; })); return; }
     if (x.temaB) { st.tema = x.temaB; paint(); return; }
     if (x.cartoes) { cartoes(x.cartoes); return; }
     if (x.editperg) janelaPerg(x.tema, x.editperg);
@@ -449,8 +515,7 @@ export function renderHerois(main) {
     if (f.t.value.trim() && t == null) { toast('Escreve o minuto assim: 12:34'); f.t.focus(); return; }
     const en = ent(), quem = f.quem.value; en.segs = [...(en.segs || []), { id: uid(), t, quem, txt, cap: '' }]; gEnt(en, 0);
     // Só se refaz a lista: o vídeo continua a tocar.
-    const novo = document.createElement('div'); novo.innerHTML = vEnt(en);
-    $('.he-trans').replaceWith(novo.querySelector('.he-trans'));
+    refazFalas();
     const g = $('#he-nova'); g.quem.value = quem; g.txt.focus();
   };
   const onKey = (e) => {
@@ -471,8 +536,11 @@ export function renderHerois(main) {
     });
     const minhas = D.resps.filter((x) => porGuardar('resp:' + x.id)), ids = new Set(minhas.map((x) => x.id));
     D.resps = [...[...m].filter(([k, v]) => String(k).startsWith('resp:') && v && !ids.has(v.id)).map(([, v]) => v), ...minhas].sort((a, b) => String(a.updated).localeCompare(String(b.updated)));
+    const de = (p) => [...m].filter(([k, v]) => String(k).startsWith(p) && v).map(([, v]) => v);
+    D.sons = new Map(de('som:').map((s) => [s.id, s])); D.lixo = de('lixo:').sort((a, b) => String(b.em).localeCompare(String(a.em))); pintaCopia();
     if (!porGuardar('perguntas') && m.get('perguntas')) D.perg = { feitas: [], minhas: {}, ...m.get('perguntas') };
   };
+  const onSom = async (e) => { if (!D || disposed) return; if (!estadoSom(e.detail)) { const s = await db.get('herois', 'som:' + e.detail).catch(() => null); if (disposed) return; if (s) D.sons.set(s.id, s); } if (st.ent === e.detail) pintaCopia(); };
   const sai = () => { guardaTudo(); };
   const escondido = () => { if (document.hidden) guardaTudo(); };
   const tira = aoGuardar((ok) => { const s = $('#he-saved'); if (s) s.textContent = ok ? 'Guardado' : 'Não consegui guardar'; });
@@ -480,12 +548,12 @@ export function renderHerois(main) {
   const evs = [['click', onClick], ['input', onInput], ['change', onChange], ['submit', onSubmit], ['keydown', onKey], ['focusin', onFocus]];
   evs.forEach(([n, f]) => main.addEventListener(n, f));
   main.addEventListener('play', onPlay, true); main.addEventListener('pause', onPause, true);
-  window.addEventListener('message', onMsg); window.addEventListener('fp-sync', onSync); window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', escondido);
+  window.addEventListener('message', onMsg); window.addEventListener('fp-sync', onSync); window.addEventListener('fp-som', onSom); window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', escondido);
   load();
   return () => {
     disposed = true; document.querySelector('.he-qdlg[open]')?.close(); paraTranscricao(); guardaTudo(); tira(); delete main.dataset.ocupado; urls.forEach((u) => URL.revokeObjectURL(u));
     evs.forEach(([n, f]) => main.removeEventListener(n, f));
     main.removeEventListener('play', onPlay, true); main.removeEventListener('pause', onPause, true);
-    window.removeEventListener('message', onMsg); window.removeEventListener('fp-sync', onSync); window.removeEventListener('pagehide', sai); document.removeEventListener('visibilitychange', escondido);
+    window.removeEventListener('message', onMsg); window.removeEventListener('fp-sync', onSync); window.removeEventListener('fp-som', onSom); window.removeEventListener('pagehide', sai); document.removeEventListener('visibilitychange', escondido);
   };
 }

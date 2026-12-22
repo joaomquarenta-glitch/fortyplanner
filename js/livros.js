@@ -1,6 +1,7 @@
 // Livros: biblioteca (lidos, a ler, por ler), sagas com a ordem dos livros e sugestões
 // pelos teus gostos (sobretudo policiais com uma personagem principal que volta em cada livro).
 // Pesquisa de capas e dados no Open Library (grátis, sem conta).
+import { comAnular } from './anular.js';
 import { capaPT, semAcentos, abreImagem } from './capas-pt.js';
 import { db } from './db.js';
 import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
@@ -558,7 +559,7 @@ export function renderLivros(main) {
     if (b.dataset.resetNao) { nao = []; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }
     if (b.dataset.start) { const x = books.find((y) => y.id === b.dataset.start); if (x) { x.status = 'a-ler'; x.start = x.start || todayKey(); x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa leitura!'); paint(); } return; }
     if (b.dataset.addsug) { openSug(b.dataset.addsug); return; }
-    if (b.dataset.sugdel) { if (!confirm('Apagar esta sugestão?')) return; await db.del('livros', 'sug:' + b.dataset.sugdel); sugs = sugs.filter((x) => x.id !== b.dataset.sugdel); paintSugestoes(); return; }
+    if (b.dataset.sugdel) { if (!confirm('Apagar esta sugestão?')) return; await comAnular('Sugestão apagada', () => db.del('livros', 'sug:' + b.dataset.sugdel)); sugs = sugs.filter((x) => x.id !== b.dataset.sugdel); paintSugestoes(); return; }
     if (b.dataset.sugwant) {
       const x = sugs.find((y) => y.id === b.dataset.sugwant); if (!x) return;
       const c = curadores.find((y) => y.id === x.curator);
@@ -648,7 +649,7 @@ export function renderLivros(main) {
   dlg.addEventListener('cancel', (e) => { const sc = dlg.querySelector('.sc'); if (sc) { e.preventDefault(); sc.querySelector('[data-sc="cancel"]').click(); } });
   $('#lv-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar este livro?')) return;
-    await db.del('livros', editing.id); books = books.filter((x) => x.id !== editing.id); dlg.close(); paint();
+    await comAnular('Livro apagado', () => db.del('livros', editing.id)); books = books.filter((x) => x.id !== editing.id); dlg.close(); paint();
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
