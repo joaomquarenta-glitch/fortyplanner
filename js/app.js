@@ -8,6 +8,7 @@ import { renderInicio } from './inicio.js';
 import { initFoco } from './foco.js';
 import { initLembretes } from './eventos.js';
 import { transicao, initToque } from './toque.js';
+import { entrada, initNuvens } from './nuvens.js';
 import { initIlustras } from './ilustra.js';
 import { initMenu, abreMenu, ordem as ordemMenu, visiveis, NA_BARRA, TITULO } from './menu.js';
 
@@ -40,6 +41,8 @@ const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) 
 export const THEMES = [
   ['vidro-claro', 'Vidro claro', '#eef0f6'],
   ['vidro-escuro', 'Vidro escuro', '#050507'],
+  ['nuvens-claro', 'Nuvens claro', '#c3b1ec'],
+  ['nuvens-escuro', 'Nuvens escuro', '#17143f'],
   ['atelier-claro', 'Atelier claro', '#f3eee5'],
   ['atelier-escuro', 'Atelier escuro', '#121317'],
   ['nexus', 'Nexus noturno', '#03050b'],
@@ -188,12 +191,13 @@ function route() {
   document.title = label + ' · FortyPlanner';
   const main = document.getElementById('main');
   const token = ++routeToken;
-  const mudou = lastSection !== null && lastSection !== section;
+  const primeira = lastSection === null;
+  const mudou = !primeira && lastSection !== section;
   const ordem = (x) => { const i = ordemMenu().indexOf(x); return i < 0 ? 99 : i; };
   const dir = mudou && ordem(section) < ordem(lastSection) ? 'back' : 'fwd';
   lastSection = section;
   const mudar = () => mostrar(section, label, main, token);
-  if (mudou) { transicao(mudar, { dir, alvo: main }); window.scrollTo(0, 0); } else mudar();
+  if (mudou) { transicao(mudar, { dir, alvo: main, depois: (assente) => entrada(main, { assente }) }); window.scrollTo(0, 0); } else { mudar(); if (primeira) entrada(main); }
 }
 
 function mostrar(section, label, main, token) {
@@ -211,6 +215,7 @@ function mostrar(section, label, main, token) {
       if (cleanup) { cleanup(); cleanup = null; }
       cleanup = render(main);
       main.dispatchEvent(new CustomEvent('fp-rendered', { bubbles: true, detail: section }));
+      if (!ready) entrada(main, { titulo: false }); // o título já lá estava enquanto carregava
     }).catch(() => {
       if (token !== routeToken) return;
       main.innerHTML = `<section class="card placeholder"><h2>Não foi possível abrir ${label}</h2><p>Verifica a ligação à internet e tenta outra vez.</p><button class="btn" type="button" onclick="location.reload()">Tentar outra vez</button></section>`;
@@ -253,6 +258,7 @@ const quandoLivre = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn
 quandoLivre(() => import('./voz.js').then((m) => m.initVoz()));
 initLembretes();
 initToque();
+initNuvens();
 initIlustras(document.getElementById('main'));
 initPush();
 import('./copias.js').then((m) => m.initCopias());

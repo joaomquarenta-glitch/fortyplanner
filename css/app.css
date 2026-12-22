@@ -116,6 +116,37 @@
   --write: var(--font);
 }
 
+/* Nuvens (do vídeo de 22/12): céu lilás, rosa e pêssego, com nuvens fofas a passar atrás de cartões de vidro.
+   Sem desfoque nos cartões: as nuvens já são macias, e assim o telemóvel não recalcula o vidro a cada imagem. */
+[data-theme="nuvens-claro"] {
+  --bg: #f1e8f6;
+  --orbs: linear-gradient(180deg, #c3b1ec 0%, #cdb7e6 26%, #e3c0dc 54%, #f3c6cb 78%, #f9d2bb 100%);
+  --surface: rgba(255,252,255,.60); --surface2: rgba(255,255,255,.46); --line: rgba(255,255,255,.80); --soft: rgba(84,58,130,.13);
+  --text: #2a2142; --ink: #231a3a; --muted: #463a61; --accent: #5b30c0; --on-accent: #fff;
+  --side-bg: linear-gradient(180deg, rgba(255,255,255,.46), rgba(255,255,255,.34)); --side-text: #2a2142; --side-muted: #463a61; --side-line: rgba(255,255,255,.66);
+  --nav-active: rgba(255,255,255,.78); --nav-active-text: #4a22a8;
+  --blur: none; --shadow: 0 14px 38px rgba(96,62,150,.13), inset 0 1px 0 rgba(255,255,255,.75);
+  --display: var(--font); --dw: 700; --dls: -.005em; --r: 24px;
+  --paper: rgba(255,252,254,.86); --paper-text: #2a2142; --spine: rgba(84,58,130,.10);
+  --book-shadow: 0 24px 60px rgba(96,62,150,.20), 0 0 0 1px rgba(255,255,255,.5);
+  --write: var(--font);
+  --nv-a: url("../img/nuvem-a-claro.webp"); --nv-b: url("../img/nuvem-b-claro.webp"); --nv-c: url("../img/nuvem-c-claro.webp"); --nv-brilho: .85;
+}
+[data-theme="nuvens-escuro"] {
+  --bg: #1c1746;
+  --orbs: linear-gradient(180deg, #17143f 0%, #251c5a 34%, #41276f 68%, #64317c 100%);
+  --surface: rgba(44,35,100,.76); --surface2: rgba(214,196,255,.09); --line: rgba(214,196,255,.20); --soft: rgba(214,196,255,.14);
+  --text: #f1ecfb; --ink: #fff; --muted: #c6bbe0; --accent: #cbaaff; --on-accent: #1a1240;
+  --side-bg: linear-gradient(180deg, rgba(38,31,94,.72), rgba(46,30,96,.72)); --side-text: #f1ecfb; --side-muted: #c0b5dc; --side-line: rgba(214,196,255,.16);
+  --nav-active: rgba(214,196,255,.20); --nav-active-text: #fff;
+  --blur: none; --shadow: 0 18px 44px rgba(10,6,40,.42), inset 0 1px 0 rgba(255,255,255,.12);
+  --display: var(--font); --dw: 700; --dls: -.005em; --r: 24px;
+  --paper: rgba(38,30,88,.90); --paper-text: #f1ecfb; --spine: rgba(10,6,40,.35);
+  --book-shadow: 0 24px 60px rgba(10,6,40,.55), 0 0 0 1px rgba(214,196,255,.10);
+  --write: var(--font);
+  --nv-a: url("../img/nuvem-a-escuro.webp"); --nv-b: url("../img/nuvem-b-escuro.webp"); --nv-c: url("../img/nuvem-c-escuro.webp"); --nv-brilho: 1;
+}
+
 /* ---------- Base ---------- */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -1870,7 +1901,7 @@ body.ec-open { overflow: hidden; }
 @media (max-width: 1100px) { .din-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .din-grid { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .din-orc, .din-kpis.three { grid-template-columns: 1fr; } .din-kpi b { font-size: 22px; } .din-month h2 { min-width: 0; font-size: 20px; } }
 .din .lx-sec-h { flex-wrap: wrap; }
-@media (max-width: 600px) { .din-month { flex-wrap: wrap; } .din-month h2 { flex: 1; } #din-xlsx { flex-basis: 100%; } }
+@media (max-width: 600px) { .din-month { flex-wrap: wrap; } .din-month h2 { flex: 1 1 calc(100% - 120px); white-space: nowrap; } .din-month .spacer { display: none; } }
 
 /* Avisos com a app fechada (janela Sincronização) */
 .push-box { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface2); }
@@ -4881,3 +4912,47 @@ button.rv-col:hover { transform: translateY(-3px); }
   .in .in-roda-eu input { min-height: 40px; }
   .in .mt-cal-g, .in .mt-cal-h { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+
+/* ---------- Nuvens: céu, entrada e pormenores ---------- */
+.bg > i { display: none; }
+[data-theme^="nuvens"] .bg { overflow: hidden; }
+[data-theme^="nuvens"] .bg > i { display: block; position: absolute; will-change: transform; }
+/* Só «transform» e «opacity»: o céu anda na placa gráfica, à taxa do ecrã (até 144 Hz). */
+.nv { background: center / contain no-repeat; animation: nv-passa 90s ease-in-out infinite alternate; }
+.nv-a { background-image: var(--nv-a); width: max(50vw, 460px); aspect-ratio: 760 / 560; right: max(-7vw, -90px); top: 9vh; --de: -3vw; --ate: 5vw; }
+.nv-b { background-image: var(--nv-b); width: max(42vw, 400px); aspect-ratio: 700 / 480; left: max(4vw, -30px); top: 40vh; --de: 4vw; --ate: -4vw; animation-duration: 74s; }
+.nv-c { background-image: var(--nv-c); width: max(22vw, 210px); aspect-ratio: 560 / 300; left: 60vw; top: 72vh; --de: 5vw; --ate: -9vw; animation-duration: 110s; }
+@keyframes nv-passa { from { transform: translate3d(var(--de), -6px, 0); } to { transform: translate3d(var(--ate), 10px, 0); } }
+.nv-luz { inset: 0; opacity: var(--nv-brilho); animation: nv-pisca 5.5s ease-in-out infinite alternate; background-repeat: no-repeat; }
+.nv-luz1 { background-image: radial-gradient(circle at 45% 2%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 98.6% 24%, #fff 0 1.2px, transparent 2.2px), radial-gradient(circle at 81% 1.6%, #fff 0 1.6px, transparent 2.6px), radial-gradient(circle at 98.8% 66%, #fff 0 1.2px, transparent 2.2px), radial-gradient(circle at 64% 98.6%, #fff 0 1.4px, transparent 2.4px); }
+.nv-luz2 { animation-duration: 7.5s; animation-delay: -4s; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23fff' d='M10 0q.8 9.2 10 10-9.2.8-10 10-.8-9.2-10-10 9.2-.8 10-10z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23fff' d='M10 0q.8 9.2 10 10-9.2.8-10 10-.8-9.2-10-10 9.2-.8 10-10z'/%3E%3C/svg%3E"), radial-gradient(circle at 34% 1.4%, #fff 0 1.3px, transparent 2.3px), radial-gradient(circle at 98.4% 47%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 88% 98.4%, #fff 0 1.2px, transparent 2.2px); background-size: 15px 15px, 11px 11px, auto, auto, auto; background-position: 97% 5%, 70% 1.2%, 0 0, 0 0, 0 0; }
+@keyframes nv-pisca { from { opacity: .25; } to { opacity: var(--nv-brilho); } }
+.nv-pausa .bg > i { animation-play-state: paused; }
+.sem-anim .bg > i { animation: none; }
+
+@media (max-width: 860px) { .nv-c { left: 48vw; } }
+
+/* Mudança de secção: o céu e o menu ficam quietos; só o conteúdo sai, e os cartões entram um a um (js/nuvens.js). */
+html[data-theme^="nuvens"]::view-transition-old(root) { display: none; }
+html[data-theme^="nuvens"]::view-transition-new(root) { animation: none; }
+html[data-theme^="nuvens"]::view-transition-new(fp-main) { animation: none; }
+[data-theme^="nuvens"] .in.enter .in-a { animation: none; }
+
+/* Início: saudação ao centro, por cima do céu do tema (a paisagem desenhada dá-lhe o lugar). */
+[data-theme^="nuvens"] .in-cena { display: none; }
+[data-theme^="nuvens"] .in-head, [data-theme^="nuvens"] .in-head.com-cena { flex-direction: column; align-items: center; gap: 20px; min-height: 0; padding: 22px 0 10px; overflow: visible; box-shadow: none; border-radius: 0; color: var(--text); text-align: center; }
+[data-theme^="nuvens"] .in-head.com-cena :is(.eyebrow, .title, .in-clock b, .in-weather, .in-weather small) { color: var(--ink); text-shadow: none; opacity: 1; }
+[data-theme^="nuvens"] .in-head .eyebrow { color: var(--muted); }
+[data-theme^="nuvens"] .in-head .subtitle, [data-theme^="nuvens"] .in-head.com-cena .subtitle { margin-top: 8px; color: var(--ink); text-shadow: none; font-size: clamp(20px, 2.3vw, 32px); font-style: italic; font-weight: 400; line-height: 1.25; }
+[data-theme^="nuvens"] .in-head .in-name { text-align: center; }
+[data-theme^="nuvens"] .in-head.com-cena .in-wx { filter: none; }
+[data-theme^="nuvens"] .in-head .in-clock { align-items: center; }
+[data-theme^="nuvens"] .in-head .in-btns { background: var(--surface); border-color: var(--line); }
+[data-theme^="nuvens"] .in-head .in-btn { color: var(--text); }
+[data-theme^="nuvens"] .in-head .in-btn + .in-btn::before { background: var(--soft); }
+[data-theme^="nuvens"] .in-lema { align-self: center; text-align: center; }
+[data-theme^="nuvens"] .in-blob { background: var(--nv-b) center / contain no-repeat; filter: none; width: min(280px, 40%); }
+[data-theme^="nuvens"] .in-blob span { display: none; }
+.ps-style-nuvens .ps-style-sw { background: url("../img/nuvem-c-claro.webp") 50% 45% / 74% auto no-repeat, linear-gradient(180deg, #c3b1ec, #e3c0dc 60%, #f9d2bb); }
+/* Preto por cima do pêssego dava castanho: atrás das janelas, o escuro é violeta. */
+[data-theme^="nuvens"] dialog::backdrop { background: rgba(58, 38, 112, .46); }

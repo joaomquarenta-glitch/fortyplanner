@@ -13,7 +13,7 @@ export function vibra(tipo = 'leve') {
 }
 
 // Espera que o ecrã novo acabe de se desenhar (dados lidos da base local), no máximo ~220 ms.
-function assentou(el) {
+export function assentou(el) {
   return new Promise((res) => {
     let t; const fim = () => { mo.disconnect(); clearTimeout(t); clearTimeout(max); res(); };
     const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fim, 45); });
@@ -24,10 +24,10 @@ function assentou(el) {
 }
 
 // Muda de ecrã com animação. dir: 'fwd' ou 'back' (no telemóvel desliza para o lado certo).
-export function transicao(mudar, { dir = 'fwd', alvo } = {}) {
-  if (!podeAnimar()) { mudar(); return null; }
+export function transicao(mudar, { dir = 'fwd', alvo, depois } = {}) {
+  if (!podeAnimar()) { mudar(); if (depois) depois(false); return null; }
   document.documentElement.dataset.vt = dir;
-  const vt = document.startViewTransition(async () => { await mudar(); if (alvo) await assentou(alvo); });
+  const vt = document.startViewTransition(async () => { await mudar(); if (alvo) await assentou(alvo); if (depois) depois(true); });
   vt.ready.catch(() => {}); // ignorada quando outra mudança começa logo a seguir
   vt.finished.catch(() => {}).finally(() => { delete document.documentElement.dataset.vt; });
   return vt;
