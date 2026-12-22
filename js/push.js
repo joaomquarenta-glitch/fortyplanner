@@ -80,6 +80,23 @@ export async function buildAvisos(now = new Date()) {
     });
   } catch (e) { /* sem dados */ }
 
+  // Família: «não falas com X há N dias», às 18h do dia em que passa o prazo e depois uma vez por semana.
+  try {
+    const { semFalar } = await import('./familia.js');
+    (await db.all('familia')).map(([, v]) => v).filter(Boolean).forEach((c) => {
+      const s = semFalar(c, now); if (!s) return;
+      for (let i = 0, d = s.limite; i < 60 && d < addDays(now, DAYS); i++, d = addDays(d, 7)) { const k = keyOf(d); add(at(k, '18:00'), 'fp-fl-' + c.id + '-' + k, s.sabe ? 'Não falas com ' + c.name + ' há ' + (s.cada + 7 * i) + ' dias' : 'Já é altura de falar com ' + c.name, 'Liga ou manda uma mensagem.', './#/familia'); }
+    });
+  } catch (e) { /* sem dados */ }
+
+  // Séries: episódio novo, a partir das 10h do dia em que sai.
+  try {
+    const { novosEpisodios } = await import('./episodios.js');
+    novosEpisodios((await db.all('cinema')).filter(([k]) => String(k).startsWith('sv:')).map(([, v]) => v), now).filter((g) => g.x.avisaEp !== false).forEach((g) => {
+      const dez = at(g.k, '10:00'); add(g.d > dez ? g.d : dez, 'fp-ep-' + g.x.id + '-' + g.k, (g.eps.length > 1 ? 'Episódios novos: ' : 'Episódio novo: ') + g.x.name, g.txt + (g.nome ? ' · ' + g.nome : ''), './#/filmes');
+    });
+  } catch (e) { /* sem dados */ }
+
   // Saúde: consultas e tomas. O texto não mostra pormenores de saúde no ecrã bloqueado.
   try {
     const rows = await db.all('saude');

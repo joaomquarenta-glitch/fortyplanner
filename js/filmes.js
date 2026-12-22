@@ -9,6 +9,7 @@
 // em localStorage 'fp-stremio', neste aparelho (não é sincronizada).
 import { db } from './db.js';
 import { vibra } from './toque.js';
+import { atualizaEpisodios, estadoDe, novosEpisodios, proximosDe, segue } from './episodios.js';
 import { sugereHtml, ligaSugere } from './sv-sugere.js';
 import { fotosPessoas, abrePessoa, abreObra, traduz as traduzPT } from './sv-pessoa.js';
 import { criaCartaz, migraCinema, funde, itemDeTmdb, naBiblioteca, novoItem, semImdb } from './cinema.js';
@@ -92,7 +93,7 @@ function comMeta(x, m) {
     year: String(m.releaseInfo || m.year || x.year || ''), genres: (m.genres || m.genre || []).slice(0, 6),
     runtime: isNaN(rt) ? (x.runtime || 0) : rt, imdb: parseFloat(m.imdbRating) || x.imdb || 0,
     director: (m.director || []).slice(0, 4), cast: (m.cast || []).slice(0, 8), country: m.country || '',
-    desc: m.description || x.desc || '', temporadas: temporadas.map((n) => n || 0), metaAt: Date.now()
+    desc: m.description || x.desc || '', temporadas: temporadas.map((n) => n || 0), metaAt: Date.now(), ...(x.type === 'series' ? { prox: proximosDe(m), epAt: Date.now() } : {})
   };
 }
 async function procura(q) {
@@ -103,13 +104,7 @@ async function procura(q) {
 }
 
 // ---------- contas ----------
-export function estadoDe(x) {
-  if (x.estado) return x.estado;
-  if (x.flagged || x.times > 0) return 'visto';
-  if (x.type === 'movie' && x.duration && x.offset / x.duration >= 0.92) return 'visto';
-  if (x.overall > 0 || x.offset > 0) return 'aver';
-  return 'quero';
-}
+export { estadoDe };
 function progresso(x) {
   const e = estadoDe(x);
   if (e === 'visto') return 1;
@@ -205,6 +200,7 @@ export function renderFilmes(main) {
     await Promise.all([trabalha(), trabalha(), trabalha()]);
     enriquecendo = false;
     if (feitos && !disposed && !document.querySelector('dialog[open]')) paint();
+    const n = await atualizaEpisodios(); if (n && !disposed) { const novas = new Map((await db.all('cinema')).filter(([k]) => String(k).startsWith('sv:')).map(([, x]) => [x.id, x])); lista = lista.map((x) => (segue(x) && novas.has(x.id) ? { ...x, prox: novas.get(x.id).prox, epAt: novas.get(x.id).epAt } : x)); if (!document.querySelector('dialog[open]')) paint(); }
   }
 
   // Um título do TMDB passa a usar o número do IMDb: ganha ficha e junta-se ao mesmo título vindo do Stremio.
@@ -245,6 +241,12 @@ export function renderFilmes(main) {
       <span class="sv-cimg">${img(x.bg || x.poster)}${x.logo ? img(x.logo, 'sv-clogo', x.name) : `<span class="sv-ctit">${esc(x.name)}</span>`}<span class="sv-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>
       <span class="sv-ctxt"><b>${esc(x.name)}</b><small>${esc([onde(x), quando(x.lastWatched)].filter(Boolean).join(' · '))}</small></span>${barra(progresso(x)) || '<span class="sv-prog"><i style="width:2%"></i></span>'}</button>`;
   }
+  // Próximos episódios: os que saíram e ainda não foram vistos, e os dos próximos 30 dias.
+  const diaEp = (g) => { const n = Math.round((new Date(g.k + 'T12:00') - new Date(diaK(new Date()) + 'T12:00')) / 864e5); return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n === -1 ? 'Saiu ontem' : n < 0 ? `Saiu há ${-n} dias` : n < 7 ? ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][g.d.getDay()] : `${g.d.getDate()} ${MES3[g.d.getMonth()]}`; };
+  const cartaoEp = (g) => `<button class="sv-cont sv-ep${g.k <= diaK(new Date()) ? ' ja' : ''}" data-det="${esc(g.x.id)}" aria-label="${esc(`${g.x.name}, ${g.txt}, ${diaEp(g)}`)}">
+      <span class="sv-cimg">${img(g.x.bg || g.x.poster)}${g.x.logo ? img(g.x.logo, 'sv-clogo', g.x.name) : `<span class="sv-ctit">${esc(g.x.name)}</span>`}<span class="sv-epd">${diaEp(g)}</span></span>
+      <span class="sv-ctxt"><b>${esc(g.x.name)}</b><small>${esc([g.txt, g.nome].filter(Boolean).join(' · '))}</small></span></button>`;
+  const proximos = (v) => { const vistas = new Set(); return novosEpisodios(v).filter((g) => g.d < Date.now() + 30 * 864e5 && (g.saiu || !vistas.has(g.x.id)) && (g.saiu || vistas.add(g.x.id))).slice(0, 16); };
   const fila = (titulo, itens, fn = poster, extra = '') => (itens.length ? `<section class="sv-fila"><header><h2>${titulo}</h2>${extra}</header><div class="sv-rail">${itens.map(fn).join('')}</div></section>` : '');
 
   function paintConta() {
@@ -308,6 +310,7 @@ export function renderFilmes(main) {
     const c = conta();
     return `${kpis(v)}
       ${fila('Continuar a ver', cont.slice(0, 14), cartao)}
+      ${fila('Próximos episódios', proximos(v), cartaoEp)}
       ${cart.fila()}
       ${fila('Vistos recentemente', vistos.slice(0, 16))}
       ${gens.length ? `<section class="sv-fila"><header><h2>Por género</h2></header><div class="sv-gens">${gens.map(([g, n], i) => `<button class="sv-gen g${i % 6}" data-gen="${esc(g)}"><b>${esc(gen(g))}</b><small>${n}</small></button>`).join('')}</div></section>` : ''}
@@ -485,10 +488,11 @@ export function renderFilmes(main) {
       <div><span class="lbl">A minha nota</span><div class="cn-stars sv-stars" role="radiogroup" aria-label="Nota">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" data-n="${n}" aria-checked="${nota === n}" aria-label="${n} de 5">${n <= nota ? '★' : '☆'}</button>`).join('')}</div></div>
       ${aMao ? `<div class="row2"><label>Título<input name="titulo" maxlength="120" required value="${esc(x.name)}"></label><label>Ano<input name="ano" inputmode="numeric" maxlength="4" value="${esc(x.year)}"></label></div>` : ''}
       <div class="${manual ? 'row2' : ''}">${manual ? `<label>Visto a<input type="date" name="dia" value="${dia0}"></label>` : ''}<label>Onde<input name="onde" maxlength="40" list="sv-onde" value="${esc(x.onde)}" placeholder="Cinema, Netflix…"><datalist id="sv-onde">${['Cinema', 'Netflix', 'HBO Max', 'Disney+', 'Prime Video', 'Apple TV+', 'Filmin', 'RTP Play', 'Televisão'].map((o) => `<option>${o}</option>`).join('')}</datalist></label></div>
+      ${x.type === 'series' && !semImdb(x.id) ? `<label class="ig-inline"><input type="checkbox" name="avisa" ${x.avisaEp !== false ? 'checked' : ''}> Avisar quando sair um episódio novo</label>` : ''}
       <label>As minhas notas<textarea name="notas" rows="3" maxlength="3000" placeholder="O que achaste, quem recomendou, com quem viste…">${esc(x.notas)}</textarea></label>
       <div class="ig-dlg-actions"><button type="button" class="btn danger" data-a="del">${x.fonte === 'manual' ? 'Apagar' : 'Esconder'}</button><span class="spacer"></span>${semImdb(x.id) ? '' : '<button type="button" class="btn ghost" data-ficha="1">Ficha completa</button>'}<a class="btn ghost" href="${esc(linkApp(x))}">${semImdb(x.id) ? 'Procurar' : 'Abrir'} no Stremio</a><button type="submit" class="btn">Guardar</button></div>`, 'sv-det');
     d.dataset.id = x.id;
-    const f = d.querySelector('form'); const notasEl = f.notas; const diaEl = f.dia, ondeEl = f.onde, titEl = f.titulo, anoEl = f.ano;
+    const f = d.querySelector('form'); const notasEl = f.notas; const diaEl = f.dia, ondeEl = f.onde, titEl = f.titulo, anoEl = f.ano, avisaEl = f.avisa;
     traduz(x).then((t) => { if (!t) return; x = { ...x, descPt: t, descPt2: 1 }; const el = d.querySelector('#sv-ddesc'); if (el) el.textContent = t; db.set('cinema', 'sv:' + x.id, x); lista = lista.map((y) => (y.id === x.id ? x : y)); });
     d.addEventListener('click', async (ev) => {
       const s = ev.target.closest('[data-n]'); if (s) { nota = Number(s.dataset.n) === nota ? 0 : Number(s.dataset.n); d.querySelectorAll('.sv-stars button').forEach((b) => { const n = Number(b.dataset.n); b.textContent = n <= nota ? '★' : '☆'; b.setAttribute('aria-checked', String(n === nota)); }); return; }
@@ -503,6 +507,7 @@ export function renderFilmes(main) {
       ev.preventDefault();
       const nx = { ...lista.find((y) => y.id === x.id), descPt: x.descPt, nota, estado, notas: notasEl.value, onde: ondeEl.value.trim() };
       if (diaEl && diaEl.value !== dia0) nx.lastWatched = diaEl.value ? new Date(diaEl.value + 'T12:00').toISOString() : null;
+      if (avisaEl) { if (avisaEl.checked) delete nx.avisaEp; else nx.avisaEp = false; }
       if (titEl) { nx.name = titEl.value.trim() || x.name; nx.year = anoEl.value.trim(); }
       if (estadoDe(nx) === 'visto' && e0 !== 'visto') vibra('feito');
       await db.set('cinema', 'sv:' + nx.id, nx); lista = lista.map((y) => (y.id === nx.id ? nx : y)); d.close(); toast('Guardado.'); paint();

@@ -2,7 +2,7 @@ import { keepData, backup } from './db.js';
 import { initUpdates, applyUpdate, version } from './update.js';
 import { initSync, onSyncState } from './sync.js';
 import { openSyncDialog, syncLabel } from './sync-ui.js';
-import { initPush } from './push.js';
+import { initPush, schedulePush } from './push.js';
 import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } from './aspeto.js';
 import { renderInicio } from './inicio.js';
 import { initFoco } from './foco.js';
@@ -287,6 +287,15 @@ window.addEventListener('fp-sync', () => {
 });
 const avisos = () => { import('./familia.js').then((m) => m.notifyBirthdays()).catch(() => {}); import('./saude.js').then((m) => m.notifySaude()).catch(() => {}); };
 quandoLivre(avisos);
+// Ligação do calendário (se estiver ligada): volta a enviar os eventos quando mudam.
+const calFeed = (ms) => import('./cal-ligacao.js').then((m) => m.manterFeed(ms)).catch(() => {});
+setTimeout(() => calFeed(0), 15000);
+// Datas dos episódios novos (uma vez por dia) e tarefas repetidas do Trabalho.
+setTimeout(() => { import('./episodios.js').then((m) => m.atualizaEpisodios()).then((n) => { if (n) schedulePush(false, 1000); }).catch(() => {}); }, 20000);
+const repetidas = () => import('./tarefas-modelo.js').then((m) => m.gerarTarefas()).catch(() => {});
+setTimeout(repetidas, 12000); document.addEventListener('visibilitychange', () => { if (!document.hidden) repetidas(); });
+window.addEventListener('fp-eventos', () => calFeed(4000));
+window.addEventListener('fp-sync', (e) => { const s = e.detail && e.detail.stores; if (!s || s.includes('settings') || s.includes('familia')) calFeed(8000); });
 // Com a app parada, vai buscando as outras secções em segundo plano: abrir depois é instantâneo.
 const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
 setTimeout(() => idle(async () => { for (const id of Object.keys(LOADERS)) { try { await loadSection(id); loaded[id].done = true; } catch (e) { /* sem rede */ } } }), 5000);

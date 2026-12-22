@@ -202,7 +202,7 @@ export function renderLivros(main) {
   }
 
   // Capas automáticas: procura a capa verdadeira (Open Library, depois Google Books) para livros sem imagem.
-  let capasBusy = false;
+  let capasBusy = false; const capasVistas = new Set();
   async function procuraCapa(b) {
     const t = String(b.title || '').replace(/[\s.…]+$/, '').trim(), a = String(b.author || '').trim(), nt = semAcentos(t);
     const json = async (u) => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; } };
@@ -223,11 +223,12 @@ export function renderLivros(main) {
     const hojeK = new Date().toISOString().slice(0, 10);
     // Volta a procurar se o título ou o autor mudaram, passados 7 dias, ou sempre que a capa já é conhecida (a rede pode ter falhado).
     const chave = (b) => semAcentos((b.title || '') + ' ' + (b.author || ''));
-    const sem = books.filter((b) => !b.cover && b.title && (!b.coverTry || b.coverTryV !== CAPA_V || b.coverTryT !== chave(b) || capaPT(b.title, b.author) || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 7 * 864e5))
+    const sem = books.filter((b) => !b.cover && b.title && !capasVistas.has(b.id) && (!b.coverTry || b.coverTryV !== CAPA_V || b.coverTryT !== chave(b) || capaPT(b.title, b.author) || (Date.parse(hojeK) - Date.parse(b.coverTry)) > 7 * 864e5))
       .sort((x, y) => !!capaPT(y.title, y.author) - !!capaPT(x.title, x.author)).slice(0, 10);
     let mudou = false;
     for (const b of sem) {
       if (disposed) break;
+      capasVistas.add(b.id);
       const u = await procuraCapa(b);
       const fresh = (await db.get('livros', b.id)) || b;
       if (fresh.cover) continue;
@@ -238,6 +239,8 @@ export function renderLivros(main) {
     }
     capasBusy = false;
     if (mudou && !disposed) paint();
+    // Bibliotecas grandes (importadas): continua, dez de cada vez, enquanto a secção estiver aberta.
+    if (sem.length === 10 && !disposed) setTimeout(() => { if (!disposed) capasAuto(); }, 1500);
   }
 
   const coverHtml = (b, big) => b.cover
@@ -275,8 +278,9 @@ export function renderLivros(main) {
         <div class="seg small" role="tablist" aria-label="Vista da biblioteca"><button role="tab" data-vista="estante" aria-selected="${st.vista === 'estante'}">Estante</button><button role="tab" data-vista="grelha" aria-selected="${st.vista === 'grelha'}">Capas</button></div>
         <div class="seg small" role="tablist" aria-label="Filtro">${[['todos', 'Todos'], ...ESTADOS].map(([v, l]) => `<button role="tab" data-filtro="${v}" aria-selected="${st.filtro === v}">${l}</button>`).join('')}</div>
         <input class="lv-find" id="lv-find" type="search" placeholder="Procurar na biblioteca" value="${esc(st.q)}" aria-label="Procurar na biblioteca">
+        <button class="btn ghost small" data-importar="1">Importar</button>
       </div>
-      ${html || `<section class="card lv-empty"><h2>A tua estante está vazia</h2><p>Adiciona os livros que já leste e os que queres ler. Começa por procurar «Pensa Num Número».</p><button class="btn" data-add="1">Adicionar o primeiro livro</button></section>`}`;
+      ${html || `<section class="card lv-empty"><h2>A tua estante está vazia</h2><p>Adiciona os livros que já leste e os que queres ler. Começa por procurar «Pensa Num Número».</p><div class="lv-vazio-b"><button class="btn" data-add="1">Adicionar o primeiro livro</button><button class="btn ghost" data-importar="1">Trazer do Goodreads ou StoryGraph</button></div></section>`}`;
   }
 
   // ---- Estante: lombadas em prateleiras, luzinhas e decoração ----
@@ -533,6 +537,7 @@ export function renderLivros(main) {
     if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-lv-tab', st.tab); paint(); return; }
     if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paintBiblioteca(); return; }
     if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
+    if (b.dataset.importar) { (await import('./livros-importar.js')).openImportarLivros({ onDone: (n) => { if (!disposed) { toast(n === 1 ? '1 livro juntado.' : n + ' livros juntados. As capas vão aparecendo.'); load(); } } }); return; }
     if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista2', st.vista); paintBiblioteca(); return; }
     if (b.dataset.report) { openReport(b.dataset.report, b); return; }
     if (b.dataset.tenho) { const x = books.find((y) => y.id === b.dataset.tenho); if (x) { x.desejo = false; x.status = 'por-ler'; x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa compra! Está agora na estante «Por ler».'); paint(); } return; }

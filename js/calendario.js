@@ -61,6 +61,7 @@ export function renderCalendario(main) {
         <div class="cal-head-actions">
           <label class="cal-opt"><input type="checkbox" id="cal-carnaval"> Carnaval</label>
           <label class="cal-opt"><input type="checkbox" id="cal-lisboa"> Santo António (Lisboa)</label>
+          <button class="btn ghost" id="cal-ligar">Ligar ao telemóvel</button>
           <button class="btn ghost" id="cal-today">Hoje</button>
         </div>
       </div>
@@ -171,6 +172,7 @@ export function renderCalendario(main) {
   const go = (k, tear) => { flush(); const dir = tear ?? (k > st.day ? 1 : -1); st.day = k; st.month = k.slice(0, 7); paint(dir); };
   const onClick = async (e) => {
     const b = e.target.closest('button');
+    if (b && b.id === 'cal-ligar') { (await import('./cal-ligacao.js')).openLigacao({ onDone: () => { if (!disposed) load(); } }); return; }
     if (!b || !main.contains(b)) {
       // tocar na folha também a arranca
       if (e.target.closest('.cal-sheet')) go(keyOf(addDays(fromKey(st.day), 1)), 1);

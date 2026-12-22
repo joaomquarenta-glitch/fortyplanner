@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { montaValores } from './saude-valores.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
 
 // Saúde: relatórios (exames, análises, operações…), consultas, medicação e registo das tomas.
@@ -33,12 +34,13 @@ const svg = (d) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stro
 
 async function loadAll() {
   const rows = await db.all('saude');
-  const out = { docs: [], consultas: [], meds: [], tomas: {} };
+  const out = { docs: [], consultas: [], meds: [], valores: [], tomas: {} };
   rows.forEach(([k, v]) => {
     if (k.startsWith('toma:')) out.tomas[k] = v;
     else if (v.type === 'doc') out.docs.push(v);
     else if (v.type === 'consulta') out.consultas.push(v);
     else if (v.type === 'med') out.meds.push(v);
+    else if (v.type === 'valor') out.valores.push(v);
   });
   out.docs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   out.consultas.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -133,7 +135,7 @@ export function renderSaude(main) {
   const showLock = () => lockScreen(main, on, () => disposed, 'Saúde', () => { teardown(); showApp(); });
 
   function showApp() {
-    let data = { docs: [], consultas: [], meds: [], tomas: {} };
+    let data = { docs: [], consultas: [], meds: [], valores: [], tomas: {} };
     const st = { tab: 'resumo', filter: 'Todos', q: '', day: todayKey() };
     let editing = null;
     let pendingFiles = [];
@@ -144,7 +146,7 @@ export function renderSaude(main) {
           <div><div class="eyebrow">O meu historial</div><h1 class="title">Saúde</h1><div class="subtitle">Relatórios, consultas e medicação, num só sítio e só neste aparelho.</div></div>
           <div class="sd-head-actions">
             <div class="seg" role="tablist" aria-label="Secções da Saúde">
-              <button role="tab" data-tab="resumo">Resumo</button><button role="tab" data-tab="docs">Relatórios</button><button role="tab" data-tab="consultas">Consultas</button><button role="tab" data-tab="meds">Medicação</button>
+              <button role="tab" data-tab="resumo">Resumo</button><button role="tab" data-tab="docs">Relatórios</button><button role="tab" data-tab="valores">Análises</button><button role="tab" data-tab="consultas">Consultas</button><button role="tab" data-tab="meds">Medicação</button>
             </div>
             <button class="icon-btn" id="sd-lock" aria-label="Trancar a Saúde">${LOCK_SVG}</button>
           </div>
@@ -295,6 +297,7 @@ export function renderSaude(main) {
       main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
       freeUrls();
       const body = $('#sd-body');
+      if (st.tab === 'valores') { montaValores(body, data.valores, { onChange: () => { if (!disposed) load(); } }); return; }
       body.innerHTML = st.tab === 'docs' ? paintDocs() : st.tab === 'consultas' ? paintConsultas() : st.tab === 'meds' ? paintMeds() : paintResumo();
       const q = $('#sd-q');
       if (q) q.addEventListener('input', () => { st.q = q.value; const pos = q.selectionStart; paint(); const n = $('#sd-q'); n.focus(); n.setSelectionRange(pos, pos); });

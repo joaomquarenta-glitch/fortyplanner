@@ -4735,3 +4735,81 @@ button.rv-col:hover { transform: translateY(-3px); }
   .rv-esc { padding: 18px 16px; } .rv .mt-nota { grid-template-columns: repeat(5, 1fr); } #rv-seg, #rv-seg .seg { width: 100%; } #rv-seg .seg button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .rv-anel circle.v { animation: none; } button.rv-col { transition: none; } }
+
+/* Importar ficheiros (extrato do banco, biblioteca, calendário) */
+.dx-dlg { width: min(760px, calc(100vw - 24px)); }
+.ig-dialog label.dx-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 170px; padding: 22px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); cursor: pointer; text-align: center; }
+.ig-dialog label.dx-drop:hover, .ig-dialog label.dx-drop.sobre { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.ig-dialog label.dx-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dx-drop b { font-size: 17px; color: var(--ink); } .dx-drop small { font-size: 13px; font-weight: 500; }
+.dx-ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); } .dx-ic .ic { width: 25px; height: 25px; }
+.dx-dlg .hint { margin: 0; line-height: 1.5; }
+.dx-priv { display: flex; align-items: center; gap: 8px; } .dx-priv .ic { width: 16px; height: 16px; flex: none; }
+.dx-erro { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; color: var(--text); background: color-mix(in srgb, #ff375f 14%, var(--surface)); }
+.dx-list { display: grid; gap: 18px; max-height: 56dvh; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
+.dx-g h3, .dx-g summary { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink); } .dx-g summary { cursor: pointer; min-height: 36px; display: list-item; }
+.dx-g ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.dx-l { display: grid; grid-template-columns: 22px 32px minmax(0, 1fr) auto 190px; align-items: center; gap: 10px 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.dx-l.off > :not(input) { opacity: .5; }
+.dx-l .din-ic.sm { width: 32px; height: 32px; } .dx-l .din-mt { cursor: default; }
+.ig-dialog .dx-l input[type=checkbox] { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--accent); }
+.ig-dialog .dx-l select { min-height: 38px; font-size: 14px; padding: 4px 10px; min-width: 0; width: 100%; }
+@media (max-width: 600px) {
+  .dx-l { grid-template-columns: 22px 32px minmax(0, 1fr) auto; } .ig-dialog .dx-l select { grid-column: 3 / -1; min-height: 42px; }
+  .ig-dialog.dx-dlg form { padding: 18px 16px; } .dx-dlg .ig-dlg-actions { flex-wrap: wrap; } .dx-dlg .ig-dlg-actions .btn { min-height: 44px; }
+  .din-month #din-extrato, .din-month #din-xlsx { flex: 1 1 40%; }
+}
+.lv-vazio-b { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px; }
+.ig-dialog label.dx-gl { font-size: 15px; color: var(--ink); min-height: 40px; } .ig-dialog .dx-gl input { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
+.dx-livros li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.dx-livros b { overflow-wrap: anywhere; color: var(--text); } .dx-livros small { grid-row: 2; color: var(--muted); font-size: 12.5px; } .dx-livros span { grid-row: 1 / 3; grid-column: 2; align-self: center; color: #f2b632; letter-spacing: 1px; }
+.cl-box { display: grid; gap: 12px; justify-items: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface2); }
+.cl-box h3 { margin: 0 0 3px; font-size: 16px; color: var(--ink); } .cl-box .push-row { width: 100%; }
+.cl-passos { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
+.cl-b { display: flex; flex-wrap: wrap; gap: 10px; } .ig-dialog label.cl-f { flex-direction: row; font-size: 15px; cursor: pointer; } .cl-f:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-box .hint .ic { width: 14px; height: 14px; vertical-align: -2px; }
+.cl-lk { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.cl-l { list-style: none; margin: 0; padding: 0; width: 100%; } .cl-l li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; } .cl-l small { color: var(--muted); white-space: nowrap; }
+.cl-n, .cl-ok { margin: 0; font-size: 14px; } .cl-ok { color: var(--accent); font-weight: 600; }
+@media (max-width: 600px) { .dx-dlg .ig-dlg-actions .btn { flex: 1 1 auto; } .dx-dlg .ig-dlg-actions .spacer { display: none; } .dx-dlg .ig-dlg-actions .spacer:first-child + .btn { flex: 1; } }
+.dx-dlg label.ig-inline input[type=checkbox], .sv-det label.ig-inline input[type=checkbox] { min-height: 0; width: 20px; height: 20px; padding: 0; accent-color: var(--accent); }
+.ig-dialog label.cl-f { display: inline-flex; align-items: center; justify-content: center; color: var(--text); font-weight: 600; }
+/* Próximos episódios */
+.sv-epd { position: absolute; top: 12px; left: 12px; z-index: 2; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(12,14,28,.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sv-ep.ja .sv-epd { background: var(--sv-a, #ff2d92); }
+/* Família: lembrete de contacto */
+#fam-today { display: grid; gap: 12px; } .fam-falar { flex-wrap: wrap; } .fam-falar .fam-alert-text { min-width: 180px; } .fam-falar-b { display: flex; gap: 8px; flex-wrap: wrap; }
+.fam-tile-l { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; } .fam-tile-l > div { display: flex; flex-direction: column; gap: 2px; }
+/* Trabalho: tarefas repetidas */
+.wk-rep { margin-left: auto; color: var(--muted); display: inline-flex; } .wk-rep .ic { width: 16px; height: 16px; }
+.tm-l { list-style: none; margin: 0; padding: 0; } .tm-l li { display: flex; align-items: center; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); } .tm-l li.off .tm-ab { opacity: .55; }
+.tm-ab { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 2px; align-items: flex-start; text-align: left; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; padding: 4px 0; } .tm-ab b { font-size: 15px; overflow-wrap: anywhere; } .tm-ab small { font-size: 13px; color: var(--muted); }
+.tm-ex { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 14px; }
+.tm-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .tm-dias[hidden] { display: none; }
+.ig-dialog .tm-dias label { display: block; position: relative; } .ig-dialog .tm-dias input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.tm-dias span { display: grid; place-items: center; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); font-size: 13px; color: var(--text); } .tm-dias input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); } .tm-dias input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tm-seg { align-self: flex-start; }
+/* Saúde: análises ao longo dos anos */
+.vl-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; } .vl-top .hint { margin: 0; font-size: 14px; flex: 1; min-width: 220px; }
+.vl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; align-items: start; }
+.vl-c { padding: 20px; min-width: 0; } .vl-c header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .vl-c h2 { margin: 0; }
+.vl-f { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; color: var(--text); background: color-mix(in srgb, #22b573 20%, var(--surface2)); } .vl-f.acima, .vl-f.abaixo { background: color-mix(in srgb, #ff375f 20%, var(--surface2)); }
+.vl-n { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin: 10px 0 8px; } .vl-n b { font-size: 34px; line-height: 1.1; color: var(--ink); font-weight: 700; } .vl-n span { font-size: 15px; color: var(--muted); } .vl-n small { font-size: 13px; color: var(--muted); margin-left: 6px; }
+.vl-g0 { position: relative; height: 190px; touch-action: pan-y; } .vl-g0 svg { display: block; }
+.vl-g { stroke: var(--line); stroke-width: 1; } .vl-t { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; } .vl-ref { fill: color-mix(in srgb, #22b573 15%, transparent); }
+.vl-l { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .vl-p { fill: var(--accent); stroke: var(--surface); stroke-width: 2; } .vl-mira { stroke: var(--muted); stroke-width: 1; }
+.vl-dica { position: absolute; pointer-events: none; padding: 7px 11px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 12.5px; display: grid; gap: 1px; white-space: nowrap; box-shadow: var(--shadow); } .vl-dica[hidden] { display: none; }
+.vl-rl { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; color: var(--muted); } .vl-rl i { width: 16px; height: 10px; border-radius: 3px; flex: none; background: color-mix(in srgb, #22b573 28%, transparent); }
+.vl-c details { margin-top: 8px; } .vl-c summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height: 36px; padding: 8px 0; } .vl-xs { list-style: none; margin: 0; padding: 0; }
+.vl-xs button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; padding: 0 2px; }
+.vl-vazio { padding: 30px; text-align: center; display: grid; gap: 10px; justify-items: center; } .vl-vazio h2 { margin: 0; } .vl-vazio p { margin: 0; max-width: 520px; color: var(--muted); }
+.vl-dlg { width: min(640px, calc(100vw - 24px)); } .vl-ls { display: grid; } .vl-li { display: grid; grid-template-columns: minmax(0, 1fr) 92px 76px 76px; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); } .vl-li[hidden] { display: none; }
+.vl-li input { width: 100%; min-width: 0; } .vl-ln { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14.5px; font-weight: 600; color: var(--text); } .ig-dialog .vl-un { width: 82px; flex: none; min-height: 34px; padding: 4px 8px; font-size: 13px; color: var(--muted); }
+.vl-b { display: flex; gap: 8px; flex-wrap: wrap; } .vl-dlg .hint { margin: 0; }
+@media (max-width: 600px) { .vl-dlg form { padding: 18px 16px; } .vl-li { grid-template-columns: 1.3fr 1fr 1fr; } .vl-ln { grid-column: 1 / -1; } .vl-c { padding: 16px; } .vl-top .btn { width: 100%; } }
+/* Saúde no telemóvel: cinco separadores numa linha e o cadeado ao lado do título */
+@media (max-width: 600px) { .sd .page-head { position: relative; } .sd-head-actions #sd-lock { position: absolute; top: 0; right: 0; } .sd-head-actions .seg { flex: 1 1 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; } .sd-head-actions .seg button { padding: 0 4px; font-size: 12.5px; flex: 1 0 auto; } }
+/* Início: resumo falado da manhã */
+.in-manha { display: flex; align-items: center; gap: 8px; align-self: flex-start; } .in-manha .btn { display: inline-flex; align-items: center; gap: 9px; } .in-manha .ic { width: 18px; height: 18px; }
+/* Angel: frases compridas (resumo da manhã) em letra mais pequena, para caberem no ecrã */
+.voz-caption.longa { font-size: clamp(16px, 2vw, 26px); line-height: 1.45; max-width: min(900px, 90vw); }

@@ -8,6 +8,15 @@ const DAY = 86400000;
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+// Lembrete de contacto: de quantos em quantos dias quer falar com esta pessoa.
+const FALAR = [['0', 'Sem lembrete'], ['7', 'Todas as semanas'], ['14', 'De 2 em 2 semanas'], ['30', 'Uma vez por mês'], ['60', 'De 2 em 2 meses'], ['90', 'De 3 em 3 meses']];
+const hojeK = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+export function semFalar(c, agora = new Date()) {
+  const cada = Number(c && c.contactoCada) || 0; const ref = c && (c.ultimoContacto || c.contactoDesde); if (!cada || !ref) return null;
+  const [y, m, d] = ref.split('-').map(Number); const h = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const dias = Math.round((h - new Date(y, m - 1, d)) / DAY); return { dias, cada, falta: cada - dias, limite: new Date(y, m - 1, d + cada), sabe: !!c.ultimoContacto };
+}
+export const contactosAtrasados = async () => (await loadContacts()).map((c) => ({ c, s: semFalar(c) })).filter((x) => x.c && x.s && x.s.falta <= 0).sort((a, b) => a.s.falta - b.s.falta);
 const midnight = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const initials = (n) => String(n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
@@ -187,6 +196,7 @@ export function renderFamilia(main) {
           </div>
           <label>Aviso<select name="notify">${AVISOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         </fieldset>
+        <label>Lembrar-me de falar<select name="falar">${FALAR.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label>Notas<textarea name="notes" rows="3" placeholder="Prendas de que gosta, tamanhos, coisas para lembrar…"></textarea></label>
         <div class="ig-dlg-actions">
           <button type="button" class="btn danger" id="fam-del">Apagar</button>
@@ -219,8 +229,10 @@ export function renderFamilia(main) {
     const today = contacts.filter((c) => daysTo(c) === 0);
     const soon = contacts.filter((c) => { const n = daysTo(c); return n !== null && n > 0 && n <= 7; });
     const box = $('#fam-today');
-    if (!today.length && !soon.length) { box.innerHTML = ''; return; }
-    box.innerHTML = `<div class="card fam-alert">
+    const falar = contacts.map((c) => ({ c, s: semFalar(c) })).filter((x) => x.s && x.s.falta <= 0).sort((a, b) => a.s.falta - b.s.falta).slice(0, 4);
+    const falarHtml = falar.map(({ c, s }) => `<div class="card fam-alert fam-falar">${avatar(c)}<div class="fam-alert-text"><b>${s.sabe ? `Não falas com ${esc(c.name)} há ${s.dias} dias` : `Já é altura de falar com ${esc(c.name)}`}</b><span>${esc(FALAR.find((f) => f[0] === String(s.cada))?.[1] || '')}</span></div><div class="fam-falar-b">${c.phone ? `<a class="btn small" data-falei="${c.id}" href="${telHref(c.phone)}">${ICON_CALL}Ligar</a><a class="btn ghost small" data-falei="${c.id}" href="${waHref(c.phone)}" target="_blank" rel="noopener">${ICON_WA}WhatsApp</a>` : ''}<button class="btn ghost small" data-falei="${c.id}">Já falei</button></div></div>`).join('');
+    if (!today.length && !soon.length) { box.innerHTML = falarHtml; return; }
+    box.innerHTML = falarHtml + `<div class="card fam-alert">
       <span class="fam-alert-icon" aria-hidden="true">${icon('bolo')}</span>
       <div class="fam-alert-text">
         ${today.map((c) => `<b>${esc(c.name)} faz ${turning(c) ? turning(c) + ' anos' : 'anos'} hoje.</b>`).join(' ')}
@@ -273,8 +285,8 @@ export function renderFamilia(main) {
             ${c.phone ? `<div class="fam-phone">${esc(prettyPhone(c.phone))}</div>` : '<div class="fam-phone muted">Sem telemóvel</div>'}
           </div>
           ${c.phone ? `<div class="fam-actions">
-            <a class="fam-call" href="${telHref(c.phone)}">${ICON_CALL}Ligar</a>
-            <a class="fam-wa" href="${waHref(c.phone)}" target="_blank" rel="noopener">${ICON_WA}WhatsApp</a>
+            <a class="fam-call" data-falei="${c.id}" href="${telHref(c.phone)}">${ICON_CALL}Ligar</a>
+            <a class="fam-wa" data-falei="${c.id}" href="${waHref(c.phone)}" target="_blank" rel="noopener">${ICON_WA}WhatsApp</a>
           </div>` : ''}
         </div>
         <div class="fam-tiles">
@@ -288,6 +300,7 @@ export function renderFamilia(main) {
             <div class="fam-tile-v">${notify}</div>
             ${n === null || c.notify === 'off' ? '' : `<div class="fam-cal"><button class="fam-mini" id="fam-ics">Alarme no telemóvel</button><a class="fam-mini" href="${googleCalUrl(c)}" target="_blank" rel="noopener">Google Calendar</a></div>`}
           </div>
+          ${(() => { const s = semFalar(c); return s ? `<div class="fam-tile fam-tile-l"><div><div class="fam-tile-k">Falar</div><div class="fam-tile-v">${s.sabe ? (s.dias === 0 ? 'Falaste hoje' : s.dias === 1 ? 'Falaste ontem' : `Falaste há ${s.dias} dias`) : 'Ainda sem registo'}</div><div class="fam-tile-k">${s.falta > 0 ? 'Aviso daqui a ' + s.falta + (s.falta === 1 ? ' dia' : ' dias') : 'Já é altura de falar'}</div></div>${s.dias === 0 && s.sabe ? '' : `<button class="fam-mini" data-falei="${c.id}">Falei hoje</button>`}</div>` : ''; })()}
         </div>
         ${c.notes ? `<p class="fam-notes">${esc(c.notes)}</p>` : ''}
       </div>`;
@@ -324,6 +337,7 @@ export function renderFamilia(main) {
     form.bMonth.value = c && c.bMonth ? String(c.bMonth) : '';
     form.bYear.value = c && c.bYear ? String(c.bYear) : '';
     form.notify.value = c ? c.notify || '0' : '1';
+    form.falar.value = c && c.contactoCada ? String(c.contactoCada) : '0';
     form.notes.value = c ? c.notes || '' : '';
     $('#fam-del').hidden = !c;
     paintPhoto();
@@ -359,6 +373,13 @@ export function renderFamilia(main) {
       if (r === 'granted') { toast('Avisos ativos. Vais ser avisado quando abrires a app.'); notifyBirthdays(); } else toast('Os avisos ficaram desligados.');
     }
   };
+  // «Ligar», «WhatsApp» e «Já falei» contam como contacto de hoje.
+  const onFalei = async (e) => {
+    const b = e.target.closest('[data-falei]'); if (!b) return; const c = contacts.find((x) => x.id === b.dataset.falei); if (!c) return;
+    const antes = c.ultimoContacto; if (antes === hojeK()) return;
+    c.ultimoContacto = hojeK(); await db.set('familia', c.id, c); if (Number(c.contactoCada)) toast('Registado: falaste com ' + c.name + ' hoje.'); setTimeout(() => { if (!disposed) paint(); }, 60);
+  };
+  main.addEventListener('click', onFalei);
   main.addEventListener('click', onClick);
   viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target.tagName === 'IMG') viewer.hidden = true; });
   const onKey = (e) => { if (e.key === 'Escape' && !viewer.hidden) viewer.hidden = true; };
@@ -383,7 +404,9 @@ export function renderFamilia(main) {
     const bMonth = Number(form.bMonth.value) || null;
     if ((bDay && !bMonth) || (!bDay && bMonth)) { alert('Escolhe o dia e o mês do aniversário (ou deixa os dois vazios).'); return; }
     if (bDay && bDay > new Date(2024, bMonth, 0).getDate()) { alert(MESES[bMonth - 1][0].toUpperCase() + MESES[bMonth - 1].slice(1) + ' não tem dia ' + bDay + '.'); return; }
+    const cada = Number(form.falar.value) || 0;
     const c = {
+      ...(editing || {}), contactoCada: cada, contactoDesde: cada ? (editing && editing.contactoCada && editing.contactoDesde) || hojeK() : null,
       id: editing ? editing.id : uid(),
       name: form.name.value.trim(), relation: form.relation.value.trim(), phone: form.phone.value.trim(),
       bDay, bMonth, bYear: Number(form.bYear.value) || null, notify: form.notify.value,
@@ -398,7 +421,7 @@ export function renderFamilia(main) {
   load();
   return () => {
     disposed = true;
-    main.removeEventListener('click', onClick);
+    main.removeEventListener('click', onClick); main.removeEventListener('click', onFalei);
     document.removeEventListener('keydown', onKey);
     if (dlg.open) dlg.close();
   };
