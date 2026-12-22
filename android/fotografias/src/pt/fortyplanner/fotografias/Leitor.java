@@ -2,23 +2,21 @@ package pt.fortyplanner.fotografias;
 
 import android.content.ContentResolver;
 import android.content.ContentUris;
-import android.content.ContentValues;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
-import android.os.Environment;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.ContactsContract.CommonDataKinds.Photo;
-import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.JsonWriter;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -27,15 +25,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Lê a fotografia grande de cada contacto (a mesma da app de contactos) e escreve o ficheiro para o FortyPlanner. */
+/** Lê a fotografia grande de cada contacto (a mesma da app de contactos) e escreve-as num ficheiro interno, que a Ponte entrega ao FortyPlanner. */
 final class Leitor {
-    static final String FICHEIRO = "fortyplanner-fotografias.json";
     private static final int MINIMO = 240; // abaixo disto é só a miniatura
     private static final int MAXIMO = 1600;
 
     interface Progresso { void vai(int feitos, int total); }
 
-    static final class Resultado { int grandes, miniaturas; Uri ficheiro; }
+    static final class Resultado { int grandes, miniaturas; }
 
     private static final class Imagem { byte[] dados; String tipo; int largura, altura; int lado() { return Math.min(largura, altura); } }
 
@@ -43,7 +40,7 @@ final class Leitor {
 
     Leitor(ContentResolver cr) { this.cr = cr; }
 
-    Resultado guarda(Progresso p) throws IOException {
+    Resultado guarda(File destino, Progresso p) throws IOException {
         Map<Long, String> nomes = new LinkedHashMap<>();
         try (Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI, new String[] {ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY}, ContactsContract.Contacts.PHOTO_ID + " IS NOT NULL", null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)) {
             while (c != null && c.moveToNext()) { String n = c.getString(1); if (n != null && !n.trim().isEmpty()) nomes.put(c.getLong(0), n.trim()); }
@@ -59,51 +56,24 @@ final class Leitor {
         }
 
         Resultado r = new Resultado();
-        apaga();
-        ContentValues v = new ContentValues();
-        v.put(MediaStore.MediaColumns.DISPLAY_NAME, FICHEIRO);
-        v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-        Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-        if (u == null) throw new IOException("sem ficheiro");
-        try {
-            OutputStream saida = cr.openOutputStream(u);
-            if (saida == null) throw new IOException("sem ficheiro");
-            try (JsonWriter w = new JsonWriter(new BufferedWriter(new OutputStreamWriter(saida, StandardCharsets.UTF_8), 65536))) {
-                w.beginObject().name("app").value("fortyplanner-fotografias").name("v").value(1).name("gente").beginArray();
-                int i = 0;
-                for (Map.Entry<Long, String> e : nomes.entrySet()) {
-                    Imagem im = maior(e.getKey(), fotos.get(e.getKey()));
-                    if (im != null && im.lado() >= MINIMO) {
-                        w.beginObject().name("n").value(e.getValue()).name("t").beginArray();
-                        List<String> ts = numeros.get(e.getKey());
-                        if (ts != null) for (String t : ts) w.value(t);
-                        w.endArray().name("w").value(im.largura).name("h").value(im.altura);
-                        w.name("f").value("data:" + im.tipo + ";base64," + Base64.encodeToString(im.dados, Base64.NO_WRAP)).endObject();
-                        r.grandes++;
-                    } else r.miniaturas++;
-                    p.vai(++i, nomes.size());
-                }
-                w.endArray().endObject();
+        try (JsonWriter w = new JsonWriter(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(destino), StandardCharsets.UTF_8), 65536))) {
+            w.beginObject().name("app").value("fortyplanner-fotografias").name("v").value(2).name("gente").beginArray();
+            int i = 0;
+            for (Map.Entry<Long, String> e : nomes.entrySet()) {
+                Imagem im = maior(e.getKey(), fotos.get(e.getKey()));
+                if (im != null && im.lado() >= MINIMO) {
+                    w.beginObject().name("n").value(e.getValue()).name("t").beginArray();
+                    List<String> ts = numeros.get(e.getKey());
+                    if (ts != null) for (String t : ts) w.value(t);
+                    w.endArray().name("w").value(im.largura).name("h").value(im.altura);
+                    w.name("f").value("data:" + im.tipo + ";base64," + Base64.encodeToString(im.dados, Base64.NO_WRAP)).endObject();
+                    r.grandes++;
+                } else r.miniaturas++;
+                p.vai(++i, nomes.size());
             }
-            v.clear();
-            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            cr.update(u, v, null, null);
-        } catch (IOException | RuntimeException x) { cr.delete(u, null, null); throw x; }
-        if (r.grandes == 0) cr.delete(u, null, null); else r.ficheiro = u;
-        return r;
-    }
-
-    /** Apaga os ficheiros que esta app criou. Devolve quantos eram. */
-    int apaga() {
-        List<Uri> meus = new ArrayList<>();
-        try (Cursor c = cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, new String[] {MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'fortyplanner-fotografias%'", null, null)) {
-            while (c != null && c.moveToNext()) meus.add(ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
+            w.endArray().endObject();
         }
-        int n = 0;
-        for (Uri u : meus) try { n += cr.delete(u, null, null); } catch (SecurityException x) { /* de uma instalação anterior: fica */ }
-        return n;
+        return r;
     }
 
     private Imagem maior(long contacto, List<Long> ids) {

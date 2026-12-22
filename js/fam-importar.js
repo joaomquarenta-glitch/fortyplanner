@@ -41,7 +41,7 @@ export const resumo = ({ novos, completados }) => [novos ? `${novos} ${novos ===
 // ---------- contactos do telemóvel ----------
 export const temContactos = () => 'contacts' in navigator && 'ContactsManager' in window;
 const telemovel = (ts) => { const xs = [...new Set((ts || []).map((t) => String(t).trim()).filter(Boolean))]; return xs.find((t) => /^(\+351|00351)?9\d{8}$/.test(t.replace(/[^\d+]/g, ''))) || xs[0] || ''; };
-// O Android só dá uma miniatura achatada (cerca de 100 px), que fica feia: não entra. As grandes vêm pelo ficheiro da app (abreFotos).
+// O Android só dá uma miniatura achatada (cerca de 100 px), que fica feia: não entra. As grandes vêm pela app de ajuda (trazFotos).
 async function fotoDe(x, reduz) {
   try { const b = x.icon && x.icon[0]; if (!b) return {}; const im = await createImageBitmap(b); const mini = Math.min(im.width, im.height) < 240; im.close(); return mini ? {} : { photo: await reduz(b), mini }; } catch (e) { return {}; }
 }
@@ -74,15 +74,27 @@ export async function completaContactos(reduz) {
 export const resumoCompleta = ({ fotos, numeros }) => [fotos ? `${fotos} ${fotos === 1 ? 'fotografia' : 'fotografias'}` : '', numeros ? `${numeros} ${numeros === 1 ? 'número' : 'números'}` : ''].filter(Boolean).join(' e ') || 'Não encontrei números para estas pessoas';
 export const cartaoCompleta = () => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('telefone')}</span><div class="fam-alert-text"><b>Juntar números de telemóvel</b><span>Escolhe todos os contactos do telemóvel. Só entra quem já está aqui.</span></div><button class="btn small" id="fi-comp">Juntar</button></div>`;
 
-// ---------- fotografias grandes (ficheiro da app Android em android/fotografias) ----------
+// ---------- fotografias grandes (app Android em android/fotografias, que as entrega em 127.0.0.1) ----------
 export const temApp = () => /Android/i.test(navigator.userAgent);
 export const semGrande = (lista) => lista.filter((c) => !c.photo || c.mini);
-export const cartaoFotos = (n, volta) => `<div class="card fam-alert fi-card fi-fotos"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>Fotografias em ecrã inteiro</b><span>${volta ? 'Escolhe o ficheiro fortyplanner-fotografias, em Transferências.' : `As da app de contactos do telemóvel, para ${n === 1 ? 'uma pessoa' : n + ' pessoas'}. Instala a app, junta as fotografias e abre aqui o ficheiro.`}</span></div><div class="fi-bs">${volta ? '' : '<a class="btn ghost small" id="fi-app" href="app/forty-fotografias.apk" download>Instalar a app</a>'}<button class="btn small" id="fi-abrir">Abrir ficheiro</button></div></div>`;
-export const cartaoFeito = ({ fotos, faltam }) => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${fotos === 1 ? '1 fotografia juntada' : `${fotos} fotografias juntadas`}</b><span>${faltam.length ? `Sem fotografia grande nos contactos: ${esc(faltam.join(', '))}.` : 'Toda a gente tem fotografia em ecrã inteiro.'}</span></div><button class="btn ghost small" id="fi-ok">Fechar</button></div>`;
+const APK = 'app/forty-fotografias.apk';
+// Com a app já instalada, o botão abre-a; sem ela, o Android recebe o ficheiro para a instalar.
+const ligaApp = () => (localStorage.getItem('fp-fam-app') ? `intent://trazer#Intent;scheme=fortyfotos;package=pt.fortyplanner.fotografias;S.browser_fallback_url=${encodeURIComponent(new URL(APK, location.href.split(/[?#]/)[0]).href)};end` : APK);
+const ESTADOS = { vem: ['A trazer as fotografias…', 'Se o Chrome perguntar, toca em «Permitir».'], nao: ['As fotografias não chegaram', 'Toca no botão e, quando o Chrome perguntar, escolhe «Permitir».'] };
+export const cartaoFotos = (n, estado) => {
+  const [t, s] = ESTADOS[estado] || ['Trazer as fotografias do telemóvel', localStorage.getItem('fp-fam-app') ? `Para ${n === 1 ? 'uma pessoa' : n + ' pessoas'}, em ecrã inteiro.` : 'Só da primeira vez: instala a app de ajuda e toca em «Abrir». O resto é automático.'];
+  return `<div class="card fam-alert fi-card fi-fotos"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${t}</b><span>${s}</span></div>${estado === 'vem' ? '' : `<a class="btn small" id="fi-app" href="${esc(ligaApp())}">Trazer as fotografias</a>`}</div>`;
+};
+// A app abre a Família com ?fotos=porta-código e fica à espera deste pedido. Nada sai do telemóvel.
+export async function trazFotos(ligacao) {
+  const [porta, codigo] = ligacao.split('-'); localStorage.setItem('fp-fam-app', '1');
+  try { const res = await fetch(`http://127.0.0.1:${porta}/${codigo}`, { cache: 'no-store', credentials: 'omit', targetAddressSpace: 'loopback' }); return res.ok ? await juntaFotos(await res.json()) : null; } catch (e) { return null; }
+}
+export const cartaoFeito = ({ fotos, faltam }) => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${!fotos ? 'Nenhuma fotografia nova' : fotos === 1 ? '1 fotografia juntada' : `${fotos} fotografias juntadas`}</b><span>${faltam.length ? `Sem fotografia grande nos contactos: ${esc(faltam.join(', '))}.` : 'Toda a gente tem fotografia em ecrã inteiro.'}</span></div><button class="btn ghost small" id="fi-ok">Fechar</button></div>`;
 const so9 = (t) => String(t || '').replace(/[^\d+]/g, '').replace(/^(\+|00)351/, '');
 // Troca só miniaturas e espaços vazios. Uma fotografia escolhida pela pessoa fica como está, e quem não está na Família é ignorado.
-export async function abreFotos(ficheiro) {
-  let d; try { d = JSON.parse(await ficheiro.text()); } catch (e) { return null; } if (!d || d.app !== 'fortyplanner-fotografias' || !Array.isArray(d.gente)) return null;
+export async function juntaFotos(d) {
+  if (!d || d.app !== 'fortyplanner-fotografias' || !Array.isArray(d.gente)) return null;
   const xs = d.gente.filter((x) => x && typeof x.n === 'string' && Math.min(x.w, x.h) >= 240 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(x.f)).map((x) => ({ ...x, t: (Array.isArray(x.t) ? x.t : []).map(String) }));
   const lista = semGrande((await db.all('familia')).map(([, c]) => c).filter((c) => c && c.name)); const agora = new Date().toISOString(); let fotos = 0; const faltam = [];
   const igual = (x, c) => nomes(x.n).join(' ') === nomes(c.name).join(' '); const usados = new Set(xs.filter((x) => lista.some((c) => igual(x, c))));
