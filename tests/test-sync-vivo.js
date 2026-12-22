@@ -55,6 +55,12 @@ const ok = (nome, x) => { console.log(x ? '✓' : '✗ ERRO', nome); if (!x) fal
   await tel.click('[data-guarda]'); await tel.waitForTimeout(500); await sinc(tel); await sinc(pc);
   const eu = await le(pc, 'settings', 'mente:eu'); ok('e ao guardar junta-se ao que veio do outro', eu.linhas.join('|') === 'Linha do computador|A meio de escrever');
 
+  // com o rato premido (um arrasto) a página não muda; ao largar, sim
+  await vai(pc, '#/mente', '#mn-ficha textarea'); await pc.evaluate(() => document.activeElement.blur()); await pc.mouse.move(700, 300); await pc.mouse.down();
+  await poe(tel, [mente('gosto', 'Chegou a meio do arrasto')]); await sinc(tel); await sinc(pc);
+  ok('a meio de um arrasto a página não muda', !(await chega(pc, 'Chegou a meio do arrasto', 3500))); await pc.mouse.up();
+  ok('e ao largar aparece', await chega(pc, 'Chegou a meio do arrasto', 5000));
+
   // mais de 300 linhas em menos de 5 segundos, em dois envios
   await poe(pc, Array.from({ length: 390 }, (_, i) => ['cinema', 'sv:m' + i, { id: 'm' + i, title: 'Filme ' + i }]));
   await sinc(pc); await poe(pc, [['settings', 'nota:fim', { id: 'fim', text: 'Depois dos filmes' }]]); await sinc(pc); await sinc(tel); await sinc(tel);

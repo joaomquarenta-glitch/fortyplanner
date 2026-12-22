@@ -290,22 +290,27 @@ initSync().then(voltaOAuth).then((r) => {
 });
 // Chegaram dados de outro aparelho: volta a desenhar a secção aberta, sem interromper quem está a escrever.
 // Se agora não der, fica à espera e desenha assim que der. (No telemóvel, fechar o teclado não tira o cursor da caixa.)
-let porDesenhar = 0, gesto = 0;
+let porDesenhar = 0, gesto = 0, premido = false;
 const mexidos = new WeakSet(); // caixas onde se escreveu
 ['pointerdown', 'keydown', 'input'].forEach((n) => document.addEventListener(n, (e) => { gesto = Date.now(); if (n === 'input') mexidos.add(e.target); }, { capture: true, passive: true }));
+// Com o dedo ou o rato premido (a arrastar, a deslizar) e logo a seguir, a página não muda debaixo da mão.
+const mao = (n, f) => document.addEventListener(n, (e) => { premido = f(e); gesto = Date.now(); }, { capture: true, passive: true });
+mao('touchstart', () => true); ['touchend', 'touchcancel'].forEach((n) => mao(n, (e) => e.touches.length > 0));
+mao('mousedown', () => true); ['mouseup', 'dragend'].forEach((n) => mao(n, () => false));
 function ocupado() {
-  const main = document.getElementById('main'), a = document.activeElement;
+  const main = document.getElementById('main'), a = document.activeElement, calma = Date.now() - gesto;
+  if (calma < 1000 || (premido && calma < 30000)) return true;
   if (main.querySelector('.lock-card[data-abrir]')) return true; // está a escrever o código: não se apaga a meio
   if (main.dataset.ocupado) return true; // vídeo a tocar ou transcrição em curso
   if (document.querySelector('dialog[open]')) return true;
   if (a && a.isContentEditable) return true;
-  if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && Date.now() - gesto < 8000) return true;
+  if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && calma < 8000) return true;
   return [...main.querySelectorAll('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])')].some((x) => mexidos.has(x) && x.value && x.value !== x.defaultValue); // texto por guardar
 }
 function mostraNovidades() {
   clearTimeout(porDesenhar); porDesenhar = 0;
   if (secaoAtual() === 'inicio') return; // o Painel atualiza-se sozinho
-  if (ocupado()) { porDesenhar = setTimeout(mostraNovidades, 1500); return; }
+  if (ocupado()) { porDesenhar = setTimeout(mostraNovidades, 1000); return; }
   route();
 }
 window.addEventListener('fp-sync', mostraNovidades);
