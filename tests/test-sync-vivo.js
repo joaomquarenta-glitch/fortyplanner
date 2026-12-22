@@ -33,7 +33,7 @@ const ok = (nome, x) => { console.log(x ? '✓' : '✗ ERRO', nome); if (!x) fal
   };
   const poe = (p, l) => p.evaluate(async (l) => { const { db } = await import('./js/db.js'); for (const [s, k, v] of l) await db.set(s, k, v); }, l);
   const le = (p, s, k) => p.evaluate(async ([s, k]) => (await import('./js/db.js')).db.get(s, k), [s, k]);
-  const sinc = (p) => p.evaluate(async () => { const S = await import('./js/sync.js'); await S.syncNow(); return S.syncState(); });
+  const sinc = (p) => p.evaluate(async () => { const S = await import('./js/sync.js'); await S.syncNow(); await S.syncNow(); return S.syncState(); }); // duas vezes: a primeira pode apanhar um ciclo que já ia a meio
   const vai = async (p, h, sel) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForSelector(sel); await p.waitForTimeout(500); };
   const chega = (p, t, ms) => p.waitForFunction((x) => document.querySelector('#main').innerText.includes(x), t, { timeout: ms }).then(() => true, () => false);
   const [pc, tel] = await Promise.all([novo('pc', { width: 1300, height: 860 }), novo('tel', { width: 412, height: 860 })]);
