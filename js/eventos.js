@@ -202,13 +202,14 @@ async function fire(e, k) {
   if (e.sound !== false) chime();
   if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
   if ('Notification' in window && Notification.permission === 'granted') {
-    const opts = { body: quando(e, k), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'fp-ev-' + e.id + '-' + k, silent: e.sound === false, data: { url: './#/calendario' } };
+    const opts = { body: quando(e, k), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'fp-ev-' + e.id + '-' + k, silent: e.sound === false, data: { url: e.url || './#/calendario' } };
     try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.showNotification(e.title, opts); else new Notification(e.title, opts); } catch (err) { /* sem notificações */ }
   }
 }
 
 export async function checkLembretes(now = new Date()) {
-  const list = (await loadEventos()).filter((e) => Number(e.remind) >= 0);
+  const rel = await import('./rel-lembretes.js').then((m) => m.eventosRel(now)).catch(() => []);
+  const list = (await loadEventos()).concat(rel).filter((e) => Number(e.remind) >= 0);
   if (!list.length) return [];
   let done = {};
   try { done = JSON.parse(localStorage.getItem('fp-lemb') || '{}'); } catch (e) { done = {}; }

@@ -39,14 +39,15 @@ export async function buildAvisos(now = new Date()) {
   const add = (fire, tag, t, b, u) => { if (fire > now && fire < addDays(now, DAYS)) out.push({ fire, tag, t, b, u }); };
 
   // Calendário: eventos com lembrete (a mesma etiqueta do aviso dentro da app, para não aparecer duas vezes).
-  for (const e of await loadEventos()) {
+  const rel = await import('./rel-lembretes.js').then((m) => m.eventosRel(now)).catch(() => []); // Angelus, oração da noite, terço e missa
+  for (const e of (await loadEventos()).concat(rel)) {
     const r = Number(e.remind);
     if (!(r >= 0)) continue;
     for (const k of days.concat(keyOf(addDays(now, DAYS)), keyOf(addDays(now, DAYS + 7)))) {
       if (!occursOn(e, k)) continue;
       const timed = !(e.allDay || !e.start);
       const fire = new Date(at(k, timed ? e.start : '09:00').getTime() - r * 60000);
-      add(fire, 'fp-ev-' + e.id + '-' + k, e.title || 'Evento', diaTxt(k, fire) + (timed ? ' às ' + e.start : ''), './#/calendario');
+      add(fire, 'fp-ev-' + e.id + '-' + k, e.title || 'Evento', diaTxt(k, fire) + (timed ? ' às ' + e.start : ''), e.url || './#/calendario');
     }
   }
 

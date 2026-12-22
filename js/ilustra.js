@@ -28,6 +28,8 @@ const OBJ = {
     <path class="f2" d="M122 34c-3-5-11-4-11 2 0 5 6 8 11 12 5-4 11-7 11-12 0-6-8-7-11-2z"/><path class="s" d="M60 58h6v6h-6z"/>`,
   saude: `<path class="f" d="M80 78C60 64 48 54 48 42c0-9 7-15 15-15 7 0 12 4 17 10 5-6 10-10 17-10 8 0 15 6 15 15 0 12-12 22-32 36z"/>
     <path d="M38 54h24l5-10 8 20 6-12h41"/><path class="f2" d="M118 24q10 2 12 12-10-1-12-12z"/>`,
+  religiao: `<path class="f" d="M46 80V54l34-24 34 24v26z"/><path d="M80 30V10 M73 16h14 M40 58l40-28 40 28 M72 80V66a8 8 0 0 1 16 0v14 M36 80h88"/>
+    <circle class="f2" cx="80" cy="49" r="6"/><path class="s" d="M56 62v8 M104 62v8"/>`,
   livros: `<rect class="f" x="40" y="62" width="62" height="12" rx="2"/><rect class="f2" x="46" y="50" width="56" height="12" rx="2"/><rect class="f" x="42" y="38" width="52" height="12" rx="2"/>
     <path d="M50 38v12 M56 50v12 M50 62v12"/><rect class="f2" x="110" y="28" width="13" height="46" rx="2" transform="rotate(8 116 51)"/><path d="M60 26l6 12 M66 26l-2 12"/>`,
   dinheiro: `<ellipse class="f" cx="76" cy="72" rx="24" ry="6"/><path d="M52 72v-6c0 3 11 6 24 6s24-3 24-6v6"/><ellipse class="f2" cx="76" cy="62" rx="24" ry="6"/><path d="M52 62v-6c0 3 11 6 24 6s24-3 24-6v6"/><ellipse class="f" cx="76" cy="52" rx="24" ry="6"/>
