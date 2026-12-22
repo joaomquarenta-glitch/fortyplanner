@@ -12,6 +12,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | agua | 120562306 |
 | algarve | 398033932 |
 | aviao | 323800235 |
+| balanco | 532768787 |
 | barcelona | 521013170 |
 | bolo | 487441413 |
 | calendario | 403197237 |
@@ -21,11 +22,13 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | concerto | 420573467 |
 | corrida | 402402026 |
 | dinheiro | 357328821 |
+| equilibrio | 537768684 |
 | escrever | 662965939 |
 | familia | 197760141 |
 | fogo | 241256174 |
 | fotografia | 505416119 |
 | herois | 368233005 |
+| ideias | 1901704527 |
 | instagram | 264829361 |
 | japao | 315259160 |
 | lisboa | 818245569 |

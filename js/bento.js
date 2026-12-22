@@ -49,7 +49,7 @@ const MAIS = {
   anos: ['bolo', (c) => txt(c, 'b'), 'familia'],
   saude: ['cruz', (c) => txt(c, 'b'), 'saude']
 };
-const FOTO = { cabeca: 'sonhos', agua: 'agua', sono: 'sono-dia', mov: 'corrida', revisao: 'revisao', hero: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'lisboa-dia', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude' };
+const FOTO = { cabeca: 'ideias', agua: 'agua', sono: 'sono-dia', mov: 'corrida', revisao: 'balanco', hero: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'equilibrio', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude' };
 const chama = (id, v) => (id === 'revisao' && v === 'Está na hora') || (id === 'saude' && v.includes('por marcar'));
 const SIZES = [3, 4, 5, 6, 7, 8, 12];
 const LS = 'fp-inicio-layout';

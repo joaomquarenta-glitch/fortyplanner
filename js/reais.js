@@ -11,7 +11,7 @@ const calmo = () => CALMO.matches || localStorage.getItem('fp-anim') === '0';
 // Os que têm vídeo com o mesmo nome (.mp4, sem som, em círculo).
 const VIDEOS = new Set(['agua', 'sono-dia', 'corrida', 'bolo', 'escrever', 'fogo', 'vinil', 'concerto', 'cascata', 'lisboa']);
 // O ponto da fotografia que nunca pode ficar cortado.
-const FOCO = { bolo: '80% 82%', fogo: '76% 38%', 'sono-dia': '64% 25%', corrida: '68% 60%', escrever: '62% 30%', vinil: '78% 60%', instagram: '58% 55%', saude: '52% 28%', planta: '62% 66%', livros: '55% 62%', trabalho: '62% 70%', reunioes: '60% 45%', herois: '50% 18%', podcast: '66% 40%', familia: '55% 55%', mente: '30% 45%', fotografia: '78% 45%', revisao: '72% 62%', religiao: '50% 45%', dinheiro: '50% 78%', sonhos: '50% 35%', casa: '40% 60%', cinema: '40% 60%', calendario: '55% 55%', 'lisboa-dia': '60% 62%', 'lisboa-noite': '30% 45%', 'lisboa-manha': '60% 60%', paris: '50% 60%', japao: '70% 55%', lisboa: '55% 70%', algarve: '80% 60%', roma: '50% 40%', londres: '60% 55%', novaiorque: '45% 60%', porto: '50% 55%', barcelona: '58% 50%', acores: '50% 60%' };
+const FOCO = { equilibrio: '79% 60%', balanco: '88% 80%', ideias: '56% 40%', bolo: '80% 82%', fogo: '76% 38%', 'sono-dia': '64% 25%', corrida: '68% 60%', escrever: '62% 30%', vinil: '78% 60%', instagram: '58% 55%', saude: '52% 28%', planta: '62% 66%', livros: '55% 62%', trabalho: '62% 70%', reunioes: '60% 45%', herois: '50% 18%', podcast: '66% 40%', familia: '55% 55%', mente: '30% 45%', fotografia: '78% 45%', revisao: '72% 62%', religiao: '50% 45%', dinheiro: '50% 78%', sonhos: '50% 35%', casa: '40% 60%', cinema: '40% 60%', calendario: '55% 55%', 'lisboa-dia': '60% 62%', 'lisboa-noite': '30% 45%', 'lisboa-manha': '60% 60%', paris: '50% 60%', japao: '70% 55%', lisboa: '55% 70%', algarve: '80% 60%', roma: '50% 40%', londres: '60% 55%', novaiorque: '45% 60%', porto: '50% 55%', barcelona: '58% 50%', acores: '50% 60%' };
 
 export const SECCAO = {
   instagram: 'instagram', trabalho: 'trabalho', reunioes: 'reunioes', familia: 'familia', casa: 'casa', saude: 'saude', relaxar: 'cascata', religiao: 'religiao', livros: 'livros', dinheiro: 'dinheiro', mente: 'mente', sonhos: 'sonhos', herois: 'herois', podcast: 'podcast', calendario: 'calendario', revisao: 'revisao', fotografia: 'fotografia', filmes: 'cinema', musica: 'vinil', festivais: 'concerto', viagens: 'madeira-1|madeira-2|madeira-3|madeira-4', personalizar: 'lisboa-poente'
@@ -137,7 +137,10 @@ function enche(el) {
 const ligadas = () => localStorage.getItem('fp-ilu') !== '0';
 const secAtual = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
 // No telemóvel as caixas do Início são as de sempre, com a fotografia por trás.
-const CARTOES = [['.in-hero', 'trabalho'], ['.dia-agua', 'agua'], ['.dia-sono', 'sono-dia'], ['.dia-mov', 'corrida'], ['.in-habits', 'planta'], ['.in-pulse', 'escrever'], ['.in-kpi-ig', 'instagram'], ['.in-kpi-fam', 'bolo'], ['.in-kpi-sd', 'saude'], ['.in-year', 'fogo']];
+const CARTOES = [['.in-hero', 'trabalho'], ['.dia-agua', 'agua'], ['.dia-sono', 'sono-dia'], ['.dia-mov', 'corrida'], ['.in-habits', 'planta'], ['.in-pulse', 'escrever'], ['.in-kpi-ig', 'instagram'], ['.in-kpi-fam', 'bolo'], ['.in-kpi-sd', 'saude'], ['.in-year', 'fogo'], ['.in-balance', 'equilibrio'], ['.mt-rev', 'balanco']];
+// No computador, as caixas que são as mesmas do telemóvel. As outras já trazem a sua (inicio-pc.js).
+// Nas Nuvens, «Despejar a cabeça» fica como está: a caixa clara entre as nuvens faz parte do desenho.
+const CARTOES_PC = [...CARTOES.slice(-2), [':root:not([data-theme^="nuvens"]) .dia-cabeca', 'ideias']];
 
 export function initReais(main, extras = []) {
   const olha = () => {
@@ -146,7 +149,7 @@ export function initReais(main, extras = []) {
       if (!h.querySelector('h1')) continue;
       h.classList.add('re-topo'); if (!h.querySelector(':scope > .re')) h.insertAdjacentHTML('afterbegin', re(SECCAO[s]));
     }
-    if (s === 'inicio' && ligadas()) for (const d of main.querySelectorAll('.in:not(.grande) .in-dash')) for (const [q, n] of CARTOES) for (const c of d.querySelectorAll(q + ':not(.re-card)')) { c.classList.add('re-card'); c.insertAdjacentHTML('afterbegin', re(n, 'mini')); }
+    if (s === 'inicio' && ligadas()) for (const d of main.querySelectorAll('.in .in-dash')) for (const [q, n] of d.closest('.grande') ? CARTOES_PC : CARTOES) for (const c of d.querySelectorAll(q + ':not(.re-card)')) { c.classList.add('re-card'); c.insertAdjacentHTML('afterbegin', re(n, d.closest('.grande') ? '' : 'mini')); }
     for (const r of [main, ...extras]) for (const el of r.querySelectorAll('.re:empty')) enche(el);
   };
   // Largura e margens da página, para a fotografia ir de um lado ao outro mesmo com o painel do lado aberto.

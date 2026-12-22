@@ -73,7 +73,7 @@ export function mountMetas() {
     return `<section class="card dia-card mt-rev">
       <div class="dia-head">${IC_REV}<b>Revisão do mês</b>${hora ? '<span class="mt-hora">Está na hora</span>' : ''}<span class="dia-meta">4 perguntas · guarda sozinho</span></div>
       <div class="mt-meses">${meses.map((m) => { const n = get('revisao:' + m, {}).nota; return `<button class="${m === sel ? 'on' : ''}" data-rmes="${m}">${MESES[+m.slice(5) - 1].slice(0, 3)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>
-      ${q('certo', 'O que correu bem este mês?', 'Uma vitória, mesmo pequena')}${q('travou', 'O que travou?', 'Sem culpa, só para perceber')}${q('repetir', 'Uma coisa que quero repetir', 'Algo que resultou e vale manter')}
+      <div class="mt-qs">${q('certo', 'O que correu bem este mês?', 'Uma vitória, mesmo pequena')}${q('travou', 'O que travou?', 'Sem culpa, só para perceber')}${q('repetir', 'Uma coisa que quero repetir', 'Algo que resultou e vale manter')}</div>
       <div class="mt-q"><span>A minha nota para ${MESES[+sel.slice(5) - 1]}</span><div class="mt-nota" role="radiogroup">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button role="radio" aria-checked="${r.nota === n}" class="${r.nota === n ? 'on' : ''}" data-nota="${n}">${n}</button>`).join('')}</div></div>
       <div class="mt-rev-ir"><span>Ver o resumo completo:</span><a href="#/revisao/semana">semana</a><a href="#/revisao/mes">mês</a></div>
     </section>`;
