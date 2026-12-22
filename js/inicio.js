@@ -399,7 +399,7 @@ export function renderInicio(main) {
     if (G) { faixa.poe($('#fx-slot')); faixa.atualiza(); }
     bento.pinta();
     if (paisStop) paisStop();
-    paisStop = montaPaisagem($('#in-cena'), tempoAtual, G ? G.cenaSvg : undefined);
+    paisStop = montaPaisagem($('#in-cena'), tempoAtual);
     paintWeather();
   }
 

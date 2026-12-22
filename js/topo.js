@@ -3,6 +3,7 @@
 // O painel «Tudo» guarda a lista completa pela ordem escolhida em «Organizar», e as definições.
 import { db } from './db.js';
 import { visiveis } from './menu.js';
+import { re, SECCAO } from './reais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
@@ -12,6 +13,10 @@ const quando = (n) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `daqui a ${n} di
 const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const linhas = async (s) => (await db.all(s).catch(() => [])).filter(([, v]) => v);
 const vals = async (s, p = '') => (await linhas(s)).filter(([k]) => String(k).startsWith(p)).map(([, v]) => v);
+
+// A fotografia do painel: a da secção em que o rato está.
+const FOTO = { ...SECCAO, inicio: 'lisboa-dia', diario: 'escrever' };
+const fotoDe = (s) => re(FOTO[s] || 'lisboa-dia', 'mini');
 
 // Cada ligação: [nome, secção, separador]. Cada ação: [nome, secção, botão a carregar, separador] ou [nome, atalho].
 const GRUPOS = [
@@ -159,13 +164,15 @@ export function initTopo() {
       const link = (t, i) => (v.has(t[1]) ? `<li><a href="#/${t[1]}" data-l="${i}">${t[0]}</a></li>` : '');
       const acao = (t, i) => (typeof t[1] !== 'string' || v.has(t[1]) ? `<li><button type="button" data-ac="${i}">${t[0]}</button></li>` : '');
       const ac = g.acoes.map(acao).join('');
-      cols.innerHTML = `<div class="tp-g"><h2>Abrir ${esc(g.nome)}</h2><ul>${g.links.map(link).join('')}</ul></div><div>${ac ? `<h2>Ações rápidas</h2><ul>${ac}</ul>` : ''}</div><div class="tp-agora"><h2>Agora</h2><ul></ul></div>`;
+      cols.innerHTML = `<div class="tp-g"><h2>Abrir ${esc(g.nome)}</h2><ul>${g.links.map(link).join('')}</ul></div><div>${ac ? `<h2>Ações rápidas</h2><ul>${ac}</ul>` : ''}</div><div class="tp-agora"><h2>Agora</h2><ul></ul></div><div class="tp-foto" aria-hidden="true">${fotoDe(g.links[0][1])}</div>`;
       cols.scrollTop = 0;
       g.agora().then((ls) => { if (este === vez) cols.querySelector('.tp-agora ul').innerHTML = ls.filter(Boolean).map((l) => `<li>${esc(l)}</li>`).join(''); }).catch(() => { if (este === vez) cols.querySelector('.tp-agora').remove(); });
     }
     painel.classList.add('on'); veu.classList.add('on');
     pinta();
   }
+  const troca = (e) => { const a = e.target.closest('#tp-cols .tp-g a'), f = cols.querySelector('.tp-foto'); if (!a || !f) return; const s = a.getAttribute('href').slice(2); if (f.dataset.s !== s) { f.dataset.s = s; f.innerHTML = fotoDe(s); } };
+  cols.addEventListener('pointerover', troca); cols.addEventListener('focusin', troca);
   function fecha(foco) {
     clearTimeout(tm); if (!aberto) return;
     const b = aberto === 'tudo' ? tudo : grupos.querySelector(`[data-grupo="${aberto}"]`);

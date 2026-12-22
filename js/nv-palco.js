@@ -1,5 +1,6 @@
 // Tema «Nuvens» no Início: a fila de cartões com as tuas imagens, a saudação que chega palavra a palavra,
 // os passos do dia e a fita da semana. Só lê o que já está na app: não guarda nada.
+import { reSeccao } from './reais.js';
 import { db } from './db.js';
 import { fluido, SUAVE } from './fluidez.js';
 
@@ -79,7 +80,7 @@ async function reune(urls) {
   return { cartoes, fita, prox, ler, gasto };
 }
 
-const fila = (d) => d.cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.img ? '' : ' sem'}" href="#/${c.h}"><span class="nv-foto-i">${c.img ? `<img src="${esc(c.img)}" alt="" decoding="async" referrerpolicy="no-referrer">` : svg(c.ic)}<em>${esc(c.et)}</em></span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></a>`).join('');
+const fila = (d) => d.cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.img ? '' : ' sem'}" href="#/${c.h}"><span class="nv-foto-i">${c.img ? `<img src="${esc(c.img)}" alt="" decoding="async" referrerpolicy="no-referrer">` : reSeccao(c.h.split('/')[0])}<em>${esc(c.et)}</em></span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></a>`).join('');
 
 function passos(d, r) {
   const p = [
@@ -106,7 +107,7 @@ export function montaPalco(main) {
     const b = `<p class="nv-linha">Da primeira ideia ao fim do dia, um passo de cada vez.</p><nav class="nv-passos" aria-label="Passos do dia">${passos(dados, resumo)}</nav>${dados.fita.length > 3 ? `<section class="card nv-semana"><div class="nv-semana-h"><b>O que tens guardado</b><small>as imagens mais recentes</small><a class="btn ghost small" href="#/fotografia">Ver as fotografias</a></div><div class="nv-tira">${dados.fita.map((f) => `<a class="nv-t" href="#/${f.h}" aria-label="${esc(f.n)}"><img src="${esc(f.img)}" alt="" decoding="async"></a>`).join('')}</div></section>` : ''}`;
     if (vB !== b) { base.innerHTML = b; vB = b; }
   };
-  topo.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { const c = e.target.closest('.nv-foto'); e.target.remove(); c.classList.add('sem'); } }, true);
+  topo.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && !e.target.closest('.re')) { const c = e.target.closest('.nv-foto'); e.target.remove(); c.classList.add('sem'); if (!c.querySelector('.re')) c.querySelector('.nv-foto-i')?.insertAdjacentHTML('afterbegin', reSeccao(c.getAttribute('href').slice(2).split('/')[0])); } }, true);
   const pronto = reune(urls).then((d) => { dados = d; if (!fora) desenha(); }).catch(() => {});
   return {
     pronto,

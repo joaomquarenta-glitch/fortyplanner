@@ -1,0 +1,56 @@
+# Fotografias e vídeos desta pasta
+
+Vêm da coleção gratuita do Adobe Stock, com licença normal, e servem só para este site.
+Estão cortados e comprimidos. A licença não deixa redistribuir os ficheiros em separado: não os uses noutro sítio.
+
+`nome.webp` tem 2000 px de largura, `nome-p.webp` 1000 e `nome-m.webp` 480. Os que têm `nome.mp4` são vídeos sem som.
+Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
+
+| Ficheiro | Número no Adobe Stock |
+|---|---|
+| acores | 795545062 |
+| agua | 120562306 |
+| algarve | 398033932 |
+| aviao | 323800235 |
+| barcelona | 521013170 |
+| bolo | 487441413 |
+| calendario | 403197237 |
+| casa | 1246229897 |
+| cascata | 378056670 |
+| cinema | 258665030 |
+| concerto | 420573467 |
+| corrida | 402402026 |
+| dinheiro | 357328821 |
+| escrever | 662965939 |
+| familia | 197760141 |
+| fogo | 241256174 |
+| fotografia | 505416119 |
+| herois | 368233005 |
+| instagram | 264829361 |
+| japao | 315259160 |
+| lisboa | 818245569 |
+| lisboa-dia | 307807569 |
+| lisboa-manha | 710456336 |
+| lisboa-noite | 307822983 |
+| lisboa-poente | 351008153 |
+| livros | 374539865 |
+| londres | 450544446 |
+| madeira-1 | 587327413 |
+| madeira-2 | 334528902 |
+| madeira-3 | 268206842 |
+| madeira-4 | 1861968455 |
+| mente | 602260106 |
+| novaiorque | 190249586 |
+| paris | 473133461 |
+| planta | 317244726 |
+| podcast | 438349265 |
+| porto | 225177154 |
+| religiao | 423354921 |
+| reunioes | 482476001 |
+| revisao | 394315313 |
+| roma | 370616633 |
+| saude | 251586919 |
+| sonhos | 624683554 |
+| sono-dia | 356161287 |
+| trabalho | 335992848 |
+| vinil | 468016845 |

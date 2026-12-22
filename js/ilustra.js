@@ -2,6 +2,8 @@
 // (seguem a paleta, claro/escuro) e mudam com a estação do ano e com as festas de Lisboa:
 // Natal em dezembro, Santos Populares em junho. Nada de castanho: o outono é vermelho e dourado.
 
+import { SECCAO } from './reais.js';
+
 export function estacao(d = new Date()) {
   const m = d.getMonth();
   if (m === 11 || m <= 1) return 'inverno';
@@ -91,12 +93,14 @@ export function ilustra(sec, d = new Date()) {
     <ellipse class="blob" cx="80" cy="56" rx="62" ry="38"/>${extra}${parts}<g class="obj">${obj.replace('{DIA}', d.getDate())}</g></svg>`;
 }
 
-// Mete a ilustração ao lado do título de cada secção, mesmo quando a secção se redesenha.
+// Mete a ilustração ao lado do título quando a secção não tem fotografia no topo (js/reais.js).
+// Fica só no Diário, que não leva fotografias.
 export function initIlustras(main) {
   const sec = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   const poe = () => {
     const h = main.querySelector('.page-head h1.title:not(.tem-ilu)');
     if (!h || localStorage.getItem('fp-ilu') === '0') return;
+    if (SECCAO[sec()]) return;
     const svg = ilustra(sec()); if (!svg) return;
     h.classList.add('tem-ilu');
     h.insertAdjacentHTML('beforeend', `<span class="ilu-box">${svg}</span>`);
