@@ -155,6 +155,7 @@ function buildSettings(box, id) {
     <select id="theme-${id}" class="theme-pick">${THEMES.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>
     <a class="btn ghost small ps-link" href="#/personalizar">Personalizar cores e letras</a>
     <button class="btn ghost small sync-btn" type="button"><span class="sync-dot"></span><span class="sync-txt">Sincronizar aparelhos</span></button>
+    ${id === 'mob' ? '<button class="btn ghost small widget-btn" type="button">Widget do telemóvel</button>' : ''}
     <button class="btn ghost small update-btn" type="button">Atualizar a app</button>
     <span class="update-status side-small" role="status" aria-live="polite"></span>
     <button class="link-btn backup-btn" type="button">Cópias de segurança</button>`;
@@ -163,6 +164,7 @@ function buildSettings(box, id) {
   box.querySelector('.update-btn').addEventListener('click', () => applyUpdate((t) => { status.textContent = t; }));
   box.querySelector('.backup-btn').addEventListener('click', () => { document.getElementById('settings-sheet').close(); import('./copias.js').then((m) => m.openCopias(downloadBackup)); });
   box.querySelector('.ps-link').addEventListener('click', () => document.getElementById('settings-sheet').close());
+  box.querySelector('.widget-btn')?.addEventListener('click', () => { document.getElementById('settings-sheet').close(); import('./widget.js').then((m) => m.openWidget()); });
   const sb = box.querySelector('.sync-btn');
   sb.addEventListener('click', () => { document.getElementById('settings-sheet').close(); openSyncDialog(); });
   onSyncState((st) => {
@@ -318,6 +320,8 @@ window.addEventListener('fp-sync', mostraNovidades);
 window.addEventListener('hashchange', () => { clearTimeout(porDesenhar); porDesenhar = 0; }); // a secção nova já nasce com tudo
 const avisos = () => { import('./familia.js').then((m) => m.notifyBirthdays()).catch(() => {}); import('./saude.js').then((m) => m.notifySaude()).catch(() => {}); };
 quandoLivre(avisos);
+// O widget do ecrã do telemóvel: mantém em dia o resumo que ele mostra.
+quandoLivre(() => import('./widget.js').then((m) => m.initWidget()));
 // As fotografias do telemóvel, em cópias pequenas, para os outros aparelhos.
 setTimeout(() => import('./gal-nuvem.js').catch(() => {}), 3000);
 // O que se viu no Stremio, sem ser preciso abrir a secção.
