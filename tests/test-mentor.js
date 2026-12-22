@@ -47,7 +47,7 @@ async function mock(route) {
   const reabrir = async () => { await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(500); await p.evaluate(() => { location.hash = '#/instagram'; }); await p.waitForTimeout(1200); };
   await p.goto('http://localhost:8765/#/instagram'); await p.waitForSelector('.im-hero');
   await p.click('[data-tab=projeto]'); ok('sem sessão diz como entrar', /Sincronização/.test(await p.innerText('.ip-vazio')) || (await p.waitForTimeout(500), /Sincronização/.test(await p.innerText('.ip-vazio'))));
-  await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
+  if (!await p.isVisible('#settings-side')) await p.click('#tp-tudo'); await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
   await p.waitForTimeout(2500); await p.click('[data-act=fechar]'); await p.waitForTimeout(1200); await reabrir();
   let d = await ler(); const n = projeto.posts.length;
   ok('publicações na agenda', projeto.posts.every((x) => d[x.id] && d[x.id].status === 'Agendado' && !('t' in d[x.id])));

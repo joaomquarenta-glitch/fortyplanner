@@ -129,6 +129,6 @@ export async function plain(v) {
 // O que está no cofre vai para a cópia tal como está, cifrado, e os cofres vão nas definições: abre com o código.
 export async function backup() {
   const out = { app: 'FortyPlanner', version: 3, created: new Date().toISOString(), stores: {} };
-  for (const store of STORES) out.stores[store] = await plain(await db.crus(store));
+  for (const store of STORES) out.stores[store] = await plain((await db.crus(store)).filter(([k]) => !String(k).startsWith('ligacao:'))); // chaves de sessão não vão em ficheiros
   return out;
 }

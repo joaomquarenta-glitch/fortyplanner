@@ -218,7 +218,7 @@ async function dadosFaixa() {
   }
   if (v.has('festivais')) {
     const f = (await ler('festivais')).filter((x) => x.inicio && x.inicio >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
-    out.push({ id: 'festivais', sup: f ? 'O próximo festival' : 'O verão está a chegar', t: f ? f.nome : 'Festivais', b: f ? 'Ver o festival' : 'Escolher um festival', x: f ? [f.estado === 'bilhete' ? 'Já tens bilhete' : 'Ainda sem bilhete', `${dataTxt(f.inicio)}${f.local ? ', ' + f.local : ''}.`] : ['Vê datas e cartazes', 'já anunciados.'], arte: ARTE.festivais });
+    out.push({ id: 'festivais', sup: f ? 'O próximo festival' : 'Quando o verão chegar', t: f ? f.nome : 'Festivais', b: f ? 'Ver o festival' : 'Escolher um festival', x: f ? [f.estado === 'bilhete' ? 'Já tens bilhete' : 'Ainda sem bilhete', `${dataTxt(f.inicio)}${f.local ? ', ' + f.local : ''}.`] : ['Vê datas e cartazes', 'já anunciados.'], arte: ARTE.festivais });
   }
   return out;
 }

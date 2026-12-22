@@ -11,7 +11,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const nav = () => p.evaluate(() => [...document.querySelectorAll('#nav li')].map((l) => l.querySelector('a')?.dataset.id || '~'));
     const barra = () => p.evaluate(() => [...document.querySelectorAll('#tabbar a')].map((a) => a.dataset.id || a.id));
     const mais = () => p.evaluate(() => [...document.querySelectorAll('#more-sections a')].map((a) => a.dataset.id));
-    const abre = async () => { if (mob) { await p.tap('#tab-more'); await p.tap('#menu-org-mob'); } else await p.click('#menu-org-side'); await p.waitForTimeout(450); };
+    const abre = async () => { if (mob) { await p.tap('#tab-more'); await p.tap('#menu-org-mob'); } else { await p.click('#tp-tudo'); await p.click('#menu-org-side'); } await p.waitForTimeout(450); };
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(1500);
     const n0 = await nav();
     assert.equal(n0.length, 24); assert.equal(n0[18], '~');

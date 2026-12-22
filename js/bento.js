@@ -28,7 +28,7 @@ export const TILES = [
   ['saude', '.in-kpi-sd', 'Saúde', 4],
   ['objetivos', '.in-goals', 'Objetivos', 5],
   ['postits', '.in-board', 'Post-its', 7],
-  ['faixa', '.in-faixa', 'Faixa para os lados', 12]
+  ['faixa', '.in-faixa', 'Faixa com setas', 12]
 ];
 const SO_PC = ['faixa']; // não existe no telemóvel
 // No computador as caixas são grandes: metade da janela ou toda. Têm ordem e largura próprias (pcOrdem, pcLargo).
