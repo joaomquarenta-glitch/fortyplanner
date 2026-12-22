@@ -1,4 +1,4 @@
-// Transições entre ecrãs (View Transitions) e vibração curta no telemóvel.
+// Elemento partilhado (View Transitions) e vibração curta no telemóvel.
 // Tudo é opcional: sem suporte, ou com «reduzir movimento» no sistema, a app muda de ecrã sem animação.
 const reduz = matchMedia('(prefers-reduced-motion: reduce)');
 export const animOn = () => localStorage.getItem('fp-anim') !== '0';
@@ -10,27 +10,6 @@ export const vibraOn = () => localStorage.getItem('fp-vibra') !== '0';
 export function vibra(tipo = 'leve') {
   if (!vibraOn() || !navigator.vibrate) return;
   try { navigator.vibrate(PADROES[tipo] ?? tipo); } catch (e) { /* sem vibração */ }
-}
-
-// Espera que o ecrã novo acabe de se desenhar (dados lidos da base local), no máximo ~220 ms.
-export function assentou(el) {
-  return new Promise((res) => {
-    let t; const fim = () => { mo.disconnect(); clearTimeout(t); clearTimeout(max); res(); };
-    const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fim, 45); });
-    mo.observe(el, { childList: true, subtree: true });
-    t = setTimeout(fim, 60);
-    const max = setTimeout(fim, 220);
-  });
-}
-
-// Muda de ecrã com animação. dir: 'fwd' ou 'back' (no telemóvel desliza para o lado certo).
-export function transicao(mudar, { dir = 'fwd', alvo, depois } = {}) {
-  if (!podeAnimar()) { mudar(); if (depois) depois(false); return null; }
-  document.documentElement.dataset.vt = dir;
-  const vt = document.startViewTransition(async () => { await mudar(); if (alvo) await assentou(alvo); if (depois) depois(true); });
-  vt.ready.catch(() => {}); // ignorada quando outra mudança começa logo a seguir
-  vt.finished.catch(() => {}).finally(() => { delete document.documentElement.dataset.vt; });
-  return vt;
 }
 
 // Elemento partilhado: «de» transforma-se em «para» (ex.: a lombada do livro na ficha aberta).
