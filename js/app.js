@@ -12,6 +12,7 @@ import { initNuvens } from './nuvens.js';
 import { entrada, mudaSecao, initFluidez } from './fluidez.js';
 import { initIlustras } from './ilustra.js';
 import { initMenu, abreMenu, ordem as ordemMenu, visiveis, NA_BARRA, TITULO } from './menu.js';
+import { initTopo } from './topo.js';
 
 // Cada secção só é carregada quando é aberta (arranque mais rápido); depois fica em memória.
 const LOADERS = {
@@ -264,7 +265,7 @@ const quandoLivre = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn
 quandoLivre(() => import('./voz.js').then((m) => m.initVoz()));
 initLembretes();
 initToque();
-initNuvens(); initFluidez();
+initNuvens(); initFluidez(); initTopo();
 initIlustras(document.getElementById('main'));
 initPush();
 import('./copias.js').then((m) => m.initCopias());

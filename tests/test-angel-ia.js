@@ -26,7 +26,7 @@ async function mock(route) {
   await p.goto('http://localhost:8765/#/inicio'); await p.waitForSelector('.voz-btn');
   const ask = (q) => p.evaluate(async (q) => (await import('./js/voz.js')).responder(q), q);
   console.log('sem sessão:', (await ask('qual é a capital da Austrália')).text);
-  await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
+  if (!await p.isVisible('#settings-side')) await p.click('#tp-tudo'); await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
   await p.waitForTimeout(2500); await p.click('[data-act=fechar]');
   console.log('ok:', JSON.stringify(await ask('qual é a capital da Austrália')));
   console.log('2ª (hist):', (await ask('e da Nova Zelândia?')).text, 'hist len', bodies.at(-1).hist.length, bodies.at(-1).hoje);

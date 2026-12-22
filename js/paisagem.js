@@ -82,10 +82,10 @@ export function paisagemSvg(d = new Date(), tempo = null) {
 }
 
 // Monta a paisagem num elemento e atualiza-a de 5 em 5 minutos. Devolve a função para parar.
-export function montaPaisagem(el, tempo) {
+export function montaPaisagem(el, tempo, desenho = paisagemSvg) {
   if (!el) return () => {};
   let w = tempo;
-  const draw = () => { el.innerHTML = paisagemSvg(new Date(), w); el.dataset.fase = fase().nome; };
+  const draw = () => { el.innerHTML = desenho(new Date(), w); el.dataset.fase = fase().nome; };
   draw();
   const t = setInterval(draw, 5 * 60 * 1000);
   const stop = () => clearInterval(t);

@@ -1,7 +1,7 @@
 // Início à tua medida: escolher, ordenar e alargar os cartões do Início.
 // A disposição é só CSS (order, largura, esconder), por isso sobrevive a cada redesenho dos cartões.
 // No telemóvel só o essencial fica aberto; os outros cartões são botões em «Mais cartões», com o resumo à vista, e abrem no sítio.
-// Guarda-se em settings 'inicio-layout' {order, span, hidden, dobra} (vai para os outros aparelhos) e em localStorage para abrir logo certo.
+// Guarda-se em settings 'inicio-layout' {order, span, hidden, dobra, pcOrdem, pcLargo} (vai para os outros aparelhos) e em localStorage para abrir logo certo.
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
@@ -27,8 +27,13 @@ export const TILES = [
   ['anos', '.in-kpi-fam', 'Próximo aniversário', 4],
   ['saude', '.in-kpi-sd', 'Saúde', 4],
   ['objetivos', '.in-goals', 'Objetivos', 5],
-  ['postits', '.in-board', 'Post-its', 7]
+  ['postits', '.in-board', 'Post-its', 7],
+  ['faixa', '.in-faixa', 'Faixa com setas', 12]
 ];
+const SO_PC = ['faixa']; // não existe no telemóvel
+// No computador as caixas são grandes: metade da janela ou toda. Têm ordem e largura próprias (pcOrdem, pcLargo).
+const PC_ORDEM = ['hero', 'sono', 'agua', 'mov', 'faixa', 'anos', 'diario', 'habitos', 'numeros', 'ig', 'saude', 'top3', 'cabeca', 'check', 'roda', 'ano', 'consist', 'revisao', 'contadores', 'objetivos', 'postits'];
+const PC_TODA = ['faixa', 'ano', 'contadores'];
 const FIXOS = ['top3', 'hero', 'habitos']; // sempre abertos no telemóvel, por omissão
 const TEL = '(max-width: 860px)';
 const telemovel = () => matchMedia(TEL).matches;
@@ -65,34 +70,46 @@ const largura = (s) => ({ 3: '¼', 4: '⅓', 5: '5/12', 6: '½', 7: '7/12', 8: '
 
 function normaliza(L) {
   const l = { order: [], span: {}, hidden: [], ...(L || {}) };
-  l.order = l.order.filter((id) => T[id]);
-  TILES.forEach(([id]) => { if (!l.order.includes(id)) l.order.push(id); });
+  l.order = l.order.filter((id) => T[id] && !SO_PC.includes(id));
+  TILES.forEach(([id]) => { if (!l.order.includes(id) && !SO_PC.includes(id)) l.order.push(id); });
+  l.pcOrdem = (Array.isArray(l.pcOrdem) ? l.pcOrdem : []).filter((id) => T[id]);
+  PC_ORDEM.forEach((id, i) => { if (!l.pcOrdem.includes(id)) l.pcOrdem.splice(i, 0, id); });
+  l.pcLargo = Object.fromEntries(Object.entries(l.pcLargo || {}).filter(([id, s]) => T[id] && (s === 6 || s === 12)));
   l.hidden = l.hidden.filter((id) => T[id]);
   // Quem já tinha uma disposição guardada fica com a mesma ordem e os mesmos cartões escondidos.
-  l.dobra = Array.isArray(l.dobra) ? l.dobra.filter((id) => T[id]) : TILES.map((t) => t[0]).filter((id) => !FIXOS.includes(id));
+  l.dobra = Array.isArray(l.dobra) ? l.dobra.filter((id) => T[id] && !SO_PC.includes(id)) : TILES.map((t) => t[0]).filter((id) => !FIXOS.includes(id) && !SO_PC.includes(id));
   Object.keys(l.span).forEach((id) => { if (!T[id] || !SIZES.includes(l.span[id])) delete l.span[id]; });
   return l;
 }
-const spanDe = (L, id) => L.span[id] || T[id][3];
+const largoPC = (L, id) => L.pcLargo[id] || (PC_TODA.includes(id) ? 12 : 6);
+const spanDe = (L, id) => (telemovel() ? L.span[id] || T[id][3] : largoPC(L, id));
+const tamanhos = () => (telemovel() ? SIZES : [6, 12]);
+const ordem = (L) => (telemovel() ? L.order : L.pcOrdem);
 
 function css(L, aberto) {
-  let r = '', tel = '#in .in-dash .bt-mais-t{order:99}';
+  let r = '', pc = '', tel = '#in .in-dash .bt-mais-t{order:99}';
   L.order.forEach((id, i) => {
     const sel = '#in .in-dash ' + T[id][1];
-    r += `${sel}{order:${i}}`;
-    if (L.hidden.includes(id)) r += `#in:not(.in-editing) .in-dash ${T[id][1]}{display:none}#in.in-editing .in-dash ${T[id][1]}{opacity:.38}`;
+    tel += `${sel}{order:${i}}`;
     const s = L.span[id];
-    if (s) {
-      r += `@media (min-width:1241px){${sel}{grid-column:span ${s}}}`;
-      r += `@media (min-width:861px) and (max-width:1240px){${sel}{grid-column:span ${s <= 6 ? 6 : 12}}}`;
-      r += `@media (max-width:860px){${sel}{grid-column:span ${s <= 3 ? 6 : 12}}}`;
-    }
+    if (s) tel += `${sel}{grid-column:span ${s <= 3 ? 6 : 12}}`;
     if (L.dobra.includes(id)) {
       tel += `#in .in-dash [data-bt-mais="${id}"]{order:${100 + i * 2}}${sel}{order:${101 + i * 2}}`;
       tel += id === aberto ? `${sel}{grid-column:span 12;animation:none}` : `${sel}{display:none}`;
     }
   });
-  return r + `@media ${TEL}{${tel}}`;
+  L.hidden.forEach((id) => { r += `#in:not(.in-editing) .in-dash ${T[id][1]}{display:none}#in.in-editing .in-dash ${T[id][1]}{opacity:.38}`; });
+  // Uma caixa de meia janela sem par ao lado fica com a linha toda, para não deixar um buraco.
+  let meia = null;
+  const larg = {};
+  const nuvens = (document.documentElement.dataset.theme || '').startsWith('nuvens'); // aí «Despejar a cabeça» fica logo por baixo da saudação
+  L.pcOrdem.filter((id) => !L.hidden.includes(id) && !(nuvens && id === 'cabeca')).forEach((id) => {
+    larg[id] = largoPC(L, id);
+    if (larg[id] === 12) { if (meia) larg[meia] = 12; meia = null; } else meia = meia ? null : id;
+  });
+  if (meia) larg[meia] = 12;
+  L.pcOrdem.forEach((id, i) => { pc += `#in .in-dash ${T[id][1]}{order:${i};grid-column:span ${larg[id] || largoPC(L, id)}}`; });
+  return r + `@media ${TEL}{${tel}}@media (min-width:861px){${pc}}@media (min-width:861px) and (max-width:980px){#in .in-dash .card{grid-column:1/-1}}`;
 }
 
 function aplica(L, aberto) {
@@ -170,26 +187,26 @@ export function initBento(main) {
   // Os cartões redesenham-se sozinhos: os resumos acompanham.
   let espera = null;
   const obs = new MutationObserver(() => { if (!espera) espera = setTimeout(() => { espera = null; mais(); }, 60); });
-  const onTel = () => mais();
+  const onTel = () => { mais(); lista(); };
   const mq = matchMedia(TEL); mq.addEventListener('change', onTel);
 
   function linha(id, i) {
-    const s = spanDe(L, id), esc = L.hidden.includes(id);
+    const s = spanDe(L, id), esc = L.hidden.includes(id), O = ordem(L), S = tamanhos();
     return `<li class="bt-row${esc ? ' off' : ''}${sel === id ? ' sel' : ''}" data-bt="${id}">
       <span class="bt-handle" aria-hidden="true" title="Arrastar"><i></i><i></i><i></i></span>
       <button type="button" class="switch bt-sw${esc ? '' : ' on'}" role="switch" aria-checked="${!esc}" aria-label="Mostrar ${T[id][2]}" data-bt-vis="${id}"><i></i></button>
       <b>${T[id][2]}</b>
       <button type="button" class="bt-pin" data-bt-pin="${id}" aria-pressed="${!L.dobra.includes(id)}" aria-label="Manter ${T[id][2]} sempre aberto" ${esc ? 'disabled' : ''}>${icon('alfinete')}</button>
-      <span class="bt-size"><button type="button" data-bt-w="-1" data-id="${id}" aria-label="Mais estreito" ${s === SIZES[0] ? 'disabled' : ''}>−</button><em>${largura(s)}</em><button type="button" data-bt-w="1" data-id="${id}" aria-label="Mais largo" ${s === 12 ? 'disabled' : ''}>+</button></span>
-      <span class="bt-move"><button type="button" data-bt-up="${id}" aria-label="Subir ${T[id][2]}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-bt-down="${id}" aria-label="Descer ${T[id][2]}" ${i === L.order.length - 1 ? 'disabled' : ''}>↓</button></span>
+      <span class="bt-size"><button type="button" data-bt-w="-1" data-id="${id}" aria-label="Mais estreito" ${s === S[0] ? 'disabled' : ''}>−</button><em>${largura(s)}</em><button type="button" data-bt-w="1" data-id="${id}" aria-label="Mais largo" ${s === 12 ? 'disabled' : ''}>+</button></span>
+      <span class="bt-move"><button type="button" data-bt-up="${id}" aria-label="Subir ${T[id][2]}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-bt-down="${id}" aria-label="Descer ${T[id][2]}" ${i === O.length - 1 ? 'disabled' : ''}>↓</button></span>
     </li>`;
   }
   function lista() {
     if (!panel) return;
-    panel.querySelector('.bt-list').innerHTML = L.order.map(linha).join('');
+    panel.querySelector('.bt-list').innerHTML = ordem(L).map(linha).join('');
     panel.querySelector('.bt-count').textContent = telemovel()
       ? `${L.order.filter((id) => !L.hidden.includes(id) && !L.dobra.includes(id)).length} sempre abertos, ${L.order.filter((id) => !L.hidden.includes(id) && L.dobra.includes(id)).length} em «Mais cartões»`
-      : (L.order.length - L.hidden.length) + ' de ' + L.order.length + ' cartões à vista';
+      : (L.pcOrdem.length - L.hidden.length) + ' de ' + L.pcOrdem.length + ' caixas à vista';
   }
 
   function abre() {
@@ -200,7 +217,7 @@ export function initBento(main) {
     panel.className = 'card bt-panel';
     panel.setAttribute('aria-label', 'Organizar o Início');
     panel.innerHTML = `<div class="bt-head"><div><h2>Organizar o Início</h2><span class="bt-count"></span></div><button type="button" class="btn small" data-bt-fim>Feito</button></div>
-      <p class="hint">${matchMedia('(max-width: 860px)').matches ? 'O alfinete deixa o cartão sempre aberto; sem ele fica em «Mais cartões», a um toque. O interruptor esconde. Arrasta pela pega ou usa as setas para mudar a ordem.' : 'Arrasta os cartões, no próprio Início ou nesta lista. O interruptor esconde, o − e o + mudam a largura.'}</p>
+      <p class="hint">${matchMedia('(max-width: 860px)').matches ? 'O alfinete deixa o cartão sempre aberto; sem ele fica em «Mais cartões», a um toque. O interruptor esconde. Arrasta pela pega ou usa as setas para mudar a ordem.' : 'Arrasta as caixas, no próprio Início ou nesta lista. O interruptor esconde, o − e o + mudam entre meia janela e a janela toda.'}</p>
       <ul class="bt-list"></ul>
       <div class="bt-foot"><button type="button" class="btn ghost small" data-bt-repor>Repor como estava</button></div>`;
     main.appendChild(panel);
@@ -232,10 +249,14 @@ export function initBento(main) {
       vibra('leve'); sel = id; lista(); panel.querySelector(`[data-bt-pin="${id}"]`)?.focus(); return;
     }
     if (b.hasAttribute('data-bt-fim')) { fecha(); return; }
-    if (b.hasAttribute('data-bt-repor')) { if (!confirm('Repor o Início como estava de origem?')) return; muda(() => { L = normaliza(null); }); lista(); return; }
-    if (b.dataset.btW) { const id = b.dataset.id; const i = SIZES.indexOf(spanDe(L, id)); const n = SIZES[Math.max(0, Math.min(SIZES.length - 1, i + Number(b.dataset.btW)))]; muda(() => { if (n === T[id][3]) delete L.span[id]; else L.span[id] = n; }); sel = id; lista(); return; }
+    if (b.hasAttribute('data-bt-repor')) { if (!confirm('Repor o Início como estava de origem?')) return; muda(() => { L = normaliza(telemovel() ? { pcOrdem: L.pcOrdem, pcLargo: L.pcLargo } : { ...L, pcOrdem: null, pcLargo: null, hidden: [] }); }); lista(); return; }
+    if (b.dataset.btW) {
+      const id = b.dataset.id, S = tamanhos(), n = S[Math.max(0, Math.min(S.length - 1, S.indexOf(spanDe(L, id)) + Number(b.dataset.btW)))];
+      muda(() => { if (!telemovel()) L.pcLargo[id] = n; else if (n === T[id][3]) delete L.span[id]; else L.span[id] = n; });
+      sel = id; lista(); return;
+    }
     const up = b.dataset.btUp, down = b.dataset.btDown;
-    if (up || down) { const id = up || down; const i = L.order.indexOf(id), j = i + (up ? -1 : 1); if (j < 0 || j >= L.order.length) return; muda(() => { L.order.splice(i, 1); L.order.splice(j, 0, id); }); sel = id; lista(); panel.querySelector(`[data-bt="${id}"] [data-bt-${up ? 'up' : 'down'}]`)?.focus(); }
+    if (up || down) { const id = up || down; const O = ordem(L), i = O.indexOf(id), j = i + (up ? -1 : 1); if (j < 0 || j >= O.length) return; muda(() => { O.splice(i, 1); O.splice(j, 0, id); }); sel = id; lista(); panel.querySelector(`[data-bt="${id}"] [data-bt-${up ? 'up' : 'down'}]`)?.focus(); }
   }
 
   // Arrastar na lista (pela pega, funciona com o dedo).
@@ -247,10 +268,10 @@ export function initBento(main) {
     const move = (ev) => {
       const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.bt-row');
       if (!over || over === row) return;
-      const to = L.order.indexOf(over.dataset.bt);
+      const O = ordem(L), to = O.indexOf(over.dataset.bt);
       const r = over.getBoundingClientRect();
       over.parentNode.insertBefore(row, ev.clientY > r.top + r.height / 2 ? over.nextSibling : over);
-      muda(() => { L.order.splice(L.order.indexOf(id), 1); L.order.splice(to, 0, id); });
+      muda(() => { O.splice(O.indexOf(id), 1); O.splice(to, 0, id); });
     };
     const up = () => { row.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); lista(); };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
@@ -270,8 +291,8 @@ export function initBento(main) {
       const [oid] = tileDe(document.elementFromPoint(ev.clientX, ev.clientY) || document.body);
       card.style.pointerEvents = '';
       if (!oid || oid === id) return;
-      const to = L.order.indexOf(oid);
-      muda(() => { L.order.splice(L.order.indexOf(id), 1); L.order.splice(to, 0, id); });
+      const O = ordem(L), to = O.indexOf(oid);
+      muda(() => { O.splice(O.indexOf(id), 1); O.splice(to, 0, id); });
     };
     const up = () => {
       document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
@@ -293,6 +314,8 @@ export function initBento(main) {
   window.addEventListener('fp-inicio-abre', onMostra);
   document.addEventListener('keydown', onKey);
   window.addEventListener('fp-sync', onSync);
+  const onTema = () => aplica(L, aberto);
+  window.addEventListener('fp-tema', onTema);
   return {
     abre, fecha,
     aberto: () => !!panel,
@@ -302,6 +325,6 @@ export function initBento(main) {
       htmlMais = ''; mais(); obs.disconnect(); obs.observe(d, { childList: true, subtree: true });
       if (pedido) { const id = pedido; pedido = null; setTimeout(() => mostra(id), 350); }
     },
-    destroy() { fecha(); obs.disconnect(); clearTimeout(espera); mq.removeEventListener('change', onTel); main.removeEventListener('click', onMais); window.removeEventListener('fp-inicio-abre', onMostra); main.removeEventListener('pointerdown', onGrid); main.removeEventListener('click', trava, true); document.removeEventListener('keydown', onKey); window.removeEventListener('fp-sync', onSync); }
+    destroy() { fecha(); obs.disconnect(); clearTimeout(espera); mq.removeEventListener('change', onTel); main.removeEventListener('click', onMais); window.removeEventListener('fp-inicio-abre', onMostra); main.removeEventListener('pointerdown', onGrid); main.removeEventListener('click', trava, true); document.removeEventListener('keydown', onKey); window.removeEventListener('fp-sync', onSync); window.removeEventListener('fp-tema', onTema); }
   };
 }

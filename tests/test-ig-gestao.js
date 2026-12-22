@@ -52,7 +52,7 @@ async function mock(route) {
   const vista = async (v) => { await p.click(`[data-pvista=${v}]`); await p.waitForTimeout(250); };
   const guarda = async () => { await p.click('.ip-dlg [type=submit]'); await p.waitForTimeout(350); };
   await p.goto('http://localhost:8765/#/instagram'); await p.waitForSelector('.im-hero'); await p.click('[data-tab=projeto]');
-  await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
+  if (!await p.isVisible('#settings-side')) await p.click('#tp-tudo'); await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
   await p.waitForTimeout(2500); await p.click('[data-act=fechar]'); await p.waitForTimeout(1000); await reabrir(); await p.waitForSelector('.ip-pub');
   // publicar
   const P = projeto.publicar, A = P.plano[0], ap = P.aprovar;

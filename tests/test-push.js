@@ -48,7 +48,7 @@ async function mock(route) {
     return k(0);
   });
   // entrar na sincronização
-  await p.click('#settings-side .sync-btn');
+  if (!await p.isVisible('#settings-side')) await p.click('#tp-tudo'); await p.click('#settings-side .sync-btn');
   await p.fill('#sync-form [name=email]', 'teste@exemplo.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
   await p.waitForSelector('.push-box', { timeout: 15000 });
   console.log('box:', (await p.textContent('.push-box')).replace(/\s+/g, ' ').slice(0, 220));

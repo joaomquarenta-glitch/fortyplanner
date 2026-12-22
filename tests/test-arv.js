@@ -14,7 +14,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.click('[data-corpo=agua][data-d="1"]'); await p.waitForTimeout(300);
     await p.fill('[data-grato]', 'o sol de inverno'); await p.click('.dia-top'); await p.waitForTimeout(300);
     console.log(w, mins, 'floresta:', await p.locator('.dia-arvore').count(), 'grato:', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const d = new Date().toISOString().slice(0, 10); return (await db.get('settings', 'checkin:' + d))?.grato; }));
-    const box = await p.$('.dia-agua'); await p.waitForTimeout(400);
+    const box = p.locator('.dia-agua'); await p.waitForTimeout(400);
     await (await p.$('.dia-grid')).evaluate((e) => e.parentElement.scrollIntoView()); await p.screenshot({ path: `/tmp/arv-${w}-${mins.length}.jpg`, type: 'jpeg', quality: 80, fullPage: true });
     await box.screenshot({ path: `/tmp/agua-${w}-${mins.length}.jpg`, type: 'jpeg', quality: 80 });
     await (await p.$('.dia-check')).screenshot({ path: `/tmp/ci-${w}-${mins.length}.jpg`, type: 'jpeg', quality: 80 });

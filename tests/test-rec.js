@@ -37,7 +37,7 @@ async function mock(route) {
   };
   const A = await dev('A');
   await A.evaluate(async () => { const { db } = await import('./js/db.js'); await db.set('diario', '2026-12-15', { text: 'Texto secreto do PC.' }); await db.set('saude', 'doc:1', { id: '1', title: 'Análise', file: new Blob(['%PDF-teste'], { type: 'application/pdf' }) }); });
-  await A.click('#settings-side .sync-btn');
+  if (!await A.isVisible('#settings-side')) await A.click('#tp-tudo'); await A.click('#settings-side .sync-btn');
   await A.fill('#sync-form [name=email]', 'teste@exemplo.pt'); await A.fill('#sync-form [name=password]', 'palavra-forte-1');
   await A.click('#sync-form [type=submit]'); await A.waitForTimeout(3500);
   console.log('DLG', (await A.textContent('.sync-dialog')).replace(/\s+/g,' ').slice(0,300));

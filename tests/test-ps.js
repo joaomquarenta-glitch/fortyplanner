@@ -21,7 +21,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(800);
     await p.screenshot({ path: `/tmp/ps-${name}-inicio.jpg`, type: 'jpeg', quality: 70 });
     // select do tema
-    if (name === 'pc') { await p.selectOption('#theme-side', 'prata-claro'); await p.waitForTimeout(200); console.log('select->', await p.evaluate(() => [document.documentElement.dataset.theme, JSON.parse(localStorage.getItem('fp-aspeto')).estilo])); }
+    if (name === 'pc') { await p.click('#tp-tudo'); await p.selectOption('#theme-side', 'prata-claro'); await p.waitForTimeout(200); console.log('select->', await p.evaluate(() => [document.documentElement.dataset.theme, JSON.parse(localStorage.getItem('fp-aspeto')).estilo])); }
     await p.click('[data-reset]').catch(() => {});
     await ctx.close();
   }

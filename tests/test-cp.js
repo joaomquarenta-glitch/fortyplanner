@@ -19,7 +19,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   console.log('after prune', r2.length, r2.join(' '));
   // apagar sem querer e repor
   await p.evaluate(async () => { const { db } = await import('./js/db.js'); await db.del('trabalho', 't1'); await db.del('saude', 'doc:1'); });
-  await p.click('#settings-side .backup-btn'); await p.waitForSelector('.cp-dialog[open]');
+  if (!await p.isVisible('#settings-side')) await p.click('#tp-tudo'); await p.click('#settings-side .backup-btn'); await p.waitForSelector('.cp-dialog[open]');
   console.log('dialog:', (await p.textContent('.cp-dialog')).replace(/\s+/g, ' ').slice(0, 300));
   await p.screenshot({ path: '/tmp/cp.jpg', type: 'jpeg', quality: 80 });
   await p.click('.cp-list li:first-child [data-repor]'); await p.waitForTimeout(800);

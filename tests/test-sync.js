@@ -41,7 +41,7 @@ async function mock(route) {
     await db.set('saude', 'doc:1', { id: '1', title: 'Análise', file: new Blob(['%PDF-teste'], { type: 'application/pdf' }) });
   });
   // entrar com palavra-passe errada, depois certa
-  await A.click('#settings-side .sync-btn');
+  if (!await A.isVisible('#settings-side')) await A.click('#tp-tudo'); await A.click('#settings-side .sync-btn');
   await A.fill('#sync-form [name=email]', 'teste@exemplo.pt'); await A.fill('#sync-form [name=password]', 'errada123');
   await A.click('#sync-form [type=submit]'); await A.waitForTimeout(600);
   console.log('wrong pw msg:', await A.textContent('.sync-msg'));
@@ -55,7 +55,7 @@ async function mock(route) {
 
   const B = await dev('B');
   await B.evaluate(async () => { const { db } = await import('./js/db.js'); await db.set('diario', '2026-12-15', { text: 'Texto do telemóvel.' }); await db.set('settings', 'lema', 'Lema do telemóvel'); });
-  await B.click('#settings-side .sync-btn');
+  if (!await B.isVisible('#settings-side')) await B.click('#tp-tudo'); await B.click('#settings-side .sync-btn');
   await B.fill('#sync-form [name=email]', 'teste@exemplo.pt'); await B.fill('#sync-form [name=password]', 'palavra-forte-1'); await B.click('#sync-form [type=submit]');
   await B.waitForTimeout(4000);
   const bState = await B.evaluate(async () => { const { db } = await import('./js/db.js'); const d = await db.get('saude', 'doc:1'); return { diario: (await db.get('diario', '2026-12-15')).text, t1: (await db.get('trabalho', 't1'))?.title, file: d && d.file instanceof Blob ? await d.file.text() : null }; });
@@ -86,7 +86,7 @@ async function mock(route) {
   await B.evaluate(async () => { const { syncNow } = await import('./js/sync.js'); await syncNow(); }); await B.waitForTimeout(500);
   console.log('B trabalho shows new task:', (await B.textContent('main')).includes('Nova vinda do PC'));
   // sair
-  await B.click('#settings-side .sync-btn'); await B.click('[data-act=sair]'); await B.waitForTimeout(500);
+  if (!await B.isVisible('#settings-side')) await B.click('#tp-tudo'); await B.click('#settings-side .sync-btn'); await B.click('[data-act=sair]'); await B.waitForTimeout(500);
   console.log('B after logout dialog:', (await B.textContent('.sync-dialog h2')));
   await b.close();
   console.log('ERRORS', errs.length ? errs.join('\n') : 'none');

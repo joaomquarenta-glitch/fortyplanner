@@ -27,7 +27,7 @@ async function mock(route) {
   await p.evaluate(async () => { const { db } = await import('./js/db.js');
     await db.set('instagram', 'plan1', { id: 'plan1', date: '2026-12-11', time: '19:00', kind: 'Reel', status: 'Agendado', caption: 'Um reel planeado na app antes' });
     await db.set('instagram', 'conta:2026-12-19', { date: '2026-12-19', followers: 999 }); });
-  await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
+  if (!await p.isVisible('#settings-side')) await p.click('#tp-tudo'); await p.click('#settings-side .sync-btn'); await p.fill('#sync-form [name=email]', 't@e.pt'); await p.fill('#sync-form [name=password]', 'palavra-forte-1'); await p.click('#sync-form [type=submit]');
   await p.waitForTimeout(2500); await p.click('[data-act=fechar]');
   await p.evaluate(() => { location.hash = '#/instagram'; }); await p.waitForTimeout(2000);
   const ler = () => p.evaluate(async () => { const { db } = await import('./js/db.js'); return Object.fromEntries(await db.all('instagram')); });
