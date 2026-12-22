@@ -16,7 +16,7 @@ const ACOES = [
   ['Modo Ecrã', 'Painel para a TV', () => import('./ecra.js').then((m) => m.openEcra())],
   ['Personalizar', 'Cores, letras e estilo', () => { location.hash = '#/personalizar'; }]
 ];
-const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['revisao', 'Revisão'], ['herois', 'Heróis'], ['filmes', 'Filmes e séries']];
+const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['religiao', 'Religião'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['revisao', 'Revisão'], ['herois', 'Heróis'], ['filmes', 'Filmes e séries']];
 
 // Junta tudo num índice simples: [{ grupo, titulo, sub, texto, ir }]
 async function indice() {
@@ -60,6 +60,8 @@ async function indice() {
     if (sk.startsWith('cap:') && v) add('Heróis', v.titulo || 'Capítulo sem título', 'Capítulo', [v.texto, v.notas].join(' '), '#/herois');
     else if (sk.startsWith('ent:') && v) add('Heróis', v.titulo || 'Entrevista', 'Entrevista · ' + dataTxt(v.data), [v.notas, ...(v.segs || []).map((s) => s.txt)].join(' '), '#/herois');
   });
+  const { ORACOES } = await import('./rel-oracoes-txt.js');
+  ORACOES.forEach((o) => add('Orações', o.nome, o.quando, o.t, '#/religiao/oracoes/' + o.id));
   if (isUnlocked()) {
     const [diario, saude] = await Promise.all([all('diario'), all('saude')]);
     diario.forEach(([k, v]) => v && v.text && add('Diário', dataTxt(k), '', v.text, '#/diario'));
