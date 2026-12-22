@@ -34,6 +34,8 @@ const OBJ = {
     <path d="M76 46V28"/><path class="f2" d="M76 36q-14-2-16-14 14 1 16 14z M76 32q12-2 16-12-14 0-16 12z"/>`,
   calendario: `<rect class="f" x="50" y="26" width="60" height="54" rx="8"/><path d="M50 40h60 M64 20v12 M96 20v12"/>
     <text x="80" y="70" text-anchor="middle" class="t">{DIA}</text>`,
+  revisao: `<rect class="f" x="50" y="22" width="52" height="60" rx="7"/><path d="M66 22v-4h20v4 M60 38l4 4 7-8 M78 39h14 M60 54l4 4 7-8 M78 55h14 M60 70h30"/>
+    <circle class="f2" cx="114" cy="62" r="15"/><path d="M114 53v9l6 4"/>`,
   herois: `<rect class="f" x="48" y="28" width="64" height="48" rx="6"/><path d="M56 68l14-16 10 10 8-8 16 14"/><circle class="f2" cx="96" cy="42" r="5"/>
     <path class="f2" d="M122 30c-2-4-8-3-8 1 0 4 4 6 8 9 4-3 8-5 8-9 0-4-6-5-8-1z"/>`,
   podcast: `<rect class="f" x="68" y="22" width="24" height="38" rx="12"/><path d="M60 46a20 20 0 0 0 40 0 M80 66v10 M68 78h24 M74 34h12 M74 42h12"/>

@@ -13,7 +13,7 @@ const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const SECCOES = {
   inicio: ['inicio', 'Início'], painel: ['inicio', 'Início'], diario: ['diario', 'Diário'], instagram: ['instagram', 'Instagram'],
   trabalho: ['trabalho', 'Trabalho'], tarefas: ['trabalho', 'Trabalho'], familia: ['familia', 'Família'], contactos: ['familia', 'Família'],
-  saude: ['saude', 'Saúde'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'],
+  saude: ['saude', 'Saúde'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'], revisao: ['revisao', 'Revisão'],
   filmes: ['filmes', 'Filmes e séries'], series: ['filmes', 'Filmes e séries'], cinema: ['cinema', 'os filmes em cartaz'],
   personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
@@ -331,7 +331,7 @@ async function igInfo(n) {
   return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
 }
 
-const AJUDA = 'Sou a Angel. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+const AJUDA = 'Sou a Angel. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
 // ---------- «Despejar a cabeça» (Início): uma ideia por linha, a app percebe o que é cada uma ----------
 const ab = (w) => new RegExp('(?<![\\p{L}])' + w + '(?![\\p{L}])\\.?', 'giu');
@@ -418,6 +418,10 @@ export async function responder(frase) {
   if (/(seguidor|proxima publicacao|proximo post|proxima foto|proximo reel|o que publico)/.test(n)) return igInfo(n);
   if (/(livro|livros|a ler)/.test(n) && /(quantos|li\b|lidos|estou a ler|a ler|meta)/.test(n) && !/(marca|tarefa)/.test(n)) return livrosInfo(n);
 
+  // Revisão: "como correu a semana", "resumo do mês", "abre a revisão da semana passada"
+  const rv = n.match(/^(?:(?:abre|mostra|diz|faz|quero ver|ver)(?:-me)? )?(?:a |o )?(?:minha |meu )?(?:revisao|resumo|balanco) (?:da|do|desta|deste) (semana|mes)\b|^como (?:correu|foi|esta a correr) (?:a |o |esta |este )?(?:minha |meu )?(semana|mes)\b/);
+  if (rv) { const tipo = rv[1] || rv[2]; const m = await import('./rev-dados.js'); const antes = /passad[ao]|anterior/.test(n); return { text: await m.falaRevisao(tipo, antes), go: antes ? null : '#/revisao/' + tipo }; }
+
   // Dinheiro: "gastei 12 euros no almoço", "paguei 45,30 de supermercado", "recebi 1200 do salário", "quanto gastei este mês"
   if (/(quanto (e que )?gastei|quanto gastei|gastos do mes|quanto me sobra|como estao as contas|quanto ganhei)/.test(n)) return dinheiroInfo();
   const mv = o.match(/^(gastei|paguei|comprei|recebi|ganhei|entrou|entraram)\b\s*(.*)$/i);
@@ -449,7 +453,7 @@ export async function responder(frase) {
     const d = dd || (/depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date());
     return resumoDia(d);
   }
-  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
+  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|herois|podcast|calendario|revisao|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
   if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver|ver)/.test(n) || n.split(' ').length <= 2)) {
     const [r, label] = SECCOES[sec[1]];
     return { text: `A abrir ${label}.`, go: '#/' + r };
