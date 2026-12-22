@@ -1,6 +1,6 @@
 import { db } from './db.js';
 import { icon } from './icones.js';
-import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo, porCompletar, completaContactos, cartaoCompleta, resumoCompleta } from './fam-importar.js';
+import { aEspera, cartaoEspera, openAniversarios, temContactos, escolheContactos, resumo, porCompletar, completaContactos, cartaoCompleta, resumoCompleta, temApp, semGrande, cartaoFotos, cartaoFeito, abreFotos } from './fam-importar.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const AVISOS = [['0', 'No próprio dia'], ['1', 'Na véspera e no dia'], ['7', 'Uma semana antes e no dia'], ['off', 'Sem aviso']];
@@ -147,7 +147,8 @@ const ICON_EXPAND = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" str
 export function renderFamilia(main) {
   let disposed = false;
   let contacts = [];
-  const st = { sel: null, sort: 'proximos', detail: false };
+  const st = { sel: null, sort: 'proximos', detail: false, volta: /[?&]fotos=1/.test(location.search), feito: null };
+  if (st.volta) history.replaceState(null, '', location.pathname + location.hash); // vem da app das fotografias
 
   main.innerHTML = `
     <div class="fam">
@@ -176,6 +177,7 @@ export function renderFamilia(main) {
     </div>
     <div class="fam-viewer" id="fam-viewer" hidden><img alt=""><button class="icon-btn" id="fam-viewer-close" aria-label="Fechar foto">✕</button></div>
     <input type="file" accept="image/*" id="fam-trocar-f" hidden>
+    <input type="file" accept=".json,application/json" id="fi-ficheiro" hidden>
     <div class="toast" id="fam-toast" role="status" aria-live="polite"></div>
     <dialog class="ig-dialog card" id="fam-dialog" aria-labelledby="fam-dlg-title">
       <form method="dialog" id="fam-form">
@@ -225,7 +227,7 @@ export function renderFamilia(main) {
     return (da ?? 999) - (dbb ?? 999) || a.name.localeCompare(b.name, 'pt');
   });
 
-  const avatar = (c, cls = '') => c.photo
+  const avatar = (c, cls = '') => c.photo && !c.mini // a miniatura do Android (cerca de 100 px, achatada) nunca se mostra
     ? `<span class="fam-av ${cls}" style="background-image:url('${c.photo}')"></span>`
     : `<span class="fam-av fam-av-empty ${cls}" aria-hidden="true">${esc(initials(c.name))}</span>`;
 
@@ -271,7 +273,7 @@ export function renderFamilia(main) {
     const n = daysTo(c);
     const age = turning(c);
     const notify = (AVISOS.find((a) => a[0] === (c.notify || '0')) || AVISOS[0])[1];
-    const grande = c.photo && !c.mini; // a miniatura do Android (cerca de 100 px) só aparece pequena, ao lado do nome
+    const grande = c.photo && !c.mini;
     box.className = 'fam-detail' + (grande ? ' has-photo' : '');
     box.style.backgroundImage = grande ? `url('${c.photo}')` : '';
     box.style.backgroundPosition = grande ? `${c.px ?? 50}% ${c.py ?? 30}%` : '';
@@ -282,10 +284,9 @@ export function renderFamilia(main) {
         ${grande ? `<button class="fam-pill" id="fam-full">${ICON_EXPAND}Ecrã inteiro</button>` : ''}
         <button class="fam-pill" id="fam-edit">Editar</button>
       </div>
-      ${grande ? '' : `<button class="fam-escolhe" id="fam-trocar"><span class="fam-escolhe-i" aria-hidden="true">${icon('foto')}</span><b>Escolher fotografia</b><span>Da galeria, para ocupar o ecrã todo</span></button>`}
+      ${grande ? '' : `<button class="fam-escolhe" id="fam-trocar"><span class="fam-escolhe-i" aria-hidden="true">${icon('foto')}</span><b>Escolher fotografia</b><span>${temApp() ? 'Da galeria. Para trazer as dos contactos, volta atrás.' : 'Da galeria, para ocupar o ecrã todo'}</span></button>`}
       <div class="fam-glass">
         <div class="fam-who">
-          ${grande ? '' : avatar(c, 'fam-av-g')}
           <div class="fam-who-t">
             ${c.relation ? `<div class="fam-rel">${esc(c.relation)}</div>` : ''}
             <div class="fam-name">${esc(c.name)}</div>
@@ -318,10 +319,11 @@ export function renderFamilia(main) {
     b.hidden = !('Notification' in window) || Notification.permission !== 'default' || !contacts.length;
   }
 
-  // Só no telemóvel: oferece as fotografias e os números de quem ainda não os tem.
+  // Só no telemóvel: oferece as fotografias grandes, e os números de quem ainda não os tem.
   function paintCompleta() {
     const s = $('#fi-slot'); if (s.querySelector('#fi-ver')) return;
-    s.innerHTML = temContactos() && porCompletar(contacts).length && !localStorage.getItem('fp-fam-comp') ? cartaoCompleta() : '';
+const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.feito) : n && (st.volta || (temApp() && !localStorage.getItem('fp-fam-fotos'))) ? cartaoFotos(n, st.volta) : '';
+    s.innerHTML = fotos + (temContactos() && porCompletar(contacts).length && !localStorage.getItem('fp-fam-comp') ? cartaoCompleta() : '');
   }
 
   function paint() { paintCompleta(); paintToday(); paintList(); paintDetail(); paintNotifBtn(); }
@@ -341,7 +343,7 @@ export function renderFamilia(main) {
 
   function openEditor(c) {
     editing = c || null;
-    photoData = c ? c.photo || null : null;
+    photoData = c && !c.mini ? c.photo || null : null;
     $('#fam-dlg-title').textContent = c ? 'Editar contacto' : 'Novo contacto';
     form.name.value = c ? c.name : '';
     form.relation.value = c ? c.relation || '' : '';
@@ -369,7 +371,7 @@ export function renderFamilia(main) {
   }
 
   // Pessoas juntadas do Google Calendar ou dos contactos do telemóvel.
-  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) localStorage.removeItem('fp-fam-comp'); paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
+  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) { localStorage.removeItem('fp-fam-comp'); localStorage.removeItem('fp-fam-fotos'); } paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
   aEspera().then((xs) => { if (xs && !disposed) $('#fi-slot').innerHTML = cartaoEspera(xs.length); });
   const onClick = async (e) => {
     const t = e.target.closest('button');
@@ -380,6 +382,8 @@ export function renderFamilia(main) {
     if (t.id === 'fam-new') { openEditor(null); return; }
     if (t.id === 'fi-ver') { const xs = await aEspera(); if (xs) openAniversarios(xs, { onDone: feito }); return; }
     if (t.id === 'fi-comp') { try { const r = await completaContactos(resizeImage); if (r && !disposed) { if (r.fotos || r.numeros) localStorage.setItem('fp-fam-comp', '1'); await load(); toast(resumoCompleta(r) + '.'); } } catch (x) { toast('Não consegui abrir os contactos do telemóvel.'); } return; }
+    if (t.id === 'fi-abrir') { $('#fi-ficheiro').click(); return; }
+    if (t.id === 'fi-ok') { st.feito = null; paintCompleta(); return; }
     if (t.id === 'fam-tel') { try { const r = await escolheContactos(resizeImage); if (r) feito(r); } catch (x) { toast('Não consegui abrir os contactos do telemóvel.'); } return; }
     if (t.id === 'fam-edit' && c) { openEditor(c); return; }
     if (t.id === 'fam-trocar' && c) { const f = $('#fam-trocar-f'); f.dataset.c = c.id; f.click(); return; }
@@ -427,6 +431,11 @@ export function renderFamilia(main) {
     const f = e.target.files[0], c = contacts.find((x) => x.id === e.target.dataset.c); e.target.value = ''; if (!f || !c) return;
     try { const photo = await resizeImage(f); await db.set('familia', c.id, { ...c, photo, mini: false, px: 50, py: 30, updated: new Date().toISOString() }); if (disposed) return; await load(); toast('Fotografia guardada. Arrasta-a para a ajustar.'); } catch (x) { toast('Não consegui abrir essa fotografia.'); }
   });
+  $('#fi-ficheiro').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return; let r = null; try { r = await abreFotos(f); } catch (x) { /* mensagem abaixo */ } e.target.value = ''; if (disposed) return;
+    if (!r) { toast('Este não é o ficheiro das fotografias.'); return; }
+    if (r.fotos) { localStorage.setItem('fp-fam-fotos', '1'); st.volta = false; st.feito = r; } await load(); if (!r.fotos) toast('Não encontrei fotografias grandes para quem está aqui.');
+  });
   $('#fam-cancel').addEventListener('click', () => dlg.close());
   $('#fam-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar ' + editing.name + ' dos contactos?')) return;
@@ -447,7 +456,7 @@ export function renderFamilia(main) {
       id: editing ? editing.id : uid(),
       name: form.name.value.trim(), relation: form.relation.value.trim(), phone: form.phone.value.trim(),
       bDay, bMonth, bYear: Number(form.bYear.value) || null, notify: form.notify.value,
-      notes: form.notes.value.trim(), photo: photoData, ...(editing && editing.photo === photoData ? {} : { px: 50, py: 30 }), mini: !!(photoData && editing && editing.mini && editing.photo === photoData), updated: new Date().toISOString()
+      notes: form.notes.value.trim(), photo: photoData, ...(editing && editing.photo === photoData ? {} : { px: 50, py: 30 }), mini: false, updated: new Date().toISOString()
     };
     await db.set('familia', c.id, c);
     st.sel = c.id; st.detail = true;
