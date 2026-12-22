@@ -11,6 +11,7 @@ import { db } from './db.js';
 import { vibra } from './toque.js';
 import { atualizaEpisodios, estadoDe, novosEpisodios, proximosDe, segue } from './episodios.js';
 import { sugereHtml, ligaSugere } from './sv-sugere.js';
+import { ligaGeneros } from './sv-generos.js';
 import { fotosPessoas, abrePessoa, abreObra, traduz as traduzPT } from './sv-pessoa.js';
 import { criaCartaz, migraCinema, funde, itemDeTmdb, naBiblioteca, novoItem, semImdb } from './cinema.js';
 
@@ -313,7 +314,7 @@ export function renderFilmes(main) {
       ${fila('Próximos episódios', proximos(v), cartaoEp)}
       ${cart.fila()}
       ${fila('Vistos recentemente', vistos.slice(0, 16))}
-      ${gens.length ? `<section class="sv-fila"><header><h2>Por género</h2></header><div class="sv-gens">${gens.map(([g, n], i) => `<button class="sv-gen g${i % 6}" data-gen="${esc(g)}"><b>${esc(gen(g))}</b><small>${n}</small></button>`).join('')}</div></section>` : ''}
+      ${gens.length ? `<section class="sv-fila"><header><h2>Por género</h2></header><div class="sv-gens">${gens.map(([g, n], i) => `<button class="sv-gen g${i % 6}" data-gen="${esc(g)}"><span><b>${esc(gen(g))}</b><i></i></span><small>${n}</small></button>`).join('')}</div></section>` : ''}
       ${fila('Quero ver', quero.slice(0, 16), poster, `<button class="sv-link" data-tab="quero">Ver todos</button>`)}
       ${fila('Os melhores', melhores)}
       <p class="sv-rodape">${c ? `Ligado ao Stremio como ${esc(c.email)}${c.at ? ' · sincronizado ' + quando(new Date(c.at).toISOString()).replace('hoje', 'hoje às ' + new Date(c.at).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })) : ''} · <button class="sv-link" data-sync="1">Sincronizar agora</button>` : 'As fichas vêm do Cinemeta (grátis). Liga o Stremio para trazer a tua biblioteca automaticamente.'}</p>`;
@@ -411,7 +412,7 @@ export function renderFilmes(main) {
     main.querySelectorAll('.sv-abas [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     const body = $('#sv-body');
     const foco = document.activeElement?.id === 'sv-q' ? document.activeElement.selectionStart : null;
-    if (st.tab === 'painel') body.innerHTML = painel(v);
+    if (st.tab === 'painel') { body.innerHTML = painel(v); ligaGeneros(body.querySelector('.sv-gens'), v); }
     else if (st.tab === 'cartaz') body.innerHTML = cart.html();
     else if (st.tab === 'filmes') body.innerHTML = grelha(v, 'movie');
     else if (st.tab === 'series') body.innerHTML = grelha(v, 'series');
