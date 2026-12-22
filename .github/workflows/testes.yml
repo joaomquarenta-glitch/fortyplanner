@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3]
+        parte: [1, 2, 3, 4, 5]
     env:
       TZ: Europe/Lisbon
     steps:
@@ -36,7 +36,7 @@ jobs:
           sudo fc-cache -f
           fc-match sans-serif | grep Inter
       # No pull request, o commit testado é a junção com a main: HEAD^1 é a main sem a mudança.
-      - run: node tests/ci/correr.js --parte ${{ matrix.parte }}/3 --base "$(git rev-parse HEAD^1)"
+      - run: node tests/ci/correr.js --parte ${{ matrix.parte }}/5 --base "$(git rev-parse HEAD^1)"
   # Um só resultado para ver antes de juntar.
   testes:
     name: Seguro publicar
