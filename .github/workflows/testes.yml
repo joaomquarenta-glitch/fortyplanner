@@ -1,0 +1,52 @@
+# Corre os testes da app em cada pull request e em cada publicação (push para main).
+# Grátis: o repositório é público e usa as máquinas normais do GitHub.
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  parte:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5]
+    env:
+      TZ: Europe/Lisbon
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.63.0
+      - run: npx playwright install chromium
+      # A mesma letra (Inter) das máquinas onde os testes são escritos: com outra, os textos mudam de largura e os cliques falham.
+      - run: |
+          # O servidor do Ubuntu às vezes encrava: desiste depressa e tenta outra vez.
+          for i in 1 2 3 4; do
+            sudo timeout -k 5 75 apt-get install -y --no-install-recommends -o Acquire::http::Timeout=10 -o Acquire::Retries=3 -o DPkg::Lock::Timeout=30 ffmpeg fonts-inter && break
+            sudo dpkg --configure -a; sudo apt-get update -o Acquire::http::Timeout=10 || true
+          done
+          ffmpeg -version | head -1
+          sudo cp tests/ci/letra.conf /etc/fonts/local.conf
+          sudo fc-cache -f
+          fc-match sans-serif | grep Inter
+      # No pull request, o commit testado é a junção com a main: HEAD^1 é a main sem a mudança.
+      - run: node tests/ci/correr.js --parte ${{ matrix.parte }}/5 --base "$(git rev-parse HEAD^1)"
+  # Um só resultado para ver antes de juntar.
+  testes:
+    name: Seguro publicar
+    needs: parte
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.parte.result }}" = success
