@@ -3,6 +3,7 @@
 // emprestado, emprestadoEm, log [{date,page}].
 import { lastPage } from './livros-extra.js';
 import { ordena } from './livros-ordem.js';
+import { re } from './reais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -20,17 +21,11 @@ const maisFrequente = (xs) => { const c = {}; xs.filter(Boolean).forEach((x) => 
 
 const capa = (b, coverHtml, extra = '') => `<button class="lp-capa" data-edit="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}${b.rating ? `<i class="lp-nota">★ ${b.rating}</i>` : ''}</span><b class="lp-tit">${esc(b.title)}</b>${extra}</button>`;
 
-// Faixa do topo ao estilo do "Book Tracker": título em serifa e uma prateleira de lombadas em tons pastel.
 const PASTEL = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
-export function faixaHtml(nome) {
-  const lomb = (n, seed) => Array.from({ length: n }, (_, i) => { const r = (seed * 7 + i * 13) % 17; return `<i class="${PASTEL[(seed + i * 5) % 6]}" style="--hh:${62 + r * 2}%;--w:${9 + (r % 4) * 2}px"></i>`; }).join('');
-  const deco = '<span class="bt-vaso" aria-hidden="true"><i></i><i></i><i></i></span>';
-  return `<header class="bt-faixa">
-    <div class="bt-prat esq" aria-hidden="true"><div>${lomb(9, 3)}${deco}${lomb(6, 8)}</div></div>
-    <div class="bt-faixa-t"><span>— O meu diário de leitura —</span><h1>${nome ? 'Os livros de ' + esc(nome) : 'Os meus livros'}</h1><em>cada página, cada história, cada ano</em></div>
-    <div class="bt-prat dir" aria-hidden="true"><div>${lomb(5, 11)}<span class="bt-pilha"><i></i><i></i><i></i></span>${lomb(8, 4)}${deco}</div></div>
+// O topo da secção: fotografia real, com o título ao centro.
+export const faixaHtml = (nome) => `<header class="bt-faixa">${re('livros')}
+    <div class="bt-faixa-t"><span>O meu diário de leitura</span><h1>${nome ? 'Os livros de ' + esc(nome) : 'Os meus livros'}</h1><em>cada página, cada história, cada ano</em></div>
   </header>`;
-}
 
 export function painelHtml(books, meta, coverHtml, spineFn, op = {}) {
   const k = hoje();

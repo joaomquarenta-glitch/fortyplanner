@@ -1,6 +1,7 @@
 // Relaxar: respiração guiada, sons para acalmar (gerados no aparelho), meditação com sinos, relaxamentos guiados
 // com voz em português de Portugal, paisagens animadas, vídeos guardados por link e registo do progresso.
 // Registo em settings 'relax:YYYY-MM-DD' {min, s:[{tipo,nome,min,antes,depois,h}]}; vídeos em settings 'relax-videos'.
+import { re } from './reais.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
@@ -267,7 +268,7 @@ export function renderRelaxar(main) {
   const st = { tab: sessionStorage.getItem('fp-rx-tab') || 'respirar', min: Number(localStorage.getItem('fp-rx-min') || 3), voz: localStorage.getItem('fp-rx-voz') !== '0', tons: localStorage.getItem('fp-rx-tons') !== '0', vib: localStorage.getItem('fp-rx-vib') !== '0', medMin: 10, medInt: 0, medSom: 'tacas', medCena: 'aurora', desliga: 0 };
   const TABS = [['respirar', 'Respirar'], ['sons', 'Sons'], ['meditar', 'Meditar'], ['guiados', 'Guiados'], ['paisagens', 'Paisagens'], ['progresso', 'Progresso']];
   main.innerHTML = `<div class="rx">
-    <section class="rx-hero"><div class="rx-hero-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+    <section class="rx-hero">${re('cascata')}
       <div class="rx-hero-t"><span class="eyebrow">Relaxar</span><h1 class="title">Respira. Estás aqui.</h1><p>Uns minutos para abrandar, quando precisares.</p>
         <div class="rx-rapido"><button class="btn" data-rapido="suspiro">1 min de alívio rápido</button><button class="btn ghost" data-rapido="pausa">Pausa de 3 min</button><button class="btn ghost" data-rapido="dormir">Para adormecer</button></div></div>
       <div class="rx-hero-k" id="rx-k"></div></section>

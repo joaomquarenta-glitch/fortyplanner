@@ -11,6 +11,7 @@ import { initToque } from './toque.js';
 import { initNuvens } from './nuvens.js';
 import { entrada, mudaSecao, initFluidez } from './fluidez.js';
 import { initIlustras } from './ilustra.js';
+import { initReais, reSeccao } from './reais.js';
 import { initMenu, abreMenu, ordem as ordemMenu, visiveis, NA_BARRA, TITULO } from './menu.js';
 import { initTopo } from './topo.js';
 
@@ -132,7 +133,7 @@ function desenhaMenu() {
   const secs = ids.filter((id) => id !== TITULO);
   const more = `<a href="#" id="tab-more" role="button">${svg('M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z')}<span>Mais</span></a>`;
   document.getElementById('tabbar').innerHTML = secs.slice(0, NA_BARRA).map(link).join('') + more;
-  document.getElementById('more-sections').innerHTML = secs.slice(NA_BARRA).map(link).join('');
+  document.getElementById('more-sections').innerHTML = secs.slice(NA_BARRA).map(link).join('').replace(/<a href="#\/([a-z]+)"[^>]*>/g, (a, id) => a + reSeccao(id));
   marcaAtual();
 }
 
@@ -267,6 +268,7 @@ initLembretes();
 initToque();
 initNuvens(); initFluidez(); initTopo();
 initIlustras(document.getElementById('main'));
+initReais(document.getElementById('main'), [document.getElementById('tp-painel'), document.getElementById('settings-sheet')]);
 initPush();
 import('./copias.js').then((m) => m.initCopias());
 if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());

@@ -4,6 +4,7 @@
 //   mala:[{t,ok}], custos:{bilhete,transporte,dormida,comida,outros}, rating, melhor, notas, created,
 //   mbid (edição no MusicBrainz), poster (imagem), sync (último ts de atualização automática do cartaz)}
 // O cartaz vem da internet (MusicBrainz + Event Art Archive + Wikipédia + fotos Deezer): ver fs-net.js.
+import { re } from './reais.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
@@ -203,7 +204,7 @@ export function renderFestivais(main) {
     const diaSel = st.dia && (dias.includes(st.dia) || st.dia === '') ? st.dia : (dias[0] || '');
     const cartazDia = porDia(diaSel);
     const mala = f.mala || []; const ok = mala.filter((m) => m.ok).length;
-    return `<div class="fs-hero" style="--c:${esc(f.cor || CORES[0])}"><span class="fs-card-bg" aria-hidden="true"><i></i><i></i></span>
+    return `<div class="fs-hero fs-foto" style="--c:${esc(f.cor || CORES[0])}">${re('concerto')}
         <button class="linkish fs-voltar" data-voltar="1">‹ Festivais</button>
         <div class="fs-hero-g"><div><span class="fs-est fs-${esc(f.estado)}">${ESTADOS.find(([v]) => v === f.estado)?.[1] || ''}</span><h1 class="title">${esc(f.nome)}</h1><p>${esc(intervalo(f.inicio, f.fim))}${f.local ? ' · ' + esc(f.local) : ''}</p>
           <div class="fs-hero-a"><button class="btn small" data-editar="1">Editar</button>${f.local ? `<a class="btn ghost small" href="https://www.google.com/maps/search/${encodeURIComponent(f.local)}" target="_blank" rel="noopener">Mapa</a>` : ''}${f.site ? `<a class="btn ghost small" href="${esc(f.site)}" target="_blank" rel="noopener">Site</a>` : `<a class="btn ghost small" href="${pesquisa(f.nome + ' cartaz')}" target="_blank" rel="noopener">Procurar cartaz</a>`}${f.estado !== 'fui' ? `<button class="btn ghost small" data-atualizar="1">${f.mbid ? 'Atualizar cartaz' : 'Cartaz da internet'}</button>` : ''}${f.inicio ? '<button class="btn ghost small" data-agenda="1">Pôr na agenda</button>' : ''}</div></div>

@@ -6,6 +6,7 @@
 //   flagged, season, episode, videoId, fonte stremio|manual, estado null|visto|aver|quero|desisti, nota 0-5, notas,
 //   hist {AAAA-MM: ms}, oculto, metaAt, tmdb, onde}. Sem número do IMDb, o id é 'tm-m-<tmdb>', 'tm-s-<tmdb>' ou 'mao-<id>'.
 // A ligação ao Stremio e a leitura da biblioteca estão em stremio.js.
+import { re } from './reais.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
@@ -204,7 +205,7 @@ export function renderFilmes(main) {
     const x = cont[0] || ord.find((y) => y.lastWatched) || ord[0];
     if (!x) {
       h.className = 'sv-hero vazio';
-      h.innerHTML = `<div class="sv-hfundo" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      h.innerHTML = `${re('cinema')}
         <div class="sv-hin"><p class="sv-eyebrow">Filmes e séries</p><h1 class="sv-htit">Tudo o que vês, num só sítio.</h1>
         <p class="sv-hdesc">Liga a tua conta do Stremio e a app traz a tua biblioteca: onde ficaste em cada série, o que já viste, quantas horas, os teus géneros e as tuas notas.</p>
         <div class="sv-hbtns"><button class="btn" data-ligar="1">Ligar ao Stremio</button><button class="btn ghost" data-novo="1">Juntar à mão</button></div></div>`;

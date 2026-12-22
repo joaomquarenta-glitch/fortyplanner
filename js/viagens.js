@@ -3,6 +3,7 @@
 // Store 'viagens': 'v:<id>' {id,destino,pais,inicio,fim,estado sonho|marcada|feita,cor,quem,
 //   roteiro:[{id,dia,hora,t,tipo,local}], reservas:[{id,tipo,nome,codigo,data,hora,notas}], mala:[{t,ok}],
 //   orcamento, despesas:[{id,cat,desc,valor,data}], rating, melhor, notas, created}
+import { reDestino } from './reais.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
@@ -60,7 +61,7 @@ export function renderViagens(main) {
   }
   function cartao(v) {
     const mala = v.mala || []; const ok = mala.filter((m) => m.ok).length; const r = (v.roteiro || []).length;
-    return `<button class="fs-card" data-abrir="${esc(v.id)}" style="--c:${esc(v.cor || CORES[0])}"><span class="fs-card-bg" aria-hidden="true"><i></i><i></i></span>
+    return `<button class="fs-card fs-foto" data-abrir="${esc(v.id)}" style="--c:${esc(v.cor || CORES[0])}">${reDestino(v, 'mini')}
       <span class="fs-card-top"><span class="fs-est${v.estado === 'marcada' ? ' fs-bilhete' : ''}">${ESTADOS.find(([e]) => e === v.estado)?.[1] || ''}</span>${contagem(v)}</span>
       <span class="fs-card-t"><b>${esc(v.destino)}</b><small>${esc(intervalo(v.inicio, v.fim))}${v.pais && v.pais !== v.destino ? ' · ' + esc(v.pais) : ''}</small></span>
       <span class="fs-card-k">${r ? `<em>${r} no roteiro</em>` : ''}${(v.reservas || []).length ? `<em>${v.reservas.length} ${v.reservas.length === 1 ? 'reserva' : 'reservas'}</em>` : ''}${mala.length && v.estado === 'marcada' && !passou(v) ? `<em>mala ${ok}/${mala.length}</em>` : ''}${gasto(v) || v.orcamento ? `<em>${eur(gasto(v) || v.orcamento)}</em>` : ''}</span></button>`;
@@ -79,7 +80,7 @@ export function renderViagens(main) {
     const doAno = lista.filter((v) => v.estado !== 'sonho' && v.inicio && pos(v.fim || v.inicio) >= 0 && pos(v.inicio) < 1);
     const meses = Array.from({ length: 12 }, (_, i) => MES3[(ini0.getMonth() + i) % 12]);
     const linha = doAno.length ? `<section class="card fs-ano"><h2 class="card-title">Os próximos 12 meses</h2><div class="fs-meses">${meses.map((m) => `<span>${m}</span>`).join('')}</div><div class="fs-linha">${doAno.map((v) => { const a = Math.max(0, pos(v.inicio)); const b = Math.min(1, pos(v.fim || v.inicio) + 1 / 365); return `<button class="fs-pin" data-abrir="${esc(v.id)}" style="left:${(a * 100).toFixed(2)}%;width:max(10px, ${((b - a) * 100).toFixed(2)}%);--c:${esc(v.cor)}" title="${esc(v.destino)}"><span>${esc(v.destino)}</span></button>`; }).join('')}<i class="fs-hoje" style="left:${(pos(hoje()) * 100).toFixed(2)}%"></i></div></section>` : '';
-    return `<div class="page-head"><div><h1 class="title">Viagens</h1><div class="subtitle">Para onde vou, o que quero ver e as memórias de onde já estive.</div></div><div class="wk-head-actions"><button class="btn ghost" data-planear="1">Planear por orçamento</button><button class="btn ghost" data-novo="sonho">Juntar sonho</button><button class="btn" data-novo="marcada">Nova viagem</button></div></div>
+    return `<div class="page-head">${p0 || sonhos[0] ? reDestino(p0 || sonhos[0]) : ''}<div><h1 class="title">Viagens</h1><div class="subtitle">Para onde vou, o que quero ver e as memórias de onde já estive.</div></div><div class="wk-head-actions"><button class="btn ghost" data-planear="1">Planear por orçamento</button><button class="btn ghost" data-novo="sonho">Juntar sonho</button><button class="btn" data-novo="marcada">Nova viagem</button></div></div>
       ${lista.length ? `<div class="rn-kpis"><div class="card"><small>Próxima viagem</small><b>${p0 && p0.inicio ? (diasAte(p0.inicio) > 0 ? diasAte(p0.inicio) + ' dias' : 'Agora') : '—'}</b></div><div class="card"><small>Viagens em ${ano}</small><b>${desteAno.length}</b></div><div class="card"><small>Dias fora em ${ano}</small><b>${diasFora}</b></div><div class="card"><small>Países visitados</small><b>${paises.length}</b></div></div>` : ''}
       ${linha}
       ${prox.length ? `<h2 class="mu-h2">Próximas</h2><div class="fs-grid">${prox.map(cartao).join('')}</div>` : ''}
@@ -126,7 +127,7 @@ export function renderViagens(main) {
     const feita = v.estado === 'feita' || passou(v);
     const tipo = (k) => TIPOS.find(([t]) => t === k) || TIPOS[4];
     const reservas = (v.reservas || []).slice().sort((a, b) => String(a.data || '9999').localeCompare(String(b.data || '9999')) || String(a.hora || '').localeCompare(String(b.hora || '')));
-    return `<div class="fs-hero" style="--c:${esc(v.cor || CORES[0])}"><span class="fs-card-bg" aria-hidden="true"><i></i><i></i></span>
+    return `<div class="fs-hero fs-foto" style="--c:${esc(v.cor || CORES[0])}">${reDestino(v)}
         <button class="linkish fs-voltar" data-voltar="1">‹ Viagens</button>
         <div class="fs-hero-g"><div><span class="fs-est${v.estado === 'marcada' ? ' fs-bilhete' : ''}">${ESTADOS.find(([e]) => e === v.estado)?.[1] || ''}</span><h1 class="title">${esc(v.destino)}</h1><p>${esc(intervalo(v.inicio, v.fim))}${v.pais && v.pais !== v.destino ? ' · ' + esc(v.pais) : ''}${v.quem ? ' · com ' + esc(v.quem) : ''}</p>
           <div class="fs-hero-a"><button class="btn small" data-editar="1">Editar</button>${!feita ? '<button class="btn small" data-assist="1">Assistente</button>' : ''}<a class="btn ghost small" href="${mapa(nome(v))}" target="_blank" rel="noopener">Mapa</a><a class="btn ghost small" href="${pesquisa('o que visitar em ' + v.destino)}" target="_blank" rel="noopener">Ideias</a>${v.inicio && !feita ? '<button class="btn ghost small" data-agenda="1">Pôr na agenda</button>' : ''}</div></div>

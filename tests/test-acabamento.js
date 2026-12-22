@@ -19,9 +19,9 @@ let mal = 0; const ok = (n, c, x = '') => { if (!c) mal = 1; console.log(c ? 'âœ
       const v = (e) => e.getClientRects().length > 0;
       const cx = [...document.querySelectorAll('#main input, #main select, #main textarea')].filter(v).filter((e) => /inset/.test(getComputedStyle(e).borderTopStyle)).map((e) => e.name || e.id || e.className);
       const peq = [...document.querySelectorAll('#main *')].filter((e) => v(e) && !e.closest('svg') && [...e.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 11).map((e) => e.className || e.tagName);
-      return { cx, peq, larg: document.documentElement.scrollWidth - innerWidth, ilu: !!document.querySelector('.ilu-box svg') };
+      return { cx, peq, larg: document.documentElement.scrollWidth - innerWidth, foto: !!document.querySelector('#main .page-head.re-topo > .re img, #main .rx-hero > .re img') };
     });
-    ok(s, !r.cx.length && !r.peq.length && r.larg <= 0 && (!['casa', 'sonhos', 'mente'].includes(s) || r.ilu), JSON.stringify(r));
+    ok(s, !r.cx.length && !r.peq.length && r.larg <= 0 && r.foto, JSON.stringify(r));
   }
   await b.close(); process.exit(mal);
 })().catch((e) => { console.log('âœ— FALHOU', e.message); process.exit(1); });
