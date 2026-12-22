@@ -38,7 +38,7 @@ const SECOES = ['diario', 'instagram', 'trabalho', 'reunioes', 'familia', 'casa'
     ok(q + 'a janela chega com movimento', await p.evaluate(() => document.querySelector('dialog[open]').getAnimations().length > 2));
     await p.waitForTimeout(700); ok(q + 'e fica nítida', await p.evaluate(() => { const c = getComputedStyle(document.querySelector('dialog[open]')); return c.opacity === '1' && c.filter === 'none'; }));
     await p.keyboard.press('Escape'); await p.waitForTimeout(600); ok(q + 'fecha de vez', await p.evaluate(() => ![...document.querySelectorAll('dialog')].some((d) => getComputedStyle(d).display !== 'none' && !d.classList.contains('ig-banco'))));
-    if (!tel) { await p.click('.nav a[data-id="livros"]'); await p.waitForFunction(() => document.querySelector('.nav .a-marca'), null, { polling: 8, timeout: 2000 }).catch(() => {}); ok(q + 'a marca do menu desliza', (await p.evaluate(conta, 'fp-marca')) === 1); }
+    if (!tel) { await p.click('#tp-tudo'); await p.click('.nav a[data-id="livros"]'); await p.waitForFunction(() => document.querySelector('.nav .a-marca'), null, { polling: 8, timeout: 2000 }).catch(() => {}); ok(q + 'a marca do menu desliza', (await p.evaluate(conta, 'fp-marca')) === 1); }
     // desligar
     await p.evaluate(() => { location.hash = '#/personalizar'; }); await p.waitForTimeout(1500); await p.click('button[data-anim="0"]');
     await p.evaluate(() => { location.hash = '#/trabalho'; }); await p.waitForTimeout(120);
