@@ -258,7 +258,7 @@ async function packRow(store, key, value, at) {
   return { row: { store, key, value: { c: b64(payload) }, enc: true, deleted: false, client_at: at }, paths };
 }
 
-async function push() {
+async function push(first) {
   const items = await mall('outbox');
   let batch = [], size = 0;
   const done = [];
@@ -279,7 +279,8 @@ async function push() {
     try { packed = await packRow(it.store, it.key, await db.get(it.store, it.key), it.at); } catch (e) {
       if (!e.trancado) throw e;
       const p = await mget('kv', 'pend:' + id);
-      if (!p || p.at !== it.at) continue; // está trancado: fica na fila e segue quando abrir
+      // Na primeira ligação, o Diário espera por estar aberto: primeiro juntam-se os textos do mesmo dia, só depois se envia.
+      if (!p || p.at !== it.at || (first && it.store === 'diario')) continue; // está trancado: fica na fila e segue quando abrir
       packed = { row: { store: it.store, key: it.key, value: { c: p.c }, enc: true, deleted: false, client_at: it.at }, paths: [] };
     }
     batch.push({ id, at: it.at, ...packed });
@@ -324,6 +325,7 @@ async function pull() {
       const mergeDiary = first && pending && r.store === 'diario' && !r.deleted;
       if (pending && pending.at >= at && !mergeDiary) continue; // a nossa alteração é mais recente e vai ser enviada
       try {
+        if (r.deleted && r.store === 'settings' && String(r.key).startsWith('cofre:')) continue; // sem o cofre, o que ele fechou não abre: nunca se apaga
         if (r.deleted) {
           await db.delQuiet(r.store, r.key);
           await mdel('kv', 'files:' + id);
@@ -380,7 +382,7 @@ export function syncNow() {
       const first = !!(await mget('kv', 'firstMerge'));
       if (first) await queueAllLocal();
       const { changed, adiado } = await pull();
-      await push();
+      await push(first);
       if (first && !adiado) await mdel('kv', 'firstMerge');
       state.last = new Date(); state.error = '';
       await mset('kv', 'last', state.last.toISOString());

@@ -31,6 +31,7 @@ export const isUnlocked = () => unlocked;
 export const lockNow = () => { unlocked = false; cofre.fecha(); };
 function destranca() {
   unlocked = true;
+  guardaCofres();
   window.dispatchEvent(new CustomEvent('fp-aberto'));
   // O que ainda não está cifrado passa agora, em segundo plano e sem pressa.
   setTimeout(() => import('./cofre-passagem.js').then((m) => m.passa()).catch((e) => console.warn('Passagem para o cofre:', e.message)), 1200);
@@ -154,7 +155,17 @@ async function bioAbre() {
 export const LOCK_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>';
 const DEDO_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18.5c1-2 1.5-4.2 1.5-6.5a4 4 0 0 1 8 0c0 1.2-.1 2.4-.3 3.5 M12 12c0 3.2-.8 6-2.3 8.3 M15 19.5c.5-1 .9-2.1 1.2-3.3 M4.5 15.5c.3-1.1.5-2.3.5-3.5a7 7 0 0 1 12.2-4.7 M19 10.5c.1.5.1 1 .1 1.5 0 .8 0 1.6-.1 2.4"/></svg>';
 
+// Segunda cópia dos cofres, numa base à parte: se um dia faltarem nas definições, voltam daqui.
+async function guardaCofres() { try { await caixa.poe('kv', 'cofres', await db.cofres()); } catch (e) { /* sem espaço */ } }
+async function repoeCofres() {
+  try {
+    const ca = new Set((await db.cofres()).map((c) => c.id)); const falta = ((await caixa.le('kv', 'cofres')) || []).filter((c) => !ca.has(c.id));
+    if (falta.length) await db.setVarios('settings', falta.map((c) => ['cofre:' + c.id, c]));
+  } catch (e) { /* segue com os que há */ }
+}
+
 export async function showLock(main, on, isDisposed, what, onOpen) {
+  await repoeCofres();
   const stored = await db.get('settings', 'diarioPin');
   const cs = await db.cofres();
   const podeBio = stored || cs.length ? await bioPossivel() : false;

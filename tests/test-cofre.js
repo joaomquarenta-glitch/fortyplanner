@@ -148,10 +148,20 @@ const url = 'http://localhost:8765/';
   await f(G, `({ L }) => L.lockNow()`); await vai(G, '#/diario'); await aberto(G); ok('o dedo abre os textos', await leG());
   ok('o código não fica legível', await G.evaluate(() => !Object.values(localStorage).join().includes('135790')));
   // dedo ligado numa versão antiga, ainda sem cofre: pede o código uma vez e depois volta a chegar
-  await f(G, `async ({ db, L }) => { const v = await db.get('diario', '2026-12-01'); await db.del('diario', '2026-12-01'); L.lockNow(); for (const c of await db.cofres()) await db.del('settings', 'cofre:' + c.id); await db.set('diario', '2026-12-01', v); const r = JSON.parse(localStorage.getItem('fp-bio')); delete r.c; localStorage.setItem('fp-bio', JSON.stringify(r)); }`);
+  await f(G, `async ({ db, L }) => { const v = await db.get('diario', '2026-12-01'); await db.del('diario', '2026-12-01'); L.lockNow(); for (const c of await db.cofres()) await db.del('settings', 'cofre:' + c.id); await (await import('./js/cofre-caixa.js')).caixa.limpa('kv'); await db.set('diario', '2026-12-01', v); const r = JSON.parse(localStorage.getItem('fp-bio')); delete r.c; localStorage.setItem('fp-bio', JSON.stringify(r)); }`);
   await vai(G, '#/diario'); await G.waitForFunction(() => /só desta vez/.test(document.querySelector('.lock-msg')?.textContent), null, { timeout: 10000 }); await G.screenshot({ path: '/tmp/cofre-dedo.png' });
   await tecla(G, '135790'); await aberto(G); await passa(G); ok('dedo antigo: cifra depois do código', await porCifrar(G) === 0 && await leG());
   await f(G, `({ L }) => L.lockNow()`); await vai(G, '#/diario'); await aberto(G); ok('dedo antigo volta a abrir sozinho', await leG());
+  await f(G, `async ({ db, L }) => { L.lockNow(); for (const c of await db.cofres()) await db.del('settings', 'cofre:' + c.id); }`);
+  await vai(G, '#/diario'); await aberto(G); ok('se o cofre desaparecer das definições, volta da segunda cópia', await leG());
+
+  // ---------- 9. primeira ligação sem rede, escreve, tranca e só depois há rede ----------
+  const H = await novo(); await cria(H, '777777'); await entra(H); await f(H, `({ L }) => L.lockNow()`);
+  await f(A, `async ({ db, S }) => { await db.set('diario', '2026-11-30', { text: 'do telemóvel' }); await S.syncNow(); }`);
+  await H.evaluate(() => new Promise((r) => { const q = indexedDB.open('fortyplanner-sync'); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(true, 'firstMerge'); t.objectStore('kv').delete('lastPull'); t.oncomplete = () => { q.result.close(); r(); }; }; }));
+  await f(H, `async ({ db, S }) => { await db.set('diario', '2026-11-30', { text: 'do computador' }); await S.syncNow(); }`);
+  await vai(H, '#/diario'); await tecla(H, '777777'); await aberto(H); await H.waitForTimeout(1500); await f(H, `({ S }) => S.syncNow()`); await f(A, `({ S }) => S.syncNow()`);
+  const dois = await f(A, `async ({ db }) => (await db.get('diario', '2026-11-30')).text`); ok('primeira ligação com tudo trancado: ficam os dois textos', dois.includes('do telemóvel') && dois.includes('do computador'));
   await b.close();
   console.log(falhas ? falhas + ' ERROS' : 'Tudo certo');
   process.exit(falhas ? 1 : 0);
