@@ -7,7 +7,7 @@ const raiz = document.documentElement;
 const reduz = matchMedia('(prefers-reduced-motion: reduce)');
 export const fluido = () => animOn() && !reduz.matches && !document.hidden;
 
-const SUAVE = 'cubic-bezier(.2, .8, .2, 1)';
+export const SUAVE = 'cubic-bezier(.2, .8, .2, 1)';
 const MAX = 24;          // blocos animados de cada vez
 const PASSO = 48;        // ms entre um bloco e o seguinte
 const TETO = 620;        // o último nunca espera mais do que isto
@@ -40,6 +40,8 @@ function blocos(el, so = null, lista = [], fundo = 0) {
 // Capas, fotografias e outros grupos iguais dentro de um cartão também chegam em fila.
 function grupo(cartao) {
   if (!cartao.matches('.card')) return [];
+  const mes = cartao.querySelector('.cal-days, .ft-grid-cal');
+  if (mes) return [...mes.children].filter((x) => x.getBoundingClientRect().top < innerHeight); // o mês enche-se dia a dia
   for (const g of cartao.querySelectorAll('div, ul, ol')) {
     const f = [...g.children];
     if (f.length < 4 || !f[0].classList.length || !f[0].querySelector('img, svg, picture') || !f.every((x) => x.classList[0] === f[0].classList[0])) continue;
@@ -70,7 +72,7 @@ let para = () => {};
 export function entrada(alvo, { titulo = true, so = null } = {}) {
   para();
   if (!fluido()) return;
-  const t0 = performance.now(), inicio = [], vistos = new Map(), contados = new Set();
+  const t0 = performance.now(), inicio = [], vistos = new Map(), contados = new Set(), tidas = new WeakSet();
   const desfoque = innerWidth <= 860 ? 8 : 12;
   raiz.classList.add('a-entrar');
   // «leve» é a escala de partida de quem entra sem desfoque
@@ -84,12 +86,14 @@ export function entrada(alvo, { titulo = true, so = null } = {}) {
       .sort(([, a], [, b]) => (Math.abs(a.top - b.top) > 24 ? a.top - b.top : a.left - b.left)).slice(0, MAX);
     const ficam = new Set(lista.map(([f]) => f));
     vistos.forEach((as, f) => { if (!ficam.has(f)) { as.forEach((a) => a.cancel()); vistos.delete(f); } });
+    // o cartão pode chegar vazio e encher-se logo a seguir (o mês do calendário): as peças apanham o mesmo compasso
+    const pecas = (f, i, as) => { inicio[i] ??= agora; const g = grupo(f).filter((x) => !tidas.has(x)), passo = g.length > 12 ? 22 : 45; g.forEach((x, j) => { tidas.add(x); as.push(chega(x, inicio[i] + 90 + j * passo, agora, .9)); }); };
     lista.forEach(([f, r], i) => {
-      if (vistos.has(f)) return;
+      if (vistos.has(f)) { pecas(f, i, vistos.get(f)); return; }
       inicio[i] ??= Math.max(t0 + Math.min(i * PASSO, TETO), agora);
       // desfocar uma lista muito comprida custava imagens ao telemóvel: essa só aparece
       const as = [chega(f, inicio[i], agora, r.height > innerHeight * 1.6 ? .985 : 0)];
-      grupo(f).forEach((x, j) => as.push(chega(x, inicio[i] + 90 + j * 45, agora, .9)));
+      pecas(f, i, as);
       vistos.set(f, as);
       if (!contados.has(i)) [f, ...f.querySelectorAll(NUMEROS)].forEach((n) => { if (n.matches(NUMEROS)) { contados.add(i); contar(n, Math.max(0, inicio[i] - agora)); } });
     });
