@@ -8,6 +8,8 @@ import { eNuvens } from './nv-palco.js';
 import { fluido } from './fluidez.js';
 import { icon } from './icones.js';
 import * as gal from './galeria.js';
+import { envioNuvem, voltaNuvem } from './gal-nuvem.js';
+import { syncState } from './sync.js';
 import { pais } from './gal-arruma.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -253,6 +255,7 @@ export function renderFotografia(main) {
     else if (o?.fase === 'erro') h = card('Não consegui ver as fotografias', 'As que faltam ficam em «Outras» até dar.', '<button class="btn small" data-dados="1">Tentar outra vez</button>');
     else if (gal.naAndroid() && !l.length) h = card('Trazer as fotografias do telemóvel', gal.temApp() ? 'Ficam arrumadas sozinhas por ano, dia, lugar e categoria.' : 'Só da primeira vez: instala a nova Forty Fotografias, toca em «Abrir» e escolhe «Permitir tudo». O resto é automático.', botao('Trazer'));
     else if (l.length) h = `<div class="ft-linha"><span>${N(l.length)} do telemóvel, ${de}</span>${gal.naAndroid() ? botao('Trazer as novas') : ''}</div>`;
+    const v = envioNuvem(); if (v) h += `<div class="ft-linha ft-nuvem" role="status"><span>${v.espera ? `Para o computador já seguiram ${N(v.n)} de ${N(v.total)}. As outras esperam pelo Wi-Fi.` : v.cheio ? `No computador vês as ${N(v.n)} mais recentes: é o que cabe na conta grátis.` : `A copiar para o computador: ${N(v.n)} de ${N(v.total)}. Continua com a app aberta.`}</span></div>`;
     el.innerHTML = h;
   }
 
@@ -380,7 +383,7 @@ export function renderFotografia(main) {
   function apagaFotos(fs, feito) {
     const n = fs.length, uma = n === 1, mao = fs.filter((f) => !f.gal).length;
     const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog ft-dlg ft-apaga'; d.setAttribute('aria-label', 'Apagar');
-    d.innerHTML = `<div class="lx-cf"><h2>Apagar ${conta(n)}?</h2><p>${uma ? 'Sai' : 'Saem'} do FortyPlanner e não ${uma ? 'volta' : 'voltam'} quando trouxeres mais do telemóvel.${mao ? ` ${uma ? 'Sai também' : `As que juntaste à mão (${mao.toLocaleString('pt-PT')}) saem também`} dos outros aparelhos.` : ''}</p><p>Na galeria do telemóvel não se apaga nada.</p><p class="sync-msg warn" role="alert" hidden></p><div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel" autofocus>Cancelar</button><button type="button" class="btn danger" data-a="apaga">Apagar</button></div></div>`;
+    d.innerHTML = `<div class="lx-cf"><h2>Apagar ${conta(n)}?</h2><p>${uma ? 'Sai' : 'Saem'} do FortyPlanner e não ${uma ? 'volta' : 'voltam'} quando trouxeres mais do telemóvel.${mao || syncState().signedIn ? ` ${uma ? 'Sai também' : mao && mao < n && !syncState().signedIn ? `As que juntaste à mão (${mao.toLocaleString('pt-PT')}) saem também` : 'Saem também'} dos outros aparelhos.` : ''}</p><p>Na galeria do telemóvel não se apaga nada.</p><p class="sync-msg warn" role="alert" hidden></p><div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel" autofocus>Cancelar</button><button type="button" class="btn danger" data-a="apaga">Apagar</button></div></div>`;
     document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
     d.addEventListener('click', async (e) => {
       const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'cancel') { d.close(); return; }
@@ -464,7 +467,7 @@ export function renderFotografia(main) {
   // As que vão chegando entram na página, mas nunca a meio de se estar a ver outra coisa.
   const onGal = (e) => { telemovel(); if (!e.detail.novas) return; if (scrollY < 300 && !document.querySelector('dialog[open]')) load(); else velha = true; };
   addEventListener('fp-galeria', onGal);
-  load();
+  load(); voltaNuvem();
   main.addEventListener('click', onAnda);
   if (liga) gal.recebe(liga, !!volto); else novas();
   return () => {

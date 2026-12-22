@@ -317,6 +317,8 @@ window.addEventListener('fp-sync', mostraNovidades);
 window.addEventListener('hashchange', () => { clearTimeout(porDesenhar); porDesenhar = 0; }); // a secção nova já nasce com tudo
 const avisos = () => { import('./familia.js').then((m) => m.notifyBirthdays()).catch(() => {}); import('./saude.js').then((m) => m.notifySaude()).catch(() => {}); };
 quandoLivre(avisos);
+// As fotografias do telemóvel, em cópias pequenas, para os outros aparelhos.
+setTimeout(() => import('./gal-nuvem.js').catch(() => {}), 8000);
 // Ligação do calendário (se estiver ligada): volta a enviar os eventos quando mudam.
 const calFeed = (ms) => import('./cal-ligacao.js').then((m) => m.manterFeed(ms)).catch(() => {});
 setTimeout(() => calFeed(0), 15000);
