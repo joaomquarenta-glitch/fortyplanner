@@ -1,6 +1,7 @@
 // Eventos da agenda (como no calendário do telemóvel): título, dia, início e fim, lembrete, alerta de som e repetições.
 // Guardados em settings 'evento:<id>' (sincroniza). Os lembretes tocam na app enquanto está aberta;
 // para tocar com a app fechada, o evento pode ir para o calendário do telemóvel (.ics com alarme).
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -29,6 +30,7 @@ export async function saveEvento(ev) {
   window.dispatchEvent(new CustomEvent('fp-eventos'));
   return e;
 }
+const avisaEv = () => window.dispatchEvent(new CustomEvent('fp-eventos'));
 export async function delEvento(id) { await db.del('settings', 'evento:' + id); window.dispatchEvent(new CustomEvent('fp-eventos')); }
 
 // O evento acontece no dia k?
@@ -147,8 +149,8 @@ export function openEventoEditor(ev, opts = {}) {
     if (b.dataset.ev === 'cancel') close();
     if (b.dataset.ev === 'ics') { if (!f.reportValidity()) return; const x = read(); downloadIcs(x); }
     if (b.dataset.ev === 'del') {
-      if (e.repeat && e.repeat !== 'none' && opts.date && opts.date !== e.date && confirm('Apagar só este dia? (Cancelar apaga todos os dias)')) { await saveEvento({ ...e, skip: [...(e.skip || []), opts.date] }); }
-      else if (confirm('Apagar este evento?')) await delEvento(e.id); else return;
+      if (e.repeat && e.repeat !== 'none' && opts.date && opts.date !== e.date && confirm('Apagar só este dia? (Cancelar apaga todos os dias)')) { await comAnular('Dia apagado', () => saveEvento({ ...e, skip: [...(e.skip || []), opts.date] }), { depois: avisaEv }); }
+      else if (confirm('Apagar este evento?')) await comAnular('Evento apagado', () => delEvento(e.id), { depois: avisaEv }); else return;
       close(); opts.onSaved && opts.onSaved();
     }
   });

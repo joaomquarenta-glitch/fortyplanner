@@ -4,6 +4,7 @@
 // O Client ID fica em settings 'spotify-client'; as chaves de acesso ficam só neste aparelho (localStorage 'fp-sp').
 // Store 'musica': 'disco:<id>' {id,title,artist,year,cover,spotify,status quero|ouvido,rating,data,notas,created}
 //                 'dia:YYYY-MM-DD' {title,artist,cover,spotify,nota}
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
@@ -270,7 +271,7 @@ export function renderMusica(main) {
       const s = e.target.closest('[data-n]'); if (s) { rating = Number(s.dataset.n) === rating ? 0 : Number(s.dataset.n); d.querySelectorAll('.cn-stars button').forEach((b) => { const n = Number(b.dataset.n); b.textContent = n <= rating ? '★' : '☆'; b.setAttribute('aria-checked', String(n === rating)); }); return; }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'cancel') d.close();
-      if (a === 'del' && confirm('Apagar este disco?')) { await db.del('musica', 'disco:' + x.id); d.close(); load(); }
+      if (a === 'del' && confirm('Apagar este disco?')) { await comAnular('Disco apagado', () => db.del('musica', 'disco:' + x.id)); d.close(); load(); }
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -313,7 +314,7 @@ export function renderMusica(main) {
       return;
     }
     if (b.dataset.dia) { const t = todasFaixas().find((x) => x.spotify === b.dataset.dia); if (t) { await guardaDia(t); load(); } return; }
-    if (b.dataset.delpl) { if (confirm('Tirar esta playlist da lista?')) { await db.del('musica', 'pl:' + b.dataset.delpl); if (aberta === b.dataset.delpl) aberta = null; load(); } return; }
+    if (b.dataset.delpl) { if (confirm('Tirar esta playlist da lista?')) { await comAnular('Playlist tirada', () => db.del('musica', 'pl:' + b.dataset.delpl)); if (aberta === b.dataset.delpl) aberta = null; load(); } return; }
     if (b.dataset.pl) { aberta = aberta === b.dataset.pl ? null : b.dataset.pl; paint(); $('.mu-player')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     if (b.dataset.fechar) { aberta = null; paint(); return; }
     if (b.dataset.sair) { if (confirm('Desligar o Spotify neste aparelho?')) { setTok(null); agora = recentes = top = playlists = null; paint(); } return; }
@@ -321,7 +322,7 @@ export function renderMusica(main) {
     if (b.dataset.novodisco) { editarDisco(null); return; }
     if (b.dataset.disco) { editarDisco(discos.find((x) => x.id === b.dataset.disco)); return; }
     if (b.dataset.novodia) { escolherDia(); return; }
-    if (b.dataset.deldia) { if (confirm('Apagar esta canção do dia?')) { await db.del('musica', 'dia:' + b.dataset.deldia); load(); } }
+    if (b.dataset.deldia) { if (confirm('Apagar esta canção do dia?')) { await comAnular('Canção apagada', () => db.del('musica', 'dia:' + b.dataset.deldia)); load(); } }
   };
   const onSubmit = async (e) => {
     if (e.target.id === 'mu-link') { e.preventDefault(); const u = e.target.u.value.trim(); if (u && await guardaLink(u)) e.target.reset?.(); return; }

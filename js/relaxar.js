@@ -1,6 +1,7 @@
 // Relaxar: respiração guiada, sons para acalmar (gerados no aparelho), meditação com sinos, relaxamentos guiados
 // com voz em português de Portugal, paisagens animadas, vídeos guardados por link e registo do progresso.
 // Registo em settings 'relax:YYYY-MM-DD' {min, s:[{tipo,nome,min,antes,depois,h}]}; vídeos em settings 'relax-videos'.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
@@ -365,7 +366,7 @@ export function renderRelaxar(main) {
     if (b.dataset.cena) { const c = CENAS.find((x) => x.id === b.dataset.cena); imersivo({ tipo: 'paisagem', tipoNome: 'Paisagem', nome: c.nome, txt: c.txt + ' Fica o tempo que quiseres.', cena: c.id, som: c.som }); return; }
     if (b.dataset.video) { videoAberto = videoAberto === b.dataset.video ? null : b.dataset.video; paint(); $('.mu-player')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     if (b.dataset.fecharv) { videoAberto = null; paint(); return; }
-    if (b.dataset.delv) { videos = videos.filter((v) => v.id !== b.dataset.delv); await db.set('settings', 'relax-videos', videos); if (videoAberto === b.dataset.delv) videoAberto = null; paint(); }
+    if (b.dataset.delv) { videos = videos.filter((v) => v.id !== b.dataset.delv); await comAnular('Vídeo tirado', () => db.set('settings', 'relax-videos', videos)); if (videoAberto === b.dataset.delv) videoAberto = null; paint(); }
   };
   const onInput = (e) => { if (e.target.dataset.vol) volume(e.target.dataset.vol, Number(e.target.value)); };
   const onChange = (e) => { if (e.target.id === 'rx-desliga') { st.desliga = Number(e.target.value); programaDesliga(); toast(st.desliga ? `Os sons desligam-se daqui a ${e.target.selectedOptions[0].textContent}.` : 'Os sons ficam a tocar.'); } };

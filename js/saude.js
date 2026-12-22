@@ -1,3 +1,4 @@
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { montaValores } from './saude-valores.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
@@ -412,7 +413,7 @@ export function renderSaude(main) {
       }
       if (t.id === 'sd-del' && editing.item) {
         if (!confirm('Apagar de vez?')) return;
-        await db.del('saude', editing.item.id);
+        await comAnular('Apagado', () => db.del('saude', editing.item.id));
         dlg.close(); load();
       }
     });

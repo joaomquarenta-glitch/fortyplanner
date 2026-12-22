@@ -1,6 +1,7 @@
 // Dinheiro: movimentos (despesas e receitas), orçamento por categoria, contas fixas do mês,
 // poupanças (são os objetivos da área Dinheiro do Início) e o resumo do ano.
 // Store 'dinheiro': mov:<id>, fixa:<id>, pago:YYYY-MM:<fixaId> = movId, 'orcamento' {cat: valor}.
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
 import { icon } from './icones.js';
@@ -323,7 +324,7 @@ export function renderDinheiro(main) {
       const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; d.querySelectorAll('[data-k]').forEach((b) => b.setAttribute('aria-pressed', String(b === k))); d.querySelector('[data-cat]').innerHTML = catSelect(kind, adivinhaCategoria(f.desc.value, kind)); return; }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'cancel') d.close();
-      if (a === 'del' && confirm('Apagar este movimento?')) { await db.del('dinheiro', 'mov:' + m.id); if (m.fixa) await db.del('dinheiro', 'pago:' + m.date.slice(0, 7) + ':' + m.fixa); ping(); d.close(); load(); }
+      if (a === 'del' && confirm('Apagar este movimento?')) { await comAnular('Movimento apagado', async () => { await db.del('dinheiro', 'mov:' + m.id); if (m.fixa) await db.del('dinheiro', 'pago:' + m.date.slice(0, 7) + ':' + m.fixa); }, { depois: ping }); ping(); d.close(); load(); }
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const v = parseVal(f.amount.value); if (!(v > 0)) { f.amount.setCustomValidity('Escreve um valor, ex.: 12,50'); f.amount.reportValidity(); f.amount.setCustomValidity(''); return; }
@@ -347,7 +348,7 @@ export function renderDinheiro(main) {
     const f = d.querySelector('form');
     f.name.addEventListener('input', () => { if (!fx) f.cat.value = adivinhaCategoria(f.name.value); });
     f.every.addEventListener('change', () => { d.querySelector('[data-mon]').hidden = f.every.value !== 'anual'; });
-    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta conta fixa? Os pagamentos já registados ficam.')) { await db.del('dinheiro', 'fixa:' + fx.id); ping(); d.close(); load(); } });
+    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta conta fixa? Os pagamentos já registados ficam.')) { await comAnular('Conta fixa apagada', () => db.del('dinheiro', 'fixa:' + fx.id), { depois: ping }); ping(); d.close(); load(); } });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const v = parseVal(f.amount.value); if (!(v > 0)) return;
       const nx = { ...x, id: x.id || uid(), name: f.name.value.trim(), amount: Math.round(v * 100) / 100, cat: f.cat.value, every: f.every.value, day: Math.max(1, Math.min(31, Number(f.day.value) || 1)), month: Number(f.month.value), active: fx ? f.active.checked : true };
@@ -373,7 +374,7 @@ export function renderDinheiro(main) {
       <div class="ig-dlg-actions">${g ? '<button type="button" class="btn danger" data-a="del">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`);
     const f = d.querySelector('form'); let foto = x.foto || '';
     const fi = f.foto; fi.addEventListener('change', async () => { const file = fi.files[0]; if (!file) return; foto = await reduzFoto(file); d.querySelector('.din-goal-pick').innerHTML = `<img src="${esc(foto)}" alt="">`; d.querySelector('.din-goal-pick').appendChild(fi); });
-    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta poupança?')) { await db.del('settings', 'objetivo:' + g.id); d.close(); load(); } });
+    d.addEventListener('click', async (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'cancel') d.close(); if (a === 'del' && confirm('Apagar esta poupança?')) { await comAnular('Poupança apagada', () => db.del('settings', 'objetivo:' + g.id)); d.close(); load(); } });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const t = parseVal(f.target.value); if (!(t > 0)) return;
       const nx = { ...x, id: x.id || uid(), created: x.created || new Date().toISOString(), title: f.title.value.trim(), area: 'dinheiro', unit: '€', foto, target: t, current: parseVal(f.current.value) || 0, by: f.by.value || '' };

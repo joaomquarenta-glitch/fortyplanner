@@ -2,6 +2,7 @@
 // Inspirado nos planners "2027" e "Life Planner". Guardado em 'settings':
 //   'sonho:<id>' {id, titulo, cat, foto (dataURL 900 px) | null, ate 'AAAA-MM' | '', nota, feito, feitoEm, created}
 //   'sonhos-frase' (frase do ano, ex.: «2027: calma, forte, livre.»)
+import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 
@@ -120,7 +121,7 @@ export function renderSonhos(main) {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.fechar) d.close();
       if (b.dataset.semfoto) { s.foto = null; d.querySelector('.sn-pick').innerHTML = '<span>Juntar uma foto que te inspire</span>'; d.querySelector('.sn-pick').appendChild(fi); b.remove(); }
-      if (b.dataset.del && confirm('Apagar este sonho?')) { await db.del('settings', 'sonho:' + s.id); d.close(); toast('Sonho apagado'); load(); }
+      if (b.dataset.del && confirm('Apagar este sonho?')) { await comAnular('Sonho apagado', () => db.del('settings', 'sonho:' + s.id)); d.close(); load(); }
     });
     d.addEventListener('submit', async (e) => {
       e.preventDefault();

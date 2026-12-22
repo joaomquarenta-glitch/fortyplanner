@@ -1,3 +1,4 @@
+import { comAnular } from './anular.js';
 import { mountFoco } from './foco.js';
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
@@ -327,7 +328,7 @@ export function renderTrabalho(main) {
   $('#wk-cancel').addEventListener('click', () => dlg.close());
   $('#wk-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar esta tarefa?')) return;
-    await db.del('trabalho', editing.id);
+    await comAnular('Tarefa apagada', () => db.del('trabalho', editing.id));
     tasks = tasks.filter((t) => t.id !== editing.id);
     dlg.close(); paint();
   });
