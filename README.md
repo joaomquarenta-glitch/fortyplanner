@@ -3,7 +3,7 @@
 O meu planner pessoal, feito de raiz. Funciona no computador (Windows) e no telemóvel, e pode ser instalado como app (PWA).
 
 ## O que já funciona
-- 5 temas: Vidro claro, Vidro escuro, Atelier claro, Atelier escuro e Nexus noturno (escolhe-se no fundo do menu).
+- 6 estilos (Vidro, Nuvens, Atelier, Prata, Nexus e Brasa), em claro e escuro exceto os dois últimos, que são sempre escuros (escolhe-se no fundo do menu).
 - Menu com todas as secções: Diário, Instagram, Trabalho, Família, Heróis, Podcast e Calendário.
 - **Diário**: protegido por um código de 4 números, aspeto de livro aberto, data discreta no topo, páginas numeradas em baixo, e gravação automática enquanto escreves. Só escrita.
 - **Instagram**: agenda por mês e por dia, próximas publicações com legenda e estado.

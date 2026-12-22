@@ -3,17 +3,19 @@
 import { db } from './db.js';
 import { vibra, vibraOn, animOn } from './toque.js';
 import { abreMenu } from './menu.js';
+import { marcaAnim } from './nuvens.js';
 
 export const ESTILOS = [
   ['vidro', 'Vidro', 'Vidro líquido, cores atrás do vidro'],
+  ['nuvens', 'Nuvens', 'Céu de sonho, com nuvens a passar'],
   ['atelier', 'Atelier', 'Papel creme e letra serifada'],
   ['prata', 'Prata', 'Monocromático, metal escovado'],
   ['nexus', 'Nexus', 'Azul-noite com vidro escuro'],
   ['brasa', 'Brasa', 'Preto com brilho vermelho e laranja']
 ];
-const THEME_OF = { vidro: ['vidro-claro', 'vidro-escuro'], atelier: ['atelier-claro', 'atelier-escuro'], prata: ['prata-claro', 'prata-escuro'], nexus: ['nexus', 'nexus'], brasa: ['brasa', 'brasa'] };
+const THEME_OF = { vidro: ['vidro-claro', 'vidro-escuro'], nuvens: ['nuvens-claro', 'nuvens-escuro'], atelier: ['atelier-claro', 'atelier-escuro'], prata: ['prata-claro', 'prata-escuro'], nexus: ['nexus', 'nexus'], brasa: ['brasa', 'brasa'] };
 const SO_ESCURO = ['nexus', 'brasa'];
-const BG_OF = { 'vidro-claro': '#eef0f6', 'vidro-escuro': '#050507', 'atelier-claro': '#f3eee5', 'atelier-escuro': '#121317', nexus: '#03050b', brasa: '#070708', 'prata-claro': '#e7e7ea', 'prata-escuro': '#0c0c0e' };
+const BG_OF = { 'vidro-claro': '#eef0f6', 'vidro-escuro': '#050507', 'nuvens-claro': '#c3b1ec', 'nuvens-escuro': '#17143f', 'atelier-claro': '#f3eee5', 'atelier-escuro': '#121317', nexus: '#03050b', brasa: '#070708', 'prata-claro': '#e7e7ea', 'prata-escuro': '#0c0c0e' };
 
 // [id, nome, cor principal, três cores de fundo]
 export const PALETAS = [
@@ -125,6 +127,8 @@ function paletteCss(p, dark, estilo) {
     css += ` --bg: ${dark ? '#050507' : `color-mix(in srgb, ${acc} 6%, #f1f2f6)`};`;
     css += ` --orbs: ${orb(o1, '12% 8%', '620px 520px')}, ${orb(o2, '88% 14%', '680px 560px')}, ${orb(o3, '62% 100%', '820px 680px')};`;
     css += ` --nav-active-text: ${dark ? '#fff' : `color-mix(in srgb, ${acc} 85%, #000)`};`;
+  } else if (estilo === 'nuvens') { // o céu e as nuvens ficam; a paleta muda só a cor de destaque
+    css += ` --nav-active-text: ${dark ? '#fff' : `color-mix(in srgb, ${acc} 70%, #000)`};`;
   } else if (estilo === 'atelier') {
     css += ` --nav-active-text: ${dark ? '#fff' : '#1d2433'};`;
   }
@@ -139,7 +143,7 @@ export function applyAspeto(a, { save = true } = {}) {
   root.dataset.theme = theme;
   let css = '';
   const p = a.paleta && PALETAS.find((x) => x[0] === a.paleta);
-  if (p) css += paletteCss(p, theme !== 'vidro-claro' && theme !== 'atelier-claro' && theme !== 'prata-claro', a.estilo);
+  if (p) css += paletteCss(p, isDark(a), a.estilo);
   if (theme === 'brasa') loadFont('Oswald:wght@500;600;700');
   const f = LETRAS.find((x) => x[0] === a.letra);
   if (f && f[2]) {
@@ -205,10 +209,10 @@ export function renderPersonalizar(main) {
           <div class="ps-row"><span class="ps-lbl">Animações</span><div class="seg" role="radiogroup" aria-label="Animações entre ecrãs">${[['1', 'Ligadas'], ['0', 'Desligadas']].map(([v, n]) => `<button role="radio" data-anim="${v}" aria-checked="${animOn() === (v === '1')}" aria-selected="${animOn() === (v === '1')}">${n}</button>`).join('')}</div></div>
           <div class="ps-row"><span class="ps-lbl">Vibração</span><div class="seg" role="radiogroup" aria-label="Vibração ao tocar">${[['1', 'Ligada'], ['0', 'Desligada']].map(([v, n]) => `<button role="radio" data-vibra="${v}" aria-checked="${vibraOn() === (v === '1')}" aria-selected="${vibraOn() === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">Só no telemóvel: um toque leve nos botões e ao concluir tarefas.</span></div>
           <div class="ps-row"><span class="ps-lbl">Ilustrações</span><div class="seg" role="radiogroup" aria-label="Ilustrações nos títulos">${[['1', 'Ligadas'], ['0', 'Desligadas']].map(([v, n]) => `<button role="radio" data-ilu="${v}" aria-checked="${(localStorage.getItem('fp-ilu') !== '0') === (v === '1')}" aria-selected="${(localStorage.getItem('fp-ilu') !== '0') === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">Desenhos ao lado do título de cada secção, que mudam com a estação e com as festas de Lisboa.</span></div>
-          <div class="ps-row"><span class="ps-lbl">Paisagem no Início</span><div class="seg" role="radiogroup" aria-label="Paisagem no Início">${[['1', 'Ligada'], ['0', 'Desligada']].map(([v, n]) => `<button role="radio" data-pais="${v}" aria-checked="${(localStorage.getItem('fp-pais') !== '0') === (v === '1')}" aria-selected="${(localStorage.getItem('fp-pais') !== '0') === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">Céu que muda com a hora e com o tempo em Lisboa: sol, lua, estrelas, chuva e flores.</span></div>
+          <div class="ps-row"><span class="ps-lbl">Paisagem no Início</span><div class="seg" role="radiogroup" aria-label="Paisagem no Início">${[['1', 'Ligada'], ['0', 'Desligada']].map(([v, n]) => `<button role="radio" data-pais="${v}" aria-checked="${(localStorage.getItem('fp-pais') !== '0') === (v === '1')}" aria-selected="${(localStorage.getItem('fp-pais') !== '0') === (v === '1')}">${n}</button>`).join('')}</div><span class="hint">${a.estilo === 'nuvens' ? 'No estilo Nuvens, o céu do próprio tema ocupa o lugar da paisagem.' : 'Céu que muda com a hora e com o tempo em Lisboa: sol, lua, estrelas, chuva e flores.'}</span></div>
         </section>
 
-        <section class="card ps-sec"><div class="ps-sec-head"><h2 class="card-title">Paleta de cores</h2><span class="hint">${a.estilo === 'atelier' || a.estilo === 'prata' ? 'Neste estilo a paleta muda a cor de destaque.' : '30 paletas, cada uma em claro e escuro.'}</span></div>
+        <section class="card ps-sec"><div class="ps-sec-head"><h2 class="card-title">Paleta de cores</h2><span class="hint">${['atelier', 'prata', 'nuvens'].includes(a.estilo) ? 'Neste estilo a paleta muda a cor de destaque.' : '30 paletas, cada uma em claro e escuro.'}</span></div>
           <div class="ps-palettes">
             <button class="ps-pal ps-pal-orig" data-paleta="" aria-pressed="${!a.paleta}"><span class="ps-pal-sw"><i></i><i></i><i></i></span><b>Original</b></button>
             ${PALETAS.map(([id, n, acc, o]) => { const oo = dark ? o.map(darkSafe) : o; return `<button class="ps-pal" data-paleta="${id}" aria-pressed="${a.paleta === id}" style="--a:${acc};--o1:${oo[0]};--o2:${oo[1]};--o3:${oo[2]};--pbg:${dark ? '#0a0a0d' : `color-mix(in srgb, ${acc} 7%, #f6f7fa)`}"><span class="ps-pal-sw"><i></i><i></i><i></i></span><b>${esc(n)}</b></button>`; }).join('')}
@@ -236,7 +240,7 @@ export function renderPersonalizar(main) {
     else if (b.hasAttribute('data-reset')) a = { ...DEFAULT };
     else if (b.dataset.pais) { localStorage.setItem('fp-pais', b.dataset.pais); paint(); return; }
     else if (b.dataset.ilu) { localStorage.setItem('fp-ilu', b.dataset.ilu); document.querySelectorAll('.ilu-box').forEach((x) => { x.parentNode.classList.remove('tem-ilu'); x.remove(); }); paint(); return; }
-    else if (b.dataset.anim) { localStorage.setItem('fp-anim', b.dataset.anim); paint(); return; }
+    else if (b.dataset.anim) { localStorage.setItem('fp-anim', b.dataset.anim); marcaAnim(); paint(); return; }
     else if (b.dataset.vibra) { localStorage.setItem('fp-vibra', b.dataset.vibra); if (b.dataset.vibra === '1') vibra('feito'); paint(); return; }
     else return;
     const y = window.scrollY, my = main.scrollTop;
