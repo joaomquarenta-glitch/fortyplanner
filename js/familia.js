@@ -58,14 +58,6 @@ function prettyPhone(p) {
   return p || '';
 }
 
-// A miniatura do Android tem cerca de 100 px: é ampliada com suavização, para encher o ecrã sem quadradinhos.
-async function suaviza(url) {
-  try {
-    const im = new Image(); im.src = url; await im.decode(); let w = im.naturalWidth, h = im.naturalHeight, de = im; if (Math.min(w, h) >= 600) return url;
-    while (Math.min(w, h) < 600) { w *= 2; h *= 2; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.filter = 'blur(1px)'; x.drawImage(de, -2, -2, w + 4, h + 4); de = c; }
-    return de.toDataURL('image/jpeg', 0.9);
-  } catch (e) { return url; }
-}
 function resizeImage(file, max = 1600) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -279,21 +271,22 @@ export function renderFamilia(main) {
     const n = daysTo(c);
     const age = turning(c);
     const notify = (AVISOS.find((a) => a[0] === (c.notify || '0')) || AVISOS[0])[1];
-    box.className = 'fam-detail' + (c.photo && !c.mini ? ' has-photo' : '');
-    box.style.backgroundImage = c.photo && !c.mini ? `url('${c.photo}')` : '';
+    const grande = c.photo && !c.mini; // a miniatura do Android (cerca de 100 px) só aparece pequena, ao lado do nome
+    box.className = 'fam-detail' + (grande ? ' has-photo' : '');
+    box.style.backgroundImage = grande ? `url('${c.photo}')` : '';
+    box.style.backgroundPosition = grande ? `${c.px ?? 50}% ${c.py ?? 30}%` : '';
     box.innerHTML = `
-      ${c.photo && c.mini ? `<div class="fam-fundo" aria-hidden="true"></div><img class="fam-larga" alt="Fotografia de ${esc(c.name)}">` : ''}
-      ${c.photo ? '' : `<div class="fam-big-initials" aria-hidden="true">${esc(initials(c.name))}</div>`}
       <div class="fam-top">
         <button class="fam-pill fam-back" id="fam-back">‹ Contactos</button>
         <span class="spacer"></span>
-        ${c.photo && !c.mini ? `<button class="fam-pill" id="fam-full">${ICON_EXPAND}Ecrã inteiro</button>` : ''}
-        ${!c.photo || c.mini ? '<button class="fam-pill" id="fam-trocar">Escolher foto</button>' : ''}
+        ${grande ? `<button class="fam-pill" id="fam-full">${ICON_EXPAND}Ecrã inteiro</button>` : ''}
         <button class="fam-pill" id="fam-edit">Editar</button>
       </div>
+      ${grande ? '' : `<button class="fam-escolhe" id="fam-trocar"><span class="fam-escolhe-i" aria-hidden="true">${icon('foto')}</span><b>Escolher fotografia</b><span>Da galeria, para ocupar o ecrã todo</span></button>`}
       <div class="fam-glass">
         <div class="fam-who">
-          <div>
+          ${grande ? '' : avatar(c, 'fam-av-g')}
+          <div class="fam-who-t">
             ${c.relation ? `<div class="fam-rel">${esc(c.relation)}</div>` : ''}
             <div class="fam-name">${esc(c.name)}</div>
             ${c.phone ? `<div class="fam-phone">${esc(prettyPhone(c.phone))}</div>` : '<div class="fam-phone muted">Sem telemóvel</div>'}
@@ -312,14 +305,12 @@ export function renderFamilia(main) {
           <div class="fam-tile">
             <div class="fam-tile-k">Aviso</div>
             <div class="fam-tile-v">${notify}</div>
-            ${n === null || c.notify === 'off' ? '' : `<div class="fam-cal"><button class="fam-mini" id="fam-ics">Alarme no telemóvel</button><a class="fam-mini" href="${googleCalUrl(c)}" target="_blank" rel="noopener">Google Calendar</a></div>`}
           </div>
           ${(() => { const s = semFalar(c); return s ? `<div class="fam-tile fam-tile-l"><div><div class="fam-tile-k">Falar</div><div class="fam-tile-v">${s.sabe ? (s.dias === 0 ? 'Falaste hoje' : s.dias === 1 ? 'Falaste ontem' : `Falaste há ${s.dias} dias`) : 'Ainda sem registo'}</div><div class="fam-tile-k">${s.falta > 0 ? 'Aviso daqui a ' + s.falta + (s.falta === 1 ? ' dia' : ' dias') : 'Já é altura de falar'}</div></div>${s.dias === 0 && s.sabe ? '' : `<button class="fam-mini" data-falei="${c.id}">Falei hoje</button>`}</div>` : ''; })()}
         </div>
+        ${n === null || c.notify === 'off' ? '' : `<div class="fam-cal"><button class="fam-mini" id="fam-ics">Alarme no telemóvel</button><a class="fam-mini" href="${googleCalUrl(c)}" target="_blank" rel="noopener">Google Calendar</a></div>`}
         ${c.notes ? `<p class="fam-notes">${esc(c.notes)}</p>` : ''}
       </div>`;
-    const larga = box.querySelector('.fam-larga');
-    if (larga) suaviza(c.photo).then((u) => { larga.src = u; const f = box.querySelector('.fam-fundo'); if (f) f.style.backgroundImage = `url('${u}')`; });
   }
 
   function paintNotifBtn() {
@@ -419,10 +410,22 @@ export function renderFamilia(main) {
     if (f) { photoData = await resizeImage(f); paintPhoto(); }
     e.target.value = '';
   });
-  // «Escolher foto» na página da pessoa: um toque, sem abrir o editor.
+  // Arrastar a fotografia grande, para pôr a cara onde se quer.
+  const cx = $('#fam-detail'); let arr = null;
+  cx.addEventListener('pointerdown', (e) => {
+    const c = contacts.find((x) => x.id === st.sel); if (!c || !cx.classList.contains('has-photo') || e.target.closest('button, a, .fam-glass')) return;
+    const im = new Image(); im.src = c.photo; arr = { c, im, x: e.clientX, y: e.clientY, px: c.px ?? 50, py: c.py ?? 30, id: e.pointerId }; cx.setPointerCapture(e.pointerId);
+  });
+  cx.addEventListener('pointermove', (e) => {
+    if (!arr || e.pointerId !== arr.id || !arr.im.naturalWidth) return; const { im, c } = arr, w = cx.clientWidth, h = cx.clientHeight, k = Math.max(w / im.naturalWidth, h / im.naturalHeight), sx = im.naturalWidth * k - w, sy = im.naturalHeight * k - h;
+    const vai = (v, d, s) => (s > 1 ? Math.min(100, Math.max(0, v - d / s * 100)) : v); c.px = vai(arr.px, e.clientX - arr.x, sx); c.py = vai(arr.py, e.clientY - arr.y, sy); arr.mexeu = true; cx.style.backgroundPosition = `${c.px}% ${c.py}%`;
+  });
+  const larga = async (e) => { if (!arr || e.pointerId !== arr.id) return; const { c, mexeu } = arr; arr = null; if (mexeu) await db.set('familia', c.id, { ...c, updated: new Date().toISOString() }); };
+  cx.addEventListener('pointerup', larga); cx.addEventListener('pointercancel', larga);
+  // «Escolher fotografia» na página da pessoa: um toque, sem abrir o editor.
   $('#fam-trocar-f').addEventListener('change', async (e) => {
     const f = e.target.files[0], c = contacts.find((x) => x.id === e.target.dataset.c); e.target.value = ''; if (!f || !c) return;
-    try { const photo = await resizeImage(f); await db.set('familia', c.id, { ...c, photo, mini: false, updated: new Date().toISOString() }); if (disposed) return; await load(); toast('Fotografia guardada.'); } catch (x) { toast('Não consegui abrir essa fotografia.'); }
+    try { const photo = await resizeImage(f); await db.set('familia', c.id, { ...c, photo, mini: false, px: 50, py: 30, updated: new Date().toISOString() }); if (disposed) return; await load(); toast('Fotografia guardada. Arrasta-a para a ajustar.'); } catch (x) { toast('Não consegui abrir essa fotografia.'); }
   });
   $('#fam-cancel').addEventListener('click', () => dlg.close());
   $('#fam-del').addEventListener('click', async () => {
@@ -444,7 +447,7 @@ export function renderFamilia(main) {
       id: editing ? editing.id : uid(),
       name: form.name.value.trim(), relation: form.relation.value.trim(), phone: form.phone.value.trim(),
       bDay, bMonth, bYear: Number(form.bYear.value) || null, notify: form.notify.value,
-      notes: form.notes.value.trim(), photo: photoData, mini: !!(photoData && editing && editing.mini && editing.photo === photoData), updated: new Date().toISOString()
+      notes: form.notes.value.trim(), photo: photoData, ...(editing && editing.photo === photoData ? {} : { px: 50, py: 30 }), mini: !!(photoData && editing && editing.mini && editing.photo === photoData), updated: new Date().toISOString()
     };
     await db.set('familia', c.id, c);
     st.sel = c.id; st.detail = true;
