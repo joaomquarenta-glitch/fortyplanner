@@ -21,11 +21,9 @@ async function escreve(lojas, fn) {
 }
 
 // ---------- o que está guardado ----------
-let fichas = null; // Map id → ficha
-async function todasFichas() {
-  if (!fichas) { const l = await quer((await abre()).transaction('ficha').objectStore('ficha').getAll()); fichas = new Map(l.map((f) => [f.id, f])); }
-  return fichas;
-}
+let fichas = null, aLer = null; // Map id → ficha
+// Uma só leitura, mesmo que duas partes da app a peçam ao mesmo tempo: com dois mapas, as que chegavam entravam num e viam-se no outro.
+const todasFichas = () => (aLer ||= (async () => { const l = await quer((await abre()).transaction('ficha').objectStore('ficha').getAll()); return (fichas = new Map(l.map((f) => [f.id, f]))); })().catch((e) => { aLer = null; throw e; }));
 /** As fotografias, já com categorias (cats; cat é a principal) e lugar. O que a pessoa mudou à mão ganha sempre. */
 export async function galeria(fora = []) {
   const l = [...(await todasFichas()).values()].filter((f) => !f.off); const casa = acharCasa(l), cb = await cabecas().catch(() => null);
