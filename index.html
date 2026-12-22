@@ -18,13 +18,20 @@
 <body>
 <div class="bg" aria-hidden="true"><i class="nv nv-a"></i><i class="nv nv-b"></i><i class="nv nv-c"></i><i class="nv-luz nv-luz1"></i><i class="nv-luz nv-luz2"></i></div>
 <div class="shell">
-  <nav class="side" aria-label="Secções">
-    <div class="brand"><span class="logo">40</span><span class="brand-name">FortyPlanner</span></div>
-    <button class="pq-open" type="button" id="pq-open-side"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Pesquisar</span><kbd>/</kbd></button>
-    <div class="side-label side-label-org"><span>O meu dia</span><button type="button" class="menu-org" id="menu-org-side" aria-label="Organizar o menu">Organizar</button></div>
-    <ul class="nav" id="nav"></ul>
-    <div class="side-foot" id="settings-side"></div>
+  <nav class="side" id="topo" aria-label="Secções">
+    <div class="brand"><a class="brand-a" href="#/inicio"><span class="logo">40</span><span class="brand-name">Forty<span>Planner</span></span></a></div>
+    <div class="tp-grupos" id="tp-grupos"></div>
+    <button class="pq-open" type="button" id="pq-open-side" title="Pesquisar em tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Pesquisar</span><kbd>/</kbd></button>
+    <button class="tp-b tp-tudo" type="button" id="tp-tudo" aria-expanded="false" aria-controls="tp-painel" aria-label="Todas as secções e definições" title="Tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
+    <div class="tp-painel" id="tp-painel"><div class="tp-dentro">
+      <div class="tp-cols" id="tp-cols"></div>
+      <div class="tp-cols tp-cols-tudo" id="tp-cols-tudo">
+        <div><div class="side-label side-label-org"><span>Todas as secções</span><button type="button" class="menu-org" id="menu-org-side" aria-label="Organizar o menu">Organizar</button></div><ul class="nav" id="nav"></ul></div>
+        <div class="tp-def"><div class="side-label">Definições</div><div class="side-foot" id="settings-side"></div></div>
+      </div>
+    </div></div>
   </nav>
+  <div class="tp-veu" id="tp-veu"></div>
   <main id="main" tabindex="-1"></main>
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Secções"></nav>
@@ -38,6 +45,7 @@
 <link rel="modulepreload" href="js/bento.js">
 <link rel="modulepreload" href="js/ilustra.js">
 <link rel="modulepreload" href="js/menu.js">
+<link rel="modulepreload" href="js/topo.js">
 <link rel="modulepreload" href="js/update.js">
 <link rel="modulepreload" href="js/sync.js">
 <link rel="modulepreload" href="js/sync-ui.js">

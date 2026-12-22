@@ -201,7 +201,7 @@ export function mountMetas(host, { toast = () => {} } = {}) {
       ${linhas.length ? `<div class="mt-cons-top"><b>${media}%</b><span>consistência média · cada quadrado é um dia, mais forte = mais cumprido</span></div>
       <div class="mt-cal"><div class="mt-cal-h">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => `<small>${d}</small>`).join('')}</div><div class="mt-cal-g">${cells.join('')}</div></div>
       <ul class="mt-rows">${linhas.slice(0, 8).map((l) => `<li><span>${esc(l.nome)}</span><b>${Math.round(l.ok / l.n * 100)}%</b><div>${Array.from({ length: nd }, (_, i) => `<i class="${l.dias[i + 1] === 1 ? 'ok' : l.dias[i + 1] === -1 ? 'nao' : ''}"></i>`).join('')}</div></li>`).join('')}</ul>`
-      : '<p class="dia-hint">Cria hábitos (mais abaixo) ou contadores e aqui vês, dia a dia, quanto cumpriste neste mês.</p>'}
+      : '<p class="dia-hint">Cria hábitos ou contadores e aqui vês, dia a dia, quanto cumpriste neste mês.</p>'}
     </section>`;
   }
 

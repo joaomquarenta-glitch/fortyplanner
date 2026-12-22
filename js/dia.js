@@ -28,7 +28,8 @@ const ic = (k) => `<span class="dia-ic" aria-hidden="true"><svg viewBox="0 0 24 
 const HUMOR = ['Mau', 'Fraco', 'Normal', 'Bom', 'Ótimo'];
 const ENERGIA = ['Vazia', 'Baixa', 'Média', 'Alta', 'Cheia'];
 
-export function mountDia(host, { toast = () => {} } = {}) {
+// «grande» devolve os desenhos de computador (inicio-pc.js), ou null no telemóvel.
+export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
   const el = document.createElement('div');
   el.className = 'dia-grid';
   let S = new Map();
@@ -85,10 +86,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
     const marcas = [0.25, 0.5, 0.75, 1].map((f) => `<path d="M${(104 - 6 * (1 - f)).toFixed(1)} ${Y(f)}h-7" class="g-marca"/>`).join('') + [0.125, 0.375, 0.625, 0.875].map((f) => `<path d="M${(104.6 - 6 * (1 - f)).toFixed(1)} ${Y(f)}h-4" class="g-marca"/>`).join('');
     const bolhas = [[46, 0, 2.2], [58, .7, 1.6], [70, 1.4, 2], [52, 2.1, 1.3], [80, 2.8, 1.7], [64, 3.5, 1.2]].map(([x, dl, r]) => `<circle class="g-bol" cx="${x}" cy="4" r="${r}" style="--dl:${dl}s"/>`).join('');
     const copos = Array.from({ length: m.agua }, (_, i) => { const on = i < c.agua; const dd = (i + 1) - c.agua || -1; return `<button class="dia-cup${on ? ' on' : ''}" data-corpo="agua" data-d="${dd}" aria-label="${i + 1} copos"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 2h12l-1.6 16H3.6z"/><path class="f" d="M3.1 8h9.8l-1 9.8H4.1z"/></svg></button>`; }).join('');
-    return `<section class="card dia-card dia-agua${c.agua >= m.agua ? ' meta' : ''}">
-      <div class="dia-head">${ic('agua')}<b>Água</b><span class="dia-meta">${litros(ml)} de ${litros(m.agua * 250)}</span></div>
-      <div class="dia-agua-body">
-        <svg class="dia-glass" viewBox="0 0 172 184" aria-hidden="true"><defs>
+    const copo = `<svg class="dia-glass" viewBox="0 0 172 184" aria-hidden="true"><defs>
             <clipPath id="dia-gc"><path d="M17 49h94l-9.5 120h-75z"/></clipPath>
             <clipPath id="dia-jc"><path d="M2 1C6 -1 9 -4 12 -6H46L44 0C46 4 48 10 47 18L44 46C43 52 39 54 34 54H20C15 54 11 52 10 46L7 18C6 10 5 5 2 1Z"/></clipPath>
             <linearGradient id="dia-gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fdcff"/><stop offset=".35" stop-color="#5ab8f0"/><stop offset="1" stop-color="#2f86c9"/></linearGradient>
@@ -118,9 +116,15 @@ export function mountDia(host, { toast = () => {} } = {}) {
             <path d="M14 10l3 34" class="j-brilho"/>
           </g></g>
           <text x="64" y="${pct > 0.42 ? 150 : 112}" class="g-txt${pct > 0.42 ? ' in' : ''}">${ml} ml</text>
-        </svg>
+        </svg>`;
+    const msg = c.agua >= m.agua ? 'Meta cumprida. Muito bem!' : c.agua === 0 ? 'Começa com um copo agora.' : 'Faltam ' + falta + (falta === 1 ? ' copo' : ' copos') + ' · ' + litros(falta * 250);
+    const G = grande(); if (G) return G.agua({ copo, agua: c.agua, meta: m.agua, msg: c.agua >= m.agua ? 'Meta de hoje cumprida.' : c.agua ? (falta === 1 ? 'Falta 1.' : `Faltam ${falta}.`) : 'Começa com um agora.' });
+    return `<section class="card dia-card dia-agua${c.agua >= m.agua ? ' meta' : ''}">
+      <div class="dia-head">${ic('agua')}<b>Água</b><span class="dia-meta">${litros(ml)} de ${litros(m.agua * 250)}</span></div>
+      <div class="dia-agua-body">
+        ${copo}
         <div class="dia-agua-info"><div class="dia-big"><span>${c.agua}</span><small> de ${m.agua} copos</small></div>
-          <p class="dia-agua-msg">${c.agua >= m.agua ? 'Meta cumprida. Muito bem!' : c.agua === 0 ? 'Começa com um copo agora.' : 'Faltam ' + falta + (falta === 1 ? ' copo' : ' copos') + ' · ' + litros(falta * 250)}</p>
+          <p class="dia-agua-msg">${msg}</p>
           <div class="dia-cups">${copos}</div>
           <div class="dia-pm"><button class="dia-round" data-corpo="agua" data-d="-1" aria-label="Menos um copo">−</button><button class="dia-round on dia-mais" data-corpo="agua" data-d="1" aria-label="Deitar mais um copo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="m-l">Deitar um copo</span><span class="m-c">Copo</span></button></div></div>
       </div>
@@ -144,6 +148,8 @@ export function mountDia(host, { toast = () => {} } = {}) {
     const [mx, my] = sonoXY(h);
     const estrelas = Array.from({ length: 16 }, (_, i) => `<circle cx="${(i * 53) % 236 + 2}" cy="${(i * 29) % 70 + 6}" r="${i % 3 ? 0.8 : 1.3}" style="--d:${(i * 0.37) % 3}s"/>`).join('');
     const msg = !h ? 'Arrasta a lua para dizer quanto dormiste' : h >= m.sono ? 'Dormiste bem. Boa!' : `Faltou ${num(Math.round((m.sono - h) * 10) / 10)} h para a meta`;
+    const luas = vals.map((v, i) => lua(v / m.sono, 17 + i * 34)).join('') + days.map((k, i) => `<text x="${17 + i * 34}" y="34" class="lu-t${i === 6 ? ' now' : ''}">${DIAS1[fromKey(k).getDay()]}</text>`).join('');
+    const G = grande(); if (G) return G.sono({ h, mx, my, hm: hm(h), msg: msg + '.', media: avg, luas });
     return `<section class="card dia-card dia-sono noite">
       <div class="dia-head">${ic('sono')}<b>Sono</b><span class="dia-meta">${logged.length ? 'média ' + num(avg) + ' h' : 'meta ' + num(m.sono) + ' h'}</span></div>
       <div class="sono-ceu">
@@ -157,7 +163,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
         </svg>
         <p class="sono-msg">${msg}</p>
       </div>
-      <div class="sono-luas"><svg viewBox="0 0 238 36" role="img" aria-label="Sono dos últimos 7 dias">${vals.map((v, i) => lua(v / m.sono, 17 + i * 34)).join('')}${days.map((k, i) => `<text x="${17 + i * 34}" y="34" class="lu-t${i === 6 ? ' now' : ''}">${DIAS1[fromKey(k).getDay()]}</text>`).join('')}</svg>
+      <div class="sono-luas"><svg viewBox="0 0 238 36" role="img" aria-label="Sono dos últimos 7 dias">${luas}</svg>
         <div class="dia-pm"><button class="dia-round" data-corpo="sono" data-d="-0.5" aria-label="Menos meia hora">−</button><button class="dia-round" data-corpo="sono" data-d="0.5" aria-label="Mais meia hora">+</button></div></div>
     </section>`;
   }
@@ -165,6 +171,8 @@ export function mountDia(host, { toast = () => {} } = {}) {
   function movCard() {
     const c = corpo(), m = metas();
     const pct = Math.min(1, c.mov / m.mov);
+    const G = grande();
+    if (G) { const sem = Array.from({ length: 7 }, (_, i) => corpo(addDays(today, i - 6)).mov); return G.mov({ min: c.mov, meta: m.mov, dias: sem.filter((v) => v > 0).length, semana: sem.reduce((a, b) => a + b, 0), desfaz: !!get('mov-last:' + today) }); }
     return `<section class="card dia-card dia-mov">
       <div class="dia-head">${ic('mov')}<b>Movimento</b><span class="dia-meta">meta ${m.mov} min</span></div>
       <div class="dia-mov-body">
@@ -214,8 +222,10 @@ export function mountDia(host, { toast = () => {} } = {}) {
   function paint() {
     const act = document.activeElement;
     const keep = act && el.contains(act) && act.id === 'dia-cabeca' ? [act.selectionStart, act.selectionEnd] : null;
+    const bt = act && el.contains(act) && act.dataset.corpo ? `[data-corpo="${act.dataset.corpo}"][data-d="${act.dataset.d}"]` : null;
     el.innerHTML = cabecaCard() + topCard() + aguaCard() + sonoCard() + movCard() + checkCard() + anoCard();
     if (keep) { const t = el.querySelector('#dia-cabeca'); t.focus(); t.setSelectionRange(keep[0], keep[1]); }
+    if (bt) el.querySelector(bt)?.focus({ preventScroll: true });
   }
 
   let draftT = null;
@@ -296,7 +306,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
   el.addEventListener('click', onClick);
   // Arrastar a lua do sono.
   let arrasto = null;
-  const horasDe = (ev, svg) => { const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * 240 - 120, y = 112 - (ev.clientY - r.top) / r.height * 124; let t = Math.atan2(Math.max(0, y), x); return Math.round((1 - t / Math.PI) * 12 * 2) / 2; };
+  const horasDe = (ev, svg) => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse()), x = q.x - 120, y = 112 - q.y; let t = Math.atan2(Math.max(0, y), x); return Math.round((1 - t / Math.PI) * 12 * 2) / 2; };
   const moveLua = (svg, h) => { const [x, y] = sonoXY(h); svg.querySelector('.so-lua').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); svg.querySelector('.so-arc-on').setAttribute('stroke-dasharray', `${h} 12`); svg.querySelector('.so-h').innerHTML = hm(h); };
   el.addEventListener('pointerdown', (ev) => { const svg = ev.target.closest('[data-sono-arco]'); if (!svg) return; ev.preventDefault(); svg.setPointerCapture(ev.pointerId); arrasto = { svg, h: horasDe(ev, svg) }; moveLua(svg, arrasto.h); });
   el.addEventListener('pointermove', (ev) => { if (!arrasto) return; const h = horasDe(ev, arrasto.svg); if (h !== arrasto.h) { arrasto.h = h; moveLua(arrasto.svg, h); vibra(); } });
