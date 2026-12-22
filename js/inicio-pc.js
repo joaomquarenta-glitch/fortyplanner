@@ -100,7 +100,7 @@ export function habitos(xs, { feitos, resto }) {
 
 // ---------- O ano em semanas ----------
 export function numeros(d, y) {
-  const N = [[y.goalsDone, 'objetivos cumpridos'], [d.habitosAno, 'hábitos feitos'], [d.diasEscritosAno, 'dias escritos'], [d.tarefasAno, 'tarefas finalizadas'], [d.publicadosAno, 'publicações']];
+  const N = [[d.habitosAno, 'hábitos feitos'], [d.diasEscritosAno, 'dias escritos'], [d.tarefasAno, 'tarefas finalizadas'], [d.publicadosAno, 'publicações']];
   return cx('in-year in-a cx-ano', 'fogo', `${cab(d.year, y.weeksLeft ? `${y.weeksLeft === 1 ? 'Falta 1 semana' : `Faltam ${y.weeksLeft} semanas`} para o fim do ano. Já passou ${y.yearPct}%.` : 'É o último dia do ano.', lk('Abrir a Revisão', 'revisao') + lk('Ver o calendário', 'calendario', 1))}
     <div class="cx-semanas" role="img" aria-label="Semana ${y.weekNow} de 52">${Array.from({ length: 52 }, (_, i) => `<i class="${i + 1 === y.weekNow ? 'on cx-agora' : i + 1 < y.weekNow ? 'on' : ''}"></i>`).join('')}</div>
     <div class="in-nums">${N.map(([n, t]) => `<div><b data-count="${n}">${n}</b><span>${t}</span></div>`).join('')}</div>`, { d: 3 });

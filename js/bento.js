@@ -10,14 +10,9 @@ import { icon } from './icones.js';
 // [id, seletor do cartão, nome, largura por omissão em colunas de 12]
 export const TILES = [
   ['cabeca', '.dia-cabeca', 'Despejar a cabeça', 7],
-  ['top3', '.dia-top', 'Top 3 de hoje', 5],
   ['agua', '.dia-agua', 'Água', 4],
   ['sono', '.dia-sono', 'Sono', 4],
   ['mov', '.dia-mov', 'Movimento', 4],
-  ['check', '.dia-check', 'Check-in', 5],
-  ['ano', '.dia-ano', 'Ano dia a dia', 7],
-  ['contadores', '.mt-trk', 'Contadores', 12],
-  ['consist', '.mt-cons', 'Consistência do mês', 7],
   ['revisao', '.mt-rev', 'Revisão do mês', 5],
   ['hero', '.in-hero', 'O meu dia', 7],
   ['numeros', '.in-year', 'Ano em números', 5],
@@ -27,15 +22,13 @@ export const TILES = [
   ['ig', '.in-kpi-ig', 'Instagram', 4],
   ['anos', '.in-kpi-fam', 'Próximo aniversário', 4],
   ['saude', '.in-kpi-sd', 'Saúde', 4],
-  ['objetivos', '.in-goals', 'Objetivos', 5],
-  ['postits', '.in-board', 'Post-its', 7],
   ['faixa', '.in-faixa', 'Faixa com setas', 12]
 ];
 const SO_PC = ['faixa']; // não existe no telemóvel
 // No computador as caixas são grandes: metade da janela ou toda. Têm ordem e largura próprias (pcOrdem, pcLargo).
-const PC_ORDEM = ['hero', 'sono', 'agua', 'mov', 'faixa', 'anos', 'diario', 'habitos', 'numeros', 'ig', 'saude', 'top3', 'cabeca', 'check', 'roda', 'ano', 'consist', 'revisao', 'contadores', 'objetivos', 'postits'];
-const PC_TODA = ['faixa', 'ano', 'contadores'];
-const FIXOS = ['top3', 'hero', 'habitos']; // sempre abertos no telemóvel, por omissão
+const PC_ORDEM = ['hero', 'sono', 'agua', 'mov', 'faixa', 'anos', 'diario', 'habitos', 'numeros', 'ig', 'saude', 'cabeca', 'roda', 'revisao'];
+const PC_TODA = ['faixa'];
+const FIXOS = ['hero', 'habitos']; // sempre abertos no telemóvel, por omissão
 const TEL = '(max-width: 860px)';
 const telemovel = () => matchMedia(TEL).matches;
 
@@ -46,24 +39,17 @@ const MAIS = {
   agua: ['gota', (c) => txt(c, '.dia-meta')],
   sono: ['lua', (c) => { const h = txt(c, '.so-h'); return !h || h === '0h' ? 'Por registar' : h; }],
   mov: ['corrida', (c) => txt(c, '.dia-ring b') + ' min'],
-  check: ['pulso', (c) => [...c.querySelectorAll('.dia-ci.on')].map((b) => (b.dataset.ci === 'humor' ? 'Humor ' : 'Energia ') + txt(b, 'small').toLowerCase()).join(' · ') || 'Como estás hoje?'],
-  ano: ['calendario', (c) => txt(c, '.dia-meta')],
-  contadores: ['mais', (c) => (c.querySelector('.mt-cards') ? txt(c, '.dia-meta') : 'Criar o primeiro')],
-  consist: ['grafico', (c) => txt(c, '.mt-cons-top b') || 'Ainda sem dados'],
   revisao: ['caderno', (c) => { const n = txt(c, '.mt-nota .on'); return c.querySelector('.mt-hora') ? 'Está na hora' : n ? 'Nota ' + n : 'Por fazer'; }],
   hero: ['pasta', (c) => txt(c, '.in-hero-big')],
-  top3: ['estrela', (c) => txt(c, '.dia-meta') + ' feitas'],
   numeros: ['calendario', (c) => txt(c, '.in-year-pct')],
   habitos: ['visto', (c) => txt(c, '.in-sub-num')],
   roda: ['roda', (c) => 'Média ' + txt(c, '.avg') + '%'],
   diario: ['livro', (c) => { const n = Number(c.querySelector('[data-count]')?.dataset.count || 0); return n.toLocaleString('pt-PT') + (n === 1 ? ' palavra' : ' palavras'); }],
   ig: ['camara', (c) => txt(c, 'b'), 'instagram'],
   anos: ['bolo', (c) => txt(c, 'b'), 'familia'],
-  saude: ['cruz', (c) => txt(c, 'b'), 'saude'],
-  objetivos: ['alvo', (c) => txt(c, '.in-sub-num')],
-  postits: ['postit', (c) => { const n = c.querySelectorAll('.in-note').length; return n ? n + (n === 1 ? ' post-it' : ' post-its') : 'Nenhum'; }]
+  saude: ['cruz', (c) => txt(c, 'b'), 'saude']
 };
-const FOTO = { cabeca: 'sonhos', agua: 'agua', sono: 'sono-dia', mov: 'corrida', check: 'mente', ano: 'calendario', contadores: 'cascata', consist: 'acores', revisao: 'revisao', hero: 'trabalho', top3: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'lisboa-dia', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude', objetivos: 'madeira-4', postits: 'reunioes' };
+const FOTO = { cabeca: 'sonhos', agua: 'agua', sono: 'sono-dia', mov: 'corrida', revisao: 'revisao', hero: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'lisboa-dia', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude' };
 const chama = (id, v) => (id === 'revisao' && v === 'Está na hora') || (id === 'saude' && v.includes('por marcar'));
 const SIZES = [3, 4, 5, 6, 7, 8, 12];
 const LS = 'fp-inicio-layout';
@@ -101,10 +87,13 @@ function css(L, aberto) {
     }
   });
   L.hidden.forEach((id) => { r += `#in:not(.in-editing) .in-dash ${T[id][1]}{display:none}#in.in-editing .in-dash ${T[id][1]}{opacity:.38}`; });
+  const nuvens = (document.documentElement.dataset.theme || '').startsWith('nuvens'); // aí «Despejar a cabeça» fica logo por baixo da saudação
+  // Número ímpar de botões em «Mais cartões»: o último ocupa a linha toda.
+  const dobrados = L.order.filter((id) => L.dobra.includes(id) && !L.hidden.includes(id) && !(nuvens && id === 'cabeca'));
+  if (dobrados.length % 2) tel += `#in .in-dash [data-bt-mais="${dobrados.at(-1)}"]{grid-column:1/-1}`;
   // Uma caixa de meia janela sem par ao lado fica com a linha toda, para não deixar um buraco.
   let meia = null;
   const larg = {};
-  const nuvens = (document.documentElement.dataset.theme || '').startsWith('nuvens'); // aí «Despejar a cabeça» fica logo por baixo da saudação
   L.pcOrdem.filter((id) => !L.hidden.includes(id) && !(nuvens && id === 'cabeca')).forEach((id) => {
     larg[id] = largoPC(L, id);
     if (larg[id] === 12) { if (meia) larg[meia] = 12; meia = null; } else meia = meia ? null : id;
@@ -138,7 +127,7 @@ function flip(host, mudar) {
 
 export function initBento(main) {
   let L = normaliza(JSON.parse(localStorage.getItem(LS) || 'null'));
-  let aberto = null, pedido = location.hash.split('/')[2] || null; // #/inicio/postits abre logo os post-its
+  let aberto = null, pedido = location.hash.split('/')[2] || null; // #/inicio/revisao abre logo a revisão do mês
   aplica(L);
   db.get('settings', 'inicio-layout').then((v) => { if (v) { L = normaliza(v); localStorage.setItem(LS, JSON.stringify(L)); aplica(L, aberto); mais(); if (panel) lista(); } }).catch(() => {});
 
@@ -174,8 +163,6 @@ export function initBento(main) {
     flip(host, muda1);
     if (!id) return;
     const c = host.querySelector(T[id][1]), b = host.querySelector(`[data-bt-mais="${id}"]`); if (!c) return;
-    const ano = c.querySelector('.dia-heat'), hoje = ano && ano.querySelector('.now'); // o ano abre no dia de hoje, não em janeiro
-    if (hoje) ano.scrollLeft = hoje.offsetLeft - ano.offsetLeft - ano.clientWidth + 60;
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('fp-anim') === '0';
     if (!calmo) c.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
     // offsetTop não conta com a animação dos botões: a página vai logo para o sítio final.

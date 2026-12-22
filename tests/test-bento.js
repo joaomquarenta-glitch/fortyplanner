@@ -12,8 +12,8 @@ await p.click('#in-org'); await p.waitForTimeout(400);
 console.log(tag, 'rows', await p.locator('.bt-row').count(), 'editing', await p.evaluate(() => document.getElementById('in').classList.contains('in-editing')));
 // clicking a habit/link in edit mode must not navigate
 await p.evaluate(() => document.querySelector('.in-kpi-ig').click()); await p.waitForTimeout(200); console.log(tag, 'no nav', await p.evaluate(() => location.hash));
-// hide post-its
-await p.click('[data-bt-vis="postits"]'); await p.waitForTimeout(200);
+// hide revisao
+await p.click('[data-bt-vis="revisao"]'); await p.waitForTimeout(200);
 // wider agua
 if (!mob) await p.click('[data-bt-w="1"][data-id="agua"]'); // no computador há dois tamanhos: meia largura e largura inteira await p.waitForTimeout(200);
 // move hero up 7 times to top
@@ -25,12 +25,12 @@ if (!mob) { // drag numeros onto cabeca on the grid
   await p.mouse.move(src.x + 40, src.y + 40); await p.mouse.down(); await p.mouse.move(src.x + 60, src.y + 60, { steps: 3 }); await p.mouse.move(dst.x + 40, dst.y + 40, { steps: 8 }); await p.waitForTimeout(300); await p.mouse.up(); await p.waitForTimeout(400);
 }
 await p.click('[data-bt-fim]'); await p.waitForTimeout(300);
-const o1 = await order(); console.log(tag, 'after', o1.slice(0, 4).map((x) => x.c + ':' + x.w).join(' '), 'postits shown', o1.some((x) => x.c === 'in-board'), 'agua w', o1.find((x) => x.c === 'dia-agua').w);
+const o1 = await order(); console.log(tag, 'after', o1.slice(0, 4).map((x) => x.c + ':' + x.w).join(' '), 'revisao shown', await p.isVisible('.mt-rev'), 'agua w', o1.find((x) => x.c === 'dia-agua').w);
 await p.reload(); await p.waitForTimeout(1800);
 const o2 = await order(); console.log(tag, 'reload same', JSON.stringify(o2.map((x) => x.c)) === JSON.stringify(o1.map((x) => x.c)), 'saved', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const v = await db.get('settings', 'inicio-layout'); return v && v.order.slice(0, 3).join(',') + ' hidden ' + v.hidden + ' span ' + JSON.stringify(v.span); }));
 await p.screenshot({ path: `/tmp/bento2-${tag}.jpg`, type: 'jpeg', quality: 60, fullPage: false });
 const ov = await p.evaluate(() => document.documentElement.scrollWidth); console.log(tag, 'overflow', ov);
 await p.click('#in-org'); await p.click('[data-bt-repor]'); await p.waitForTimeout(300); await p.click('[data-bt-fim]');
-const o3 = await order(); console.log(tag, 'reset', mob ? o3.length === 3 : JSON.stringify(o3.map((x) => x.c)) === JSON.stringify(o0.map((x) => x.c))); // no telemóvel, de origem só o essencial fica aberto
+const o3 = await order(); console.log(tag, 'reset', mob ? o3.length === 2 : JSON.stringify(o3.map((x) => x.c)) === JSON.stringify(o0.map((x) => x.c))); // no telemóvel, de origem só o essencial fica aberto
 console.log(tag, 'ERRORS', errs.length ? errs : 'none'); await ctx.close(); }
 await b.close(); })();

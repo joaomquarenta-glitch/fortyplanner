@@ -22,7 +22,7 @@ const fotoDe = (s) => re(FOTO[s] || 'lisboa-dia', 'mini');
 const GRUPOS = [
   { id: 'dia', nome: 'O meu dia', secs: ['inicio', 'calendario', 'revisao', 'mente', 'sonhos'],
     links: [['Início', 'inicio'], ['Calendário', 'calendario'], ['Revisão', 'revisao'], ['A minha mente', 'mente'], ['Sonhos', 'sonhos']],
-    acoes: [['Novo evento', { atalho: 'evento' }], ['Despejar a cabeça', { atalho: 'cabeca' }], ['Novo hábito', 'inicio', '[data-new="habito"]'], ['Novo post-it', 'inicio', '#in-note-new'], ['Novo sonho', 'sonhos', '#sn-new']],
+    acoes: [['Novo evento', { atalho: 'evento' }], ['Despejar a cabeça', { atalho: 'cabeca' }], ['Novo hábito', 'inicio', '[data-new="habito"]'], ['Novo sonho', 'sonhos', '#sn-new']],
     async agora() {
       const hoje = keyOf(new Date()), am = new Date(); am.setDate(am.getDate() + 1);
       const { loadEventos, eventosDoDia, horaTxt } = await import('./eventos.js');

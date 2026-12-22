@@ -1,5 +1,5 @@
 // Dinheiro: movimentos (despesas e receitas), orçamento por categoria, contas fixas do mês,
-// poupanças (são os objetivos da área Dinheiro do Início) e o resumo do ano.
+// poupanças (guardadas como 'objetivo:<id>' com area 'dinheiro') e o resumo do ano.
 // Store 'dinheiro': mov:<id>, fixa:<id>, pago:YYYY-MM:<fixaId> = movId, 'orcamento' {cat: valor}.
 import { comAnular } from './anular.js';
 import { db } from './db.js';
@@ -216,7 +216,7 @@ export function renderDinheiro(main) {
 
   function paintPoupancas() {
     $('#din-body').innerHTML = `
-      <div class="lx-clubs-head"><p class="hint">As poupanças são os objetivos da área Dinheiro do Início: aparecem lá e enchem a roda «Equilíbrio de vida».</p><button class="btn" data-goal-new="1">Nova poupança</button></div>
+      <div class="lx-clubs-head"><p class="hint">As poupanças contam para a roda «Equilíbrio de vida» do Início.</p><button class="btn" data-goal-new="1">Nova poupança</button></div>
       ${goals.length ? `<div class="din-goals">${goals.map((g) => { const pct = g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0; const R = 46, C = 2 * Math.PI * R; return `<article class="card din-goal${g.foto ? ' com-foto' : ''}">${g.foto ? `<div class="din-goal-foto" style="background-image:url('${esc(g.foto)}')"><b class="din-v">${eur(g.current || 0, false)}</b><small>já juntaste · ${pct}%</small><i style="--p:${pct}%"></i></div>` : ''}<svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="${R}" class="ring-bg"/><circle cx="55" cy="55" r="${R}" class="din-goal-fg" stroke-dasharray="${(pct / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle">${pct}%</text></svg><div><b>${esc(g.title)}</b><p><span class="din-v">${eur(g.current || 0, false)}</span> de <span class="din-v">${eur(g.target || 0, false)}</span></p>${g.target && pct < 100 ? `<small>Faltam <span class="din-v">${eur(g.target - (g.current || 0), false)}</span>${g.by ? ` · até ${esc(g.by.split('-').reverse().join('/'))}: <span class="din-v">${eur(Math.max(0, g.target - (g.current || 0)) / Math.max(1, (new Date(g.by) - new Date()) / (30.4 * 864e5)), false)}</span> por mês` : ''}</small>` : pct >= 100 ? '<small>Conseguiste!</small>' : ''}<div class="din-goal-act"><button class="btn small" data-dep="${g.id}">Pôr dinheiro</button><button class="btn ghost small" data-goal-edit="${g.id}">Editar</button></div></div></article>`; }).join('')}</div>` : '<section class="card lv-empty"><h2>Para que estás a juntar?</h2><p>Uma viagem, um fundo de emergência, um carro… Cria a poupança e vai pondo dinheiro. Vês quanto falta e quanto precisas por mês.</p><button class="btn" data-goal-new="1">Criar a primeira poupança</button></section>'}`;
   }
 

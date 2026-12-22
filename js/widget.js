@@ -64,8 +64,7 @@ export async function resumo(agora = new Date()) {
   for (const k of dias) {
     const x = {}, e = eventosDoDia(eventos, k).slice(0, 14).map((v) => { const dia = v.allDay || !v.start; return [dia ? '' : v.start, dia ? '' : v.end || '', curto(v.title || 'Evento'), v.color || '']; });
     if (e.length) x.e = e; if (feriados[k]) x.f = curto(feriados[k], 40);
-    const top = (S.get('top3:' + k) || []).filter((t) => t && t.t && !t.done).map((t) => curto(t.t)); if (top.length) x.t = top;
-    if (e.length || x.f || x.t) d[k] = x;
+    if (e.length || x.f) d[k] = x;
   }
   const prio = { Alta: 0, 'Média': 1, Baixa: 2 }, fim = dias[DIAS - 1];
   const tarefas = trab.map(([, t]) => t).filter((t) => t && t.title && t.status !== 'done').map((t) => [t.plan || t.due || t.assigned || '', curto(t.title), prio[t.priority] ?? 1]).filter(([k]) => k && k <= fim).sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0])).slice(0, 80).map(([k, t]) => [k, t]);
@@ -98,7 +97,7 @@ export function manterWidget(ms = 3000) {
 }
 export function initWidget() {
   let ligado = false; onSyncState((s) => { const p = s.signedIn && !!s.last; if (p && !ligado) manterWidget(5000); ligado = p; });
-  window.addEventListener('fp-mudou', (e) => { const { store, key } = e.detail; if (store === 'trabalho' || store === 'familia' || (store === 'settings' && /^(evento:|top3:|cal-carnaval|cal-lisboa|aspeto)/.test(key))) manterWidget(1500); });
+  window.addEventListener('fp-mudou', (e) => { const { store, key } = e.detail; if (store === 'trabalho' || store === 'familia' || (store === 'settings' && /^(evento:|cal-carnaval|cal-lisboa|aspeto)/.test(key))) manterWidget(1500); });
   window.addEventListener('fp-sync', () => manterWidget(3000));
   document.addEventListener('visibilitychange', () => manterWidget(document.hidden ? 0 : 4000));
 }

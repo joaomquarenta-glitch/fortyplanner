@@ -31,7 +31,7 @@ export function morph(de, mudar, nome = 'fp-shared') {
 
 // Toques: vibração leve nos botões principais (delegado, sem tocar em cada secção).
 export function initToque() {
-  const SEL = '.btn, .seg button, .tabbar a, .tabbar button, .nav a, [data-done], [data-hdone], .dia-tick, .switch input';
+  const SEL = '.btn, .seg button, .tabbar a, .tabbar button, .nav a, [data-done], [data-hdone], .switch input';
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     const b = e.target.closest(SEL);

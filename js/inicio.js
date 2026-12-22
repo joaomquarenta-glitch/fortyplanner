@@ -10,11 +10,10 @@ import { eNuvens, montaPalco } from './nv-palco.js';
 import { initBento } from './bento.js';
 
 // Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
-// equilíbrio de vida, escrita no Diário, Instagram, Família, Saúde, objetivos com passos e post-its. Tem modo Ecrã para TV.
+// equilíbrio de vida, escrita no Diário, Instagram, Família, e Saúde. Tem modo Ecrã para TV.
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const DIAS_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const CORES = ['amarelo', 'rosa', 'verde', 'azul', 'lilas'];
 export const AREAS = [
   ['saude', 'Saúde', '#34c38f'],
   ['mente', 'Mente', '#8b6cff'],
@@ -90,14 +89,13 @@ async function gather() {
   diario.forEach(([k, v]) => { words[k] = palavras(v); });
   const diasEscritosAno = Object.keys(words).filter((k) => k.startsWith(year) && words[k] > 0).length;
   const pick = (p) => settings.filter(([k]) => String(k).startsWith(p)).map(([, v]) => v);
-  const notas = pick('nota:').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created || '').localeCompare(b.created || ''));
-  const objetivos = pick('objetivo:').sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+  const poupancas = pick('objetivo:').filter((g) => g && g.area === 'dinheiro'); // as da secção Dinheiro
   const habitos = pick('habito:').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created || '').localeCompare(b.created || ''));
   const feitos = {};
   settings.forEach(([k, v]) => { if (String(k).startsWith('hfeito:')) feitos[k.slice(7)] = v; });
   const habitosAno = Object.entries(feitos).filter(([k, v]) => k.startsWith(year) && v).length;
   const [saude, dinScore] = await extras;
-  return { dinScore, today, year, hoje, feitasHoje, feitasL, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, notas, objetivos, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today), rodaEu: S.get('roda-eu') || null, rodaModo: S.get('roda-modo') || 'auto' };
+  return { dinScore, today, year, hoje, feitasHoje, feitasL, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, poupancas, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today), rodaEu: S.get('roda-eu') || null, rodaModo: S.get('roda-modo') || 'auto' };
 }
 
 // ---------- Gráficos (SVG feitos à mão, sem bibliotecas) ----------
@@ -169,13 +167,13 @@ export function renderInicio(main) {
   const screen = () => document.body.classList.contains('screen-mode');
   const clockText = () => { const n = new Date(); return { time: pad(n.getHours()) + ':' + pad(n.getMinutes()), date: DIAS[n.getDay()] + ', ' + n.getDate() + ' de ' + MESES[n.getMonth()] }; };
 
-  // Pontuação de cada área: média entre os hábitos dos últimos 7 dias e o progresso dos objetivos dessa área.
+  // Pontuação de cada área: média entre os hábitos dos últimos 7 dias e o progresso das poupanças, no Dinheiro.
   function areaScores() {
     return AREAS.map(([id, name, color]) => {
       const hs = data.habitos.filter((h) => (h.area || 'vida') === id);
       let due = 0, done = 0;
       for (let i = 0; i < 7; i++) { const k = addDays(data.today, -i); hs.forEach((h) => { if (habitOn(h, k)) { due += h.goal || 1; done += Math.min(h.goal || 1, data.feitos[k + ':' + h.id] || 0); } }); }
-      const gs = data.objetivos.filter((g) => (g.area || 'vida') === id);
+      const gs = id === 'dinheiro' ? data.poupancas : [];
       const parts = [];
       if (due) parts.push(done / due * 100);
       if (gs.length) parts.push(gs.reduce((s, g) => s + goalPct(g), 0) / gs.length);
@@ -200,8 +198,7 @@ export function renderInicio(main) {
     const weeksLeft = Math.ceil(daysLeft / 7);
     const yearPct = Math.round((fromKey(data.today) - start) / (end - start) * 100);
     const weekNow = Math.min(52, Math.floor((fromKey(data.today) - start) / 86400000 / 7) + 1);
-    const goalsDone = data.objetivos.filter((g) => goalPct(g) >= 100).length;
-    return { weeksLeft, daysLeft, yearPct, weekNow, goalsDone };
+    return { weeksLeft, daysLeft, yearPct, weekNow };
   }
 
   function habitsCard() {
@@ -256,33 +253,9 @@ export function renderInicio(main) {
     </section>`;
   }
 
-  function goalsCard() {
-    const list = data.objetivos;
-    return `<section class="card in-goals in-a" style="--d:9">
-      <div class="in-card-head"><div><span class="eyebrow">Objetivos de ${data.year}</span><div class="in-sub-num">${list.length ? list.filter((g) => goalPct(g) >= 100).length + ' de ' + list.length + ' cumpridos' : 'Sem objetivos'}</div></div><button class="btn ghost small" data-new="objetivo">Novo objetivo</button></div>
-      <div class="in-goal-list">${list.length ? list.map((g) => {
-        const pct = goalPct(g); const [, an, ac] = areaOf(g.area); const next = g.steps && g.steps.find((s) => !s.done);
-        const sub = g.steps && g.steps.length
-          ? (pct >= 100 ? 'Cumprido!' : 'Próximo passo: ' + esc(next ? next.t : '')) + ' · ' + g.steps.filter((s) => s.done).length + '/' + g.steps.length
-          : num(g.current) + ' de ' + num(g.target) + ' ' + esc(g.unit || '');
-        return `
-        <button class="in-goal" data-goal="${g.id}" style="--ac:${ac}">
-          <span class="in-goal-ring">${ring(pct, 'goal')}<b>${pct}%</b></span>
-          <span class="in-goal-text">
-            <span class="in-goal-top"><b>${esc(g.title)}</b><span class="in-tag">${an}</span></span>
-            <span class="in-goal-sub">${sub}</span>
-            <span class="in-bar"><span style="width:${pct}%"></span></span>
-          </span>
-        </button>`; }).join('') : '<p class="empty small">Junta objetivos para o ano, com passos (ex.: Viagem ao Japão: escolher datas, comprar voos, reservar hotel) ou com um valor a atingir (ex.: poupar 4000 €).</p>'}</div>
-    </section>`;
-  }
-
   function paint() {
     if (!data || disposed) return;
-    const act = document.activeElement;
-    const focusNote = act && act.closest && act.closest('.in-note') ? [act.closest('.in-note').dataset.note, act.selectionStart] : null;
     paintInner();
-    if (focusNote) { const ta = main.querySelector(`[data-note="${focusNote[0]}"] textarea`); if (ta) { ta.focus(); ta.setSelectionRange(focusNote[1], focusNote[1]); } }
     if (firstPaint && !reduced()) { $('#in').classList.add('enter'); countUp(); }
     firstPaint = false;
   }
@@ -357,7 +330,6 @@ export function renderInicio(main) {
           <div class="in-weeks" role="img" aria-label="Semana ${yn.weekNow} de 52">${weeks}</div>
           <div class="in-nums">
             <div><b data-count="${yn.weeksLeft}">${yn.weeksLeft}</b><span>${yn.weeksLeft === 1 ? "semana até ao fim do ano" : "semanas até ao fim do ano"}</span></div>
-            <div><b data-count="${yn.goalsDone}">${yn.goalsDone}</b><span>objetivos cumpridos</span></div>
             <div><b data-count="${data.habitosAno}">${data.habitosAno}</b><span>hábitos feitos</span></div>
             <div><b data-count="${data.diasEscritosAno}">${data.diasEscritosAno}</b><span>dias escritos</span></div>
             <div><b data-count="${data.tarefasAno}">${data.tarefasAno}</b><span>tarefas finalizadas</span></div>
@@ -367,7 +339,7 @@ export function renderInicio(main) {
         ${habitsCard()}
         <section class="card in-balance in-a" style="--d:5">
           <div class="in-card-head"><span class="eyebrow">Equilíbrio de vida</span><div class="seg seg-mini" role="tablist" aria-label="Como se calcula"><button role="tab" data-roda="auto" aria-selected="${data.rodaModo !== 'eu'}">Automático</button><button role="tab" data-roda="eu" aria-selected="${data.rodaModo === 'eu'}">Como me sinto</button></div></div>
-          ${data.rodaModo === 'eu' ? rodaEu() : balanceWheel(scores) + '<p class="hint">Dos teus hábitos e objetivos nos últimos 7 dias.</p>'}
+          ${data.rodaModo === 'eu' ? rodaEu() : balanceWheel(scores) + '<p class="hint">Dos teus hábitos nos últimos 7 dias e das tuas poupanças.</p>'}
         </section>
         ${G ? G.diario(data, chart) : `<section class="card in-pulse in-a" style="--d:6">
           <div class="in-card-head"><span class="eyebrow">Diário · 30 dias</span><a href="#/diario" class="in-link">Escrever</a></div>
@@ -377,21 +349,11 @@ export function renderInicio(main) {
         ${G ? G.ig(data) : `<a class="card in-kpi in-kpi-ig in-a" style="--d:7" href="#/instagram"><span class="in-kpi-k">Instagram</span><b>${nextPost ? nextPost.time + ' · ' + whenLabel(dayDiff(nextPost.date)) : 'Nada agendado'}</b><span>${nextPost ? esc(nextPost.kind) + ' · ' + esc((nextPost.caption || 'sem legenda').slice(0, 60)) : 'Agenda a próxima publicação'}</span></a>`}
         ${G ? G.anos(data) : `<a class="card in-kpi in-kpi-fam in-kpi-invert in-a" style="--d:7.5" href="#/familia"><span class="in-kpi-k">Próximo aniversário</span><b>${nextB ? esc(nextB.c.name) : 'Sem aniversários'}</b><span>${nextB ? nextB.d.getDate() + ' de ' + MESES[nextB.d.getMonth()] + ' · ' + whenLabel(dayDiff(keyOf(nextB.d))) : 'Junta a família'}</span></a>`}
         ${G ? G.saude(data) : `<a class="card in-kpi in-kpi-sd in-a" style="--d:8" href="#/saude"><span class="in-kpi-k">Saúde</span><b>${sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma por marcar' : ' tomas por marcar') : 'Medicação em dia'}</b><span>${nextCons ? 'Consulta ' + whenLabel(dayDiff(nextCons.date)) + ' às ' + nextCons.time : 'Sem consultas nos próximos dias'}</span></a>`}
-        ${goalsCard()}
-        <section class="card in-board in-a" style="--d:10">
-          <div class="in-card-head"><span class="eyebrow">Post-its</span><button class="btn ghost small" id="in-note-new">Novo post-it</button></div>
-          <div class="in-notes" id="in-notes">${data.notas.length ? data.notas.map((nt, i) => `
-            <div class="in-note c-${nt.color || 'amarelo'}" style="--tilt:${[-2.2, 1.6, -1, 2.4, -1.8, 1][i % 6]}deg" data-note="${nt.id}">
-              <span class="in-pin" aria-hidden="true"></span>
-              <textarea aria-label="Post-it" maxlength="280" placeholder="Escreve aqui…">${esc(nt.text)}</textarea>
-              <span class="in-note-tools"><button class="in-note-btn" data-color="${nt.id}" aria-label="Mudar a cor">●</button><button class="in-note-btn" data-delnote="${nt.id}" aria-label="Apagar post-it">✕</button></span>
-            </div>`).join('') : '<p class="empty small">Ideias rápidas, lembretes, listas de compras. Carrega em "Novo post-it".</p>'}</div>
-        </section>
         ${G ? '<div class="dia-slot" id="fx-slot"></div>' : ''}
       </div>${G ? G.rodape() : ''}`;
     if (!diaCards) diaCards = mountDia(main, { toast, grande });
     diaCards.attach($('#dia-slot'));
-    if (!metasCards) metasCards = mountMetas(main, { toast });
+    if (!metasCards) metasCards = mountMetas();
     metasCards.attach($('#mt-slot'));
     if (eNuvens() && !palco) palco = montaPalco(main);
     if (palco) palco.poe(data);
@@ -419,7 +381,6 @@ export function renderInicio(main) {
     if (eNuvens() && !palco) palco = montaPalco(main);
     const [fresh] = await Promise.all([gather(), palco && firstPaint ? Promise.race([palco.pronto, new Promise((r) => setTimeout(r, 500))]) : null]);
     if (disposed) return;
-    if (data) fresh.notas.forEach((nt) => { const mine = data.notas.find((x) => x.id === nt.id); if (mine) nt.text = mine.text; });
     data = fresh; paint();
   }
 
@@ -429,7 +390,6 @@ export function renderInicio(main) {
   // ---------- Editores ----------
   const actions = (canDelete) => `<div class="ig-dlg-actions">${canDelete ? '<button type="button" class="btn danger" id="in-del">Apagar</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" id="in-cancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>`;
   const areaSelect = (v) => `<label>Área<select name="area">${AREAS.map(([id, nm]) => `<option value="${id}"${(v || 'vida') === id ? ' selected' : ''}>${nm}</option>`).join('')}</select></label>`;
-  const stepRow = (s) => `<span class="in-step"><input type="checkbox" ${s.done ? 'checked' : ''} aria-label="Feito"><input name="step" value="${esc(s.t)}" placeholder="Passo"><button type="button" class="icon-btn sm" data-rmstep aria-label="Tirar passo">✕</button></span>`;
 
   function openEditor(type, item) {
     editing = { type, item: item || null };
@@ -441,15 +401,6 @@ export function renderInicio(main) {
         <div class="row2"><label>Símbolo<input name="icon" maxlength="4" value="${esc(v.icon || '')}" placeholder="💧 📚 🏃 💶"></label><label>Vezes por dia<input name="goal" type="number" min="1" max="12" value="${v.goal || 1}"></label></div>
         <fieldset class="in-days"><legend>Em que dias</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="in-day"><input type="checkbox" name="day" value="${d}" ${days.includes(d) ? 'checked' : ''}><span>${DIAS[d].slice(0, 3)}</span></label>`).join('')}</fieldset>
         ${actions(!!item)}`;
-    } else if (type === 'objetivo') {
-      const mode = v.steps && v.steps.length ? 'passos' : (item ? 'valor' : 'passos');
-      form.innerHTML = `<h2 id="in-dlg-title">${item ? 'Objetivo' : 'Novo objetivo'}</h2>
-        <div class="row2"><label>Objetivo<input name="title" required value="${esc(v.title)}" placeholder="Ex.: Viagem ao Japão"></label>${areaSelect(v.area)}</div>
-        <div class="seg in-mode" role="tablist"><button type="button" role="tab" data-mode="passos" aria-selected="${mode === 'passos'}">Com passos</button><button type="button" role="tab" data-mode="valor" aria-selected="${mode === 'valor'}">Com valor</button></div>
-        <div class="in-mode-passos" ${mode === 'passos' ? '' : 'hidden'}><div class="in-steps" id="in-steps">${(v.steps && v.steps.length ? v.steps : [{ t: '', done: false }]).map(stepRow).join('')}</div><button type="button" class="btn ghost small" id="in-addstep">Juntar passo</button></div>
-        <div class="in-mode-valor" ${mode === 'valor' ? '' : 'hidden'}><div class="row2"><label>Já tenho<input name="current" type="number" inputmode="decimal" step="any" min="0" value="${v.current ?? 0}"></label><label>Quero chegar a<input name="target" type="number" inputmode="decimal" step="any" min="0" value="${v.target ?? ''}"></label></div><label>Unidade<input name="unit" value="${esc(v.unit ?? '€')}" placeholder="€, km, livros…"></label></div>
-        ${actions(!!item)}`;
-      form.dataset.mode = mode;
     } else {
       form.innerHTML = `<h2 id="in-dlg-title">Lema do ano</h2><label>Uma frase para te guiar em ${data.year}<input name="lema" maxlength="120" value="${esc(data.lema)}" placeholder="Ex.: Escolho viver, não apenas cumprir."></label>${actions(false)}`;
     }
@@ -460,18 +411,9 @@ export function renderInicio(main) {
     const t = e.target.closest('button');
     if (!t) return;
     if (t.id === 'in-cancel') { dlg.close(); return; }
-    if (t.dataset.mode) {
-      form.dataset.mode = t.dataset.mode;
-      form.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
-      form.querySelector('.in-mode-passos').hidden = t.dataset.mode !== 'passos';
-      form.querySelector('.in-mode-valor').hidden = t.dataset.mode !== 'valor';
-      return;
-    }
-    if (t.id === 'in-addstep') { $('#in-steps').insertAdjacentHTML('beforeend', stepRow({ t: '', done: false })); $('#in-steps').lastElementChild.querySelector('[name=step]').focus(); return; }
-    if (t.hasAttribute('data-rmstep')) { t.parentElement.remove(); return; }
     if (t.id === 'in-del' && editing.item) {
       if (!confirm('Apagar de vez?')) return;
-      await comAnular(editing.type === 'habito' ? 'Hábito apagado' : 'Objetivo apagado', () => db.del('settings', editing.type + ':' + editing.item.id));
+      await comAnular('Hábito apagado', () => db.del('settings', editing.type + ':' + editing.item.id));
       dlg.close(); load();
     }
   });
@@ -485,40 +427,19 @@ export function renderInicio(main) {
       if (!days.length) { alert('Escolhe pelo menos um dia.'); return; }
       await db.set('settings', 'habito:' + id, { id, created, name: form.name.value.trim(), area: form.area.value, icon: form.icon.value.trim(), goal: Math.max(1, Math.min(12, Number(form.goal.value) || 1)), days: days.length === 7 ? [] : days, order: editing.item ? editing.item.order : data.habitos.length });
       toast('Hábito guardado.');
-    } else if (editing.type === 'objetivo') {
-      const g = { id, created, title: form.title.value.trim(), area: form.area.value };
-      if (form.dataset.mode === 'passos') {
-        g.steps = Array.from(form.querySelectorAll('.in-step')).map((r) => ({ t: r.querySelector('[name=step]').value.trim(), done: r.querySelector('[type=checkbox]').checked })).filter((s) => s.t);
-        if (!g.steps.length) { alert('Escreve pelo menos um passo.'); return; }
-      } else {
-        g.current = Number(form.current.value) || 0; g.target = Number(form.target.value); g.unit = form.unit.value.trim();
-        if (!g.target) { alert('Escreve o valor a atingir.'); return; }
-      }
-      await db.set('settings', 'objetivo:' + id, g);
-      toast(goalPct(g) >= 100 ? 'Objetivo cumprido!' : 'Objetivo guardado.');
     } else {
       await db.set('settings', 'lema', form.lema.value.trim());
     }
     dlg.close(); load();
   });
 
-  const saveNote = async (nt) => { await db.set('settings', 'nota:' + nt.id, nt); };
-  const noteTimers = new Map(); // um temporizador por post-it, para não perder nenhum
-  const flushNotes = () => { noteTimers.forEach((tm, id) => { clearTimeout(tm); const nt = data && data.notas.find((x) => x.id === id); if (nt) saveNote(nt); }); noteTimers.clear(); };
   let rodaT = null;
   on(main, 'input', (e) => {
     if (e.target.dataset && e.target.dataset.rodaeu) {
       const r = { ...(data.rodaEu || {}) }; r[e.target.dataset.rodaeu] = Number(e.target.value); data.rodaEu = r;
       e.target.nextElementSibling.textContent = e.target.value;
       clearTimeout(rodaT); rodaT = setTimeout(async () => { await db.set('settings', 'roda-eu', data.rodaEu); paint(); }, 450);
-      return;
     }
-    const ta = e.target.closest('.in-note textarea');
-    if (!ta) return;
-    const id = ta.closest('.in-note').dataset.note;
-    const nt = data.notas.find((x) => x.id === id);
-    nt.text = ta.value;
-    clearTimeout(noteTimers.get(id)); noteTimers.set(id, setTimeout(() => { noteTimers.delete(id); saveNote(nt); }, 500));
   });
 
   async function setHabit(id, value) {
@@ -556,27 +477,10 @@ export function renderInicio(main) {
     if (t.id === 'in-lema') { openEditor('lema'); return; }
     if (t.dataset.new) { openEditor(t.dataset.new); return; }
     if (t.dataset.hedit) { openEditor('habito', data.habitos.find((h) => h.id === t.dataset.hedit)); return; }
-    if (t.dataset.goal) { openEditor('objetivo', data.objetivos.find((g) => g.id === t.dataset.goal)); return; }
     if (t.dataset.htoggle) { const h = data.habitos.find((x) => x.id === t.dataset.htoggle); setHabit(h.id, (data.feitos[data.today + ':' + h.id] || 0) >= 1 ? 0 : 1); return; }
     if (t.dataset.hcount) { const cur = data.feitos[data.today + ':' + t.dataset.hcount] || 0; const nn = Number(t.dataset.n); setHabit(t.dataset.hcount, cur === nn ? nn - 1 : nn); return; }
-    if (t.id === 'in-note-new') {
-      const nt = { id: uid(), text: '', color: CORES[data.notas.length % CORES.length], created: new Date().toISOString(), order: data.notas.length };
-      await saveNote(nt); data.notas.push(nt); paint();
-      const ta = main.querySelector(`[data-note="${nt.id}"] textarea`); if (ta) ta.focus();
-      return;
-    }
-    if (t.dataset.color) { const nt = data.notas.find((x) => x.id === t.dataset.color); nt.color = CORES[(CORES.indexOf(nt.color) + 1) % CORES.length]; await saveNote(nt); paint(); return; }
-    if (t.dataset.delnote) {
-      const nt = data.notas.find((x) => x.id === t.dataset.delnote);
-      if (nt.text && !confirm('Apagar este post-it?')) return;
-      if (nt.text) await comAnular('Post-it apagado', () => db.del('settings', 'nota:' + nt.id)); else await db.del('settings', 'nota:' + nt.id);
-      data.notas = data.notas.filter((x) => x !== nt); paint();
-    }
   });
-  on(document, 'visibilitychange', async () => {
-    if (document.hidden) { flushNotes(); return; }
-    load();
-  });
+  on(document, 'visibilitychange', () => { if (!document.hidden) load(); });
   on(window, 'fp-sync', () => load());
 
   let lastHour = new Date().getHours();
@@ -601,7 +505,7 @@ export function renderInicio(main) {
     if (diaCards) diaCards.destroy();
     if (metasCards) metasCards.destroy();
     bento.destroy(); if (palco) palco.fim(); if (faixa) faixa.fim();
-    clearInterval(clockTimer); if (paisStop) paisStop(); clearInterval(refreshTimer); flushNotes();
+    clearInterval(clockTimer); if (paisStop) paisStop(); clearInterval(refreshTimer);
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();
   };
