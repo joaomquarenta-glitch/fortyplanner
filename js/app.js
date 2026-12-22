@@ -7,8 +7,9 @@ import { initAspeto, applyAspeto, getAspeto, fromTheme, renderPersonalizar } fro
 import { renderInicio } from './inicio.js';
 import { initFoco } from './foco.js';
 import { initLembretes } from './eventos.js';
-import { transicao, initToque } from './toque.js';
-import { entrada, initNuvens } from './nuvens.js';
+import { initToque } from './toque.js';
+import { initNuvens } from './nuvens.js';
+import { entrada, mudaSecao, initFluidez } from './fluidez.js';
 import { initIlustras } from './ilustra.js';
 import { initMenu, abreMenu, ordem as ordemMenu, visiveis, NA_BARRA, TITULO } from './menu.js';
 
@@ -193,11 +194,9 @@ function route() {
   const token = ++routeToken;
   const primeira = lastSection === null;
   const mudou = !primeira && lastSection !== section;
-  const ordem = (x) => { const i = ordemMenu().indexOf(x); return i < 0 ? 99 : i; };
-  const dir = mudou && ordem(section) < ordem(lastSection) ? 'back' : 'fwd';
   lastSection = section;
   const mudar = () => mostrar(section, label, main, token);
-  if (mudou) { transicao(mudar, { dir, alvo: main, depois: (assente) => entrada(main, { assente }) }); window.scrollTo(0, 0); } else { mudar(); if (primeira) entrada(main); }
+  if (mudou) mudaSecao(main, mudar); else { mudar(); if (primeira) entrada(main); }
 }
 
 function mostrar(section, label, main, token) {
@@ -258,7 +257,7 @@ const quandoLivre = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn
 quandoLivre(() => import('./voz.js').then((m) => m.initVoz()));
 initLembretes();
 initToque();
-initNuvens();
+initNuvens(); initFluidez();
 initIlustras(document.getElementById('main'));
 initPush();
 import('./copias.js').then((m) => m.initCopias());

@@ -641,8 +641,6 @@ h1.title { margin: 0; font-family: var(--display); font-weight: var(--dw); font-
 .in-head-tools { display: flex; align-items: center; gap: 10px; }
 .in-sub-num { font-family: var(--display); font-weight: var(--dw); letter-spacing: var(--dls); font-size: 24px; color: var(--ink); margin-top: 2px; }
 .in-link { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
-/* Entrada: os cartões sobem em cascata (só na primeira vez). */
-.in.enter .in-a { animation: inUp .7s var(--ease) both; animation-delay: calc(var(--d) * 55ms); }
 @keyframes inUp { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 /* Hero */
 .in-hero { position: relative; overflow: hidden; min-height: 260px; display: flex; align-items: flex-end; padding: 24px; }
@@ -2167,23 +2165,9 @@ body.ec-open { overflow: hidden; }
 .wx .rn { stroke: #3d9df5; stroke-width: 1.8; stroke-linecap: round; fill: none; }
 .wx .bt { stroke: #f5b400; stroke-width: 1.8; fill: none; stroke-linejoin: round; }
 
-/* Transições entre ecrãs (js/toque.js). A animação segue a taxa do ecrã (60/120/144 Hz). */
-#main { view-transition-name: fp-main; }
-::view-transition-old(fp-main) { animation: vt-out .16s cubic-bezier(.4, 0, 1, 1) both; }
-::view-transition-new(fp-main) { animation: vt-in .34s cubic-bezier(.2, .8, .2, 1) both; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-@keyframes vt-out { to { opacity: 0; transform: translateY(-6px) scale(.992); } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(16px) scale(.992); } }
-@media (max-width: 860px) {
-  html[data-vt="fwd"]::view-transition-new(fp-main) { animation-name: vt-in-r; }
-  html[data-vt="back"]::view-transition-new(fp-main) { animation-name: vt-in-l; }
-  @keyframes vt-in-r { from { opacity: 0; transform: translateX(28px); } }
-  @keyframes vt-in-l { from { opacity: 0; transform: translateX(-28px); } }
-}
 /* Livro: a capa sai da estante e transforma-se na ficha */
 ::view-transition-group(lv-livro) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); z-index: 10; }
 ::view-transition-old(lv-livro), ::view-transition-new(lv-livro) { height: 100%; object-fit: cover; }
-html[data-vt="morph"]::view-transition-old(fp-main), html[data-vt="morph"]::view-transition-new(fp-main) { animation: none; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 /* Início à tua medida (js/bento.js) */
@@ -4931,12 +4915,6 @@ button.rv-col:hover { transform: translateY(-3px); }
 
 @media (max-width: 860px) { .nv-c { left: 48vw; } }
 
-/* Mudança de secção: o céu e o menu ficam quietos; só o conteúdo sai, e os cartões entram um a um (js/nuvens.js). */
-html[data-theme^="nuvens"]::view-transition-old(root) { display: none; }
-html[data-theme^="nuvens"]::view-transition-new(root) { animation: none; }
-html[data-theme^="nuvens"]::view-transition-new(fp-main) { animation: none; }
-[data-theme^="nuvens"] .in.enter .in-a { animation: none; }
-
 /* Início: saudação ao centro, por cima do céu do tema (a paisagem desenhada dá-lhe o lugar). */
 [data-theme^="nuvens"] .in-cena { display: none; }
 [data-theme^="nuvens"] .in-head, [data-theme^="nuvens"] .in-head.com-cena { flex-direction: column; align-items: center; gap: 20px; min-height: 0; padding: 22px 0 10px; overflow: visible; box-shadow: none; border-radius: 0; color: var(--text); text-align: center; }
@@ -4955,6 +4933,35 @@ html[data-theme^="nuvens"]::view-transition-new(fp-main) { animation: none; }
 .ps-style-nuvens .ps-style-sw { background: url("../img/nuvem-c-claro.webp") 50% 45% / 74% auto no-repeat, linear-gradient(180deg, #c3b1ec, #e3c0dc 60%, #f9d2bb); }
 /* Preto por cima do pêssego dava castanho: atrás das janelas, o escuro é violeta. */
 [data-theme^="nuvens"] dialog::backdrop { background: rgba(58, 38, 112, .46); }
+
+/* ---------- Fluidez em todos os temas (js/fluidez.js) ---------- */
+/* Camada própria: o que está dentro da secção nunca passa por cima do menu. */
+#main { isolation: isolate; }
+/* Enquanto os cartões entram, o vidro não desfoca o fundo: são muitos ao mesmo tempo e o telemóvel perdia imagens. */
+.a-entrar #main :is(.card, .seg) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* A marca que desliza entre separadores e no menu. */
+.a-medir { transition: none !important; }
+.a-deslizar { position: relative; isolation: isolate; background: transparent !important; box-shadow: none !important; }
+.a-marca { position: absolute; inset: 0; z-index: -1; border-radius: inherit; transform-origin: 0 0; pointer-events: none; }
+.seg:has(.a-marca) > button:not(.a-deslizar) { position: relative; z-index: 1; }
+/* Botões: cedem um pouco ao toque e voltam. */
+html:not(.sem-anim) :is(.btn, .seg button, .tabbar a, .tabbar button, .nav a) { transition: scale .28s var(--ease), background .25s var(--ease), color .25s var(--ease), opacity .2s var(--ease); }
+html:not(.sem-anim) :is(.btn, .seg button, .tabbar a, .tabbar button):active { scale: .95; transition-duration: .08s; }
+html:not(.sem-anim) .nav a:active { scale: .98; }
+/* Janelas: chegam desfocadas e ficam nítidas; no telemóvel sobem de baixo. Ao fechar, saem depressa. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.sem-anim) dialog:not(.voz, .lv-rdlg) { opacity: 0; scale: .96; translate: 0 10px; filter: blur(8px); transition: opacity .16s ease-out, scale .16s ease-out, translate .16s ease-out, filter .16s ease-out, display .16s allow-discrete, overlay .16s allow-discrete; }
+  html:not(.sem-anim) dialog:not(.voz, .lv-rdlg)[open] { opacity: 1; scale: 1; translate: 0 0; filter: none; transition: opacity .3s var(--ease), scale .46s var(--ease), translate .46s var(--ease), filter .36s var(--ease), display .46s allow-discrete, overlay .46s allow-discrete; }
+  html:not(.sem-anim) dialog::backdrop { opacity: 0; transition: opacity .16s ease-out, display .16s allow-discrete, overlay .16s allow-discrete; }
+  html:not(.sem-anim) dialog[open]::backdrop { opacity: 1; transition: opacity .34s var(--ease), display .34s allow-discrete, overlay .34s allow-discrete; }
+  @starting-style {
+    html:not(.sem-anim) dialog:not(.voz, .lv-rdlg)[open] { opacity: 0; scale: .94; translate: 0 18px; filter: blur(10px); }
+    html:not(.sem-anim) dialog[open]::backdrop { opacity: 0; }
+  }
+  @media (max-width: 860px) {
+    @starting-style { html:not(.sem-anim) dialog:not(.voz, .lv-rdlg)[open] { scale: .98; translate: 0 56px; } }
+  }
+}
 
 /* ---------- Livros · a ordem à tua maneira (js/livros-ordem.js) ---------- */
 .lv-ordem { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; min-height: 40px; margin: 10px 0 12px; font-size: 13px; color: var(--muted); }
