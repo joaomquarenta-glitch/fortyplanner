@@ -35,6 +35,7 @@ const lib = T.map((t, i) => {
   const calls = [];
   await ctx.route(/images\.metahub\.space/, (r) => {
     const u = r.request().url(); const id = (u.match(/tt\d+/) || ['x'])[0]; const i = T.findIndex((t) => t[0] === id); const h = (i * 47) % 360;
+    if (id === 'tt0114369' && /background/.test(u)) return r.fulfill({ status: 404, body: '' }); // Se7en sem fundo: entra outro filme
     const bg = /background/.test(u); const logo = /logo/.test(u);
     if (logo) return r.fulfill({ status: 404, body: '' });
     const W = bg ? 1280 : 300, H = bg ? 720 : 450;
@@ -50,6 +51,8 @@ const lib = T.map((t, i) => {
   });
   await ctx.route(/v3-cinemeta\.strem\.io/, (r) => {
     const u = r.request().url();
+    // Na biblioteca só o Oppenheimer é de História (e já está em Biografia): este vem do catálogo.
+    if (/catalog\/movie.*genre=History/.test(u)) return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ metas: [{ id: 'tt0110912', type: 'movie', name: 'Pulp Fiction', genres: ['Crime', 'Drama'], poster: 'https://images.metahub.space/poster/medium/tt0110912/img' }, { id: 'tt0108052', type: 'movie', name: "Schindler's List", genres: ['Biography', 'Drama', 'History'], background: 'https://images.metahub.space/background/medium/tt0108052/img' }] }) });
     if (/genre=/.test(u)) { const tp = /catalog\/series/.test(u) ? 'series' : 'movie'; const extra = tp==='series' ? [['tt13186306','MobLand',['Crime','Drama','Thriller'],8.3,'2025',['Tom Hardy','Pierce Brosnan']],['tt1856010','House of Cards',['Drama'],8.6,'2013',['Kevin Spacey']],['tt0306414','The Wire',['Crime','Drama','Thriller'],9.3,'2002',['Dominic West']],['tt5071412','Ozark',['Crime','Drama','Thriller'],8.5,'2017',['Jason Bateman']],['tt8772296','Euphoria',['Drama'],8.3,'2019',['Zendaya']]] : [['tt0110912','Pulp Fiction',['Crime','Drama'],8.9,'1994',['John Travolta']],['tt1229238','Mission: Impossible',['Action'],7.4,'2011',['Tom Cruise']],['tt1392190','Mad Max: Fury Road',['Action','Adventure','Sci-Fi'],8.1,'2015',['Tom Hardy']]]; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ metas: extra.map(([id,name,genres,r2,y,cast])=>({id,type:tp,name,genres,imdbRating:String(r2),releaseInfo:y,cast,poster:`https://images.metahub.space/poster/medium/${id}/img`})) }) }); }
     if (/catalog/.test(u) && /search=tom/.test(u)) return r.fulfill({ contentType: 'application/json', body: '{"metas":[]}' });
     if (/catalog/.test(u) && /search=mob/.test(u)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ metas: /series/.test(u) ? [{ id: 'tt13186306', type: 'series', name: 'MobLand', releaseInfo: '2025', genres:['Crime','Drama'], poster: 'https://images.metahub.space/poster/medium/tt13186306/img' }] : [] }) });
@@ -81,6 +84,18 @@ const lib = T.map((t, i) => {
   const n = await p.evaluate(async () => { const { db } = await import('/js/db.js'); return (await db.all('cinema')).filter(([k]) => k.startsWith('sv:')).length; });
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.screenshot({ path: out + '-painel.png', fullPage: true });
+  // «Por género»: cada imagem é de um filme desse género e nenhum se repete.
+  const gens = await p.$$eval('.sv-gen', (e) => e.map((b) => ({ g: b.dataset.gen, id: b.dataset.filme || '', nome: b.querySelector('i').textContent, img: !!b.querySelector('img')?.naturalWidth })));
+  console.log(JSON.stringify(gens));
+  for (const x of gens) {
+    const t = T.find((y) => y[0] === x.id);
+    if (!x.img || !x.nome) throw new Error('género sem imagem: ' + x.g);
+    if (x.g === 'History' && x.id !== 'tt0108052') throw new Error('o catálogo devia dar um filme de História');
+    if (t && (t[1] !== 'movie' || !t[4].includes(x.g))) throw new Error(`${x.nome} não é um filme de ${x.g}`);
+  }
+  if (gens.some((x) => x.id === 'tt0114369')) throw new Error('ficou um filme com a imagem partida');
+  if (new Set(gens.map((x) => x.id)).size !== gens.length) throw new Error('filme repetido em «Por género»');
+  await (await p.$('.sv-gens')).screenshot({ path: out + '-generos.png' });
   for (const t of ['series', 'analises']) { await p.click(`.sv-abas [data-tab=${t}]`); await p.waitForTimeout(500); await p.screenshot({ path: `${out}-${t}.png`, fullPage: true }); }
   await p.click('.sv-abas [data-tab=filmes]'); await p.waitForTimeout(300);
   await p.click('.sv-post'); await p.waitForTimeout(600); await p.screenshot({ path: out + '-det.png' });

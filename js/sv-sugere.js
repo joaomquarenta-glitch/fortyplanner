@@ -25,7 +25,7 @@ async function getJSON(u, horas = 12) {
   return d;
 }
 const meta = async (type, id) => (await getJSON(`${META}/meta/${type}/${encodeURIComponent(id)}.json`, 72)).meta || null;
-async function catalogo(type, genero) {
+export async function catalogo(type, genero) {
   const out = [];
   for (const cat of ['top', 'imdbRating']) {
     try { const d = await getJSON(`${META}/catalog/${type}/${cat}/genre=${encodeURIComponent(genero)}.json`); out.push(...(d.metas || []).map((m) => ({ ...m, type }))); } catch (e) { /* um catálogo pode faltar */ }
