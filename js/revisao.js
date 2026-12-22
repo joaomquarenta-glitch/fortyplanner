@@ -40,8 +40,8 @@ export function renderRevisao(main) {
 
   // ---------- peças ----------
   function colunas() {
-    const { A } = R;
-    const cel = (o) => `<${o.ir ? `button type="button" data-ir="${o.ir}"` : 'div'} class="rv-col${o.hoje ? ' hoje' : ''}${o.fut ? ' fut' : ''}"><small>${o.a}</small><b>${o.b}</b>${o.fut ? '<span class="rv-cara vazia"></span>' : cara(o.humor)}
+    const { A } = R, caras = A.humorN > 0; // só nos períodos em que o Check-in (já retirado) foi usado
+    const cel = (o) => `<${o.ir ? `button type="button" data-ir="${o.ir}"` : 'div'} class="rv-col${o.hoje ? ' hoje' : ''}${o.fut ? ' fut' : ''}"><small>${o.a}</small><b>${o.b}</b>${!caras ? '' : o.fut ? '<span class="rv-cara vazia"></span>' : cara(o.humor)}
       <span class="rv-barra" title="${o.pct == null ? 'Sem hábitos' : `Hábitos: ${o.pct}%`}"><i style="--p:${o.pct || 0}%"></i></span>
       <em>${o.n ? `<span class="rv-n">${o.n}</span><span class="rv-pal"> ${o.n === 1 ? 'tarefa' : 'tarefas'}</span>` : ''}</em></${o.ir ? 'button' : 'div'}>`;
     if (p.tipo === 'semana') return Array.from({ length: 7 }, (_, i) => {
@@ -68,7 +68,7 @@ export function renderRevisao(main) {
       <div class="rv-topo"><div class="rv-nav"><button class="icon-btn" type="button" data-n="-1" aria-label="${p.tipo === 'mes' ? 'Mês' : 'Semana'} anterior">‹</button><button class="icon-btn" type="button" data-n="1" ${pode ? '' : 'disabled'} aria-label="${p.tipo === 'mes' ? 'Mês' : 'Semana'} seguinte">›</button>${atual ? `<span class="rv-chip">${p.tipo === 'mes' ? 'Mês' : 'Semana'} a decorrer</span>` : `<button class="btn ghost small" type="button" data-atual>Ir para ${p.tipo === 'mes' ? 'este mês' : 'esta semana'}</button>`}</div></div>
       <div class="rv-hl"><div><span class="rv-kicker">${t.kicker}</span><h2>${t.nome}</h2><p>${R.resumo ? esc(R.resumo) : `Ainda não há registos ${p.tipo === 'mes' ? 'neste mês' : 'nesta semana'}.`}</p></div>${R.A.habitos.pct == null ? '' : anel(R.A.habitos.pct, 'dos hábitos')}</div>
       <div class="rv-cols n${p.tipo}" role="group" aria-label="${p.tipo === 'mes' ? 'As semanas do mês' : 'Os dias da semana'}">${colunas()}</div>
-      <p class="rv-leg">Cara: humor do check-in. Barra: hábitos cumpridos. Número em baixo: tarefas fechadas.${p.tipo === 'mes' ? ' Toca numa semana para a abrir.' : ''}</p>
+      <p class="rv-leg">${R.A.humorN ? 'Cara: humor do dia. ' : ''}Barra: hábitos cumpridos. Número em baixo: tarefas fechadas.${p.tipo === 'mes' ? ' Toca numa semana para a abrir.' : ''}</p>
     </section>`;
   }
   function lista(tipo, tit, l, vazio) {

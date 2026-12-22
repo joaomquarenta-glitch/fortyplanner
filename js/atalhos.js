@@ -61,7 +61,6 @@ export function openPartilha({ title = '', text = '', url = '' }) {
       <button class="share-opt" data-dest="tarefa"><b>Tarefa</b><span>No Trabalho, para hoje</span></button>
       <button class="share-opt" data-dest="ideia"><b>Ideia para o Instagram</b><span>Fica nas Ideias, com a ligação</span></button>
       <button class="share-opt" data-dest="livro"><b>Livro para ler</b><span>Vai para «Por ler» nos Livros</span></button>
-      <button class="share-opt" data-dest="postit"><b>Post-it</b><span>No quadro do Início</span></button>
     </div>
     <div class="ig-dlg-actions"><span class="spacer"></span><button class="btn ghost" data-dest="fechar">Cancelar</button></div>`;
   document.body.appendChild(dlg);
@@ -97,10 +96,6 @@ export function openPartilha({ title = '', text = '', url = '' }) {
       const bk = { id: uid(), created: now, title: titulo, author: '', status: 'por-ler', tags: [], notes: link ? 'Visto em: ' + link : '', via: 'Partilha' };
       await db.set('livros', bk.id, bk); dlg.close(); location.hash = '#/livros'; toast('Livro juntado a «Por ler». Completa a ficha quando puderes.');
       return;
-    }
-    if (dest === 'postit') {
-      const nt = { id: uid(), text: nota.slice(0, 280), color: 'amarelo', created: now, order: 999 };
-      await db.set('settings', 'nota:' + nt.id, nt); dlg.close(); location.hash = '#/inicio'; window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } })); toast('Post-it criado no Início.');
     }
   });
   dlg.showModal();

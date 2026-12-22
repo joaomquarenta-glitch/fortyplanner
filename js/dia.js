@@ -1,8 +1,7 @@
-// Cartões do dia no Início (inspirados no painel "2027"): despejar a cabeça, top 3, água, sono,
-// movimento, check-in e o ano em quadradinhos. Tudo em settings (sincroniza):
-// 'cabeca' (rascunho), 'top3:AAAA-MM-DD' [{t, done}], 'corpo:AAAA-MM-DD' {agua, sono, mov},
-// 'corpo-metas' {agua, sono, mov}, 'checkin:AAAA-MM-DD' {humor, energia} (0 a 4).
-import { comAnular } from './anular.js';
+// Cartões do dia no Início (inspirados no painel "2027"): despejar a cabeça, água, sono
+// e movimento. Tudo em settings (sincroniza):
+// 'cabeca' (rascunho), 'corpo:AAAA-MM-DD' {agua, sono, mov}, 'corpo-metas' {agua, sono, mov}.
+// O Top 3, o Check-in e o «ano dia a dia» saíram em dezembro de 2026; os registos antigos ('top3:', 'checkin:') ficam guardados.
 import { db } from './db.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -11,23 +10,17 @@ const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new 
 const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DIAS1 = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const num = (v) => String(v).replace('.', ',');
 import { vibra as vib } from './toque.js';
 const vibra = (p = 12) => vib(p);
 
 const IC = {
   cabeca: 'M9 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h8v-3c1-1 2-2 2-4a5 5 0 0 0-5-5z M8 20h4',
-  top: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
   agua: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
   sono: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
-  mov: 'M13 4a2 2 0 1 0 0 .01 M10 21l2-6 3 3v3 M7 12l3-3 4 1 3 3 M12 9l-1 6',
-  check: 'M3 12h4l3-7 4 14 3-7h4',
-  ano: 'M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4'
+  mov: 'M13 4a2 2 0 1 0 0 .01 M10 21l2-6 3 3v3 M7 12l3-3 4 1 3 3 M12 9l-1 6'
 };
 const ic = (k) => `<span class="dia-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg></span>`;
-const HUMOR = ['Mau', 'Fraco', 'Normal', 'Bom', 'Ótimo'];
-const ENERGIA = ['Vazia', 'Baixa', 'Média', 'Alta', 'Cheia'];
 
 // «grande» devolve os desenhos de computador (inicio-pc.js), ou null no telemóvel.
 export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
@@ -54,24 +47,10 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
     const draft = get('cabeca', '');
     return `<section class="card dia-card dia-cabeca">
       <div class="dia-head">${ic('cabeca')}<b>Despejar a cabeça</b><span class="dia-meta">uma ideia por linha</span></div>
-      ${preview ? `<ul class="dia-prev">${preview.map((p, i) => `<li class="${p.x ? p.x.kind : 'nada'}"><label><input type="checkbox" data-prev="${i}" ${p.x && p.on ? 'checked' : ''} ${p.x ? '' : 'disabled'}><span><b>${esc(p.x ? p.x.title : p.line)}</b><small>${p.x ? esc(voz.descreve(p.x)) : 'Não percebi esta linha'}</small></span></label>${p.x && p.x.kind === 'tarefa' ? `<button class="dia-mini" data-prevtop="${i}" title="Pôr no top 3 de hoje">★ Top 3</button>` : ''}</li>`).join('')}</ul>
+      ${preview ? `<ul class="dia-prev">${preview.map((p, i) => `<li class="${p.x ? p.x.kind : 'nada'}"><label><input type="checkbox" data-prev="${i}" ${p.x && p.on ? 'checked' : ''} ${p.x ? '' : 'disabled'}><span><b>${esc(p.x ? p.x.title : p.line)}</b><small>${p.x ? esc(voz.descreve(p.x)) : 'Não percebi esta linha'}</small></span></label></li>`).join('')}</ul>
         <div class="dia-row"><button class="btn ghost small" data-a="prev-cancel">Voltar</button><span class="spacer"></span><button class="btn small dia-glow" data-a="prev-save">Guardar ${preview.filter((p) => p.x && p.on).length}</button></div>`
       : `<textarea class="dia-ta" id="dia-cabeca" rows="4" placeholder="Por exemplo:&#10;dentista terça às 16h&#10;ginásio seg, qua e sex às 7h&#10;comprar flores&#10;enviar orçamento até sexta">${esc(draft)}</textarea>
         <div class="dia-row"><span class="dia-hint">Com hora vai para a agenda; sem hora fica tarefa.</span><span class="spacer"></span><button class="btn small dia-glow" data-a="organizar">Organizar →</button></div>`}
-    </section>`;
-  }
-
-  function topCard() {
-    const list = get('top3:' + today, []);
-    const done = list.filter((x) => x.done).length;
-    const rows = [0, 1, 2].map((i) => {
-      const it = list[i];
-      return it ? `<li class="${it.done ? 'done' : ''}"><button class="dia-tick${it.done ? ' on' : ''}" data-top="${i}" aria-pressed="${!!it.done}" aria-label="Feito: ${esc(it.t)}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span>${esc(it.t)}</span><button class="dia-x" data-topdel="${i}" aria-label="Tirar">✕</button></li>`
-        : `<li class="empty"><span class="dia-tick ghost"></span><input class="dia-in" data-topnew="${i}" maxlength="80" placeholder="${['O mais importante de hoje', 'A seguir…', 'E mais isto'][i]}"></li>`;
-    }).join('');
-    return `<section class="card dia-card dia-top">
-      <div class="dia-head">${ic('top')}<b>Top 3 de hoje</b><span class="dia-meta">${done}/${Math.max(3, list.length)}</span></div>
-      <ul class="dia-toplist">${rows}</ul>
     </section>`;
   }
 
@@ -183,48 +162,11 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
     </section>`;
   }
 
-  function checkCard() {
-    const ci = get('checkin:' + today, {});
-    const row = (key, labels) => `<div class="dia-ci-row" role="radiogroup" aria-label="${key === 'humor' ? 'Humor' : 'Energia'}"><span>${key === 'humor' ? 'Humor' : 'Energia'}</span><div>${labels.map((l, i) => `<button role="radio" aria-checked="${ci[key] === i}" class="dia-ci${ci[key] === i ? ' on' : ''}" data-ci="${key}" data-v="${i}"><span class="dia-ci-bars">${[0, 1, 2, 3, 4].map((b) => `<i class="${b <= i ? 'f' : ''}"></i>`).join('')}</span><small>${l}</small></button>`).join('')}</div></div>`;
-    return `<section class="card dia-card dia-check">
-      <div class="dia-head">${ic('check')}<b>Check-in</b><span class="dia-meta">como estás hoje?</span></div>
-      ${row('humor', HUMOR)}${row('energia', ENERGIA)}
-      <label class="dia-grato"><span>Hoje estou grato por…</span><input class="dia-in" data-grato="1" maxlength="140" value="${esc(ci.grato || '')}" placeholder="uma coisa boa de hoje"></label>
-    </section>`;
-  }
-
-  // Dias com alguma coisa registada no ano (check-in, corpo, top 3, hábitos ou Diário).
-  function anoCard() {
-    const y = Number(today.slice(0, 4));
-    const marks = {};
-    const bump = (k, n = 1) => { if (k && k.startsWith(String(y))) marks[k] = (marks[k] || 0) + n; };
-    for (const [k, v] of S) {
-      const sk = String(k);
-      if (sk.startsWith('checkin:') || sk.startsWith('corpo:')) bump(sk.split(':')[1]);
-      else if (sk.startsWith('top3:') && Array.isArray(v) && v.some((x) => x.done)) bump(sk.slice(5));
-      else if (sk.startsWith('hfeito:') && v) bump(sk.slice(7, 17));
-      else if (sk.startsWith('trkv:') && v) bump(sk.slice(5, 15));
-    }
-    const jan1 = new Date(y, 0, 1);
-    const start = addDays(keyOf(jan1), -((jan1.getDay() + 6) % 7));
-    const cells = []; let k = start; let count = 0;
-    while (k <= y + '-12-31') {
-      const n = marks[k] || 0; if (n) count++;
-      const lvl = n ? Math.min(4, n) : 0;
-      cells.push(k.startsWith(String(y)) ? `<i class="l${lvl}${k === today ? ' now' : ''}${k > today ? ' fut' : ''}" title="${Number(k.slice(8))} ${MESES3[Number(k.slice(5, 7)) - 1]}${n ? ' · registado' : ''}"></i>` : '<i class="pad"></i>');
-      k = addDays(k, 1);
-    }
-    return `<section class="card dia-card dia-ano">
-      <div class="dia-head">${ic('ano')}<b>${y} dia a dia</b><span class="dia-meta">${count} ${count === 1 ? 'dia registado' : 'dias registados'}</span></div>
-      <div class="dia-heat" role="img" aria-label="${count} dias registados em ${y}">${cells.join('')}</div>
-    </section>`;
-  }
-
   function paint() {
     const act = document.activeElement;
     const keep = act && el.contains(act) && act.id === 'dia-cabeca' ? [act.selectionStart, act.selectionEnd] : null;
     const bt = act && el.contains(act) && act.dataset.corpo ? `[data-corpo="${act.dataset.corpo}"][data-d="${act.dataset.d}"]` : null;
-    el.innerHTML = cabecaCard() + topCard() + aguaCard() + sonoCard() + movCard() + checkCard() + anoCard();
+    el.innerHTML = cabecaCard() + aguaCard() + sonoCard() + movCard();
     if (keep) { const t = el.querySelector('#dia-cabeca'); t.focus(); t.setSelectionRange(keep[0], keep[1]); }
     if (bt) el.querySelector(bt)?.focus({ preventScroll: true });
   }
@@ -232,23 +174,6 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
   let draftT = null;
   const onInput = (e) => {
     if (e.target.id === 'dia-cabeca') { clearTimeout(draftT); const v = e.target.value; draftT = setTimeout(() => set('cabeca', v), 600); }
-  };
-  const onKey = async (e) => {
-    const t = e.target;
-    if (t.dataset && t.dataset.topnew != null && e.key === 'Enter' && t.value.trim()) {
-      e.preventDefault();
-      const list = get('top3:' + today, []).slice(); list.push({ t: t.value.trim(), done: false }); t.value = '';
-      await set('top3:' + today, list.slice(0, 3)); paint();
-      const nx = el.querySelector('[data-topnew]'); if (nx) nx.focus();
-    }
-  };
-  const onBlur = async (e) => {
-    const t = e.target;
-    if (t.dataset && t.dataset.grato) { const ci = { ...get('checkin:' + today, {}) }; if ((ci.grato || '') !== t.value.trim()) { ci.grato = t.value.trim(); await set('checkin:' + today, ci); } return; }
-    if (t.dataset && t.dataset.topnew != null && t.value.trim() && t.isConnected) {
-      const list = get('top3:' + today, []).slice(); list.push({ t: t.value.trim(), done: false });
-      await set('top3:' + today, list.slice(0, 3)); paint();
-    }
   };
   const onClick = async (e) => {
     const b = e.target.closest('button, input[type=checkbox]');
@@ -265,26 +190,17 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
     }
     if (d.a === 'prev-cancel') { preview = null; paint(); return; }
     if (d.prev != null) { preview[Number(d.prev)].on = b.checked; el.querySelector('[data-a=prev-save]').textContent = 'Guardar ' + preview.filter((p) => p.x && p.on).length; return; }
-    if (d.prevtop != null) {
-      const p = preview[Number(d.prevtop)];
-      const list = get('top3:' + today, []).slice();
-      if (list.length >= 3) { toast('O top 3 de hoje já está cheio.'); return; }
-      list.push({ t: p.x.title, done: false }); await set('top3:' + today, list);
-      p.on = false; p.top = true; paint(); toast('Foi para o top 3 de hoje.'); return;
-    }
     if (d.a === 'prev-save') {
       const sel = preview.filter((p) => p.x && p.on);
       for (const p of sel) await voz.guardaInterpretado(p.x);
       const ev = sel.filter((p) => p.x.kind === 'evento').length, tf = sel.length - ev;
-      const resto = preview.filter((p) => !(p.x && (p.on || p.top))).map((p) => p.line).join('\n');
+      const resto = preview.filter((p) => !(p.x && p.on)).map((p) => p.line).join('\n');
       preview = null; await set('cabeca', resto);
       paint(); vibra([10, 40, 10]);
       toast([ev ? ev + (ev === 1 ? ' na agenda' : ' na agenda') : '', tf ? tf + (tf === 1 ? ' tarefa nova' : ' tarefas novas') : ''].filter(Boolean).join(' e ') + '. Cabeça mais leve ✓');
       if (ev) window.dispatchEvent(new CustomEvent('fp-eventos'));
       return;
     }
-    if (d.top != null) { const list = get('top3:' + today, []).slice(); const i = Number(d.top); list[i] = { ...list[i], done: !list[i].done }; await set('top3:' + today, list); vibra(); paint(); return; }
-    if (d.topdel != null) { const list = get('top3:' + today, []).slice(); list.splice(Number(d.topdel), 1); await comAnular('Tirado do top 3', () => set('top3:' + today, list)); paint(); return; }
     if (d.corpo) {
       const c = corpo(); const delta = Number(d.d);
       const max = { agua: 30, sono: 14, mov: 600 }[d.corpo];
@@ -299,11 +215,8 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
       return;
     }
     if (d.a === 'mov-undo') { const last = get('mov-last:' + today); if (!last) return; const c = corpo(); c.mov = Math.max(0, c.mov - last); await set('corpo:' + today, c); await set('mov-last:' + today, 0); paint(); return; }
-    if (d.ci) { const ci = { ...get('checkin:' + today, {}) }; ci[d.ci] = Number(d.v); ci.at = new Date().toISOString(); await set('checkin:' + today, ci); vibra(); paint(); }
   };
   el.addEventListener('input', onInput);
-  el.addEventListener('keydown', onKey);
-  el.addEventListener('focusout', onBlur);
   el.addEventListener('click', onClick);
   // Arrastar a lua do sono.
   let arrasto = null;

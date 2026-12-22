@@ -93,7 +93,7 @@ async function gather() {
   const words = {};
   diarioR.forEach(([k, v]) => { words[k] = palavras(v); });
   const pick = (p) => setR.filter(([k]) => String(k).startsWith(p)).map(([, v]) => v);
-  const objetivos = pick('objetivo:');
+  const poupancas = pick('objetivo:').filter((g) => g && g.area === 'dinheiro');
   const habitos = pick('habito:');
   const feitos = {};
   setR.forEach(([k, v]) => { if (String(k).startsWith('hfeito:')) feitos[k.slice(7)] = v; });
@@ -106,7 +106,7 @@ async function gather() {
   try { saude = await saudeAlerts(); } catch (e) { /* sem saúde */ }
   const books = livR.filter(([k]) => !String(k).includes(':')).map(([, v]) => v);
   const focoHoje = S.get('foco:' + today) || { min: 0, n: 0 };
-  return { today, year, tasks, open, hoje, atrasadas, feitas7, up, pub30, contas, anosHoje, proxAnos, words, objetivos, habitos, feitos, calNotes, evProx, fer, saude, books, focoHoje, nome: S.get('nome') || '', livrosMeta: Number(S.get('livros-meta')) || 12, igMeta: Number(S.get('ig-meta-seguidores')) || 0 };
+  return { today, year, tasks, open, hoje, atrasadas, feitas7, up, pub30, contas, anosHoje, proxAnos, words, poupancas, habitos, feitos, calNotes, evProx, fer, saude, books, focoHoje, nome: S.get('nome') || '', livrosMeta: Number(S.get('livros-meta')) || 12, igMeta: Number(S.get('ig-meta-seguidores')) || 0 };
 }
 
 const goalPct = (g) => g.steps && g.steps.length ? Math.round(g.steps.filter((s) => s.done).length / g.steps.length * 100) : (g.target ? Math.min(100, Math.round((g.current || 0) / g.target * 100)) : 0);
@@ -251,7 +251,7 @@ export function openEcra() {
     const big = useHab ? (habitPct(d, d.today) ?? 0) + '%' : fmt(vals.reduce((a, b) => a + b, 0));
     const sub = useHab ? avg + '% de média em ' + (R === 365 ? '12 meses' : R + ' dias') : 'palavras no Diário em ' + (R === 365 ? '12 meses' : R + ' dias');
 
-    const goals = d.objetivos.slice().sort((a, b) => goalPct(b) - goalPct(a));
+    const goals = d.poupancas.slice().sort((a, b) => goalPct(b) - goalPct(a));
     const gAvg = goals.length ? Math.round(goals.reduce((s, g) => s + goalPct(g), 0) / goals.length) : 0;
     return `<div class="ec-grid g-hoje">
       <section class="ec-card ec-day">
@@ -266,8 +266,8 @@ export function openEcra() {
       </section>
       <div class="ec-side">
         <section class="ec-card ec-goals">
-          <div class="ec-ch"><h2>Objetivos</h2><span class="ec-muted">${goals.filter((g) => goalPct(g) >= 100).length} de ${goals.length}</span></div>
-          <div class="ec-goal-top"><span class="ec-ring-w">${ring(gAvg, 'l')}<b>${gAvg}%</b></span><div>${goals.slice(0, 3).map((g) => `<p><span>${esc(g.title)}</span><i><u style="width:${goalPct(g)}%"></u></i></p>`).join('') || '<p class="ec-muted">Junta objetivos no Início.</p>'}</div></div>
+          <div class="ec-ch"><h2>Poupanças</h2><span class="ec-muted">${goals.filter((g) => goalPct(g) >= 100).length} de ${goals.length}</span></div>
+          <div class="ec-goal-top"><span class="ec-ring-w">${ring(gAvg, 'l')}<b>${gAvg}%</b></span><div>${goals.slice(0, 3).map((g) => `<p><span>${esc(g.title)}</span><i><u style="width:${goalPct(g)}%"></u></i></p>`).join('') || '<p class="ec-muted">Cria a primeira no Dinheiro.</p>'}</div></div>
         </section>
         <section class="ec-card ec-todo">
           <div class="ec-ch"><h2>Por fazer <small>${d.hoje.length ? d.hoje.length + ' hoje' : ''}</small></h2></div>
