@@ -69,7 +69,9 @@ export function renderFotografia(main) {
   const now = new Date();
   const st = { tab: sessionStorage.getItem('fp-foto-tab') || '', ym: [now.getFullYear(), now.getMonth()], cat: '', fav: false, ano: '', mes: '', lugar: '' };
   const liga = (location.search.match(/[?&]galeria=(\d{4,5}-[0-9a-f]{32})(&|$)/) || [])[1];
+  if (/[?&]galeria=falta/.test(location.search)) gal.semApp();
   if (/[?&]galeria=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); // vem da app das fotografias
+  const volto = liga ? gal.deVolta() : null; if (volto) Object.assign(st, volto);
   let vista = [], grupos = new Map(), velha = false, foraCats = [], comDados = false;
   let sel = null; // Set com as fotografias escolhidas, quando se está a escolher
   // vista: a lista que está no ecrã, para passar de foto em foto
@@ -239,7 +241,8 @@ export function renderFotografia(main) {
     const card = (t, s, resto = '') => `<div class="card fam-alert fi-card ft-tel"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${t}</b><span>${s}</span>${p && ['mini', 'grande'].includes(p.fase) ? `<progress max="${p.total || 1}" value="${p.n}"></progress>` : (!p || p.fase === 'feito') && ['modelo', 'ver'].includes(o?.fase) ? `<progress max="${o.total || 1}" value="${o.n}"></progress>` : ''}</div>${resto}</div>`;
     const botao = (t) => `<a class="btn small" href="${esc(gal.ligacaoApp())}">${t}</a>`; const anosL = l.length ? [l[l.length - 1].date.slice(0, 4), l[0].date.slice(0, 4)] : []; const de = anosL[0] === anosL[1] ? `de ${anosL[0]}` : `de ${anosL[0]} a ${anosL[1]}`;
     let h = '';
-    if (p?.fase === 'lista') h = card('A procurar as fotografias…', 'Se o Chrome perguntar, toca em «Permitir».');
+    if (p?.auto && (p.fase === 'lista' || (['mini', 'grande'].includes(p.fase) && !p.total))) h = `<div class="ft-linha" role="status"><span>À procura de fotografias novas…</span></div>`;
+    else if (p?.fase === 'lista') h = card('A procurar as fotografias…', 'Se o Chrome perguntar, toca em «Permitir».');
     else if (p?.fase === 'mini') h = card(`A arrumar ${N(p.n)} de ${N(p.total)}`, 'Deixa o FortyPlanner aberto. Podes ir vendo as que já chegaram.');
     else if (p?.fase === 'grande') h = card('Já estão todas arrumadas', `A guardar as cópias para ecrã inteiro: ${N(p.n)} de ${N(p.total)}. Se saíres, continua na próxima vez.`);
     else if (p?.fase === 'erro') h = card('A passagem parou', 'Toca no botão: continua de onde ficou. Se o Chrome perguntar, escolhe «Permitir».', botao('Continuar'));
@@ -446,6 +449,9 @@ export function renderFotografia(main) {
     if (b.dataset.novacat) { editarCat(null); return; }
     if (b.dataset.editcat) { editarCat(cats.find((c) => c.id === b.dataset.editcat)); }
   };
+  // Ao entrar na Fotografia, ou ao mudar de sítio dentro dela depois de ter estado fora, vai buscar as novas.
+  const novas = () => { if (!disposed && !sel && !document.querySelector('dialog[open]') && gal.podeSozinha()) gal.vaiBuscar({ tab: st.tab, ano: st.ano, mes: st.mes, lugar: st.lugar, cat: st.cat, fav: st.fav }); };
+  const onAnda = (e) => { if (e.target.closest('[data-tab], [data-ano], [data-mesv], [data-lugar], [data-cat], [data-fcat]')) novas(); };
   // Toque demorado numa fotografia: começa a escolher por ela, como na galeria do telemóvel.
   const onDemorado = (e) => { const t = e.target.closest('.ft-mes .ft-tile'); if (!t) return; e.preventDefault(); if (sel) return; sel = new Set([t.dataset.ver]); vibra('leve'); const c = $('.ft-escolher [data-escolher]'); if (c) { c.textContent = 'Cancelar'; c.nextElementSibling?.remove(); } marca(); };
   const onChange = (e) => { if (e.target.id === 'ft-add') { juntar(e.target.files); e.target.value = ''; } };
@@ -459,10 +465,11 @@ export function renderFotografia(main) {
   const onGal = (e) => { telemovel(); if (!e.detail.novas) return; if (scrollY < 300 && !document.querySelector('dialog[open]')) load(); else velha = true; };
   addEventListener('fp-galeria', onGal);
   load();
-  if (liga) gal.recebe(liga);
+  main.addEventListener('click', onAnda);
+  if (liga) gal.recebe(liga, !!volto); else novas();
   return () => {
     disposed = true; olho.disconnect(); removeEventListener('fp-galeria', onGal);
-    main.removeEventListener('click', onClick); main.removeEventListener('change', onChange); main.removeEventListener('contextmenu', onDemorado);
+    main.removeEventListener('click', onAnda); main.removeEventListener('click', onClick); main.removeEventListener('change', onChange); main.removeEventListener('contextmenu', onDemorado);
     main.removeEventListener('drop', onDrop); main.removeEventListener('dragover', onOver); main.removeEventListener('dragleave', onLeave);
     main.classList.remove('ft-drop');
     for (const u of urls.values()) URL.revokeObjectURL(u);
