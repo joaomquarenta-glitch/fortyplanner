@@ -7,8 +7,8 @@ android {
         applicationId 'pt.fortyplanner.fotografias'
         minSdk 29
         targetSdk 36
-        versionCode 4
-        versionName '4.0'
+        versionCode 5
+        versionName '5.0'
         // O telemóvel é arm64; o emulador dos testes precisa de x86_64 (-Pabi=x86_64).
         ndk { abiFilters project.findProperty('abi') ?: 'arm64-v8a' }
     }

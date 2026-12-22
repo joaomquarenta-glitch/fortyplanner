@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:id="@+id/linha" android:layout_height="wrap_content" android:paddingTop="5dp" android:paddingBottom="5dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <FrameLayout android:layout_width="14dp" android:layout_height="30dp" android:layout_marginEnd="8dp">
+        <ImageView android:id="@+id/barra" android:layout_width="4dp" android:layout_height="match_parent" android:layout_gravity="center" android:scaleType="fitXY" android:src="@drawable/w_barra" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/sinal" android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="center" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/titulo" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/hora" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="12sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>
