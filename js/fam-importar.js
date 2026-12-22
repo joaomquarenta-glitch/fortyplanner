@@ -41,9 +41,9 @@ export const resumo = ({ novos, completados }) => [novos ? `${novos} ${novos ===
 // ---------- contactos do telemóvel ----------
 export const temContactos = () => 'contacts' in navigator && 'ContactsManager' in window;
 const telemovel = (ts) => { const xs = [...new Set((ts || []).map((t) => String(t).trim()).filter(Boolean))]; return xs.find((t) => /^(\+351|00351)?9\d{8}$/.test(t.replace(/[^\d+]/g, ''))) || xs[0] || ''; };
-// O Android dá uma miniatura (cerca de 100 a 150 px). Fica marcada com `mini`, para a página da pessoa a mostrar pequena e nítida.
+// O Android só dá uma miniatura achatada (cerca de 100 px), que fica feia: não entra. As grandes vêm pelo ficheiro da app (abreFotos).
 async function fotoDe(x, reduz) {
-  try { const b = x.icon && x.icon[0]; if (!b) return {}; const im = await createImageBitmap(b); const mini = Math.min(im.width, im.height) < 240; im.close(); return { photo: await reduz(b), mini }; } catch (e) { return {}; }
+  try { const b = x.icon && x.icon[0]; if (!b) return {}; const im = await createImageBitmap(b); const mini = Math.min(im.width, im.height) < 240; im.close(); return mini ? {} : { photo: await reduz(b), mini }; } catch (e) { return {}; }
 }
 const nomeDe = (x) => (x.name || []).find((n) => n && n.trim()) || '';
 async function pede() {
@@ -56,7 +56,7 @@ export async function escolheContactos(reduz) {
   return juntaPessoas(gente);
 }
 // Completa só quem já está na Família, mesmo que se escolham os contactos todos: os outros não são guardados.
-export const porCompletar = (lista) => lista.filter((c) => !c.photo || !c.phone);
+export const porCompletar = (lista) => lista.filter((c) => !c.phone);
 export async function completaContactos(reduz) {
   const xs = (await pede()).filter((x) => nomeDe(x)); if (!xs.length) return null;
   const lista = porCompletar((await db.all('familia')).map(([, c]) => c).filter((c) => c && c.name)); const agora = new Date().toISOString(); let fotos = 0, numeros = 0; const usados = new Set();
@@ -71,8 +71,32 @@ export async function completaContactos(reduz) {
   }
   return { fotos, numeros };
 }
-export const resumoCompleta = ({ fotos, numeros }) => [fotos ? `${fotos} ${fotos === 1 ? 'fotografia' : 'fotografias'}` : '', numeros ? `${numeros} ${numeros === 1 ? 'número' : 'números'}` : ''].filter(Boolean).join(' e ') || 'Não encontrei fotografias nem números para estas pessoas';
-export const cartaoCompleta = () => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>Juntar fotografias e números</b><span>Escolhe todos os contactos do telemóvel. Só entra quem já está aqui.</span></div><button class="btn small" id="fi-comp">Juntar</button></div>`;
+export const resumoCompleta = ({ fotos, numeros }) => [fotos ? `${fotos} ${fotos === 1 ? 'fotografia' : 'fotografias'}` : '', numeros ? `${numeros} ${numeros === 1 ? 'número' : 'números'}` : ''].filter(Boolean).join(' e ') || 'Não encontrei números para estas pessoas';
+export const cartaoCompleta = () => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('telefone')}</span><div class="fam-alert-text"><b>Juntar números de telemóvel</b><span>Escolhe todos os contactos do telemóvel. Só entra quem já está aqui.</span></div><button class="btn small" id="fi-comp">Juntar</button></div>`;
+
+// ---------- fotografias grandes (ficheiro da app Android em android/fotografias) ----------
+export const temApp = () => /Android/i.test(navigator.userAgent);
+export const semGrande = (lista) => lista.filter((c) => !c.photo || c.mini);
+export const cartaoFotos = (n, volta) => `<div class="card fam-alert fi-card fi-fotos"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>Fotografias em ecrã inteiro</b><span>${volta ? 'Escolhe o ficheiro fortyplanner-fotografias, em Transferências.' : `As da app de contactos do telemóvel, para ${n === 1 ? 'uma pessoa' : n + ' pessoas'}. Instala a app, junta as fotografias e abre aqui o ficheiro.`}</span></div><div class="fi-bs">${volta ? '' : '<a class="btn ghost small" id="fi-app" href="app/forty-fotografias.apk" download>Instalar a app</a>'}<button class="btn small" id="fi-abrir">Abrir ficheiro</button></div></div>`;
+export const cartaoFeito = ({ fotos, faltam }) => `<div class="card fam-alert fi-card"><span class="fam-alert-icon" aria-hidden="true">${icon('foto')}</span><div class="fam-alert-text"><b>${fotos === 1 ? '1 fotografia juntada' : `${fotos} fotografias juntadas`}</b><span>${faltam.length ? `Sem fotografia grande nos contactos: ${esc(faltam.join(', '))}.` : 'Toda a gente tem fotografia em ecrã inteiro.'}</span></div><button class="btn ghost small" id="fi-ok">Fechar</button></div>`;
+const so9 = (t) => String(t || '').replace(/[^\d+]/g, '').replace(/^(\+|00)351/, '');
+// Troca só miniaturas e espaços vazios. Uma fotografia escolhida pela pessoa fica como está, e quem não está na Família é ignorado.
+export async function abreFotos(ficheiro) {
+  let d; try { d = JSON.parse(await ficheiro.text()); } catch (e) { return null; } if (!d || d.app !== 'fortyplanner-fotografias' || !Array.isArray(d.gente)) return null;
+  const xs = d.gente.filter((x) => x && typeof x.n === 'string' && Math.min(x.w, x.h) >= 240 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(x.f)).map((x) => ({ ...x, t: (Array.isArray(x.t) ? x.t : []).map(String) }));
+  const lista = semGrande((await db.all('familia')).map(([, c]) => c).filter((c) => c && c.name)); const agora = new Date().toISOString(); let fotos = 0; const faltam = [];
+  const igual = (x, c) => nomes(x.n).join(' ') === nomes(c.name).join(' '); const usados = new Set(xs.filter((x) => lista.some((c) => igual(x, c))));
+  for (const c of lista) {
+    let l = xs.filter((x) => igual(x, c)); if (!l.length) l = xs.filter((x) => !usados.has(x) && mesma(x.n, c.name));
+    const num = so9(c.phone), comNum = num ? xs.filter((x) => x.t.some((t) => so9(t) === num)) : [];
+    if (!l.length && comNum.length === 1) l = comNum; // nome diferente (ex.: «Mãe»), mas o mesmo número
+    if (l.length > 1) { const m = l.filter((x) => comNum.includes(x)); if (m.length) l = m; }
+    const pessoas = new Set(l.map((x) => x.t.map(so9).sort().join())); if (!l.length || pessoas.size > 1) { faltam.push(c.name); continue; } // havendo dúvida, não mistura
+    const x = l.reduce((a, b) => (Math.min(b.w, b.h) > Math.min(a.w, a.h) ? b : a)); const tel = c.phone ? {} : { phone: telemovel(x.t) };
+    await db.set('familia', c.id, { ...c, ...tel, photo: x.f, mini: false, px: 50, py: 30, updated: agora }); fotos++;
+  }
+  return { fotos, faltam };
+}
 
 // ---------- aniversários do Google Calendar ----------
 let espera = null;
