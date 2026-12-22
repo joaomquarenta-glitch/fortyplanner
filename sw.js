@@ -1,6 +1,6 @@
 // Funciona sem internet: guarda a app no aparelho.
 // Muda VERSION a cada publicação: a app avisa que há uma versão nova.
-const VERSION = '2026.12.22-123';
+const VERSION = '2026.12.22-124';
 const CACHE = 'fortyplanner-' + VERSION;
 const BIBLIA = 'fortyplanner-biblia-1'; // os livros da Bíblia não mudam: ficam guardados entre versões (muda o número se o texto mudar)
 const VE = 'fortyplanner-ve-1'; // o modelo que vê as fotografias (js/gal-ve.js): 100 MB, não se descarregam outra vez a cada versão
