@@ -5,7 +5,9 @@ import { feedHtml, marcaHtml, leMarca, marcaDe, bancoDialog } from './ig-estudio
 import { quadroHtml } from './ig-quadro.js';
 import { semanaHtml, ritmoDialog, planeia, segundaDe, RITMO_BASE } from './ig-semana.js';
 import { analisa, missoesDaSemana, mentorHtml, conversaHtml, perguntaMentor, resumo, brief, usaProjeto } from './ig-mentor.js';
-import { importaProjeto, projetoHtml, feitosHoje } from './ig-projeto.js';
+import { importaProjeto, projetoHtml, feitosHoje, VERSAO } from './ig-projeto.js';
+import { comMeu, mudaMeu, edita } from './ig-editar.js';
+import { poeFotos, tocaVideo, guardaFicheiros, partilha, botoesFicheiros, diaLivre, diaCurto, postDe } from './ig-publicar.js';
 import { metaStatus, metaCardHtml, connectInstagram, disconnectInstagram, importFromInstagram } from './ig-meta.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -57,7 +59,7 @@ export function renderInstagram(main) {
   let marca = null; let pilFiltro = ''; let nome = '';
   let ritmo = RITMO_BASE; let campanhas = {}; let novos = new Set(); st.wk = segundaDe(today);
 
-  let proj = null, projE = {}, projV = sessionStorage.getItem('fp-ig-proj') || 'plano', projF = '';
+  let proj = null, projE = {}, projV = sessionStorage.getItem('fp-ig-proj') || 'publicar', projF = '', projDoc = '', projBruto = null, projMeu = {};
   let plano = null, licoes = null, conversa = [], aPensar = false;
 
   main.innerHTML = `
@@ -105,6 +107,7 @@ export function renderInstagram(main) {
           <textarea name="caption" rows="7" maxlength="${MAX_LEGENDA}" placeholder="Escreve a legenda e as hashtags…"></textarea>
         </label>
         <div class="ig-count" id="ig-count" aria-live="polite"></div>
+        <div class="ip-ac" id="ig-fich"></div>
         <div class="ig-cap-tools"><label class="ig-inline">Juntar grupo de hashtags<select id="ig-setpick"></select></label><label class="ig-inline">Juntar CTA<select id="ig-ctapick"></select></label></div>
         <details class="ig-checkbox" open><summary>Verificação da legenda</summary><div id="ig-check"></div></details>
         <fieldset class="ig-results" id="ig-results"><legend>Resultados <small>(copia do Instagram: Ver estatísticas)</small></legend>
@@ -158,7 +161,8 @@ export function renderInstagram(main) {
     nome = (await db.get('settings', 'nome')) || '';
     ritmo = (all.find(([k]) => k === 'cfg:ritmo') || [])[1] || RITMO_BASE;
     campanhas = Object.fromEntries(all.filter(([k]) => String(k).startsWith('cfg:campanha:')).map(([k, v]) => [k.slice(13), v.texto || '']));
-    proj = (all.find(([k]) => k === 'cfg:projeto') || [])[1] || null; usaProjeto(proj && proj.d);
+    proj = (all.find(([k]) => k === 'cfg:projeto') || [])[1] || null; projMeu = (all.find(([k]) => k === 'cfg:projeto-meu') || [])[1] || {};
+    projBruto = proj && proj.d; if (proj) proj = { ...proj, d: comMeu(projBruto, projMeu) }; usaProjeto(proj && proj.d);
     projE = (all.find(([k]) => k === 'cfg:projeto-estado') || [])[1] || {};
     licoes = (all.find(([k]) => k === 'cfg:mentor-licoes') || [])[1] || { feitas: [] };
     if (!aPensar) conversa = ((all.find(([k]) => k === 'cfg:mentor-conversa') || [])[1] || { msgs: [] }).msgs;
@@ -207,10 +211,47 @@ export function renderInstagram(main) {
   }
   function paintProjeto(other) {
     const seg = contas.slice().sort((a, b) => a.date.localeCompare(b.date)).pop();
-    other.innerHTML = projetoHtml({ proj, estado: projE, posts, ideas, seguidores: seg && seg.followers, vista: projV, filtro: projF, today, comSessao: !meta.st || meta.st.signedIn });
-    loadMeta();
+    const abertos = new Set([...other.querySelectorAll('.ip-mais[open]')].map((x) => x.dataset.k));
+    other.innerHTML = projetoHtml({ proj, estado: projE, posts, ideas, seguidores: seg && seg.followers, vista: projV, filtro: projF, doc: projDoc, today, comSessao: !meta.st || meta.st.signedIn });
+    other.querySelectorAll('.ip-mais').forEach((x) => { x.open = abertos.has(x.dataset.k); });
+    const tabs = other.querySelector('.ip-tabs'), sel = tabs && tabs.querySelector('[aria-selected=true]'); if (sel) tabs.scrollLeft = sel.offsetLeft - (tabs.clientWidth - sel.offsetWidth) / 2;
+    poeFotos(other); loadMeta();
   }
   const guardaProjE = (x) => { projE = { ...projE, ...x }; return db.set('instagram', 'cfg:projeto-estado', projE).then(() => { const b = document.activeElement && Object.entries(document.activeElement.dataset || {})[0]; paint(); if (b) main.querySelector(`[data-${b[0]}="${CSS.escape(b[1])}"]`)?.focus({ preventScroll: true }); }); };
+  // Muda um campo do projeto: fica ao lado do que veio, e resiste às versões novas.
+  function editaProjeto(campo, pos) {
+    edita(proj.d, campo, pos, async (v) => {
+      projMeu = mudaMeu(projMeu, projBruto, campo, v); await db.set('instagram', 'cfg:projeto-meu', projMeu);
+      if (campo === 'docs' && pos !== 'novo' && v.length < (proj.d.docs || []).length) projDoc = '';
+      toast('Guardado'); if (!disposed) load();
+    });
+  }
+  const itemPub = (id) => { const P = (proj && proj.d.publicar) || {}; return [...(P.hoje || []), ...(P.plano || []), ...(P.aprovar || []), ...(P.destaques || [])].find((x) => x.id === id); };
+  async function aprova(id) {
+    const x = itemPub(id); if (!x) return;
+    const ult = posts.filter((p) => p.pag && p.status !== 'Publicado').map((p) => p.date).sort().pop(); const date = diaLivre(posts, today, ult);
+    const c = (proj.d.posts || []).find((p) => p.pag === id) || {};
+    if (!postDe(posts, x)) await db.set('instagram', 'pag-' + id, { id: 'pag-' + id, pag: id, date, time: '19:00', kind: x.kind || (/reel/i.test(x.t + ' ' + x.tipo) ? 'Reel' : 'Foto'), status: 'Agendado', caption: x.legenda || '', image: c.image || null, ficheiros: x.ficheiros || [], pilar: c.pilar || '', updated: new Date().toISOString() });
+    projE = { ...projE, aprovar: { ...(projE.aprovar || {}), [id]: { r: 'sim', em: today } } }; await db.set('instagram', 'cfg:projeto-estado', projE);
+    toast('Na agenda: ' + diaCurto(date).toLowerCase() + ', 19:00'); await load();
+  }
+  async function desaprova(id) {
+    const p = posts.find((y) => y.id === 'pag-' + id); if (p && p.status === 'Publicado') { toast('Já está marcada como publicada'); return; }
+    if (p) await db.del('instagram', p.id);
+    const a = { ...(projE.aprovar || {}) }; delete a[id]; projE = { ...projE, aprovar: a }; await db.set('instagram', 'cfg:projeto-estado', projE); await load();
+  }
+  async function comFicheiros(b, fn) {
+    const antes = b.textContent; b.disabled = true; b.textContent = 'A preparar…';
+    try { const r = await fn(); b.textContent = r === 'outra-vez' ? 'Pronto, toca outra vez' : antes; } catch (e) { b.textContent = antes; toast(e.message || 'Não consegui abrir o ficheiro.'); }
+    b.disabled = false;
+  }
+  // Toques nos ficheiros: servem na vista Publicar e na janela da publicação.
+  function toqueFicheiros(t) {
+    if (t.dataset.pguarda) { comFicheiros(t, () => guardaFicheiros(t.dataset.pguarda.split(','))); return true; }
+    if (t.dataset.ppartilha) { comFicheiros(t, () => partilha(t.dataset.ppartilha.split(','))); return true; }
+    if (t.dataset.pvideo) { tocaVideo(t).catch((e) => toast(e.message)); return true; }
+    return false;
+  }
   function usarIdeiaProjeto(id) {
     const ja = ideas.find((x) => x.proj === id); if (ja) { openIdea(ja); return; }
     const x = proj.d.ideias.find((i) => i.id === id); if (!x) return;
@@ -252,6 +293,7 @@ export function renderInstagram(main) {
     $('#ig-setpick').innerHTML = `<option value="">${sets.length ? 'Escolher…' : 'Ainda não tens grupos'}</option>` + sets.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.tags.length})</option>`).join('');
     $('#ig-setpick').disabled = !sets.length;
     { const M = marcaDe(marca); form.pilar.innerHTML = '<option value="">Sem pilar</option>' + M.pilares.map((p) => `<option${post && post.pilar === p.nome ? ' selected' : ''}>${esc(p.nome)}</option>`).join(''); $('#ig-ctapick').innerHTML = '<option value="">Escolher…</option>' + M.ctas.map((c, i) => `<option value="${i}">${esc(c.slice(0, 40))}</option>`).join(''); }
+    $('#ig-fich').innerHTML = post && (post.ficheiros || []).length ? botoesFicheiros({ ...((proj && proj.d.publicar && itemPub(post.pag)) || {}), ficheiros: post.ficheiros }).replace('class="btn small"', 'class="btn small ghost"').replaceAll('<button ', '<button type="button" ') : '';
     paintPhoto(); paintCount(); paintResults();
     dlg.showModal();
     form.caption.focus();
@@ -326,7 +368,7 @@ export function renderInstagram(main) {
       </button>`).join('') : '<p class="empty">Ainda não tens publicações agendadas. Carrega em "Nova publicação" para começar.</p>';
   }
 
-  const SUBS = { projeto: 'O teu plano, ideias, ganchos, rotina e regras, num só sítio.', mentor: 'O que fazer agora para crescer, a partir dos teus números.', semana: 'A semana inteira de conteúdo num quadro: um lugar para cada publicação do teu ritmo.', quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
+  const SUBS = { projeto: 'Tudo o que precisas para publicar e crescer, num só sítio.', mentor: 'O que fazer agora para crescer, a partir dos teus números.', semana: 'A semana inteira de conteúdo num quadro: um lugar para cada publicação do teu ritmo.', quadro: 'A tua equipa de conteúdo num só ecrã: ideias, desafio, material e revisão.', feed: 'Vê a grelha como vai ficar no teu perfil, o desafio e o equilíbrio dos pilares.', marca: 'A tua identidade: bio, cores, pilares, chamadas para a ação e plataformas.', agenda: 'Agenda as publicações por dia ou por mês, com a legenda pronta.', numeros: 'Como estão a correr as publicações: médias, melhor hora, formatos e as melhores.', ideias: 'Da ideia ao post: gancho, guião, legenda e pronto a agendar.', hashtags: 'Grupos de hashtags prontos a juntar à legenda.' };
   function paint() {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     main.querySelectorAll('.ig-agenda-only').forEach((el) => { el.hidden = st.tab !== 'agenda'; });
@@ -420,7 +462,7 @@ export function renderInstagram(main) {
     meta.last = await db.get('settings', 'ig-ultima');
     meta.loading = false;
     if (disposed) return;
-    if (meta.st.projeto_de && (!proj || proj.at !== meta.st.projeto_de || proj.v !== 2)) { try { if (await importaProjeto(meta.st.projeto_de) && !disposed) await load(); } catch (e) { console.warn('projeto', e.message); } if (disposed) return; }
+    if (meta.st.projeto_de && (!proj || proj.at !== meta.st.projeto_de || proj.v !== VERSAO)) { try { if (await importaProjeto(meta.st.projeto_de) && !disposed) await load(); } catch (e) { console.warn('projeto', e.message); } if (disposed) return; }
     if (meta.st.connected && !meta.auto && (!meta.last || (meta.st.via === 'metricool' ? meta.last.dados !== meta.st.dados_de : Date.now() - new Date(meta.last.at).getTime() > 6 * 3600e3))) { meta.auto = true; runImport(true); return; }
     if (st.tab === 'numeros' || (st.tab === 'projeto' && !proj)) paint();
   }
@@ -480,9 +522,11 @@ export function renderInstagram(main) {
     await load(); toast('Ideia guardada em «Escolher a ideia»');
   }
   const onClick = (e) => {
+    const vai = e.target.closest('[data-pvai]'); if (vai) { e.preventDefault(); const a = document.getElementById('ip-' + vai.dataset.pvai); const r = a && a.closest('details'); if (r) r.open = true; a?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const t = e.target.closest('button');
     const card = e.target.closest('[data-idea]');
     if (card && !t) { openIdea(ideas.find((x) => x.id === card.dataset.idea)); return; }
+    if (t && dlg.contains(t) && toqueFicheiros(t)) return;
     if (!t || !main.contains(t) || dlg.contains(t) || idlg.contains(t) || sdlg.contains(t)) return;
     if (t.dataset.snav) { const n = Number(t.dataset.snav); st.wk = n ? (() => { const d = fromKey(st.wk); d.setDate(d.getDate() + n); return keyOf(d); })() : segundaDe(today); paint(); return; }
     if (t.dataset.sritmo) { ritmoDialog(ritmo, async (r2) => { ritmo = r2.length ? r2 : RITMO_BASE; await db.set('instagram', 'cfg:ritmo', ritmo); toast('Ritmo guardado'); paint(); }); return; }
@@ -492,7 +536,17 @@ export function renderInstagram(main) {
     if (t.dataset.qidea) { openIdea(ideas.find((x) => x.id === t.dataset.qidea)); return; }
     if (t.dataset.qkind) { main.querySelectorAll('[data-qkind]').forEach((b) => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return; }
     if (t.dataset.qnova) { novaIdeiaQ(); return; }
-    if (t.dataset.pvista) { projV = t.dataset.pvista; sessionStorage.setItem('fp-ig-proj', projV); paint(); main.querySelector(`[data-pvista="${projV}"]`)?.focus({ preventScroll: true }); return; }
+    if (toqueFicheiros(t)) return;
+    if (t.dataset.ped) { const [c, i] = t.dataset.ped.split('|'); editaProjeto(c, i); return; }
+    if (t.dataset.pdoc !== undefined) { projDoc = t.dataset.pdoc; paint(); main.querySelector('.ip-tabs')?.scrollIntoView({ block: 'start' }); return; }
+    if (t.dataset.pcopia) { const x = itemPub(t.dataset.pcopia), p = x && postDe(posts, x), c = (p && p.caption) || (x && x.legenda) || ''; navigator.clipboard?.writeText(c).then(() => toast('Legenda copiada'), () => toast('Não consegui copiar')); return; }
+    if (t.dataset.pstory) { const g = { ...(projE.stories || {}) }; g[t.dataset.pstory] ? delete g[t.dataset.pstory] : (g[t.dataset.pstory] = 1); guardaProjE({ stories: Object.fromEntries(Object.entries(g).slice(-60)) }); return; }
+    if (t.dataset.pefeito) { const g = { ...(projE.efeitos || {}) }; g[t.dataset.pefeito] ? delete g[t.dataset.pefeito] : (g[t.dataset.pefeito] = 1); guardaProjE({ efeitos: g }); return; }
+    if (t.dataset.ppubl) { const p = posts.find((x) => x.id === t.dataset.ppubl); if (p) { const s = p.status === 'Publicado' ? 'Agendado' : 'Publicado'; db.set('instagram', p.id, { ...p, status: s, updated: new Date().toISOString() }).then(() => { toast(s === 'Publicado' ? 'Marcada como publicada' : 'Voltou à ordem'); load(); }); } return; }
+    if (t.dataset.psim) { aprova(t.dataset.psim); return; }
+    if (t.dataset.pnao) { guardaProjE({ aprovar: { ...(projE.aprovar || {}), [t.dataset.pnao]: { r: 'nao', em: today } } }); return; }
+    if (t.dataset.pvolta) { desaprova(t.dataset.pvolta); return; }
+    if (t.dataset.pvista) { projV = t.dataset.pvista; projDoc = ''; sessionStorage.setItem('fp-ig-proj', projV); paint(); main.querySelector(`[data-pvista="${projV}"]`)?.focus({ preventScroll: true }); return; }
     if (t.dataset.pfiltro !== undefined) { projF = t.dataset.pfiltro; paint(); return; }
     if (t.dataset.pideia) { usarIdeiaProjeto(t.dataset.pideia); return; }
     if (t.dataset.pgancho) { const g = proj.d.ganchos.find((x) => String(x.n) === t.dataset.pgancho); openIdea(null); iform.stage.value = 'gancho'; iform.hook.value = g.t; if (/^Stories/.test(g.g)) iform.kind.value = 'Story'; else if (/^Carross/.test(g.g)) iform.kind.value = 'Carrossel'; return; }
@@ -573,7 +627,9 @@ export function renderInstagram(main) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
+    const { m: _m, ...resto } = editing || {}; // guarda o que o formulário não mostra (ficheiros, nome na página)
     const p = {
+      ...resto,
       id: editing ? editing.id : (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)),
       date: form.date.value, time: form.time.value, kind: form.kind.value, status: form.status.value,
       caption: form.caption.value, image: imageData, pilar: form.pilar.value, updated: new Date().toISOString()
