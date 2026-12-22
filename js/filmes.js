@@ -5,19 +5,17 @@
 //   director[], cast[], country, desc, descPt, temporadas[], lastWatched, ctime, overall, offset, duration, times,
 //   flagged, season, episode, videoId, fonte stremio|manual, estado null|visto|aver|quero|desisti, nota 0-5, notas,
 //   hist {AAAA-MM: ms}, oculto, metaAt, tmdb, onde}. Sem número do IMDb, o id é 'tm-m-<tmdb>', 'tm-s-<tmdb>' ou 'mao-<id>'.
-// Ligação: a palavra-passe vai só para api.strem.io e nunca é guardada. Fica só a chave de sessão (authKey)
-// em localStorage 'fp-stremio', neste aparelho (não é sincronizada).
+// A ligação ao Stremio e a leitura da biblioteca estão em stremio.js.
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { atualizaEpisodios, estadoDe, novosEpisodios, proximosDe, segue } from './episodios.js';
 import { sugereHtml, ligaSugere } from './sv-sugere.js';
 import { ligaGeneros } from './sv-generos.js';
 import { fotosPessoas, abrePessoa, abreObra, traduz as traduzPT } from './sv-pessoa.js';
+import { acertaLigacao, atualizaStremio, conta, stremioLogin, stremioLogout, VALE } from './stremio.js';
 import { criaCartaz, migraCinema, funde, itemDeTmdb, naBiblioteca, novoItem, semImdb } from './cinema.js';
 
-const API = 'https://api.strem.io/api/';
 const META = 'https://v3-cinemeta.strem.io';
-const LS = 'fp-stremio';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const url = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]+$/.test(u) ? u : '');
 const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -29,54 +27,6 @@ const GEN = { Action: 'Ação', Adventure: 'Aventura', Animation: 'Animação', 
 const gen = (g) => GEN[g] || g;
 const ESTADOS = [['aver', 'A ver'], ['visto', 'Visto'], ['quero', 'Quero ver'], ['desisti', 'Desisti']];
 const ESTL = Object.fromEntries(ESTADOS);
-
-// ---------- Stremio ----------
-export function conta() { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } }
-async function api(metodo, body) {
-  let r;
-  try { r = await fetch(API + metodo, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { throw new Error('rede'); }
-  let d = null; try { d = await r.json(); } catch (e) { /* resposta vazia */ }
-  if (d && d.error) { const m = String(d.error.message || d.error); const err = new Error(/session/i.test(m) ? 'sessao' : /facebook/i.test(m) ? 'facebook' : /password|passw/i.test(m) ? 'pass' : /user|email|not found/i.test(m) ? 'user' : m); throw err; }
-  if (!r.ok || !d) throw new Error('rede');
-  return d.result;
-}
-export async function stremioLogin(email, password) {
-  const res = await api('login', { type: 'Login', email, password, facebook: false });
-  if (!res || !res.authKey) throw new Error('user');
-  const c = { authKey: res.authKey, email: res.user?.email || email, at: 0 };
-  localStorage.setItem(LS, JSON.stringify(c));
-  return c;
-}
-export async function stremioLogout() {
-  const c = conta(); localStorage.removeItem(LS);
-  if (c?.authKey) { try { await api('logout', { type: 'Logout', authKey: c.authKey }); } catch (e) { /* já saiu */ } }
-}
-async function biblioteca(authKey) {
-  const r = await api('datastoreGet', { type: 'DatastoreGet', authKey, collection: 'libraryItem', ids: [], all: true });
-  return Array.isArray(r) ? r : [];
-}
-
-// Junta um item do Stremio ao registo local, sem perder a nota, as notas, o estado escolhido nem a ficha.
-function junta(raw, old) {
-  const s = raw.state || {};
-  const iso = (v) => (v ? new Date(v).toISOString() : null);
-  const novo = {
-    id: raw._id, type: raw.type === 'series' ? 'series' : 'movie', name: raw.name || old?.name || '',
-    poster: url(raw.poster) || old?.poster || '',
-    lastWatched: iso(s.lastWatched) || old?.lastWatched || null, ctime: iso(raw._ctime) || old?.ctime || null,
-    overall: Number(s.overallTimeWatched) || 0, offset: Number(s.timeOffset) || 0, duration: Number(s.duration) || 0,
-    times: Number(s.timesWatched) || 0, flagged: Number(s.flaggedWatched) || 0,
-    season: Number(s.season) || 0, episode: Number(s.episode) || 0, videoId: s.video_id || s.videoId || null,
-    removed: !!raw.removed, temp: !!raw.temp, fonte: 'stremio'
-  };
-  const hist = { ...(old?.hist || {}) };
-  const delta = novo.overall - (old?.overall || 0);
-  if (delta > 0) { const k = mesK(novo.lastWatched || novo.ctime); hist[k] = (hist[k] || 0) + delta; }
-  // Dias em que se viu alguma coisa (o Stremio só guarda o último): a Revisão precisa deles.
-  const dias = [...new Set([...(old?.dias || []), ...[old?.lastWatched, delta > 0 ? novo.lastWatched : null].filter(Boolean).map((d) => diaK(new Date(d)))])].sort().slice(-400);
-  return { estado: null, nota: 0, notas: '', ...(old || {}), ...novo, hist, dias };
-}
-const mesmo = (a, b) => ['name', 'poster', 'lastWatched', 'overall', 'offset', 'duration', 'times', 'flagged', 'season', 'episode', 'removed', 'temp'].every((k) => a?.[k] === b?.[k]);
 
 // ---------- Cinemeta (fichas grátis, sem chave) ----------
 async function meta(type, id) {
@@ -149,36 +99,23 @@ export function renderFilmes(main) {
     const [rows] = await Promise.all([db.all('cinema'), cart.abre()]);
     if (disposed) return;
     lista = await migraCinema(rows, estadoDe);
+    await acertaLigacao();
     if (disposed) return;
     paint();
     if (st.tab === 'cartaz') cart.carrega(); else if (st.tab === 'painel') cart.carrega('cartaz');
     const c = conta();
-    if (c && Date.now() - (c.at || 0) > 30 * 60e3) sincroniza(true);
+    if (c && Date.now() - (c.at || 0) > VALE) sincroniza(true);
     else enriquece();
   }
 
   async function sincroniza(calado) {
-    const c = conta(); if (!c || st.syncing) return;
+    if (!conta() || st.syncing) return;
     st.syncing = true; paintConta();
     try {
-      const itens = await biblioteca(c.authKey);
-      if (disposed) return;
-      const porId = new Map(lista.map((x) => [x.id, x]));
-      let mud = 0;
-      for (const raw of itens) {
-        if (!raw || !raw._id || !/^(movie|series)$/.test(raw.type)) continue;
-        const old = porId.get(raw._id);
-        if (old && old.fonte === 'stremio' && mesmo(old, junta(raw, old))) continue;
-        const x = junta(raw, old);
-        porId.set(x.id, x); await db.set('cinema', 'sv:' + x.id, x); mud++;
-      }
-      lista = [...porId.values()];
-      localStorage.setItem(LS, JSON.stringify({ ...c, at: Date.now() }));
+      const mud = await atualizaStremio();
+      if (mud) { const rows = await db.all('cinema'); if (disposed) return; lista = await migraCinema(rows, estadoDe); }
       if (!calado || mud) toast(mud ? `Stremio sincronizado: ${mud} ${mud === 1 ? 'título atualizado' : 'títulos atualizados'}.` : 'Já estava tudo em dia.');
-    } catch (e) {
-      if (e.message === 'sessao') { localStorage.removeItem(LS); toast('A sessão do Stremio terminou. Liga outra vez.'); }
-      else toast('Não consegui falar com o Stremio agora. Tenta daqui a pouco.');
-    }
+    } catch (e) { toast(e.message === 'sessao' ? 'A sessão do Stremio terminou. Liga outra vez.' : 'Não consegui falar com o Stremio agora. Tenta daqui a pouco.'); }
     st.syncing = false;
     if (!disposed) { paint(); enriquece(); }
   }
@@ -439,14 +376,14 @@ export function renderFilmes(main) {
         const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
         d.close();
         if (a === 'sync') sincroniza(false);
-        if (a === 'sair') { await stremioLogout(); toast('Desliguei o Stremio. Os títulos ficam na app.'); paint(); }
+        if (a === 'sair') { await stremioLogout(); toast('Desliguei o Stremio em todos os teus aparelhos. Os títulos ficam na app.'); paint(); }
       });
       return;
     }
     const d = shell('Ligar ao Stremio', `<div class="sv-lhead"><span class="sv-llogo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l9 10-9 10-9-10z"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg></span><div><h2>Ligar ao Stremio</h2><p class="hint">Entra com o email e a palavra-passe da tua conta Stremio.</p></div></div>
       <label>Email<input name="email" type="email" autocomplete="username" required maxlength="200"></label>
       <label>Palavra-passe<input name="pass" type="password" autocomplete="current-password" required maxlength="200"></label>
-      <p class="sv-seg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>A palavra-passe vai diretamente para o Stremio e não fica guardada. Neste aparelho fica só uma chave de sessão. A app só lê a tua biblioteca.</span></p>
+      <p class="sv-seg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>A palavra-passe vai diretamente para o Stremio e não fica guardada. Fica só uma chave de sessão, que segue cifrada para os teus outros aparelhos: ligas uma vez e ficam todos ligados. A app só lê a tua biblioteca.</span></p>
       <p class="sv-erro" id="sv-erro" role="alert"></p>
       <div class="ig-dlg-actions"><a class="btn ghost" href="https://www.stremio.com/register" target="_blank" rel="noopener">Criar conta grátis</a><span class="spacer"></span><button type="button" class="btn ghost" data-a="x">Cancelar</button><button type="submit" class="btn">Ligar</button></div>`);
     const f = d.querySelector('form'); const email = f.email; const pass = f.pass;
