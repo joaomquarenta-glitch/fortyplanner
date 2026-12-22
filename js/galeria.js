@@ -37,8 +37,12 @@ export const grande = async (id) => (await ler('grande', id)) || ler('mini', id)
 export async function muda(id, m) { const f = (await todasFichas()).get(id); if (!f) return; Object.assign(f, m); await escreve(['ficha'], (s) => s('ficha').put(f, id)); }
 /** Põe várias fotografias numa categoria (null: volta a escolher a app). Fica assim para sempre: a app não lhes torna a mexer. */
 export async function mudaCats(pares) { const t = await todasFichas(); const l = pares.map(([id, c]) => { const f = t.get(id); if (f) { if (c) f.catm = c; else delete f.catm; } return f; }).filter(Boolean); await escreve(['ficha'], (s) => l.forEach((f) => s('ficha').put(f, f.id))); }
-// Fica a marca de apagada, para não voltar na passagem seguinte.
-export async function apaga(id) { const f = { id, off: true }; (await todasFichas()).set(id, f); await escreve(['ficha', 'mini', 'grande'], (s) => { s('ficha').put(f, id); s('mini').delete(id); s('grande').delete(id); }); }
+// Fica a marca de apagada, para não voltar na passagem seguinte. Ou se apagam todas, ou nenhuma.
+export async function apaga(ids) {
+  const t = await todasFichas(), l = [].concat(ids).filter((id) => t.has(id)).map((id) => ({ id, off: true })), antes = l.map((f) => t.get(f.id)); if (!l.length) return;
+  l.forEach((f) => t.set(f.id, f)); // já aqui: o reconhecimento e a passagem, se estiverem a correr, deixam de lhes mexer
+  try { await escreve(['ficha', 'mini', 'grande'], (s) => l.forEach((f) => { s('ficha').put(f, f.id); s('mini').delete(f.id); s('grande').delete(f.id); })); } catch (e) { antes.forEach((f) => t.set(f.id, f)); throw e; }
+}
 export { AUTO };
 
 // ---------- ver o que está em cada fotografia ----------

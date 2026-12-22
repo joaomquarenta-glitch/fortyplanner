@@ -209,7 +209,7 @@ export function renderFotografia(main) {
   const cartao = (attr, l, t, sub) => `<button class="card ft-alb" ${attr}>${img(capaDe(l))}<span class="ft-alb-t"><b>${esc(t)}</b><small>${sub || conta(l.length)}</small></span></button>`;
   const cartoes = (l, chave, faz) => { const g = new Map(); l.forEach((f) => { const k = chave(f); if (g.has(k)) g.get(k).push(f); else g.set(k, [f]); }); return [...g].map(([k, x]) => faz(k, x)).join(''); };
   const volta = (attr, para, t, n) => `<div class="ft-volta"><button class="btn ghost small" ${attr}>‹ ${esc(para)}</button><h2>${esc(t)}</h2><span class="ft-cal-n">${conta(n)}</span></div>`;
-  const escolher = (l) => (l.length ? `<div class="ft-escolher"><button class="btn ghost small" data-escolher="1">${sel ? 'Cancelar' : 'Escolher fotos'}</button>${sel ? '' : '<span>para mudar a categoria</span>'}</div>` : '');
+  const escolher = (l) => (l.length ? `<div class="ft-escolher"><button class="btn ghost small" data-escolher="1">${sel ? 'Cancelar' : 'Escolher fotos'}</button>${sel ? '' : '<span>para mudar a categoria ou apagar</span>'}</div>` : '');
   const ondes = (l) => { const c = new Map(); l.forEach((f) => { if (f.place) c.set(f.place, (c.get(f.place) || 0) + 1); }); return [...c].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => esc(p)).join(' e '); };
   function anos() {
     if (!fotos.length) return vazio();
@@ -345,7 +345,7 @@ export function renderFotografia(main) {
       if (v === 'cat') { await save(); const f = list[i]; escolheCat([f], (c) => { if (list[i] === f && d.isConnected) show(); toast(`Passou para «${c.name}».`); }); }
       if (v === 'prev') go(-1); if (v === 'next') go(1);
       if (v === 'fav') { const f = list[i]; await save(); await guarda(f, { fav: !f.fav }); vibra('leve'); show(); }
-      if (v === 'del' && confirm('Apagar esta foto da app? A original na tua galeria não é apagada.')) { const f = list[i]; await (f.gal ? gal.apaga(f.id) : db.del('fotos', f.id)); list.splice(i, 1); if (!list.length) d.close(); else { i = Math.min(i, list.length - 1); show(); } }
+      if (v === 'del') { const f = list[i]; apagaFotos([f], () => { list = list.filter((x) => x !== f); if (!list.length) d.close(); else { i = Math.min(i, list.length - 1); show(); } }); }
     });
     d.addEventListener('change', save);
     d.addEventListener('keydown', (e) => { if (e.target.matches('input, select')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
@@ -373,12 +373,25 @@ export function renderFotografia(main) {
       const b = e.target.closest('[data-para]'); if (b) vai(paraOnde().find((c) => c.id === b.dataset.para));
     });
   }
+  // ---- Apagar ----
+  function apagaFotos(fs, feito) {
+    const n = fs.length, uma = n === 1, mao = fs.filter((f) => !f.gal).length;
+    const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog ft-dlg ft-apaga'; d.setAttribute('aria-label', 'Apagar');
+    d.innerHTML = `<div class="lx-cf"><h2>Apagar ${conta(n)}?</h2><p>${uma ? 'Sai' : 'Saem'} do FortyPlanner e não ${uma ? 'volta' : 'voltam'} quando trouxeres mais do telemóvel.${mao ? ` ${uma ? 'Sai também' : `As que juntaste à mão (${mao.toLocaleString('pt-PT')}) saem também`} dos outros aparelhos.` : ''}</p><p>Na galeria do telemóvel não se apaga nada.</p><p class="sync-msg warn" role="alert" hidden></p><div class="ig-dlg-actions"><span class="spacer"></span><button type="button" class="btn ghost" data-a="cancel" autofocus>Cancelar</button><button type="button" class="btn danger" data-a="apaga">Apagar</button></div></div>`;
+    document.body.appendChild(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal();
+    d.addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'cancel') { d.close(); return; }
+      a.disabled = true;
+      try { await gal.apaga(fs.filter((f) => f.gal).map((f) => f.id)); for (const f of fs) if (!f.gal) await db.del('fotos', f.id); } catch (er) { a.disabled = false; const m = d.querySelector('.sync-msg'); m.hidden = false; m.textContent = 'Não consegui apagar. Tenta outra vez.'; return; }
+      const foi = new Set(fs.map((f) => f.id)); fotos = fotos.filter((f) => !foi.has(f.id)); d.close(); vibra('feito'); toast(uma ? 'Foto apagada.' : `${conta(n)} apagadas.`); feito();
+    });
+  }
   // A barra de baixo enquanto se escolhem fotografias.
   function barra() {
     let b = $('.ft-barra'); if (!sel || !vista.length || !['anos', 'lugares', 'todas'].includes(st.tab)) { sel = null; b?.remove(); main.querySelector('.ft').classList.remove('ft-aescolher'); return; }
     main.querySelector('.ft').classList.add('ft-aescolher'); if (!b) { b = document.createElement('div'); b.className = 'ft-barra'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Fotografias escolhidas'); main.querySelector('.ft').appendChild(b); }
     const todas = vista.every((f) => sel.has(f.id));
-    b.innerHTML = `<span aria-live="polite">${sel.size ? `${sel.size.toLocaleString('pt-PT')} ${sel.size === 1 ? 'escolhida' : 'escolhidas'}` : 'Toca nas fotos'}</span><button class="btn ghost small" data-seltodas="1">${todas ? 'Nenhuma' : 'Todas'}</button><button class="btn small" data-selmuda="1"${sel.size ? '' : ' disabled'}>Mudar categoria</button><button class="ft-barra-x" data-escolher="1" aria-label="Cancelar a escolha">✕</button>`;
+    b.innerHTML = `<span aria-live="polite">${sel.size ? `${sel.size.toLocaleString('pt-PT')} ${sel.size === 1 ? 'escolhida' : 'escolhidas'}` : 'Toca nas fotos'}</span><button class="btn ghost small" data-seltodas="1">${todas ? 'Nenhuma' : 'Todas'}</button><button class="btn small" data-selmuda="1"${sel.size ? '' : ' disabled'}>Mudar categoria</button><button class="btn small ft-barra-del" data-selapaga="1"${sel.size ? '' : ' disabled'}>Apagar</button><button class="ft-barra-x" data-escolher="1" aria-label="Cancelar a escolha">✕</button>`;
   }
   const marca = () => { main.querySelectorAll('.ft-tile').forEach((t) => { if (sel) t.setAttribute('aria-pressed', String(sel.has(t.dataset.ver))); else t.removeAttribute('aria-pressed'); }); barra(); };
 
@@ -419,6 +432,7 @@ export function renderFotografia(main) {
     if (b.dataset.escolher) { sel = sel ? null : new Set(); paint(); return; }
     if (b.dataset.seltodas) { sel = vista.every((f) => sel.has(f.id)) ? new Set() : new Set(vista.map((f) => f.id)); marca(); return; }
     if (b.dataset.selmuda) { const fs = fotos.filter((f) => sel.has(f.id)); escolheCat(fs, (c) => { sel = null; toast(`${conta(fs.length)} em «${c.name}».`); load(); }); return; }
+    if (b.dataset.selapaga) { apagaFotos(fotos.filter((f) => sel.has(f.id)), () => { sel = null; load(); }); return; }
     if (sel && b.dataset.ver) { if (sel.has(b.dataset.ver)) sel.delete(b.dataset.ver); else sel.add(b.dataset.ver); b.setAttribute('aria-pressed', String(sel.has(b.dataset.ver))); barra(); return; }
     if (b.dataset.galok) { gal.esquece(); telemovel(); return; }
     const sobe = () => { paint(); const t = main.querySelector('.page-head').getBoundingClientRect().bottom; if (t < 0) scrollBy(0, t - 80); };
