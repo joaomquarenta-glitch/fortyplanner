@@ -1,4 +1,4 @@
-// Arruma as fotografias que vieram do telemóvel: categorias a partir do que se vê na imagem e lugares a partir das coordenadas.
+// Arruma as fotografias que vieram do telemóvel: categorias a partir do que o modelo viu nelas (js/gal-ve.js) e lugares a partir das coordenadas.
 // Tudo é feito no aparelho. As terras são do GeoNames (CC BY 4.0), em data/lugares.txt, feito por tools/lugares.js.
 
 // Categorias que a app junta sozinha às que já existem na Fotografia.
@@ -7,26 +7,12 @@ export const AUTO = [
   { id: 'cidade', name: 'Cidade e monumentos', color: '#5b7cfa' }, { id: 'desporto', name: 'Desporto', color: '#8bc34a' },
   { id: 'documentos', name: 'Documentos', color: '#b0a8ff' }, { id: 'capturas', name: 'Capturas de ecrã', color: '#6f7a90' }
 ];
-const lista = (s) => s.split('|');
-// [categoria, certeza mínima, etiquetas do reconhecimento de imagem]
-const REGRAS = [
-  ['documentos', 60, lista('Receipt|Paper|Newspaper|News|Menu|Passport|Whiteboard|Blackboard')],
-  ['praia', 60, lista('Beach|Surfing|Surfboard|Windsurfing|Wakeboarding|Waterskiing|Snorkeling|Dune')],
-  ['comida', 60, lista('Food|Cuisine|Meal|Lunch|Supper|Fast food|Pizza|Sushi|Bento|Cheeseburger|Hot dog|Cake|Cookie|Pie|Bread|Fruit|Vegetable|Gelato|Icing|Coffee|Cappuccino|Juice|Wine|Alcohol|Couscous|Pho|Pasteles')],
-  ['animais', 65, lista('Dog|Cat|Pet|Animal|Bird|Horse|Cattle|Herd|Bear|Monkey|Primate|Penguin|Turtle|Butterfly|Insect|Duck|Waterfowl|Seal|Crocodile|Gerbil|Bull|Dalmatian|Basset hound|Boxer|Cavalier|Cairn terrier|Shetland sheepdog|Himalayan|Sphynx|Ragdoll|Pixie-bob|Shikoku|Zoo|Safari|Pomacentridae')],
-  ['eventos', 60, lista('Party|Concert|Marriage|Bride|Groom|Graduation|Mortarboard|Christmas|Santa claus|Fireworks|Sparkler|Carnival|Circus|Prom|Nightclub|Deejay|Musician|Singer|Event|Ballroom|Bullfighting|Hanukkah|Diwali|Thanksgiving')],
-  ['desporto', 65, lista('Sports|Soccer|Stadium|Running|Marathon|Cycling|Rugby|Badminton|Gymnastics|Skiing|Snowboarding|Swimming|Rowing|Racing|Race|Curling|Softball|Archery|Skateboarder')],
-  ['natureza', 65, lista('Mountain|Forest|Flower|Flora|Plant|Lake|River|Waterfall|Sunset|Rainbow|Canyon|Cliff|Glacier|Volcano|Field|Prairie|Garden|Jungle|Swamp|Petal|Desert|Aurora|Fog|Ice|Cave|Reef|Underwater|Moon|Lightning|Storm')],
-  ['cidade', 65, lista('Building|Skyscraper|Skyline|Tower|Castle|Cathedral|Church|Monument|Palace|Temple|Mosque|Bridge|Statue|Ruins|Museum|Lighthouse|Ferris wheel|Infrastructure')],
-  ['retratos', 65, lista('Selfie|Smile|Baby|Child|Grandparent|Person|Human|Laugh|Beard|Moustache|Youth|Model')]
-].map(([id, min, l]) => [id, min, new Set(l)]);
 
-/** Categorias de uma fotografia. Pode ter mais do que uma; a primeira é a principal. */
-export function categorias(f, casa) {
+/** Categorias de uma fotografia: `cabecas` vêm de ve/categorias.json e `f.v` é o que o modelo viu nela.
+ *  Só entra numa categoria quando a certeza passa o limite medido; na dúvida, fica em «Outras». */
+export function categorias(f, casa, cabecas) {
   if (/screenshot|captura/i.test((f.pasta || '') + ' ' + (f.nome || ''))) return ['capturas'];
-  const e = f.e || []; const r = [];
-  for (const [id, min, l] of REGRAS) if (e.some(([n, c]) => c >= min && l.has(n))) r.push(id);
-  if (r[0] === 'documentos' && r.length > 1) r.shift(); // uma ementa numa mesa cheia é comida, não um documento
+  const r = f.v && cabecas ? cabecas.map((c) => { let s = c.b; for (let i = 0; i < c.w.length; i++) s += c.w[i] * f.v[i]; return [c.id, s]; }).filter((x) => x[1] >= 0).sort((x, y) => y[1] - x[1]).map((x) => x[0]) : [];
   if (casa && f.la != null && km(casa[0], casa[1], f.la, f.lo) > 100) r.push('viagens');
   return r.length ? r : ['outras'];
 }

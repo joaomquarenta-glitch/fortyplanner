@@ -2,6 +2,7 @@
 // A app Android (android/fotografias) lê-as e entrega-as em 127.0.0.1; aqui guardam-se a ficha, a miniatura e uma cópia de 2048 px.
 // Vivem numa base de dados à parte, só deste aparelho: são milhares e não cabem na conta gratuita, por isso não sincronizam nem vão nas cópias de segurança.
 import { AUTO, categorias, acharCasa, lugares } from './gal-arruma.js';
+import { olha, cabecas } from './gal-ve.js';
 
 const NOME = 'fortyplanner-galeria';
 const RESERVA = 8e9; // espaço que fica sempre livre no telemóvel
@@ -27,18 +28,50 @@ async function todasFichas() {
 }
 /** As fotografias, já com categorias (cats; cat é a principal) e lugar. O que a pessoa mudou à mão ganha sempre. */
 export async function galeria(fora = []) {
-  const l = [...(await todasFichas()).values()].filter((f) => !f.off); const casa = acharCasa(l);
+  const l = [...(await todasFichas()).values()].filter((f) => !f.off); const casa = acharCasa(l), cb = await cabecas().catch(() => null);
   return l.map((f) => {
-    let cats = f.catm ? [f.catm] : categorias(f, casa).filter((c) => !fora.includes(c)); if (!cats.length) cats = ['outras'];
+    let cats = f.catm ? [f.catm] : categorias(f, casa, cb).filter((c) => !fora.includes(c)); if (!cats.length) cats = ['outras'];
     return { ...f, gal: true, cats, cat: cats[0], place: f.placem ?? f.terra ?? '', title: f.title || '' };
   });
 }
 export const mini = (id) => ler('mini', id);
 export const grande = async (id) => (await ler('grande', id)) || ler('mini', id);
 export async function muda(id, m) { const f = (await todasFichas()).get(id); if (!f) return; Object.assign(f, m); await escreve(['ficha'], (s) => s('ficha').put(f, id)); }
+/** Põe várias fotografias numa categoria (null: volta a escolher a app). Fica assim para sempre: a app não lhes torna a mexer. */
+export async function mudaCats(pares) { const t = await todasFichas(); const l = pares.map(([id, c]) => { const f = t.get(id); if (f) { if (c) f.catm = c; else delete f.catm; } return f; }).filter(Boolean); await escreve(['ficha'], (s) => l.forEach((f) => s('ficha').put(f, f.id))); }
 // Fica a marca de apagada, para não voltar na passagem seguinte.
 export async function apaga(id) { const f = { id, off: true }; (await todasFichas()).set(id, f); await escreve(['ficha', 'mini', 'grande'], (s) => { s('ficha').put(f, id); s('mini').delete(id); s('grande').delete(id); }); }
 export { AUTO };
+
+// ---------- ver o que está em cada fotografia ----------
+let aVer = false, abertaAgora = null; let olhar = null; // {fase: modelo|ver|espera|erro, n, total}
+export const visao = () => olhar;
+/** Vê as fotografias que ainda não foram vistas, uma a uma, enquanto a Fotografia está aberta. Continua de onde ficou. */
+export async function ve(aqui, comDados, outraVez) {
+  abertaAgora = aqui; // quem saiu da Fotografia e voltou continua o mesmo trabalho
+  if (aVer || (olhar?.fase === 'erro' && !outraVez)) return;
+  aVer = true;
+  const avisa = (o, novas) => { olhar = o; window.dispatchEvent(new CustomEvent('fp-galeria', { detail: { novas: !!novas } })); };
+  const falta = async () => [...(await todasFichas()).values()].filter((f) => !f.off && !f.v && !f.vf).sort((a, b) => b.date.localeCompare(a.date));
+  let luz = null; const acende = async () => { try { if (!document.hidden) luz = await navigator.wakeLock.request('screen'); } catch (e) { /* sem suporte */ } };
+  let n = 0, pinta = Date.now() + 5000;
+  try {
+    for (;;) { // no fim, vê se chegaram mais entretanto
+      const l = await falta(); if (!l.length) { avisa(null, n > 0); break; }
+      const n0 = n + l.length; olhar = { fase: 'modelo', n: 0, total: n0 };
+      const r = await olha(l, {
+        aqui: () => abertaAgora(), comDados, mini,
+        modelo: (p) => avisa({ fase: 'modelo', n: p, total: 1 }),
+        guarda: async (vs) => {
+          const boas = vs.filter(([f]) => !f.off && fichas.get(f.id) === f); boas.forEach(([f, v]) => { if (v) f.v = v; else f.vf = 1; });
+          await escreve(['ficha'], (s) => boas.forEach(([f]) => s('ficha').put(f, f.id)));
+          if (!n) acende(); n += vs.length; const ja = Date.now() > pinta; if (ja) pinta = Date.now() + 20000; avisa({ fase: 'ver', n, total: n0 }, ja);
+        }
+      });
+      if (r !== 'feito') { avisa(r === 'dados' ? { fase: 'espera' } : null, n > 0); break; }
+    }
+  } catch (e) { console.warn('ver', e); avisa({ fase: 'erro' }, n > 0); } finally { aVer = false; luz?.release?.().catch?.(() => {}); }
+}
 
 // ---------- a passagem ----------
 export const naAndroid = () => /Android/i.test(navigator.userAgent);
