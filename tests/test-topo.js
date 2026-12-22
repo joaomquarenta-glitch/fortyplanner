@@ -9,19 +9,21 @@ const falhas = []; const ok = (n, v) => { console.log(v ? 'ok ' : 'FALHOU', n); 
     await p.goto('http://localhost:8765/#/trabalho'); await p.waitForSelector('#wk-add', { state: 'attached' }); await p.waitForTimeout(700); return p; };
   const aberto = (p) => p.evaluate(() => document.querySelector('.tp-painel').classList.contains('on'));
 
+  const ate = async (f) => { for (let i = 0; i < 50; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; }; // espera pelo resultado, não por um tempo certo
+
   const uso = async () => {
     const p = await abre(1440);
     ok('a secção atual está marcada', await p.textContent('.tp-b.atual') === 'Trabalho');
-    await p.hover('[data-grupo=saude]'); await p.waitForTimeout(700); ok('passar o rato abre o painel', await aberto(p) && /Medicação/.test(await p.innerText('#tp-cols')) && /Medicação em dia/.test(await p.innerText('.tp-agora')));
-    await p.mouse.move(600, 860); await p.waitForTimeout(600); ok('tirar o rato fecha', !await aberto(p));
-    await p.focus('[data-grupo=casa]'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(500); ok('seta para baixo entra no painel', await aberto(p) && await p.evaluate(() => document.querySelector('.tp-painel').contains(document.activeElement)));
-    await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok('Escape fecha e devolve o foco', !await aberto(p) && await p.evaluate(() => document.activeElement.dataset.grupo) === 'casa');
+    await p.hover('[data-grupo=saude]'); ok('passar o rato abre o painel', await ate(async () => await aberto(p) && /Medicação/.test(await p.innerText('#tp-cols')) && /Medicação em dia/.test(await p.innerText('.tp-agora'))));
+    await p.mouse.move(600, 860); ok('tirar o rato fecha', await ate(async () => !await aberto(p)));
+    await p.focus('[data-grupo=casa]'); await p.keyboard.press('ArrowDown'); ok('seta para baixo entra no painel', await ate(async () => await aberto(p) && await p.evaluate(() => document.querySelector('.tp-painel').contains(document.activeElement))));
+    await p.keyboard.press('Escape'); ok('Escape fecha e devolve o foco', await ate(async () => !await aberto(p) && await p.evaluate(() => document.activeElement.dataset.grupo) === 'casa'));
     await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); await p.click('#tp-cols [data-ac="0"]'); await p.waitForTimeout(1600);
-    ok('«Juntar às compras» põe lá o cursor', await p.evaluate(() => location.hash === '#/casa' && document.activeElement.name === 't')); ok('e o painel fecha', !await aberto(p));
-    await p.click('[data-grupo=lazer]'); await p.waitForTimeout(700); ok('carregar vai à primeira secção do grupo', await p.evaluate(() => location.hash) === '#/filmes');
+    ok('«Juntar às compras» põe lá o cursor', await ate(() => p.evaluate(() => location.hash === '#/casa' && document.activeElement.name === 't'))); ok('e o painel fecha', !await aberto(p));
+    await p.click('[data-grupo=lazer]'); ok('carregar vai à primeira secção do grupo', await ate(async () => await p.evaluate(() => location.hash) === '#/filmes'));
     await p.mouse.move(600, 860); await p.waitForTimeout(500); await p.click('#tp-tudo'); await p.waitForTimeout(600);
     ok('«Tudo» tem a lista completa e as definições', await aberto(p) && await p.locator('#nav a:visible').count() >= 20 && await p.isVisible('#menu-org-side') && await p.locator('#settings-side button:visible').count() > 2);
-    await p.click('#nav a[href="#/livros"]'); await p.waitForTimeout(900); ok('escolher na lista abre e fecha', await p.evaluate(() => location.hash) === '#/livros' && !await aberto(p));
+    await p.click('#nav a[href="#/livros"]'); ok('escolher na lista abre e fecha', await ate(async () => await p.evaluate(() => location.hash) === '#/livros' && !await aberto(p)));
     ok('sem erros ' + p.errs, !p.errs.length); await p.context().close();
   };
   const larguras = async (lista) => { for (const [w, e, m] of lista) { const p = await abre(w, e, m);
