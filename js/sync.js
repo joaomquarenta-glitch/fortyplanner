@@ -138,11 +138,23 @@ export async function recuperar(codigo, progresso = () => {}) {
 }
 
 // ---------- pedidos ----------
+// Um pedido que fica pendurado (rede que cai, telemóvel que adormece a meio) não pode parar a sincronização para sempre.
+const emCurso = new Set();
+async function pede(url, op, path) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), path.startsWith('/storage/') ? 600000 : 90000);
+  const larga = () => { clearTimeout(t); emCurso.delete(c); };
+  if (!path.startsWith('/auth/')) emCurso.add(c); // renovar a sessão nunca se corta de propósito: o servidor pode já ter trocado a chave
+  try {
+    const res = await fetch(url, { ...op, signal: c.signal });
+    const corpo = await res.arrayBuffer(); // o limite conta até chegar tudo
+    return new Response([204, 205, 304].includes(res.status) ? null : corpo, { status: res.status, headers: res.headers });
+  } finally { larga(); }
+}
 async function api(path, { method = 'GET', body, headers = {}, raw = false, auth = true } = {}) {
   const h = { apikey: API_KEY, ...headers };
   if (auth) { await ensureFresh(); h.Authorization = 'Bearer ' + state.session.access_token; }
   if (body !== undefined && !(body instanceof Uint8Array) && !h['Content-Type']) h['Content-Type'] = 'application/json';
-  const res = await fetch(URL_BASE + path, { method, headers: h, body: body === undefined ? undefined : (body instanceof Uint8Array ? body : JSON.stringify(body)) });
+  const res = await pede(URL_BASE + path, { method, headers: h, body: body === undefined ? undefined : (body instanceof Uint8Array ? body : JSON.stringify(body)) }, path);
   if (!res.ok) {
     let msg = res.status + '';
     try { const j = await res.json(); msg = j.msg || j.error_description || j.message || j.error || msg; } catch (e) { /* sem corpo */ }
@@ -210,7 +222,7 @@ let avisos = Promise.resolve(); // uma alteração de cada vez, pela ordem em qu
 onLocalChange((store, key, value) => {
   const at = Date.now();
   avisos = avisos.then(() => anota(store, key, value, at)).catch(() => {});
-  if (state.session) { clearTimeout(timer); timer = setTimeout(syncNow, 2500); }
+  if (state.session) { clearTimeout(timer); timer = setTimeout(syncNow, document.hidden ? 0 : 1500); } // escondida, a app pode adormecer a qualquer momento: segue já
 });
 async function anota(store, key, value, at) {
   // O que está no cofre deixa logo pronta a versão para a conta: assim segue mesmo que a app tranque antes de enviar.
@@ -262,6 +274,7 @@ async function push(first) {
   const items = await mall('outbox');
   let batch = [], size = 0;
   const done = [];
+  let falha = null; // um item que não se consegue enviar não prende os outros
   const flush = async () => {
     if (!batch.length) return;
     await api('/rest/v1/' + TABLE + '?on_conflict=user_id,store,key', { method: 'POST', body: batch.map((b) => b.row), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
@@ -277,7 +290,7 @@ async function push(first) {
     if (!STORES.includes(it.store)) { await mdel('outbox', id); continue; }
     let packed;
     try { packed = await packRow(it.store, it.key, await db.get(it.store, it.key), it.at); } catch (e) {
-      if (!e.trancado) throw e;
+      if (!e.trancado) { if (e.status === 401 || e instanceof TypeError || e.name === 'AbortError') throw e; falha = e; continue; }
       const p = await mget('kv', 'pend:' + id);
       // Na primeira ligação, o Diário espera por estar aberto: primeiro juntam-se os textos do mesmo dia, só depois se envia.
       if (!p || p.at !== it.at || (first && it.store === 'diario')) continue; // está trancado: fica na fila e segue quando abrir
@@ -290,6 +303,7 @@ async function push(first) {
   await flush();
   // Só sai da fila o que não voltou a mudar entretanto.
   for (const b of done) { const cur = await mget('outbox', b.id); if (cur && cur.at === b.at) { await mdel('outbox', b.id); await mdel('kv', 'pend:' + b.id); } }
+  if (falha) throw falha;
 }
 
 // ---------- receber ----------
@@ -297,25 +311,32 @@ async function unpack(row) {
   const data = JSON.parse(new TextDecoder().decode(await open(unb64(row.value.c))));
   const files = [];
   for (const f of data.files || []) {
-    const res = await api('/storage/v1/object/authenticated/' + BUCKET + '/' + f.p, { raw: true });
-    files.push(new Blob([await open(new Uint8Array(await res.arrayBuffer()))], { type: f.t }));
+    try {
+      const res = await api('/storage/v1/object/authenticated/' + BUCKET + '/' + f.p, { raw: true });
+      files.push(new Blob([await open(new Uint8Array(await res.arrayBuffer()))], { type: f.t }));
+    } catch (e) {
+      if (e.status === 401 || (!e.status && e.name !== 'OperationError')) throw e; // sem rede ou sem sessão: pára tudo e repete depois
+      throw Object.assign(new Error('Um ficheiro da conta não abriu. O resto está sincronizado e volto a tentar.'), { ficheiro: true });
+    }
   }
   return { value: restoreBlobs(data.v, files), paths: (data.files || []).map((f) => f.p) };
 }
 
 async function pull() {
   const first = !!(await mget('kv', 'firstMerge'));
-  let since = (await mget('kv', 'lastPull')) || '1970-01-01T00:00:00Z';
+  const since = (await mget('kv', 'lastPull')) || '1970-01-01T00:00:00Z';
   let changedStores = new Set();
   let maxSeen = since;
   let adiado = false;
+  let falha = null, parou = ''; // um ficheiro que não abre não prende o resto: o ponto de partida fica nele, para se repetir
+  // Margem de 5 s para não perder linhas gravadas ao mesmo tempo; repetir uma linha não faz mal.
+  // Só na primeira página. As seguintes começam na última linha recebida, mesmo que já a tivéssemos: quando se parava por não
+  // haver nada de novo na página, 300 linhas gravadas em 5 s (uma importação) prendiam a sincronização nesse ponto para sempre.
+  let from = new Date(new Date(since).getTime() - 5000).toISOString();
   for (;;) {
-    // Margem de 5 s para não perder linhas gravadas ao mesmo tempo; repetir uma linha não faz mal.
-    const from = new Date(new Date(since).getTime() - 5000).toISOString();
     const rows = await api(`/rest/v1/${TABLE}?select=store,key,value,deleted,client_at,server_at&server_at=gte.${encodeURIComponent(from)}&order=server_at.asc&limit=300`);
-    let progressed = false;
     for (const r of rows) {
-      if (r.server_at > maxSeen) { maxSeen = r.server_at; progressed = true; }
+      if (r.server_at > maxSeen) maxSeen = r.server_at;
       if (!STORES.includes(r.store)) continue;
       const id = r.store + SEP + r.key;
       const stamp = (await mget('stamps', id)) || 0;
@@ -350,15 +371,17 @@ async function pull() {
         await mset('stamps', id, Number(r.client_at));
         changedStores.add(r.store);
       } catch (e) {
+        if (e.ficheiro) { falha = e; parou = parou || r.server_at; continue; }
         if (e.name === 'OperationError') throw new Error('Os dados da conta foram cifrados com outra palavra-passe.');
         throw e;
       }
     }
-    if (rows.length < 300 || !progressed) break;
-    since = maxSeen;
+    const ultima = rows.length ? rows[rows.length - 1].server_at : from;
+    if (rows.length < 300 || ultima === from) break;
+    from = ultima;
   }
-  if (!adiado) await mset('kv', 'lastPull', maxSeen);
-  return { changed: changedStores, adiado };
+  if (!adiado) await mset('kv', 'lastPull', parou || maxSeen);
+  return { changed: changedStores, adiado, falha };
 }
 
 async function queueAllLocal() {
@@ -371,30 +394,55 @@ async function queueAllLocal() {
 }
 
 // ---------- ciclo ----------
-let running = null;
+let running = null, desde = 0;
 export function syncNow() {
   if (!state.session || !state.key) return Promise.resolve();
   if (running) return running;
+  desde = Date.now();
   running = (async () => {
     state.busy = true; emit();
     try {
       await avisos;
       const first = !!(await mget('kv', 'firstMerge'));
       if (first) await queueAllLocal();
-      const { changed, adiado } = await pull();
+      const { changed, adiado, falha } = await pull();
+      // Mostra já o que chegou: se o envio falhar a seguir, o que veio do outro aparelho não fica escondido.
+      if (changed.size) window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: [...changed] } }));
       await push(first);
       if (first && !adiado) await mdel('kv', 'firstMerge');
+      if (falha) throw falha;
       state.last = new Date(); state.error = '';
       await mset('kv', 'last', state.last.toISOString());
-      if (changed.size) window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: [...changed] } }));
     } catch (e) {
-      state.error = e.status === 401 ? e.message : (navigator.onLine === false || e instanceof TypeError ? 'Sem ligação. Tento outra vez mais tarde.' : e.message);
+      state.error = e.status === 401 ? e.message : (navigator.onLine === false || e instanceof TypeError || e.name === 'AbortError' ? 'Sem ligação. Tento outra vez mais tarde.' : e.message);
     } finally {
       state.busy = false; running = null;
       await countPending();
     }
   })();
   return running;
+}
+
+// Pergunta pequenina («há alguma coisa nova?»), de 8 em 8 segundos com a app à vista: o que se muda num aparelho
+// aparece no outro quase logo, sem voltar a descarregar nada.
+let vista = '', aEspreitar = false;
+async function espreita() {
+  if (!state.session || !state.key || running || aEspreitar || navigator.onLine === false) return;
+  const ate = await mget('kv', 'lastPull');
+  if (!ate) return;
+  aEspreitar = true;
+  try {
+    const [r] = await api(`/rest/v1/${TABLE}?select=server_at&server_at=gt.${encodeURIComponent(ate)}&order=server_at.desc&limit=1`);
+    // `vista`: o que espera por o Diário ser aberto não é pedido outra vez a cada 8 segundos.
+    if (r && r.server_at !== vista) { vista = r.server_at; await syncNow(); }
+    else if (!state.error && !state.pending && (!state.last || Date.now() - state.last > 45000)) { state.last = new Date(); emit(); }
+  } catch (e) { /* sem rede: o ciclo normal trata disso e avisa */ } finally { aEspreitar = false; }
+}
+// A app voltou a estar à vista. Um pedido que ficou a meio quando ela adormeceu já não responde: larga-se e recomeça.
+let escondida = 0;
+async function acorda() {
+  if (running && Date.now() - desde > 15000 && Date.now() - escondida > 10000) { emCurso.forEach((c) => c.abort()); await running; }
+  syncNow();
 }
 
 export async function initSync() {
@@ -407,8 +455,11 @@ export async function initSync() {
   if (state.session && (await mget('kv', 'stores')) !== STORES.length) { await mdel('kv', 'lastPull'); await mset('kv', 'stores', STORES.length); }
   await countPending();
   syncNow();
-  setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); else if (state.pending) syncNow(); });
+  setInterval(() => { if (!document.hidden) espreita(); }, 8000);
+  // O ciclo completo repete-se de minuto a minuto só se algo ficou por fazer; senão, basta de 5 em 5 minutos.
+  setInterval(() => { if (!document.hidden && (state.error || state.pending || Date.now() - desde > 300000)) syncNow(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { acorda(); return; } escondida = Date.now(); if (state.pending) syncNow(); });
+  window.addEventListener('focus', espreita);
   window.addEventListener('online', () => syncNow());
   window.addEventListener('fp-aberto', () => setTimeout(async () => { await running; syncNow(); }, 800)); // o Diário e a Saúde abriram: segue o que esperava por isso
 }

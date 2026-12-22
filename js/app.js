@@ -289,15 +289,27 @@ initSync().then(voltaOAuth).then((r) => {
   document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
 });
 // Chegaram dados de outro aparelho: volta a desenhar a secção aberta, sem interromper quem está a escrever.
-window.addEventListener('fp-sync', () => {
-  const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
-  if (id === 'inicio') return; // o Painel atualiza-se sozinho
-  const a = document.activeElement;
-  if (document.querySelector('#main .lock-card[data-abrir]')) return; // está a escrever o código: não se apaga a meio
-  if (document.getElementById('main').dataset.ocupado) return; // vídeo a tocar ou transcrição em curso
-  if (document.querySelector('dialog[open]') || (a && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName)))) return;
+// Se agora não der, fica à espera e desenha assim que der. (No telemóvel, fechar o teclado não tira o cursor da caixa.)
+let porDesenhar = 0, gesto = 0;
+const mexidos = new WeakSet(); // caixas onde se escreveu
+['pointerdown', 'keydown', 'input'].forEach((n) => document.addEventListener(n, (e) => { gesto = Date.now(); if (n === 'input') mexidos.add(e.target); }, { capture: true, passive: true }));
+function ocupado() {
+  const main = document.getElementById('main'), a = document.activeElement;
+  if (main.querySelector('.lock-card[data-abrir]')) return true; // está a escrever o código: não se apaga a meio
+  if (main.dataset.ocupado) return true; // vídeo a tocar ou transcrição em curso
+  if (document.querySelector('dialog[open]')) return true;
+  if (a && a.isContentEditable) return true;
+  if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && Date.now() - gesto < 8000) return true;
+  return [...main.querySelectorAll('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])')].some((x) => mexidos.has(x) && x.value && x.value !== x.defaultValue); // texto por guardar
+}
+function mostraNovidades() {
+  clearTimeout(porDesenhar); porDesenhar = 0;
+  if (secaoAtual() === 'inicio') return; // o Painel atualiza-se sozinho
+  if (ocupado()) { porDesenhar = setTimeout(mostraNovidades, 1500); return; }
   route();
-});
+}
+window.addEventListener('fp-sync', mostraNovidades);
+window.addEventListener('hashchange', () => { clearTimeout(porDesenhar); porDesenhar = 0; }); // a secção nova já nasce com tudo
 const avisos = () => { import('./familia.js').then((m) => m.notifyBirthdays()).catch(() => {}); import('./saude.js').then((m) => m.notifySaude()).catch(() => {}); };
 quandoLivre(avisos);
 // Ligação do calendário (se estiver ligada): volta a enviar os eventos quando mudam.
