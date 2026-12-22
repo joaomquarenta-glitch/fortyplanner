@@ -466,10 +466,10 @@ h1.title { margin: 0; font-family: var(--display); font-weight: var(--dw); font-
 @media (max-width: 860px) {
   .fam-grid { grid-template-columns: 1fr; }
   .fam-detail { display: none; }
-  .fam.show-detail .fam-detail { display: flex; position: fixed; inset: 0; z-index: 20; border-radius: 0; min-height: 0; }
+  .fam.show-detail .fam-detail { display: flex; position: fixed; inset: 0; z-index: 20; border-radius: 0; min-height: 0; overflow-y: auto; }
   .fam.show-detail .fam-back { display: inline-flex; }
   .fam-top { padding-top: calc(env(safe-area-inset-top) + 14px); }
-  .fam-glass { margin: 12px 12px calc(env(safe-area-inset-bottom) + 12px); padding: 18px; }
+  .fam-glass { margin: 12px 12px calc(env(safe-area-inset-bottom) + 92px); padding: 18px; }
   .fam-actions { width: 100%; }
   .fam-call, .fam-wa { flex: 1; justify-content: center; }
   .fam-tiles { grid-template-columns: 1fr 1fr; }
@@ -4826,3 +4826,5 @@ button.rv-col:hover { transform: translateY(-3px); }
 .fi-corpo { display: grid; gap: 22px; max-height: min(60vh, 620px); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
 @media (max-width: 600px) { .fi-dlg form { padding: 18px 16px; } .fi-dlg .ig-dlg-actions { flex-wrap: wrap; } .fi-dlg .ig-dlg-actions [type=submit] { order: -1; flex: 1 1 100%; } .fi-card { flex-wrap: wrap; } .fi-card .btn { width: 100%; justify-content: center; text-align: center; } .fam-head-actions { flex-wrap: wrap; } .fam-head-actions .btn { flex: 1 1 auto; } }
 .fi-corpo:focus, .fi-corpo:focus-visible { outline: none; }
+.fam-retrato { position: relative; flex: 1; display: grid; place-items: center; min-height: 150px; padding: 12px; }
+.fam-retrato img { width: 136px; height: 136px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 14px 40px rgba(0,0,0,.35); }
