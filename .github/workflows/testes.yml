@@ -17,22 +17,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1]
+        parte: [1, 2, 3]
     env:
       TZ: Europe/Lisbon
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y ffmpeg
+      # A mesma letra (Inter) das máquinas onde os testes são escritos: com outra, os textos mudam de largura e os cliques falham.
+      - run: |
+          sudo apt-get install -y ffmpeg fonts-inter
+          sudo cp tests/ci/letra.conf /etc/fonts/local.conf
+          sudo fc-cache -f
+          fc-match sans-serif | grep Inter
       # No pull request, o commit testado é a junção com a main: HEAD^1 é a main sem a mudança.
-      - run: fc-list | wc -l; fc-match sans-serif; fc-match system-ui; fc-match serif
-      - run: node tests/ci/correr.js --so test-fluidez.js,test-lv-ordem.js
+      - run: node tests/ci/correr.js --parte ${{ matrix.parte }}/3 --base "$(git rev-parse HEAD^1)"
   # Um só resultado para ver antes de juntar.
   testes:
     name: Seguro publicar

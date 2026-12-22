@@ -13,10 +13,10 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const arrasta = async (de, para, fx = .5, foto) => {
       await p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'center' }), de.replace(/=([^\]"]+)\]/, '="$1"]')); await p.waitForTimeout(150);
       const A = await p.locator(de).boundingBox(), B = await p.locator(para).boundingBox();
-      console.log('DIAG', mob, de, para, JSON.stringify([A, B]), await p.evaluate(([a, b]) => [a, b].map((r) => { const o = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return o && o.outerHTML.slice(0, 90); }).join(' || ') + ' vh' + innerHeight + ' y' + scrollY + ' sw' + document.documentElement.scrollWidth, [A, B])); const x = A.x + A.width / 2, y = A.y + A.height / 2, X = B.x + B.width * fx, Y = B.y + B.height / 2;
+      const x = A.x + A.width / 2, y = A.y + A.height / 2, X = B.x + B.width * fx, Y = B.y + B.height / 2;
       if (mob) { await toque('touchStart', x, y); await p.waitForTimeout(400); for (let i = 1; i <= 14; i++) { await toque('touchMove', x + (X - x) * i / 14, y + (Y - y) * i / 14); await p.waitForTimeout(16); } }
       else { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(X, Y, { steps: 14 }); }
-      await p.waitForTimeout(300); console.log('DIAG voa', await p.locator('.ord-voa').count()); if (foto) await p.screenshot({ path: foto });
+      await p.waitForTimeout(300); if (foto) await p.screenshot({ path: foto });
       if (mob) await toque('touchEnd'); else await p.mouse.up();
       await p.waitForTimeout(300);
       await p.waitForFunction(() => !document.querySelector('.ord-voa, .ord-vazio, .ord-on'), null, { timeout: 3000 });
