@@ -43,6 +43,25 @@ let mau = 0; const ok = (t, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + t
   const pub = await p.evaluate(async () => (await (await fetch('js/rel-missa.js')).text())); ok('o Missal completo não está no código público', !/consubstancial|imensa glória/.test(pub));
   await p.click('[data-modo=treino]'); await p.click('[data-ver]'); await p.click('[data-s="1"]'); ok('treino avança', /2 de/.test(await p.innerText('.rl-treino')));
 
+  // play: anda sozinho, pára na pausa e separa as vozes (voz a fingir e relógio controlado)
+  const c2 = await b.newContext({ viewport: { width: 360, height: 780 }, reducedMotion: 'reduce' }); await c2.route(/^https:/, (r) => r.abort()); const q = await c2.newPage(); q.on('pageerror', (e) => errs.push(e.message));
+  await q.addInitScript(() => {
+    window.dito = []; window.SpeechSynthesisUtterance = function (t) { this.text = t; }; let t = 0;
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => (window.semVozes ? [] : [{ name: 'Raquel', lang: 'pt-PT' }, { name: 'Luciana', lang: 'pt-BR' }]), cancel: () => clearTimeout(t), speak: (u) => { window.dito.push([u.text, u.pitch, u.voice.name]); t = setTimeout(() => u.onend(), 400); }, addEventListener() {} } });
+  });
+  await q.clock.install(); await q.goto('http://localhost:8765/#/religiao/terco'); await q.clock.runFor(3000); await q.waitForSelector('[data-i]'); await q.click('[data-i]'); await q.waitForSelector('.tc.toca'); ok('Rezar agora começa logo a tocar', true);
+  const tit = () => q.innerText('.tc-cx h2'); await q.clock.runFor(16000); ok('o terço anda sozinho', /Ave Maria/.test(await tit()));
+  const fal = await q.evaluate(() => [...document.querySelectorAll('.rl-fala')].map((x) => [x.classList.contains('todos'), x.innerText])); ok('Ave Maria dividida em duas vozes', fal.length === 2 && !fal[0][0] && /Quem guia[\s\S]*Jesus\.$/.test(fal[0][1]) && fal[1][0] && /Todos[\s\S]*Santa Maria/.test(fal[1][1]));
+  const dt = await q.evaluate(() => window.dito); ok('vozes diferentes, só pt-PT', dt.find((x) => /^Ave Maria/.test(x[0]))[1] < 1 && dt.find((x) => /^Santa Maria/.test(x[0]))[1] === 1 && dt.every((x) => x[2] === 'Raquel'));
+  await q.click('[data-t=play]'); const t0 = await tit(); await q.clock.runFor(30000); ok('pausa pára mesmo', (await tit()) === t0 && !(await q.$('.tc.toca')));
+  await q.click('[data-modo=eu]'); await q.evaluate(() => { window.dito = []; }); await q.click('[data-t=play]'); await q.clock.runFor(30000); const eu = await q.evaluate(() => window.dito.map((x) => x[0])); ok('Eu respondo: cala a parte de todos', eu.length > 1 && !eu.some((x) => /^Santa Maria/.test(x)) && /Tu respondes/.test(await q.innerText('.tc-cx')));
+  await q.click('[data-modo=mudo]'); await q.evaluate(() => { window.dito = []; }); const t1 = await tit(); await q.clock.runFor(30000); ok('Sem som: anda ao ritmo e não fala', (await tit()) !== t1 && !(await q.evaluate(() => window.dito.length)));
+  for (let i = 0; i < 90 && await q.$('.tc'); i++) await q.clock.runFor(30000); await q.clock.runFor(500); ok('chega ao fim sozinho e conta uma vez', !(await q.$('.tc')) && (await q.evaluate(async () => (await import('./js/db.js')).db.get('settings', 'rel:tercos'))).length === 1);
+  await q.evaluate(() => { location.hash = '#/religiao/missa'; }); await q.clock.runFor(1500); await q.waitForSelector('[data-toca]'); await q.click('[data-toca]'); await q.waitForSelector('.tc.toca'); await q.clock.runFor(60000); ok('a missa anda sozinha', (await tit()) !== 'Entrada');
+  ok('leitor do terço e da missa cabe a 360', await q.evaluate(() => [...document.querySelectorAll('.tc-pe *, .tc-topo *')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; })));
+  for (let i = 0; i < 60 && await q.$('.tc'); i++) await q.clock.runFor(30000); ok('a missa chega ao fim', !(await q.$('.tc')));
+  await q.evaluate(() => { window.semVozes = true; }); await q.click('[data-toca]'); await q.click('.tc [data-modo=tudo]').catch(() => {}); await q.clock.runFor(500); ok('sem voz portuguesa passa a sem som', (await q.getAttribute('[data-modo=mudo]', 'aria-checked')) === 'true' && !!(await q.$('.tc.toca'))); await c2.close();
+
   // espaço privado
   await p.evaluate(() => { location.hash = '#/religiao/privado'; }); await p.waitForSelector('.keypad'); ok('espaço privado pede código', !(await p.$('.rl-exame')));
   for (let k = 0; k < 2; k++) { for (const x of '135790') await p.click(`[data-k="${x}"]`); await p.waitForTimeout(350); } await p.waitForTimeout(1200); if (await p.$('[data-of=nao]')) await p.click('[data-of=nao]'); await p.waitForSelector('.rl-exame');
