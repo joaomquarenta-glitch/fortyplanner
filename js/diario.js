@@ -169,7 +169,8 @@ export function renderDiario(main) {
     });
     on(window, 'resize', () => requestAnimationFrame(paint));
     on(window, 'pagehide', save);
-    on(document, 'visibilitychange', () => { if (document.hidden) save(); });
+    // Mudar de aplicação também é sair do Diário: guarda e tranca logo.
+    on(document, 'visibilitychange', () => { if (document.hidden) { save(); lockNow(); teardown(); showLock(); } });
     on(main.querySelector('#lock-btn'), 'click', async () => { await save(); lockNow(); teardown(); showLock(); });
 
     offs.push(() => { clearTimeout(saveTimer); save(); });

@@ -68,7 +68,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.click('#sd-cancel');
     // diario uses same pin
     await p.goto('http://localhost:8765/#/diario'); await p.waitForTimeout(400);
-    console.log(name, 'diario open without pin:', !!(await p.$('.book')));
+    const pede = !!(await p.$('.keypad')) && !(await p.$('.book')); console.log(name, 'o Diário pede o código ao vir da Saúde:', pede); if (!pede) process.exitCode = 1;
     // backup includes blobs
     const bk = await p.evaluate(async () => { const m = await import('./js/db.js'); const d = await m.backup(); return JSON.stringify(d.stores.saude).length; });
     console.log(name, 'backup saude chars', bk);

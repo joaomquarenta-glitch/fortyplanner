@@ -27,6 +27,12 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// Sair de uma secção protegida tranca logo: voltar, ou passar para outra protegida, pede sempre o código ou o dedo.
+// A app avisa com «fp-rota» antes de desenhar cada ecrã. O que ainda estava a ser guardado fica cifrado na mesma (para fechar não é preciso o código).
+const protegida = () => LOCKED_SECTIONS.find((s) => location.hash === s || location.hash.startsWith(s + '/')) || '';
+let onde = ''; // a secção para a qual se pediu o código
+window.addEventListener('fp-rota', () => { if (protegida() !== onde) { onde = ''; lockNow(); } });
+
 export const isUnlocked = () => unlocked;
 export const lockNow = () => { unlocked = false; cofre.fecha(); };
 function destranca() {
@@ -164,7 +170,10 @@ async function repoeCofres() {
   } catch (e) { /* segue com os que há */ }
 }
 
-export async function showLock(main, on, isDisposed, what, onOpen) {
+export async function showLock(main, on, isDisposed, what, aoAbrir) {
+  const aqui = onde = protegida();
+  const saiu = () => isDisposed() || protegida() !== aqui;
+  const onOpen = () => { if (!saiu()) aoAbrir(); };
   await repoeCofres();
   const stored = await db.get('settings', 'diarioPin');
   const cs = await db.cofres();
@@ -179,7 +188,7 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
   const pontos = () => Array.from({ length: len }, () => '<span></span>').join('');
   main.innerHTML = `
     <div class="lock">
-      <section class="card lock-card" aria-labelledby="lock-title">
+      <section class="card lock-card" aria-labelledby="lock-title" ${creating ? '' : 'data-abrir'}>
         <div class="lock-icon">${LOCK_SVG}</div>
         <h2 id="lock-title">${creating ? 'Cria o teu código' : what + (what === 'Saúde' ? ' protegida' : ' protegido')}</h2>
         <p id="lock-sub">${creating ? 'Escolhe 6 números. Abre o Diário, a Saúde e o teu espaço na Religião, que ficam cifrados com ele.' : 'Escreve o teu código para abrir.'}</p>
@@ -245,11 +254,12 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
     return true;
   };
   const abre = async (pinAtual) => {
+    if (saiu()) { lockNow(); return; } // saiu enquanto o código estava a ser confirmado
     destranca();
     if (!(await ofertas(pinAtual))) onOpen();
   };
   // volta a desenhar o teclado para escolher o código novo
-  const mudar = () => pedeCodigo(main, on, isDisposed, { titulo: 'Código novo', sub: 'Escolhe 6 números.', confirma: true, feito: async (p) => { await guardaPin(p); regista(true); destranca(); onOpen(); } });
+  const mudar = () => pedeCodigo(main, on, isDisposed, { titulo: 'Código novo', sub: 'Escolhe 6 números.', confirma: true, feito: async (p) => { await guardaPin(p); regista(true); if (saiu()) { lockNow(); return; } destranca(); onOpen(); } });
   // Há textos fechados com um código anterior que a conta não abre: pede-o uma vez e junta tudo ao atual.
   const pedeAntigo = async (atual) => {
     const f = (await db.cofres()).filter((c) => !cofre.aberto(c.id)); if (!f.length) { await abre(atual); return; }
@@ -269,7 +279,7 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
       ${conta ? `<form class="lock-conta"><input type="password" name="p" autocomplete="current-password" required aria-label="Palavra-passe da conta" placeholder="Palavra-passe da conta"><div class="lock-acts"><button type="button" class="btn ghost" data-volta>Voltar</button><button class="btn">Continuar</button></div></form>` : '<div class="lock-acts"><button type="button" class="btn ghost" data-volta>Voltar</button></div>'}
       <div class="lock-msg" role="status"></div>`;
     const m = card.querySelector('.lock-msg'), form = card.querySelector('form');
-    on(card.querySelector('[data-volta]'), 'click', () => showLock(main, on, isDisposed, what, onOpen));
+    on(card.querySelector('[data-volta]'), 'click', () => showLock(main, on, isDisposed, what, aoAbrir));
     if (!form) return;
     form.p.focus();
     on(form, 'submit', async (e) => {
@@ -320,7 +330,18 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
   };
   main.querySelectorAll('[data-k]').forEach((b) => on(b, 'click', () => press(b.dataset.k)));
   const esq = main.querySelector('[data-esqueci]'); if (esq) on(esq, 'click', esqueci);
-  const bb = main.querySelector('[data-bio]'); if (bb) { on(bb, 'click', () => tentaBio(false)); if (!bloqueado()) setTimeout(() => { if (main.contains(bb) && !document.hidden) tentaBio(true); }, 350); }
+  const bb = main.querySelector('[data-bio]'); if (bb) {
+    on(bb, 'click', () => tentaBio(false));
+    // Pede o dedo sozinho uma vez: já, ou assim que a app voltar a estar à vista.
+    let pediu = false;
+    const sozinho = () => setTimeout(() => { if (pediu || document.hidden || !main.contains(bb) || bloqueado()) return; pediu = true; tentaBio(true); }, 350);
+    sozinho(); on(document, 'visibilitychange', sozinho);
+  }
+  // O código mudou noutro aparelho e tem outro tamanho: desenha o teclado certo, se ainda não começaste a escrever.
+  if (!creating) on(window, 'fp-sync', async () => {
+    const n = await db.get('settings', 'diarioPin');
+    if (n && (n.len || (n.v === 2 ? 6 : 4)) !== len && !pin && !saiu() && main.contains(dots)) showLock(main, on, isDisposed, what, aoAbrir);
+  });
   on(document, 'keydown', (e) => {
     if (!main.contains(dots) || !main.querySelector('.keypad')) return;
     if (/^[0-9]$/.test(e.key)) press(e.key);
@@ -333,7 +354,7 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
 function pedeCodigo(main, on, isDisposed, { titulo, sub: ajuda, len = 6, confirma = false, saltar = null, feito }) {
   let first = null; let pin = ''; let ocupado = false;
   main.innerHTML = `
-    <div class="lock"><section class="card lock-card" aria-labelledby="lock-title">
+    <div class="lock"><section class="card lock-card" aria-labelledby="lock-title" data-abrir>
       <div class="lock-icon">${LOCK_SVG}</div>
       <h2 id="lock-title">${titulo}</h2><p id="lock-sub">${ajuda}</p>
       <div class="pin-dots" role="img" aria-label="0 de ${len} números">${'<span></span>'.repeat(len)}</div>
