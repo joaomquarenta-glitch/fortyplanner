@@ -106,6 +106,9 @@ export function renderMente(main) {
   }
   function pinta() { if (fora) return; pintaEu(); pintaFichas(); pintaFicha(); pintaLista(); fios(primeira); primeira = false; }
   async function le() { S = new Map(await db.all('settings').catch(() => [])); pinta(); }
+  // Chegaram fichas de outro aparelho com esta aberta: o que se guardar a seguir junta-se ao que chegou, não o apaga.
+  const chegou = async () => { const n = new Map(await db.all('settings').catch(() => S)); if (!fora) S = n; };
+  window.addEventListener('fp-sync', chegou);
   const grava = async (l) => { const k = 'mente:' + sel, v = { linhas: l, at: Date.now() }; S.set(k, v); await db.set('settings', k, v); avisa(); };
 
   const clique = async (e) => {
@@ -114,7 +117,7 @@ export function renderMente(main) {
     if (b.dataset.ficha) { if (sel === b.dataset.ficha) return; sel = b.dataset.ficha; main.querySelectorAll('.mn-f').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); pintaFicha(); fios(false);
       if (fluido()) $('#mn-ficha').animate([{ opacity: 0, filter: 'blur(8px)', translate: '0 10px' }, { opacity: 1, filter: 'blur(0px)', translate: '0 0' }], { duration: 420, easing: SUAVE }); return; }
     if ('guarda' in b.dataset) { const ta = $('#mn-ficha textarea'), t = ta.value.trim(); if (!t) { ta.focus(); return; } const antes = pct(); await grava([...linhas(sel), t]); vibra('feito'); pinta(); toast(pct() > antes ? 'Guardado: ' + pct() + '% de ti' : 'Guardado'); return; }
-    if (b.dataset.tira != null) { const l = linhas(sel).slice(); if (!confirm('Apagar esta linha?')) return; l.splice(Number(b.dataset.tira), 1); await grava(l); pinta(); return; }
+    if (b.dataset.tira != null) { const t = b.previousElementSibling.textContent; if (!confirm('Apagar esta linha?')) return; const l = linhas(sel).slice(), i = l[b.dataset.tira] === t ? Number(b.dataset.tira) : l.indexOf(t); if (i >= 0) l.splice(i, 1); await grava(l); pinta(); return; }
     if ('foto' in b.dataset) { $('#mn-foto').click(); return; }
     if ('nome' in b.dataset) { const n = prompt('Como te devo chamar?', S.get('nome') || ''); if (n !== null) { S.set('nome', n.trim()); await db.set('settings', 'nome', n.trim()); avisa(); pinta(); } }
   };
@@ -122,5 +125,5 @@ export function renderMente(main) {
   main.addEventListener('click', clique); main.addEventListener('change', escolhe);
   const ro = new ResizeObserver(() => { if (!fora) { const f = ficha; if (!f.contains(document.activeElement)) { const b = $(`[data-ficha="${sel}"]`); if (b) { if (innerWidth <= 860) { if (b.nextElementSibling !== f) b.after(f); } else if (f.parentElement.id !== 'mn-palco') $('#mn-palco').append(f); } } fios(false); } });
   le().then(() => { if (!fora) ro.observe($('#mn-palco')); });
-  return () => { fora = true; ro.disconnect(); main.removeEventListener('click', clique); main.removeEventListener('change', escolhe); };
+  return () => { fora = true; ro.disconnect(); window.removeEventListener('fp-sync', chegou); main.removeEventListener('click', clique); main.removeEventListener('change', escolhe); };
 }
