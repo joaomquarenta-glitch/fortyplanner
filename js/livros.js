@@ -5,6 +5,7 @@ import { capaPT, semAcentos, abreImagem } from './capas-pt.js';
 import { db } from './db.js';
 import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 import { morph } from './toque.js';
+import { loadOrdens, ordena, temOrdem, reporOrdem, initOrdenar } from './livros-ordem.js';
 import { painelHtml, desejosHtml, faixaHtml } from './livros-painel.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
 const CAPA_V = 3; // subir quando a procura de capas melhora: os livros sem capa voltam a ser procurados
@@ -197,6 +198,7 @@ export function renderLivros(main) {
     if (m) meta = m;
     nome = (await db.get('settings', 'nome')) || '';
     clubes = await loadClubes();
+    await loadOrdens();
     if (!disposed) paint();
     capasAuto();
   }
@@ -257,20 +259,23 @@ export function renderLivros(main) {
       `<button class="card wk-kpi wk-ring lv-meta" id="lv-meta" aria-label="Mudar a meta de leitura"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" class="ring-bg"/><circle cx="30" cy="30" r="24" class="ring-fg" stroke-dasharray="${(150.8 * pct / 100).toFixed(1)} 151" transform="rotate(-90 30 30)"/></svg><div><div class="wk-ring-v">${pct}%</div><div class="wk-kpi-s">da meta anual</div></div></button>`;
   }
 
-  const bookCard = (b) => `<button class="lv-book" data-edit="${b.id}" title="${esc(b.title)}">
+  const bookCard = (b) => `<button class="lv-book" data-oid="${b.id}" data-edit="${b.id}" title="${esc(b.title)}">
       <span class="lv-cover">${coverHtml(b)}${b.series ? `<i class="lv-badge">${esc(b.series)}${b.seriesNo ? ' #' + b.seriesNo : ''}</i>` : ''}</span>
       <span class="lv-t">${esc(b.title)}</span><span class="lv-a">${esc(b.author || '')}</span>
       ${b.rating ? `<span class="lv-stars" aria-label="${b.rating} estrelas">${stars(b.rating)}</span>` : ''}
       ${b.status === 'a-ler' && Number(b.pages) && lastPage(b) ? `<span class="lx-cardpg" style="--p:${Math.min(100, Math.round(lastPage(b) / b.pages * 100))}%" aria-label="${Math.round(lastPage(b) / b.pages * 100)}% lido"></span>` : ''}
     </button>`;
 
+  // Como mudar a ordem, e voltar à automática.
+  const ordemDica = (grupos) => `<div class="lv-ordem"><span><span class="so-rato">Arrasta um livro para o pores onde quiseres.</span><span class="so-dedo">Mantém o dedo num livro e arrasta-o para onde quiseres.</span></span><button class="btn ghost small" data-ord-repor="${grupos.join()}"${temOrdem(grupos) ? '' : ' hidden'}>Voltar à ordem automática</button></div>`;
+
   function paintBiblioteca() {
     const q = normA(st.q);
     const list = books.filter((b) => (st.filtro === 'todos' || b.status === st.filtro) && (!q || normA(b.title + b.author + b.series + b.hero).includes(q)));
     const shelf = (status, label) => {
-      const xs = list.filter((b) => b.status === status).sort((a, b) => (b.end || b.updated || '').localeCompare(a.end || a.updated || ''));
+      const xs = ordena(status, list.filter((b) => b.status === status), 'data');
       if (!xs.length) return '';
-      return `<section class="lv-shelf"><h2 class="card-title">${label} <span class="lv-count">${xs.length}</span></h2><div class="lv-grid">${xs.map(bookCard).join('')}</div></section>`;
+      return `<section class="lv-shelf"><h2 class="card-title">${label} <span class="lv-count">${xs.length}</span></h2><div class="lv-grid" data-ord="${status}" data-ord-p="data">${xs.map(bookCard).join('')}</div></section>`;
     };
     const html = st.vista === 'estante' ? estanteHtml(list) : ESTADOS.map(([v, l]) => shelf(v, l)).join('');
     $('#lv-body').innerHTML = `
@@ -280,6 +285,7 @@ export function renderLivros(main) {
         <input class="lv-find" id="lv-find" type="search" placeholder="Procurar na biblioteca" value="${esc(st.q)}" aria-label="Procurar na biblioteca">
         <button class="btn ghost small" data-importar="1">Importar</button>
       </div>
+      ${html ? ordemDica(['a-ler', 'por-ler', 'lido', 'audio']) : ''}
       ${html || `<section class="card lv-empty"><h2>A tua estante está vazia</h2><p>Adiciona os livros que já leste e os que queres ler. Começa por procurar «Pensa Num Número».</p><div class="lv-vazio-b"><button class="btn" data-add="1">Adicionar o primeiro livro</button><button class="btn ghost" data-importar="1">Trazer do Goodreads ou StoryGraph</button></div></section>`}`;
   }
 
@@ -289,7 +295,7 @@ export function renderLivros(main) {
     const w = Math.max(20, Math.min(44, Math.round((Number(b.pages) || 260 + (r % 260)) / 14)));
     const h = 76 + (r % 22);
     const style = ['plain', 'bands', 'top', 'frame'][r % 4];
-    return `<button class="lv-spine s-${style}" data-report="${b.id}" style="--w:${w}px;--hh:${h}%;--h:${hue(b.title + b.author)}" title="${esc(b.title)}${b.author ? ' · ' + esc(b.author) : ''}"><span>${esc(b.title)}</span><i>${esc((b.author || '').split(' ').slice(-1)[0] || '')}</i></button>`;
+    return `<button class="lv-spine s-${style}" data-oid="${b.id}" data-report="${b.id}" style="--w:${w}px;--hh:${h}%;--h:${hue(b.title + b.author)}" title="${esc(b.title)}${b.author ? ' · ' + esc(b.author) : ''}"><span>${esc(b.title)}</span><i>${esc((b.author || '').split(' ').slice(-1)[0] || '')}</i></button>`;
   };
   const DECOS = ['<span class="lv-deco plant" aria-hidden="true"><i></i><i></i><i></i></span>', '<span class="lv-deco candle" aria-hidden="true"><i></i></span>', '<span class="lv-deco stack" aria-hidden="true"><i></i><i></i><i></i></span>'];
   const lights = '<div class="lv-lights" aria-hidden="true">' + Array.from({ length: 28 }, (_, i) => `<i style="--d:${(i * 0.37) % 2.4}s"></i>`).join('') + '</div>';
@@ -297,19 +303,19 @@ export function renderLivros(main) {
     if (!list.length) return '';
     const anos = books.map((b) => (b.end || b.start || b.created || '').slice(0, 4)).filter(Boolean).sort();
     const papel = list.filter((b) => b.format !== 'Audiolivro');
-    const audio = list.filter((b) => b.format === 'Audiolivro');
-    const row = (label, xs) => {
+    const audio = ordena('audio', list.filter((b) => b.format === 'Audiolivro'), 'chegada');
+    const row = (label, xs, g) => {
       if (!xs.length) return '';
       let inner = ''; xs.forEach((b, i) => { inner += spine(b); if (i % 9 === 6) inner += DECOS[Math.floor(i / 9) % DECOS.length]; });
       if (xs.length < 7) inner += DECOS[xs.length % DECOS.length];
-      return `<div class="lv-row"><div class="lv-row-l"><span>${label} · ${xs.length}</span><span class="lv-row-hint">desliza para o lado · toca numa lombada</span></div><div class="lv-spines">${inner}</div><div class="lv-plank"></div>${lights}</div>`;
+      return `<div class="lv-row"><div class="lv-row-l"><span>${label} · ${xs.length}</span><span class="lv-row-hint">desliza para o lado · toca numa lombada</span></div><div class="lv-spines" data-ord="${g}" data-ord-p="saga" data-ord-lombadas>${inner}</div><div class="lv-plank"></div>${lights}</div>`;
     };
-    const sorted = (st) => papel.filter((b) => b.status === st).sort((a, b) => (a.series || a.author || '').localeCompare(b.series || b.author || '') || (a.seriesNo || 0) - (b.seriesNo || 0));
+    const prat = (label, g) => row(label, ordena(g, papel.filter((b) => b.status === g), 'saga'), g);
     return `<section class="lv-estante">
       <div class="lv-es-head"><span>${list.length} ${list.length === 1 ? 'livro' : 'livros'}${anos.length ? ' · a ler desde ' + anos[0] : ''}</span><h2>${nome ? 'A estante de ' + esc(nome) : 'A minha estante'}</h2></div>
       ${lights}
-      ${row('A ler', sorted('a-ler'))}${row('Lidos', sorted('lido'))}${row('Por ler', sorted('por-ler'))}
-      ${audio.length ? `<div class="lv-row"><div class="lv-row-l"><span>Audiolivros · ${audio.length}</span></div><div class="lv-spines lv-audio">${audio.map((b) => `<button class="lv-vinyl" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-disc" aria-hidden="true"></span><span class="lv-sq">${coverHtml(b)}</span></button>`).join('')}${DECOS[1]}</div><div class="lv-plank"></div></div>` : ''}
+      ${prat('A ler', 'a-ler')}${prat('Lidos', 'lido')}${prat('Por ler', 'por-ler')}
+      ${audio.length ? `<div class="lv-row"><div class="lv-row-l"><span>Audiolivros · ${audio.length}</span></div><div class="lv-spines lv-audio" data-ord="audio" data-ord-p="chegada" data-ord-lombadas>${audio.map((b) => `<button class="lv-vinyl" data-oid="${b.id}" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-disc" aria-hidden="true"></span><span class="lv-sq">${coverHtml(b)}</span></button>`).join('')}${DECOS[1]}</div><div class="lv-plank"></div></div>` : ''}
     </section>`;
   }
 
@@ -445,12 +451,15 @@ export function renderLivros(main) {
       </section>`;
   }
 
+  let porPintar = false; // com um livro na mão, o ecrã não se redesenha: espera que o largues
   function paint() {
+    if (ord.ativo()) { porPintar = true; return; }
+    porPintar = false;
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     paintKpis(); $('#lv-kpis').hidden = st.tab === 'painel';
     $('#lv-faixa').innerHTML = faixaHtml(nome);
     if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml, spine, { ano: st.pano, mes: st.mes, achar: st.achar });
-    else if (st.tab === 'desejos') $('#lv-body').innerHTML = desejosHtml(books, coverHtml);
+    else if (st.tab === 'desejos') $('#lv-body').innerHTML = desejosHtml(books, coverHtml, ordemDica(['desejo']));
     else if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else if (st.tab === 'numeros') $('#lv-body').innerHTML = numerosHtml(books, meta, st.ano); else if (st.tab === 'clubes') $('#lv-body').innerHTML = clubesHtml(clubes, books, st.club); else paintBiblioteca();
     $('#lv-authors').innerHTML = [...new Set(books.map((b) => b.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
     $('#lv-series').innerHTML = [...new Set(books.map((b) => b.series).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
@@ -524,6 +533,7 @@ export function renderLivros(main) {
       }
       return;
     }
+    if (b.dataset.ordRepor) { if (!confirm('Voltar à ordem automática? A tua ordem perde-se.')) return; await reporOrdem(b.dataset.ordRepor.split(',')); if (!disposed) paint(); return; }
     if (b.dataset.lxano) { st.ano = b.dataset.lxano; paint(); return; }
     const reClub = async () => { clubes = await loadClubes(); if (!disposed) paint(); };
     const setClub = (id) => { st.club = id || ''; sessionStorage.setItem('fp-lv-club', st.club); };
@@ -663,9 +673,18 @@ export function renderLivros(main) {
   main.addEventListener('input', onInput);
   const onChange = (e) => { const ds = e.target.dataset || {}; if ('lpano' in ds) { st.pano = e.target.value; st.mes = ''; paint(); return; } if ('lpmes' in ds) { st.mes = e.target.value; paint(); return; } if ('lpachar' in ds) { st.achar = e.target.value; paint(); return; } const i = e.target.dataset?.clubNote; const c = clubes.find((x) => x.id === st.club); if (i != null && c) clubeNota(Number(i), e.target.value, c); };
   main.addEventListener('change', onChange);
+  let porLer = false; const onSync = () => { if (ord.ativo()) porLer = true; };
+  window.addEventListener('fp-sync', onSync);
+  const ord = initOrdenar($('#lv-body'), {
+    livros: () => books,
+    depois: (mudou, repoe) => {
+      const r = $('[data-ord-repor]'); if (r) r.hidden = !temOrdem(r.dataset.ordRepor.split(','));
+      if (porLer) { porLer = false; load(); } else if (repoe || porPintar) paint();
+    }
+  });
   load();
   return () => {
-    disposed = true;
+    disposed = true; ord.destroy(); window.removeEventListener('fp-sync', onSync);
     main.removeEventListener('click', onClick); main.removeEventListener('input', onInput); main.removeEventListener('change', onChange);
     if (searchCtl) searchCtl.abort();
     if (sCtl) sCtl.abort();

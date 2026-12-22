@@ -4963,3 +4963,14 @@ html:not(.sem-anim) .nav a:active { scale: .98; }
     @starting-style { html:not(.sem-anim) dialog:not(.voz, .lv-rdlg)[open] { scale: .98; translate: 0 56px; } }
   }
 }
+
+/* ---------- Livros · a ordem à tua maneira (js/livros-ordem.js) ---------- */
+.lv-ordem { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; min-height: 40px; margin: 10px 0 12px; font-size: 13px; color: var(--muted); }
+.lv-ordem .so-dedo { display: none; }
+@media (pointer: coarse) { .lv-ordem .so-dedo { display: inline; } .lv-ordem .so-rato { display: none; } }
+[data-ord] [data-oid] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ord-vazio { opacity: .22; }
+.ord-on, .ord-on * { cursor: grabbing !important; }
+.ord-voa { position: fixed; left: 0; top: 0; z-index: 90; margin: 0; padding: 0; pointer-events: none; will-change: transform; }
+.ord-voa [data-oid] { margin: 0; scale: 1.06; transition: none; }
+.ord-voa .lv-cover, .ord-voa .lv-spine, .ord-voa .bt-lomb, .ord-voa li { box-shadow: 0 22px 40px -8px rgba(0,0,0,.5); }
