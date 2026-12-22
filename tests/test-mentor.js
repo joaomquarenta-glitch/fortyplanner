@@ -52,7 +52,7 @@ async function mock(route) {
   let d = await ler(); const n = projeto.posts.length;
   ok('publicações na agenda', projeto.posts.every((x) => d[x.id] && d[x.id].status === 'Agendado' && !('t' in d[x.id])));
   ok('pilares do projeto na Marca', d['cfg:marca'].pilares[0].nome === projeto.pilares[0].nome);
-  await p.waitForSelector('.ip-hero'); ok('botão das stories do dia', (await p.getAttribute('.ip-st', 'href')) === projeto.storiesUrl);
+  await p.waitForSelector('.ip-hero'); ok('nada do projeto manda para fora da app', !(await p.$('.ip-hero a')));
   // apagar uma publicação, nova versão do projeto: não volta e não duplica
   await p.evaluate(async (id) => { const { db } = await import('./js/db.js'); await db.del('instagram', id); }, projeto.posts[1].id);
   versao = 'v2'; await reabrir(); d = await ler();
@@ -64,7 +64,7 @@ async function mock(route) {
   ok('o projeto guardado não repete fotos', d['cfg:projeto'].d.posts.every((x) => !('image' in x)));
   // quem importou com a versão antiga da app (sem v) também as recebe
   await p.evaluate(async (id) => { const { db } = await import('./js/db.js'); const c = await db.get('instagram', 'cfg:projeto'); delete c.v; await db.set('instagram', 'cfg:projeto', c); const x = await db.get('instagram', id); await db.set('instagram', id, { ...x, image: null }); }, projeto.posts[0].id);
-  await reabrir(); d = await ler(); ok('quem já tinha importado recebe a foto', d[projeto.posts[0].id].image === projeto.posts[0].image && d['cfg:projeto'].v === 2);
+  await reabrir(); d = await ler(); ok('quem já tinha importado recebe a foto', d[projeto.posts[0].id].image === projeto.posts[0].image && d['cfg:projeto'].v === 3);
   // o leque mostra primeiro o que tem imagem
   await p.click('[data-tab=quadro]'); const lq = () => p.$$eval('.iq-leque .iq-card', (xs) => xs.map((x) => x.dataset.id));
   ok('publicação com foto no leque', (await lq()).includes(projeto.posts[0].id));
@@ -82,7 +82,7 @@ async function mock(route) {
   ok('gancho usado', (await p.getAttribute('[data-pusado="1"]', 'aria-pressed')) === 'true' && await p.evaluate(() => document.activeElement.dataset.pusado === '1'));
   await p.click('[data-pgancho="2"]'); ok('gancho abre uma ideia', (await p.inputValue('#ig-idea-form [name=hook]')) === projeto.ganchos[1].t); await p.click('#ig-idea-cancel');
   await p.click('[data-pvista=rotina]'); await p.click('[data-prot="0"]'); await p.waitForTimeout(300); ok('rotina de hoje', /^1\//.test(await p.innerText('.ip-n')));
-  await p.click('[data-pvista=guia]'); ok('só ligações https', !(await p.$('a[href^="javascript"]')));
+  await p.click('[data-pvista=guia]'); await p.click('[data-pvista=docs]'); ok('só ligações https', !(await p.$('a[href^="javascript"]')) && (await p.$$('.ip-px > *')).length === 1);
   // mentor
   await p.click('[data-tab=mentor]'); await p.waitForSelector('.im-m');
   const titulos = await p.$$eval('.im-m h4', (xs) => xs.map((x) => x.textContent)); const meus = projeto.missoes.map((x) => x.t);
@@ -96,12 +96,12 @@ async function mock(route) {
   ok('conversa com o projeto e os números', dadosIA.includes(projeto.regrasIA.slice(0, 20)) && /Seguidores: 2/.test(dadosIA) && dadosIA.length <= 11000 && !(await p.$('.im-msg img')));
   console.log('  dados para a IA:', dadosIA.length); if (real) fs.writeFileSync('/root/priv/dados-ia.txt', dadosIA);
   // imagens: PC e telemóvel
-  const tira = async (nome) => { for (const v of ['plano', 'ideias', 'ganchos', 'rotina', 'guia']) { await p.click('[data-tab=projeto]'); await p.click(`[data-pvista=${v}]`); await p.waitForTimeout(250); await p.screenshot({ path: `/tmp/ip-${nome}-${v}.png`, fullPage: true }); }
+  const tira = async (nome) => { for (const v of ['publicar', 'plano', 'ideias', 'ganchos', 'rotina', 'guia', 'efeitos', 'docs']) { await p.click('[data-tab=projeto]'); await p.click(`[data-pvista=${v}]`); await p.waitForTimeout(250); await p.screenshot({ path: `/tmp/ip-${nome}-${v}.png`, fullPage: true }); }
     await p.click('[data-tab=mentor]'); await p.waitForTimeout(300); await p.screenshot({ path: `/tmp/ip-${nome}-mentor.png`, fullPage: true }); };
   const larga = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   await tira('pc'); ok('PC sem scroll lateral', (await larga()) <= 0);
   await p.setViewportSize({ width: 390, height: 844 }); await tira('tel'); ok('telemóvel sem scroll lateral', (await larga()) <= 0);
-  for (const v of ['plano', 'ideias', 'ganchos', 'rotina', 'guia']) { await p.click('[data-tab=projeto]'); await p.click(`[data-pvista=${v}]`); const l = await larga(); if (l > 0) ok(v + ' cabe no telemóvel', false); }
+  for (const v of ['publicar', 'plano', 'ideias', 'ganchos', 'rotina', 'guia', 'efeitos', 'docs']) { await p.click('[data-tab=projeto]'); await p.click(`[data-pvista=${v}]`); const l = await larga(); if (l > 0) ok(v + ' cabe no telemóvel', false); }
   await p.setViewportSize({ width: 1300, height: 900 });
   for (const [estilo, modo] of [['vidro', 'escuro'], ['brasa', 'escuro']]) { await p.evaluate(async ([e, m]) => { const a = await import('./js/aspeto.js'); a.applyAspeto({ ...a.getAspeto(), estilo: e, modo: m }); }, [estilo, modo]); await p.waitForTimeout(400); await tira(estilo); }
   ok('sem erros ' + errs.join('|'), !errs.length); await b.close();

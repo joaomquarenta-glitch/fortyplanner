@@ -6,7 +6,7 @@ import { db } from './db.js';
 // - Depois de 5 erros seguidos, espera crescente: 30 s, 1 min, 2 min… até 15 min.
 // - Impressão digital / rosto (telemóvel) ou Windows Hello (PC) com a chave de acesso do próprio aparelho.
 const LOCK_AFTER_MS = 2 * 60 * 1000; // volta a trancar se a app ficar escondida mais de 2 minutos
-const LOCKED_SECTIONS = ['#/diario', '#/saude'];
+const LOCKED_SECTIONS = ['#/diario', '#/saude', '#/religiao/privado'];
 const ITER = 210000;
 const K_FALHAS = 'fp-pin-falhas';
 const K_BIO = 'fp-bio';
@@ -107,7 +107,7 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
       <section class="card lock-card" aria-labelledby="lock-title">
         <div class="lock-icon">${LOCK_SVG}</div>
         <h2 id="lock-title">${creating ? 'Cria o teu código' : what + (what === 'Saúde' ? ' protegida' : ' protegido')}</h2>
-        <p id="lock-sub">${creating ? 'Escolhe 6 números. Serve para o Diário e para a Saúde.' : 'Escreve o teu código para abrir.'}</p>
+        <p id="lock-sub">${creating ? 'Escolhe 6 números. Serve para o Diário, a Saúde e o teu espaço na Religião.' : 'Escreve o teu código para abrir.'}</p>
         <div class="pin-dots" role="img" aria-label="0 de ${len} números">${pontos()}</div>
         <div class="keypad">
           ${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'].map((k) => k === 'bio' ? (bio ? `<button data-bio aria-label="Abrir com a impressão digital" class="kp-bio">${DEDO_SVG}</button>` : '<button class="empty" tabindex="-1" aria-hidden="true"></button>') : `<button data-k="${k}" aria-label="${k === 'del' ? 'Apagar' : 'Número ' + k}">${k === 'del' ? '⌫' : k}</button>`).join('')}
@@ -156,7 +156,7 @@ export async function showLock(main, on, isDisposed, what, onOpen) {
     const adia = (k) => { o[k] = Date.now(); localStorage.setItem(K_OFERTA, JSON.stringify(o)); };
     card.innerHTML = `<div class="lock-icon">${quer6 ? LOCK_SVG : DEDO_SVG}</div>
       <h2>${quer6 ? 'Código mais seguro' : 'Abrir com o dedo'}</h2>
-      <p>${quer6 ? 'O teu código tem 4 números. Com 6 é 100 vezes mais difícil de adivinhar. Queres mudar agora?' : 'Neste aparelho podes abrir o Diário e a Saúde com a impressão digital ou o rosto, sem escrever o código.'}</p>
+      <p>${quer6 ? 'O teu código tem 4 números. Com 6 é 100 vezes mais difícil de adivinhar. Queres mudar agora?' : 'Neste aparelho podes abrir o Diário, a Saúde e o teu espaço na Religião com a impressão digital ou o rosto, sem escrever o código.'}</p>
       <div class="lock-acts"><button class="btn ghost" data-of="nao">Agora não</button><button class="btn" data-of="sim">${quer6 ? 'Mudar para 6 números' : 'Ativar'}</button></div>
       <div class="lock-msg" role="status"></div>`;
     on(card, 'click', async (e) => {

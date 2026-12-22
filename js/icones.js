@@ -16,6 +16,7 @@ export const PATHS = {
   postit: 'M4 4h16v10l-6 6H4z M20 14h-6v6',
   alfinete: 'M9 3h6l-1 6 3 4H7l3-4z M12 13v8',
   reuniao: 'M3 12h1.5 M7 8v8 M10.5 5v14 M14 9v6 M17.5 6.5v11 M21 12h-.5',
+  lapis: 'M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z M14 6.5l3.5 3.5',
   play: 'M7 4.5l12.5 7.5L7 19.5z',
   pausa: 'M8 5v14 M16 5v14',
   anterior: 'M18 5.5L9 12l9 6.5z M6 5v14',
