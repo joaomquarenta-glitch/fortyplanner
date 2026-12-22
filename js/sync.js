@@ -9,6 +9,7 @@ import { protegido, selado, temFicheiros } from './cofre.js';
 export const URL_BASE = 'https://wciykayydkunczegjenz.supabase.co';
 const API_KEY = 'sb_publishable__giiy-Dgr_E60GbfSjf8Iw_Z-33EfTG'; // chave pública (as regras RLS protegem os dados)
 const TABLE = 'planner_items';
+const GALERIA = 'planner_galeria'; // js/gal-nuvem.js
 const BUCKET = 'planner';
 const SEP = '\u0001';
 
@@ -108,9 +109,10 @@ async function chaveDeCodigo(codigo) {
 export async function recuperar(codigo, progresso = () => {}) {
   if (!state.session || !state.key) throw new Error('Primeiro entra com a palavra-passe nova.');
   const velha = await chaveDeCodigo(codigo);
-  let feitos = 0, desde = 0, provou = false;
-  for (;;) {
-    const rows = await api(`/rest/v1/${TABLE}?select=store,key,value,deleted,client_at&deleted=eq.false&order=store.asc,key.asc&limit=200&offset=${desde}`);
+  let feitos = 0, provou = false;
+  for (const tabela of [TABLE, GALERIA]) for (let desde = 0; ;) {
+    const itens = tabela === TABLE;
+    const rows = await api(`/rest/v1/${tabela}?select=${itens ? 'store,key,value,deleted,client_at' : 'key,value'}&deleted=eq.false&order=${itens ? 'store.asc,key.asc' : 'key.asc'}&limit=200&offset=${desde}`);
     if (!rows.length) break;
     const novas = [];
     for (const r of rows) {
@@ -123,15 +125,16 @@ export async function recuperar(codigo, progresso = () => {}) {
         const claro = await open(new Uint8Array(await res.arrayBuffer()), velha);
         await api('/storage/v1/object/' + BUCKET + '/' + f.p, { method: 'POST', body: await seal(claro), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, raw: true });
       }
-      novas.push({ store: r.store, key: r.key, value: { c: b64(await seal(enc.encode(JSON.stringify(dados)))) }, enc: true, deleted: false, client_at: r.client_at });
+      const value = { c: b64(await seal(enc.encode(JSON.stringify(dados)))) };
+      novas.push(itens ? { store: r.store, key: r.key, value, enc: true, deleted: false, client_at: r.client_at } : { key: r.key, value, deleted: false });
       feitos++;
     }
-    if (novas.length) await api('/rest/v1/' + TABLE + '?on_conflict=user_id,store,key', { method: 'POST', body: novas, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    if (novas.length) await api('/rest/v1/' + tabela + '?on_conflict=user_id,' + (itens ? 'store,key' : 'key'), { method: 'POST', body: novas, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
     progresso(feitos);
     desde += rows.length;
     if (rows.length < 200) break;
   }
-  await mdel('kv', 'lastPull');
+  await mdel('kv', 'lastPull'); await mdel('kv', 'galAte');
   state.error = ''; emit();
   await syncNow();
   return feitos;
@@ -463,6 +466,21 @@ export async function initSync() {
   window.addEventListener('online', () => syncNow());
   window.addEventListener('fp-aberto', () => setTimeout(async () => { await running; syncNow(); }, 800)); // o Diário e a Saúde abriram: segue o que esperava por isso
 }
+
+// ---------- fotografias do telemóvel (js/gal-nuvem.js) ----------
+export const galeriaConta = {
+  pronta: () => !!(state.session && state.key),
+  dono: () => state.session.user.id,
+  ate: () => mget('kv', 'galAte'),
+  poeAte: (v) => mset('kv', 'galAte', v),
+  sela: async (o) => b64(await seal(enc.encode(JSON.stringify(o)))),
+  abre: async (c) => JSON.parse(new TextDecoder().decode(await open(unb64(c)))),
+  linhas: (de) => api(`/rest/v1/${GALERIA}?select=key,value,deleted,server_at&server_at=gte.${encodeURIComponent(de)}&order=server_at.asc&limit=300`),
+  envia: (ls) => api(`/rest/v1/${GALERIA}?on_conflict=user_id,key`, { method: 'POST', body: ls, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }),
+  poe: async (p, b) => api(`/storage/v1/object/${BUCKET}/${p}`, { method: 'POST', body: await seal(b), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, raw: true }),
+  baixa: async (p) => open(new Uint8Array(await (await api(`/storage/v1/object/authenticated/${BUCKET}/${p}`, { raw: true })).arrayBuffer())),
+  tira: (ps) => api('/storage/v1/object/' + BUCKET, { method: 'DELETE', body: { prefixes: ps } })
+};
 
 // Para os avisos com a app fechada (js/push.js): cifra um texto com a chave da conta.
 export const pushReady = () => !!(state.session && state.key);

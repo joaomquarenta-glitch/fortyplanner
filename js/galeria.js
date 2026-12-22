@@ -1,6 +1,6 @@
 // Fotografias do telemóvel dentro da secção Fotografia.
 // A app Android (android/fotografias) lê-as e entrega-as em 127.0.0.1; aqui guardam-se a ficha, a miniatura e uma cópia de 2048 px.
-// Vivem numa base de dados à parte, só deste aparelho: são milhares e não cabem na conta gratuita, por isso não sincronizam nem vão nas cópias de segurança.
+// Vivem numa base de dados à parte e não vão nas cópias de segurança. Para os outros aparelhos seguem cópias pequenas: js/gal-nuvem.js.
 import { AUTO, categorias, acharCasa, lugares } from './gal-arruma.js';
 import { olha, cabecas } from './gal-ve.js';
 
@@ -15,7 +15,7 @@ const abre = () => (bd ||= new Promise((ok, mal) => {
 }));
 const quer = (r) => new Promise((ok, mal) => { r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
 const ler = async (s, k) => quer((await abre()).transaction(s).objectStore(s).get(k));
-async function escreve(lojas, fn) {
+export async function escreve(lojas, fn) {
   const t = (await abre()).transaction(lojas, 'readwrite');
   return new Promise((ok, mal) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => mal(t.error); fn((s) => t.objectStore(s)); });
 }
@@ -23,7 +23,7 @@ async function escreve(lojas, fn) {
 // ---------- o que está guardado ----------
 let fichas = null, aLer = null; // Map id → ficha
 // Uma só leitura, mesmo que duas partes da app a peçam ao mesmo tempo: com dois mapas, as que chegavam entravam num e viam-se no outro.
-const todasFichas = () => (aLer ||= (async () => { const l = await quer((await abre()).transaction('ficha').objectStore('ficha').getAll()); return (fichas = new Map(l.map((f) => [f.id, f]))); })().catch((e) => { aLer = null; throw e; }));
+export const todasFichas = () => (aLer ||= (async () => { const l = await quer((await abre()).transaction('ficha').objectStore('ficha').getAll()); return (fichas = new Map(l.map((f) => [f.id, f]))); })().catch((e) => { aLer = null; throw e; }));
 /** As fotografias, já com categorias (cats; cat é a principal) e lugar. O que a pessoa mudou à mão ganha sempre. */
 export async function galeria(fora = []) {
   const l = [...(await todasFichas()).values()].filter((f) => !f.off); const casa = acharCasa(l), cb = await cabecas().catch(() => null);
@@ -32,16 +32,19 @@ export async function galeria(fora = []) {
     return { ...f, gal: true, cats, cat: cats[0], place: f.placem ?? f.terra ?? '', title: f.title || '' };
   });
 }
-export const mini = (id) => ler('mini', id);
-export const grande = async (id) => (await ler('grande', id)) || ler('mini', id);
-export async function muda(id, m) { const f = (await todasFichas()).get(id); if (!f) return; Object.assign(f, m); await escreve(['ficha'], (s) => s('ficha').put(f, id)); }
+let nuvem = null; export const ligaNuvem = (f) => { nuvem = f; }; // as que vieram de outro aparelho: a imagem só se vai buscar quando é precisa
+export const mini = async (id) => (await ler('mini', id)) || (nuvem ? nuvem(id) : null);
+export const grande = async (id) => (await ler('grande', id)) || mini(id);
+const mexeu = () => window.dispatchEvent(new CustomEvent('fp-gal-mexeu'));
+export async function muda(id, m) { const f = (await todasFichas()).get(id); if (!f) return; Object.assign(f, m, { ed: Date.now() }); await escreve(['ficha'], (s) => s('ficha').put(f, id)); mexeu(); }
 /** Põe várias fotografias numa categoria (null: volta a escolher a app). Fica assim para sempre: a app não lhes torna a mexer. */
-export async function mudaCats(pares) { const t = await todasFichas(); const l = pares.map(([id, c]) => { const f = t.get(id); if (f) { if (c) f.catm = c; else delete f.catm; } return f; }).filter(Boolean); await escreve(['ficha'], (s) => l.forEach((f) => s('ficha').put(f, f.id))); }
+export async function mudaCats(pares) { const t = await todasFichas(); const l = pares.map(([id, c]) => { const f = t.get(id); if (f) { if (c) f.catm = c; else delete f.catm; f.ed = Date.now(); } return f; }).filter(Boolean); await escreve(['ficha'], (s) => l.forEach((f) => s('ficha').put(f, f.id))); mexeu(); }
 // Fica a marca de apagada, para não voltar na passagem seguinte. Ou se apagam todas, ou nenhuma.
 export async function apaga(ids) {
-  const t = await todasFichas(), l = [].concat(ids).filter((id) => t.has(id)).map((id) => ({ id, off: true })), antes = l.map((f) => t.get(f.id)); if (!l.length) return;
+  const t = await todasFichas(), l = [].concat(ids).filter((id) => t.has(id)).map((id) => { const { k, p, t: b, s } = t.get(id); return { id, off: true, ed: Date.now(), ...(s ? { k, p, t: b, s } : {}) }; }), antes = l.map((f) => t.get(f.id)); if (!l.length) return;
   l.forEach((f) => t.set(f.id, f)); // já aqui: o reconhecimento e a passagem, se estiverem a correr, deixam de lhes mexer
   try { await escreve(['ficha', 'mini', 'grande'], (s) => l.forEach((f) => { s('ficha').put(f, f.id); s('mini').delete(f.id); s('grande').delete(f.id); })); } catch (e) { antes.forEach((f) => t.set(f.id, f)); throw e; }
+  mexeu();
 }
 export { AUTO };
 
@@ -54,7 +57,7 @@ export async function ve(aqui, comDados, outraVez) {
   if (aVer || (olhar?.fase === 'erro' && !outraVez)) return;
   aVer = true;
   const avisa = (o, novas) => { olhar = o; window.dispatchEvent(new CustomEvent('fp-galeria', { detail: { novas: !!novas } })); };
-  const falta = async () => [...(await todasFichas()).values()].filter((f) => !f.off && !f.v && !f.vf).sort((a, b) => b.date.localeCompare(a.date));
+  const falta = async () => [...(await todasFichas()).values()].filter((f) => !f.off && !f.nu && !f.v && !f.vf).sort((a, b) => b.date.localeCompare(a.date));
   let luz = null; const acende = async () => { try { if (!document.hidden) luz = await navigator.wakeLock.request('screen'); } catch (e) { /* sem suporte */ } };
   let n = 0, pinta = Date.now() + 5000;
   try {
@@ -145,7 +148,7 @@ export async function recebe(ligacao, auto = false) {
     await corre(lotes(xs, 24), (g) => 'minis/' + g.map((x) => x.i).join('-'), async (ps, g) => {
       const boas = [];
       for (const p of ps) {
-        const x = g.find((y) => y.i === p.i); if (!x) continue; if (!p.b) { passo.mal++; continue; }
+        const x = g.find((y) => y.i === p.i); if (!x || tem.has(x.id)) continue; if (!p.b) { passo.mal++; continue; }
         const [date, time] = quando(x, p.d); if (!date) { passo.mal++; continue; }
         const f = { id: x.id, date, time, nome: x.n, pasta: x.p, e: p.e || [] }; if (p.la != null && p.lo != null) { f.la = p.la; f.lo = p.lo; const t = terra && terra(p.la, p.lo); if (t) [f.terra, f.pais] = t; }
         boas.push([f, p.b]);
@@ -159,7 +162,7 @@ export async function recebe(ligacao, auto = false) {
     diz({ fase: 'grande', n: 0, total: falta.length, cheio: falta.length > 0 && resta <= 0 }, true);
     if (!passo.cheio) await corre(lotes(falta, 6), (g) => 'grandes/' + g.map((f) => porId.get(f.id)).join('-'), async (ps, g) => {
       const boas = ps.map((p) => [g.find((f) => porId.get(f.id) === p.i), p]).filter(([f, p]) => f && p.b && !tem.get(f.id).off);
-      boas.forEach(([f, p]) => { f.g = 1; f.w = p.w; f.h = p.h; resta -= p.b.size; });
+      boas.forEach(([f, p]) => { delete f.nu; f.g = 1; f.w = p.w; f.h = p.h; resta -= p.b.size; });
       await escreve(['ficha', 'grande'], (s) => boas.forEach(([f, p]) => { s('ficha').put(f, f.id); s('grande').put(p.b, f.id); }));
       diz({ n: passo.n + g.length, cheio: resta <= 0 && passo.n + g.length < falta.length });
     });
