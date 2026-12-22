@@ -2,6 +2,8 @@ package pt.fortyplanner.fotografias;
 
 import android.content.ContentResolver;
 import android.content.ContentUris;
+import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -9,15 +11,13 @@ import android.net.Uri;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.ContactsContract.CommonDataKinds.Photo;
+import android.provider.ContactsContract.RawContacts;
 import android.util.Base64;
 import android.util.JsonWriter;
-import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStreamWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,60 +25,91 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Lê a fotografia grande de cada contacto (a mesma da app de contactos) e escreve-as num ficheiro interno, que a Ponte entrega ao FortyPlanner. */
+/** Lê a fotografia grande de cada contacto (a mesma da app de contactos) para a Ponte as entregar ao FortyPlanner. */
 final class Leitor {
     private static final int MINIMO = 240; // abaixo disto é só a miniatura
     private static final int MAXIMO = 1600;
-
-    interface Progresso { void vai(int feitos, int total); }
-
-    static final class Resultado { int grandes, miniaturas; }
+    private static final int ESPERA = 30_000;
 
     private static final class Imagem { byte[] dados; String tipo; int largura, altura; int lado() { return Math.min(largura, altura); } }
 
+    private final Context ctx;
     private final ContentResolver cr;
 
-    Leitor(ContentResolver cr) { this.cr = cr; }
+    Leitor(Context ctx) { this.ctx = ctx; cr = ctx.getContentResolver(); }
 
-    Resultado guarda(File destino, Progresso p) throws IOException {
-        Map<Long, String> nomes = new LinkedHashMap<>();
-        try (Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI, new String[] {ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY}, ContactsContract.Contacts.PHOTO_ID + " IS NOT NULL", null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)) {
-            while (c != null && c.moveToNext()) { String n = c.getString(1); if (n != null && !n.trim().isEmpty()) nomes.put(c.getLong(0), n.trim()); }
-        }
+    /** Nomes e números de quem tem fotografia nos contactos, para a Família dizer de quem as quer. */
+    byte[] lista() throws IOException {
         Map<Long, List<String>> numeros = new HashMap<>();
         try (Cursor c = cr.query(Phone.CONTENT_URI, new String[] {Phone.CONTACT_ID, Phone.NUMBER}, null, null, null)) {
             while (c != null && c.moveToNext()) junta(numeros, c.getLong(0), c.getString(1));
         }
-        // Um contacto pode vir de várias contas (Google, telemóvel…), cada uma com a sua fotografia.
-        Map<Long, List<Long>> fotos = new HashMap<>();
-        try (Cursor c = cr.query(ContactsContract.Data.CONTENT_URI, new String[] {ContactsContract.Data.CONTACT_ID, Photo.PHOTO_FILE_ID}, ContactsContract.Data.MIMETYPE + "=? AND " + Photo.PHOTO_FILE_ID + " IS NOT NULL", new String[] {Photo.CONTENT_ITEM_TYPE}, null)) {
-            while (c != null && c.moveToNext()) junta(fotos, c.getLong(0), c.getLong(1));
-        }
-
-        Resultado r = new Resultado();
-        try (JsonWriter w = new JsonWriter(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(destino), StandardCharsets.UTF_8), 65536))) {
-            w.beginObject().name("app").value("fortyplanner-fotografias").name("v").value(2).name("gente").beginArray();
-            int i = 0;
-            for (Map.Entry<Long, String> e : nomes.entrySet()) {
-                Imagem im = maior(e.getKey(), fotos.get(e.getKey()));
-                if (im != null && im.lado() >= MINIMO) {
-                    w.beginObject().name("n").value(e.getValue()).name("t").beginArray();
-                    List<String> ts = numeros.get(e.getKey());
-                    if (ts != null) for (String t : ts) w.value(t);
-                    w.endArray().name("w").value(im.largura).name("h").value(im.altura);
-                    w.name("f").value("data:" + im.tipo + ";base64," + Base64.encodeToString(im.dados, Base64.NO_WRAP)).endObject();
-                    r.grandes++;
-                } else r.miniaturas++;
-                p.vai(++i, nomes.size());
+        StringWriter t = new StringWriter();
+        try (JsonWriter w = new JsonWriter(t); Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI, new String[] {ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY}, ContactsContract.Contacts.PHOTO_ID + " IS NOT NULL", null, null)) {
+            w.beginArray();
+            while (c != null && c.moveToNext()) {
+                String n = c.getString(1);
+                if (n == null || n.trim().isEmpty()) continue;
+                w.beginObject().name("i").value(c.getLong(0)).name("n").value(n.trim()).name("t").beginArray();
+                List<String> ts = numeros.get(c.getLong(0));
+                if (ts != null) for (String x : ts) w.value(x);
+                w.endArray().endObject();
             }
-            w.endArray().endObject();
+            w.endArray();
         }
-        return r;
+        return t.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private Imagem maior(long contacto, List<Long> ids) {
+    /** As fotografias pedidas. Quem só tem miniatura vem sem fotografia (f a null). */
+    byte[] fotos(List<Long> ids) throws IOException {
+        Map<Long, Imagem> tem = new LinkedHashMap<>();
+        for (long id : ids) tem.put(id, maior(id));
+        // O Google só passa a fotografia grande para o telemóvel quando se abre a pessoa nos contactos. Pede-se aqui o mesmo.
+        int pedidos = 0;
+        for (Map.Entry<Long, Imagem> e : tem.entrySet()) if (!grande(e.getValue())) pedidos += pedeGrande(e.getKey());
+        long fim = System.currentTimeMillis() + ESPERA;
+        while (pedidos > 0 && System.currentTimeMillis() < fim) {
+            try { Thread.sleep(1200); } catch (InterruptedException x) { break; }
+            boolean falta = false;
+            for (Map.Entry<Long, Imagem> e : tem.entrySet()) if (!grande(e.getValue())) { e.setValue(maior(e.getKey())); falta |= !grande(e.getValue()); }
+            if (!falta) break;
+        }
+        StringWriter t = new StringWriter();
+        try (JsonWriter w = new JsonWriter(t)) {
+            w.beginArray();
+            for (Map.Entry<Long, Imagem> e : tem.entrySet()) {
+                Imagem im = e.getValue();
+                w.beginObject().name("i").value(e.getKey()).name("w").value(im == null ? 0 : im.largura).name("h").value(im == null ? 0 : im.altura).name("f");
+                if (grande(im)) w.value("data:" + im.tipo + ";base64," + Base64.encodeToString(im.dados, Base64.NO_WRAP)); else w.nullValue();
+                w.endObject();
+            }
+            w.endArray();
+        }
+        return t.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static boolean grande(Imagem im) { return im != null && im.lado() >= MINIMO; }
+
+    // O mesmo aviso que o telefone do Android (AOSP Dialer, GoogleAccountType.handleRawContactViewed) manda ao abrir uma pessoa.
+    private int pedeGrande(long contacto) {
+        int n = 0;
+        try (Cursor c = cr.query(RawContacts.CONTENT_URI, new String[] {RawContacts._ID}, RawContacts.CONTACT_ID + "=? AND " + RawContacts.ACCOUNT_TYPE + "='com.google' AND " + RawContacts.DELETED + "=0", new String[] {String.valueOf(contacto)}, null)) {
+            while (c != null && c.moveToNext()) {
+                Intent i = new Intent("com.google.android.gms.people.sync.focus.SYNC_HIGH_RES_PHOTO").setPackage("com.google.android.gms").setData(ContentUris.withAppendedId(RawContacts.CONTENT_URI, c.getLong(0)));
+                try { ctx.sendBroadcast(i); n++; } catch (RuntimeException x) { /* sem serviços Google: fica a miniatura */ }
+                // A forma antiga, para telemóveis onde os contactos do Google ainda passam por aqui.
+                try { ctx.startService(new Intent(Intent.ACTION_VIEW).setClassName("com.google.android.syncadapters.contacts", "com.google.android.syncadapters.contacts.SyncHighResPhotoIntentService").setDataAndType(i.getData(), RawContacts.CONTENT_ITEM_TYPE)); } catch (RuntimeException x) { /* não existe neste telemóvel */ }
+            }
+        }
+        return n;
+    }
+
+    private Imagem maior(long contacto) {
         Imagem melhor = null;
-        if (ids != null) for (long id : ids) melhor = escolhe(melhor, le(ContentUris.withAppendedId(ContactsContract.DisplayPhoto.CONTENT_URI, id), false));
+        // Um contacto pode vir de várias contas (Google, telemóvel…), cada uma com a sua fotografia.
+        try (Cursor c = cr.query(ContactsContract.Data.CONTENT_URI, new String[] {Photo.PHOTO_FILE_ID}, ContactsContract.Data.CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + "=? AND " + Photo.PHOTO_FILE_ID + " IS NOT NULL", new String[] {String.valueOf(contacto), Photo.CONTENT_ITEM_TYPE}, null)) {
+            while (c != null && c.moveToNext()) melhor = escolhe(melhor, le(ContentUris.withAppendedId(ContactsContract.DisplayPhoto.CONTENT_URI, c.getLong(0)), false));
+        }
         // A que a app de contactos escolheria; serve também se a lista acima vier vazia.
         return escolhe(melhor, le(ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contacto), true));
     }

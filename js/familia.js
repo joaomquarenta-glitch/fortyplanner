@@ -322,7 +322,7 @@ export function renderFamilia(main) {
   // Só no telemóvel: oferece as fotografias grandes, e os números de quem ainda não os tem.
   function paintCompleta() {
     const s = $('#fi-slot'); if (s.querySelector('#fi-ver')) return;
-const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.feito) : n && (st.fotos || (temApp() && !localStorage.getItem('fp-fam-fotos'))) ? cartaoFotos(n, st.fotos) : '';
+const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.feito) : n && (st.fotos || (temApp() && !localStorage.getItem('fp-fam-fotos3'))) ? cartaoFotos(n, st.fotos) : '';
     s.innerHTML = fotos + (temContactos() && porCompletar(contacts).length && !localStorage.getItem('fp-fam-comp') ? cartaoCompleta() : '');
   }
 
@@ -371,7 +371,7 @@ const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.fe
   }
 
   // Pessoas juntadas do Google Calendar ou dos contactos do telemóvel.
-  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) { localStorage.removeItem('fp-fam-comp'); localStorage.removeItem('fp-fam-fotos'); } paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
+  const feito = async (r) => { if (disposed) return; $('#fi-slot').innerHTML = ''; await load(); if (r) { if (r.novos) { localStorage.removeItem('fp-fam-comp'); localStorage.removeItem('fp-fam-fotos3'); } paintCompleta(); toast(resumo(r) + '.'); import('./push.js').then((m) => m.schedulePush(false, 1500)).catch(() => {}); } };
   aEspera().then((xs) => { if (xs && !disposed) $('#fi-slot').innerHTML = cartaoEspera(xs.length); });
   const onClick = async (e) => {
     const t = e.target.closest('button');
@@ -460,7 +460,7 @@ const n = semGrande(contacts).length; const fotos = st.feito ? cartaoFeito(st.fe
 
   load().then(async () => {
     if (!liga || disposed) return; st.fotos = 'vem'; paintCompleta(); const r = await trazFotos(liga); st.fotos = r ? '' : 'nao';
-    if (r) { localStorage.setItem('fp-fam-fotos', '1'); st.feito = r.fotos || r.faltam.length ? r : null; } if (!disposed) await load();
+    if (r) { if (!r.soMini.length) localStorage.setItem('fp-fam-fotos3', '1'); st.feito = r; } if (!disposed) await load();
   });
   return () => {
     disposed = true;

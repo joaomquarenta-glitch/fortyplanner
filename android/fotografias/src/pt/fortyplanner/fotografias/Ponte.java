@@ -7,10 +7,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -18,10 +15,13 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Entrega as fotografias ao FortyPlanner dentro do próprio telemóvel. Só ouve em 127.0.0.1, com um código novo de cada vez,
- * só responde à página do FortyPlanner, e fecha e apaga tudo depois de entregar (ou ao fim de dois minutos e meio).
+ * só responde à página do FortyPlanner, e fecha depois de entregar (ou ao fim de dois minutos e meio). Não grava nada.
+ * Pedidos: /código/lista (quem tem fotografia) e /código/fotos/1-5-9 (as fotografias dessas pessoas).
  */
 public final class Ponte extends Service {
     static final String ORIGEM = "https://joaomquarenta-glitch.github.io";
@@ -49,8 +49,6 @@ public final class Ponte extends Service {
         if (p != null) try { p.close(); } catch (IOException x) { /* já estava fechada */ }
     }
 
-    static File ficheiro(android.content.Context c) { return new File(c.getCacheDir(), "fotografias.json"); }
-
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
@@ -61,8 +59,7 @@ public final class Ponte extends Service {
         final String c = codigo;
         new Thread(() -> {
             if (p != null) serve(p, c);
-            // Se entretanto começou outra passagem, o ficheiro e o serviço já são dela.
-            if (p == porta || porta == null) { fecha(); ficheiro(this).delete(); }
+            if (p == porta) fecha(); // se entretanto começou outra passagem, a porta já é dela
             stopSelf(id);
         }).start();
         return START_NOT_STICKY;
@@ -88,13 +85,21 @@ public final class Ponte extends Service {
         for (String l; (l = r.readLine()) != null && !l.isEmpty(); ) if (l.regionMatches(true, 0, "origin:", 0, 7)) origem = l.substring(7).trim();
         OutputStream o = s.getOutputStream();
         String base = "Access-Control-Allow-Origin: " + ORIGEM + "\r\nAccess-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnection: close\r\n";
-        boolean certo = pedido != null && ORIGEM.equals(origem) && pedido.contains(" /" + c + " ");
-        File f = ficheiro(this);
+        boolean certo = pedido != null && ORIGEM.equals(origem) && pedido.contains(" /" + c + "/");
         if (certo && pedido.startsWith("OPTIONS ")) { o.write(("HTTP/1.1 204 No Content\r\n" + base + "\r\n").getBytes(StandardCharsets.US_ASCII)); return; }
-        if (!certo || !pedido.startsWith("GET ") || !f.exists()) { o.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII)); return; }
-        o.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + f.length() + "\r\n" + base + "\r\n").getBytes(StandardCharsets.US_ASCII));
-        try (InputStream in = new FileInputStream(f)) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); }
+        if (!certo || !pedido.startsWith("GET ")) { o.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII)); return; }
+        String caminho = pedido.split(" ")[1].substring(c.length() + 2);
+        boolean fotos = caminho.startsWith("fotos/");
+        Leitor leitor = new Leitor(this);
+        byte[] f;
+        try {
+            List<Long> ids = new ArrayList<>();
+            if (fotos) for (String x : caminho.substring(6).split("-")) if (!x.isEmpty() && ids.size() < 200) ids.add(Long.parseLong(x));
+            f = fotos ? leitor.fotos(ids) : leitor.lista();
+        } catch (RuntimeException x) { o.write(("HTTP/1.1 500 Erro\r\nContent-Length: 0\r\n" + base + "\r\n").getBytes(StandardCharsets.US_ASCII)); return; }
+        o.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + f.length + "\r\n" + base + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        o.write(f);
         o.flush();
-        entregue = true;
+        entregue = fotos;
     }
 }
