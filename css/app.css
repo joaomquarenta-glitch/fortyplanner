@@ -457,7 +457,7 @@ h1.title { margin: 0; font-family: var(--display); font-weight: var(--dw); font-
 .fam-row-text span { font-size: 12px; color: var(--muted); }
 .fam-row-text em { font-style: normal; font-weight: 700; color: var(--accent); }
 .fam-av { width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; background: var(--surface2) center / cover no-repeat; }
-.fam-av-empty { display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #7a5cff)); color: var(--on-accent); font-weight: 700; font-size: 15px; }
+.fam-av-empty { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 15px; }
 .fam-detail { position: relative; overflow: hidden; border-radius: var(--r); box-shadow: var(--shadow); min-height: 560px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(150deg, #4f74bd, #1d2433 72%) center / cover no-repeat; }
 .fam-detail.has-photo { background-color: #000; background-size: cover; background-position: center 30%; }
 .fam-detail-empty { display: grid; place-items: center; background: var(--surface); padding: 24px; text-align: center; justify-content: center; }

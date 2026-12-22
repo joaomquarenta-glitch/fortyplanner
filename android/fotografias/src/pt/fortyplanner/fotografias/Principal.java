@@ -19,14 +19,15 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.io.IOException;
 
-/** Abre, lê as fotografias e passa-as para a Família, tudo sozinho. Só para se for preciso autorizar os contactos. */
+/** Abre a Família e deixa a Ponte a entregar as fotografias, tudo sozinho. Só para se for preciso autorizar os contactos. */
 public final class Principal extends Activity {
     private static final String FAMILIA = Ponte.ORIGEM + "/fortyplanner/?fotos=%s#/familia";
     private static final int AZUL = 0xFF0071E3, TEXTO = 0xFF1D1D1F, SUAVE = 0xFF5B5F6B;
     private TextView texto;
     private Button principal;
-    private boolean ocupado, saiu;
+    private boolean saiu;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -57,7 +58,7 @@ public final class Principal extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (saiu && !ocupado) inicio(Ponte.entregue ? "As fotografias já estão na Família. Podes fechar esta app." : "As fotografias ainda não chegaram à Família. Toca no botão e, se o Chrome perguntar, permite o acesso.");
+        if (saiu) inicio(Ponte.entregue ? "As fotografias já estão na Família. Podes fechar esta app." : "As fotografias ainda não chegaram à Família. Toca no botão e, se o Chrome perguntar, permite o acesso.");
     }
 
     private void inicio(String t) { texto.setText(t); acao("Trazer as fotografias", v -> comeca()); }
@@ -65,34 +66,16 @@ public final class Principal extends Activity {
     private void acao(String t, View.OnClickListener f) { principal.setText(t); principal.setEnabled(true); principal.setAlpha(1f); principal.setOnClickListener(f); }
 
     private void comeca() {
-        if (ocupado) return;
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 1); return; }
-        ocupado = true;
-        principal.setEnabled(false); principal.setAlpha(.5f);
-        texto.setText("A ler os contactos…");
-        new Thread(() -> {
-            Leitor.Resultado r = null;
-            String ligacao = null;
-            try { ligacao = Ponte.abre(); r = new Leitor(getContentResolver()).guarda(Ponte.ficheiro(this), (n, total) -> { if (n % 5 == 0 || n == total) runOnUiThread(() -> texto.setText("A ler " + n + " de " + total + "…")); }); } catch (Exception x) { /* mensagem abaixo */ }
-            final Leitor.Resultado f = r;
-            final String g = ligacao;
-            runOnUiThread(() -> fim(f, g));
-        }).start();
-    }
-
-    private void fim(Leitor.Resultado r, String ligacao) {
-        ocupado = false;
-        if (r == null || r.grandes == 0) Ponte.fecha();
-        if (r == null) { inicio("Não consegui ler as fotografias. Tenta outra vez."); return; }
-        if (r.grandes == 0) { inicio(r.miniaturas == 0 ? "Não encontrei fotografias nos contactos deste telemóvel." : "Os contactos deste telemóvel só têm miniaturas. Não há fotografias grandes para levar."); return; }
         texto.setText("A abrir a Família…");
         try {
+            String ligacao = Ponte.abre();
             startForegroundService(new Intent(this, Ponte.class));
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(FAMILIA, ligacao)));
             i.setPackage(forty(i)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             saiu = true;
             startActivity(i);
-        } catch (RuntimeException x) { Ponte.fecha(); saiu = false; inicio("Não consegui abrir o FortyPlanner. Confirma que o Chrome está instalado."); }
+        } catch (IOException | RuntimeException x) { Ponte.fecha(); saiu = false; inicio("Não consegui abrir o FortyPlanner. Confirma que o Chrome está instalado."); }
     }
 
     // O FortyPlanner instalado no ecrã principal; sem ele, o Chrome, que guarda os mesmos dados.
