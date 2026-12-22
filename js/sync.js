@@ -5,7 +5,7 @@
 // - Em conflito ganha a alteração mais recente (por item).
 import { db, STORES, onLocalChange } from './db.js';
 
-const URL_BASE = 'https://wciykayydkunczegjenz.supabase.co';
+export const URL_BASE = 'https://wciykayydkunczegjenz.supabase.co';
 const API_KEY = 'sb_publishable__giiy-Dgr_E60GbfSjf8Iw_Z-33EfTG'; // chave pública (as regras RLS protegem os dados)
 const TABLE = 'planner_items';
 const BUCKET = 'planner';

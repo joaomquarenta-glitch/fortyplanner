@@ -1,0 +1,18 @@
+// Angel: resumo falado da manhã (botão no Início e «bom dia»).
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); const errs = []; let mal = 0; const ok = (n, c, x) => { console.log((c ? 'OK   ' : 'FALHA ') + n, c ? '' : JSON.stringify(x)); if (!c) mal++; };
+  const novo = async (w, hora) => { const ctx = await b.newContext({ viewport: { width: w, height: 900 }, timezoneId: 'Europe/Lisbon' }); await ctx.clock.install({ time: new Date(`2026-12-23T${hora}:00Z`) }); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+    await p.route(/^https:/, (r) => (/api\.open-meteo/.test(r.request().url()) ? r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ current: { temperature_2m: 11.6, weather_code: 3 }, daily: { temperature_2m_max: [15, 14], temperature_2m_min: [8, 7], precipitation_probability_max: [40, 10], weather_code: [61, 3] } }) }) : r.abort()));
+    await p.goto('http://localhost:8765/#/inicio'); await p.waitForSelector('.in-head'); return p; };
+  const p = await novo(1440, '08:10');
+  await p.evaluate(async () => { const { db } = await import('./js/db.js'); await db.set('settings', 'nome', 'Rita'); await db.set('settings', 'evento:a', { id: 'a', title: 'Dentista', date: '2026-12-23', start: '10:00', end: '11:00', remind: -1, repeat: 'none' }); await db.set('trabalho', 't', { id: 't', title: 'Enviar proposta', plan: '2026-12-23', status: 'todo' }); await db.set('familia', 'c', { id: 'c', name: 'Ana', bDay: 26, bMonth: 12 }); await db.set('familia', 'd', { id: 'd', name: 'Rui', contactoCada: 30, contactoDesde: '2026-10-01' });
+    await db.set('cinema', 'sv:tt1', { id: 'tt1', type: 'series', name: 'A Ilha', estado: 'aver', prox: [{ s: 2, e: 5, d: '2026-12-23T21:00:00Z', t: 'X' }], epAt: Date.now() }); await db.set('saude', 'valor:1', { id: 'valor:1', type: 'valor', name: 'Colesterol total', value: 250, date: '2026-12-01' }); });
+  await p.reload(); await p.waitForSelector('#in-manha'); await p.waitForTimeout(500); await p.screenshot({ path: '/tmp/mn-pc.png' }); await p.click('#in-manha'); await p.waitForSelector('dialog.voz[open]'); await p.waitForFunction(() => document.querySelector('#voz-caption').textContent.length > 60);
+  const t = await p.$eval('#voz-caption', (x) => x.textContent); console.log(t); await p.waitForTimeout(6500); await p.screenshot({ path: '/tmp/mn-angel.png' });
+  ok('tudo dito', /Bom dia, Rita! Hoje é .*Hoje em Lisboa: chuva fraca, entre 8 e 15 graus.*Enviar proposta.*Dentista às 10:00.*Faz anos Ana a 26 de dezembro.*falares com Rui/.test(t), t); ok('episódio', /episódio novo de A Ilha/.test(t), t); ok('sem saúde', !/olesterol|250/.test(t));
+  await p.keyboard.press('Escape'); await p.reload(); await p.waitForSelector('.in-head'); await p.waitForTimeout(500); ok('só uma vez por dia', !(await p.$('#in-manha')));
+  ok('bom dia dito à Angel', /Bom dia, Rita!.*Dentista/.test(await p.evaluate(async () => (await (await import('./js/voz.js')).responder('Bom dia Angel')).text)));
+  const q = await novo(400, '15:00'); await q.waitForTimeout(500); ok('à tarde não aparece', !(await q.$('#in-manha'))); const m = await novo(400, '07:30'); await m.waitForSelector('#in-manha'); await m.waitForTimeout(500); ok('telemóvel', await m.evaluate(() => document.documentElement.scrollWidth <= 400)); await m.screenshot({ path: '/tmp/mn-tel.png' }); await m.click('#in-manha-x'); ok('dispensar', !(await m.$('.in-manha')));
+  ok('sem erros', !errs.length, errs); await b.close(); process.exit(mal ? 1 : 0);
+})().catch((e) => { console.log('FALHA', e.message); process.exit(1); });

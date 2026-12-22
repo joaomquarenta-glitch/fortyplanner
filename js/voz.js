@@ -309,7 +309,7 @@ async function tempo(n) {
     const c = TX[j.daily.weather_code[i]] || 'tempo variável';
     const chuva = j.daily.precipitation_probability_max[i];
     return { text: `${amanha ? 'Amanhã' : 'Hoje'} em Lisboa: ${c}, entre ${Math.round(j.daily.temperature_2m_min[i])} e ${Math.round(j.daily.temperature_2m_max[i])} graus${chuva != null ? ', ' + chuva + '% de probabilidade de chuva' : ''}.${amanha ? '' : ' Agora estão ' + Math.round(j.current.temperature_2m) + ' graus.'}` };
-  } catch (e) { return { text: 'Não consegui ver o tempo agora. Precisa de internet.' }; }
+  } catch (e) { return { falhou: true, text: 'Não consegui ver o tempo agora. Precisa de internet.' }; }
 }
 
 async function livrosInfo(n) {
@@ -331,7 +331,7 @@ async function igInfo(n) {
   return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
 }
 
-const AJUDA = 'Sou a Angel. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
 // ---------- «Despejar a cabeça» (Início): uma ideia por linha, a app percebe o que é cada uma ----------
 const ab = (w) => new RegExp('(?<![\\p{L}])' + w + '(?![\\p{L}])\\.?', 'giu');
@@ -389,6 +389,25 @@ export async function guardaInterpretado(x) {
   await db.set('trabalho', t.id, t);
 }
 
+// «Bom dia»: tempo, agenda, tarefas, aniversários, episódios e contactos, dito de seguida.
+export async function resumoManha(agora = new Date()) {
+  const nome = (await db.get('settings', 'nome')) || ''; const h = agora.getHours();
+  const p = [`${h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'}${nome ? ', ' + nome : ''}! Hoje é ${nice(agora)}.`];
+  // Sem internet, ou se demorar, o resumo segue sem o tempo.
+  const t = await Promise.race([tempo(''), new Promise((ok) => setTimeout(ok, 5000, null))]); if (t && !t.falhou) p.push(t.text);
+  p.push((await resumoDia(agora)).text);
+  const fam = (await db.all('familia')).map(([, c]) => c); const perto = [];
+  for (let i = 1; i <= 7; i++) { const d = addDays(agora, i); fam.filter((c) => c && c.bMonth === d.getMonth() + 1 && c.bDay === d.getDate()).forEach((c) => perto.push(`${c.name} ${i === 1 ? 'amanhã' : 'a ' + d.getDate() + ' de ' + MESES[d.getMonth()]}`)); }
+  if (perto.length) p.push(`${perto.length === 1 ? 'Faz anos' : 'Fazem anos'} ${lista(perto.slice(0, 3))}.`);
+  try {
+    const { novosEpisodios } = await import('./episodios.js');
+    const eps = novosEpisodios((await db.all('cinema')).filter(([c]) => String(c).startsWith('sv:')).map(([, x]) => x), agora).filter((e) => e.k === keyOf(agora));
+    if (eps.length) p.push(`Sai hoje episódio novo de ${lista([...new Set(eps.map((e) => e.x.name))].slice(0, 3))}.`);
+    const falar = (await (await import('./familia.js')).contactosAtrasados()).slice(0, 2); if (falar.length) p.push(`Está na altura de falares com ${lista(falar.map((x) => x.c.name))}.`);
+  } catch (e) { /* o resto do resumo já está feito */ }
+  return { text: p.join(' '), go: null };
+}
+
 export async function responder(frase) {
   const o = limpa(frase);
   const n = norm(o);
@@ -398,6 +417,7 @@ export async function responder(frase) {
   const pq = o.match(/^(?:procura|pesquisa|encontra|procurar|pesquisar)(?:\s(?:por|o|a|os|as|pelo|pela))?\s+(.+)$/i);
   if (pq) { const q = pq[1].replace(/[.!?]+$/, ''); setTimeout(() => window.dispatchEvent(new CustomEvent('fp-pesquisa', { detail: q })), 900); return { text: 'A procurar «' + q + '».' }; }
   if (/(\bajuda\b|ajuda-me|o que (e que )?(sabes|consegues|podes) fazer|que (comandos|coisas) (sabes|conheces|percebes)|como (e que )?funcionas|o que fazes|comandos)/.test(n)) return { text: AJUDA };
+  if (/^(ola )?bom dia\b/.test(n) && n.split(' ').length <= 4 || /resumo (falado )?da manha/.test(n)) { localStorage.setItem('fp-manha', keyOf(new Date())); return resumoManha(); }
   if (/^(ola|bom dia|boa tarde|boa noite|ei|hey|oi|viva)\b/.test(n) && n.split(' ').length <= 3) {
     const nome = (await db.get('settings', 'nome')) || '';
     const h = new Date().getHours();
@@ -568,6 +588,7 @@ export function initVoz() {
   const legenda = (txt) => {
     clearInterval(capTimer);
     const words = txt.split(/\s+/).filter(Boolean);
+    caption.classList.toggle('longa', words.length > 28);
     caption.innerHTML = words.map((w) => `<span>${esc(w)}</span>`).join(' ');
     const spans = [...caption.children];
     let i = 0;
@@ -766,6 +787,8 @@ export function initVoz() {
   setTimeout(wakeStart, 1200);
 
   btn.addEventListener('click', () => { byWake = false; abrir(true); });
+  // Outro sítio da app pede à Angel que diga qualquer coisa (ex.: «Ouvir o resumo da manhã» no Início).
+  window.addEventListener('fp-angel', (e) => { byWake = true; abrir('wake'); tratar(e.detail); });
   $('.voz-sphere').addEventListener('click', ouvir);
   dlg.addEventListener('close', fechar);
   dlg.addEventListener('click', (e) => {

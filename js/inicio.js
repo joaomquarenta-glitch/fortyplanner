@@ -322,6 +322,7 @@ export function renderInicio(main) {
           </div>
         </div>
       </header>
+      ${h >= 5 && h < 13 && localStorage.getItem('fp-manha') !== data.today ? `<div class="in-manha in-a" style="--d:1"><button class="btn" id="in-manha">${icon('som')}<span>Ouvir o resumo da manhã</span></button><button class="icon-btn sm" id="in-manha-x" aria-label="Hoje não">✕</button></div>` : ''}
       <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>
       <div class="in-dash">
         <div class="dia-slot" id="dia-slot"></div>
@@ -507,6 +508,11 @@ export function renderInicio(main) {
     const t = e.target.closest('button');
     if (!t || dlg.contains(t)) return;
     if (t.id === 'in-screen') { toggleScreen(); return; }
+    if (t.id === 'in-manha' || t.id === 'in-manha-x') {
+      localStorage.setItem('fp-manha', data.today); t.closest('.in-manha').remove();
+      if (t.id === 'in-manha') { for (let i = 0; i < 60 && !document.querySelector('.voz-btn'); i++) await new Promise((ok) => setTimeout(ok, 100)); window.dispatchEvent(new CustomEvent('fp-angel', { detail: 'Bom dia' })); }
+      return;
+    }
     if (t.id === 'in-org') { bento.aberto() ? bento.fecha() : bento.abre(); return; }
     if (t.dataset.roda) { data.rodaModo = t.dataset.roda; await db.set('settings', 'roda-modo', data.rodaModo); paint(); return; }
     if (t.id === 'in-name') { const nome = prompt('Como te devo chamar?', data.nome || ''); if (nome !== null) { await db.set('settings', 'nome', nome.trim().slice(0, 30)); load(); } return; }

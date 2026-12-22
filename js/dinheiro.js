@@ -167,7 +167,7 @@ export function renderDinheiro(main) {
     const fixasPorPagar = D.fixas.filter((f) => f.active !== false && !D.pagos[st.ym + ':' + f.id]);
     const list = xs.filter((m) => st.filtro === 'todos' || m.kind === st.filtro);
     $('#din-body').innerHTML = `
-      <div class="din-month"><button class="btn ghost small" data-ym="-1" aria-label="Mês anterior">‹</button><h2>${ymLabel(st.ym)}</h2><button class="btn ghost small" data-ym="1" aria-label="Mês seguinte">›</button>${isNow ? '' : '<button class="btn ghost small" data-ym="0">Este mês</button>'}<span class="spacer"></span><button class="btn ghost small" id="din-xlsx">Exportar Excel</button></div>
+      <div class="din-month"><button class="btn ghost small" data-ym="-1" aria-label="Mês anterior">‹</button><h2>${ymLabel(st.ym)}</h2><button class="btn ghost small" data-ym="1" aria-label="Mês seguinte">›</button>${isNow ? '' : '<button class="btn ghost small" data-ym="0">Este mês</button>'}<span class="spacer"></span><button class="btn small" id="din-extrato">Importar extrato</button><button class="btn ghost small" id="din-xlsx">Exportar Excel</button></div>
       ${isNow ? '<section class="card din-q" id="din-q"></section>' : ''}
       <div class="din-kpis">
         <div class="card din-kpi"><span>Entrou</span><b class="pos">${money(rec)}</b></div>
@@ -328,6 +328,7 @@ export function renderDinheiro(main) {
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const v = parseVal(f.amount.value); if (!(v > 0)) { f.amount.setCustomValidity('Escreve um valor, ex.: 12,50'); f.amount.reportValidity(); f.amount.setCustomValidity(''); return; }
       const nx = { ...(m || {}), kind, amount: v, desc: f.desc.value.trim(), cat: f.cat.value, date: f.date.value };
+      if (m && m.banco && m.cat !== nx.cat) { nx.catCerta = true; nx.catCertaEm = new Date().toISOString(); } // a próxima importação aprende com esta correção
       if (m) { nx.amount = Math.round(v * 100) / 100; await db.set('dinheiro', 'mov:' + m.id, nx); ping(); } else await addMov(nx);
       d.close(); st.ym = nx.date.slice(0, 7); toast('Guardado.'); load();
     });
@@ -413,6 +414,7 @@ export function renderDinheiro(main) {
     if (b.id === 'din-add') { openMov(null); return; }
     if (b.id === 'din-eye') { st.hide = !st.hide; localStorage.setItem('fp-din-hide', st.hide ? '1' : '0'); main.querySelector('.din').classList.toggle('din-hide', st.hide); b.setAttribute('aria-pressed', String(st.hide)); b.innerHTML = icon(st.hide ? 'olhoFechado' : 'olho') + '<span class="sr-only">Esconder os valores</span>'; return; }
     if (b.id === 'din-xlsx') { exportXlsx(); return; }
+    if (b.id === 'din-extrato') { (await import('./din-extrato.js')).openExtrato({ onDone: (ym) => { if (!disposed) { st.ym = ym; load(); } } }); return; }
     if (b.dataset.ym) { st.ym = b.dataset.ym === '0' ? todayKey().slice(0, 7) : shiftYm(st.ym, Number(b.dataset.ym)); paint(); return; }
     if (b.dataset.yy) { st.ym = shiftYm(st.ym, 12 * Number(b.dataset.yy)); paint(); return; }
     if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paint(); return; }

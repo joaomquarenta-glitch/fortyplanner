@@ -2,6 +2,8 @@ import { mountFoco } from './foco.js';
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
 import { vibra } from './toque.js';
+import { icon } from './icones.js';
+import { gerarTarefas, openModelos } from './tarefas-modelo.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -58,6 +60,7 @@ export function renderTrabalho(main) {
       <div class="page-head">
         <div><h1 class="title">Trabalho</h1><div class="subtitle" id="wk-label"></div></div>
         <div class="wk-head-actions">
+          <button class="btn ghost" id="wk-repetidas">Repetidas</button>
           <button class="btn ghost" id="wk-export">Exportar para Excel</button>
           <div class="seg" role="tablist" aria-label="Folha">
             <button role="tab" data-period="dia">Diária</button><button role="tab" data-period="semana">Semanal</button><button role="tab" data-period="mes">Mensal</button><button role="tab" data-period="ano">Anual</button>
@@ -115,6 +118,7 @@ export function renderTrabalho(main) {
   const toast = (msg) => { const t = $('#wk-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
 
   async function load() {
+    await gerarTarefas(today);
     tasks = (await db.all('trabalho')).map(([, v]) => v);
     const e = await db.get('settings', 'energia:' + today);
     if (e) energy = e;
@@ -217,7 +221,7 @@ export function renderTrabalho(main) {
     const idx = COLS.findIndex((c) => c[0] === t.status);
     return `<article class="wk-card" draggable="true" data-id="${t.id}">
       <button class="wk-card-open" data-edit="${t.id}" aria-label="Editar ${esc(t.title)}"></button>
-      <div class="wk-card-top"><span class="chip p-${PRIO_RANK[t.priority]}">${t.priority}</span>${t.tag ? `<span class="wk-tag">${esc(t.tag)}</span>` : ''}</div>
+      <div class="wk-card-top"><span class="chip p-${PRIO_RANK[t.priority]}">${t.priority}</span>${t.tag ? `<span class="wk-tag">${esc(t.tag)}</span>` : ''}${t.modelo ? `<span class="wk-rep" title="Tarefa repetida">${icon('repetir')}<span class="sr-only">Repetida</span></span>` : ''}</div>
       <div class="wk-card-title">${esc(t.title)}</div>
       <div class="wk-card-dates"><span>Atribuída: <b>${curto(t.assigned)}</b></span>${t.status === 'done' ? `<span>Finalizada: <b>${curto(t.doneDate)}</b></span>` : t.due ? `<span class="${late ? 'late' : ''}">Prazo: <b>${curto(t.due)}</b></span>` : ''}</div>
       <div class="wk-card-move">
@@ -256,6 +260,7 @@ export function renderTrabalho(main) {
     t.updated = new Date().toISOString();
     await db.set('trabalho', t.id, t);
     paint();
+    if (to === 'done' && t.modelo) { await gerarTarefas(today); if (!disposed) load(); }
   }
 
   function openEditor(t) {
@@ -297,6 +302,7 @@ export function renderTrabalho(main) {
     if (b.dataset.edit) { openEditor(tasks.find((t) => t.id === b.dataset.edit)); return; }
     if (b.dataset.move) { setStatus(b.dataset.move, b.dataset.to); return; }
     if (b.id === 'wk-add') { openEditor(null); return; }
+    if (b.id === 'wk-repetidas') { openModelos({ onChange: () => { if (!disposed) load(); } }); return; }
     if (b.id === 'wk-export') { exportXlsx(); return; }
     if (b.id === 'wk-confirm') {
       const ep = energyPlan();
@@ -339,6 +345,7 @@ export function renderTrabalho(main) {
     await db.set('trabalho', t.id, t);
     if (!editing) tasks.push(t);
     dlg.close(); paint();
+    if (status === 'done' && t.modelo) load();
   });
 
   const foco = mountFoco($('#wk-foco'), () => tasks);
