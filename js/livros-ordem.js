@@ -191,4 +191,3 @@ export function initOrdenar(raiz, { livros, depois }) {
     }
   };
 }
-const avaria = ;
