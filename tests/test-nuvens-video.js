@@ -18,13 +18,13 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
       await db.set('livros', 'b1', { id: 'b1', title: '<b>Pensa</b>', author: 'John Verdon', status: 'a-ler' });
     });
     await vai('inicio'); ok(q + 'a saudação chega palavra a palavra', await ha('fp-palavra')); await p.waitForTimeout(2500);
-    const i1 = await p.evaluate(() => ({ n: document.querySelectorAll('.nv-foto').length, img: document.querySelectorAll('.nv-foto-i > img').length, reais: document.querySelectorAll('.nv-foto-i > :is(img, .re)').length, topo: document.querySelector('.nv-fila').getBoundingClientRect().top >= document.querySelector('.in-head-main').getBoundingClientRect().bottom, alt: new Set([...document.querySelectorAll('.nv-foto')].map((x) => Math.round(x.getBoundingClientRect().top))).size, passos: document.querySelectorAll('.nv-passo').length, fita: document.querySelectorAll('.nv-t').length, livro: document.querySelectorAll('.nv-foto b')[1].textContent, campo: document.querySelector('#dia-cabeca').offsetHeight > 0, larg: document.documentElement.scrollWidth <= innerWidth }));
-    ok(q + 'fila nivelada, campo de ideias aberto, passos e fita', i1.n === 6 && i1.img === 1 && i1.reais === 6 && i1.topo && i1.alt === 1 && i1.passos === 6 && i1.fita === 8 && i1.livro === '<b>Pensa</b>' && i1.campo && i1.larg, JSON.stringify(i1));
+    const i1 = await p.evaluate(() => ({ n: document.querySelectorAll('.nv-foto').length, img: document.querySelectorAll('.nv-foto-i > img').length, reais: document.querySelectorAll('.nv-foto-i > :is(img, .re)').length, topo: document.querySelector('.nv-fila').getBoundingClientRect().top >= document.querySelector('.in-head-main').getBoundingClientRect().bottom, alt: new Set([...document.querySelectorAll('.nv-foto')].map((x) => Math.round(x.getBoundingClientRect().top))).size, fita: document.querySelectorAll('.nv-t').length, livro: document.querySelectorAll('.nv-foto b')[1].textContent, fora: document.querySelectorAll('.nv-passo, .nv-linha, .dia-cabeca, .in-lema').length, larg: document.documentElement.scrollWidth <= innerWidth }));
+    ok(q + 'fila nivelada e fita, sem lema, sem campo de ideias e sem passos', i1.n === 6 && i1.img === 1 && i1.reais === 6 && i1.topo && i1.alt === 1 && i1.fita === 8 && i1.livro === '<b>Pensa</b>' && !i1.fora && i1.larg, JSON.stringify(i1));
     await p.evaluate(() => window.dispatchEvent(new CustomEvent('fp-sync'))); await p.waitForTimeout(400);
     ok(q + 'atualizar os dados não repete a entrada nem duplica', await p.evaluate(() => document.querySelectorAll('.nv-fila').length === 1 && document.querySelectorAll('.nv-base').length === 1 && !document.getAnimations().some((a) => a.id === 'fp-palavra')));
     // mudar de tema com o Início aberto
     const tema = (e) => p.evaluate(async (x) => { (await import('./js/aspeto.js')).applyAspeto({ estilo: x, modo: 'claro' }); }, e);
-    await tema('vidro'); await p.waitForTimeout(400); ok(q + 'noutro tema a fila sai', await p.evaluate(() => !document.querySelector('.nv-fila') && !document.querySelector('.nv-ideia').offsetHeight));
+    await tema('vidro'); await p.waitForTimeout(400); ok(q + 'noutro tema a fila sai', await p.evaluate(() => !document.querySelector('.nv-fila')));
     await tema('nuvens'); await p.waitForTimeout(1200); ok(q + 'e volta com o Nuvens', await p.evaluate(() => document.querySelectorAll('.nv-foto').length === 6));
     // pastas
     await vai('fotografia'); await p.waitForTimeout(1500); await p.click('#main [data-tab="albuns"]');
@@ -47,8 +47,7 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
     // menu
     if (tel) { await p.click('#tab-more'); await p.waitForTimeout(600); }
     ok(q + 'o perfil no menu mostra nome e percentagem', /Quarenta.*9%/s.test(await p.textContent((tel ? '#settings-sheet' : '.side') + ' .nv-eu')));
-    await p.click((tel ? '#settings-sheet' : '.side') + ' .nv-ideia'); await p.waitForTimeout(1800);
-    ok(q + '«Começar uma ideia» abre o campo pronto a escrever', await p.evaluate(() => document.activeElement.id === 'dia-cabeca'));
+    if (tel) { await p.keyboard.press('Escape'); await p.waitForTimeout(400); }
     // Filmes: a barra fica por baixo da imagem, também ao descer a página
     await vai('filmes'); await p.waitForSelector('.sv-hero'); await p.waitForTimeout(1500);
     const fi = await p.evaluate(() => { const h = document.querySelector('.sv-hero').getBoundingClientRect(), a = document.querySelector('.sv-bar'); return { folga: a.getBoundingClientRect().top - h.bottom, pos: getComputedStyle(a).position }; });

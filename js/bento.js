@@ -9,7 +9,6 @@ import { icon } from './icones.js';
 
 // [id, seletor do cartão, nome, largura por omissão em colunas de 12]
 export const TILES = [
-  ['cabeca', '.dia-cabeca', 'Despejar a cabeça', 7],
   ['agua', '.dia-agua', 'Água', 4],
   ['sono', '.dia-sono', 'Sono', 4],
   ['mov', '.dia-mov', 'Movimento', 4],
@@ -26,7 +25,7 @@ export const TILES = [
 ];
 const SO_PC = ['faixa']; // não existe no telemóvel
 // No computador as caixas são grandes: metade da janela ou toda. Têm ordem e largura próprias (pcOrdem, pcLargo).
-const PC_ORDEM = ['hero', 'sono', 'agua', 'mov', 'faixa', 'anos', 'diario', 'habitos', 'numeros', 'ig', 'saude', 'cabeca', 'roda', 'revisao'];
+const PC_ORDEM = ['hero', 'sono', 'agua', 'mov', 'faixa', 'anos', 'diario', 'habitos', 'numeros', 'ig', 'saude', 'roda', 'revisao'];
 const PC_TODA = ['faixa'];
 const FIXOS = ['hero', 'habitos']; // sempre abertos no telemóvel, por omissão
 const TEL = '(max-width: 860px)';
@@ -35,7 +34,6 @@ const telemovel = () => matchMedia(TEL).matches;
 // Botões de «Mais cartões»: [ícone, resumo tirado do próprio cartão, secção para onde vai (se não abrir no sítio)].
 const txt = (c, s) => (c.querySelector(s)?.textContent || '').trim();
 const MAIS = {
-  cabeca: ['lampada', (c) => { const n = (c.querySelector('textarea')?.value || '').split('\n').filter((l) => l.trim()).length; return n ? n + (n === 1 ? ' ideia por organizar' : ' ideias por organizar') : 'Escrever ideias'; }],
   agua: ['gota', (c) => txt(c, '.dia-meta')],
   sono: ['lua', (c) => { const h = txt(c, '.so-h'); return !h || h === '0h' ? 'Por registar' : h; }],
   mov: ['corrida', (c) => txt(c, '.dia-ring b') + ' min'],
@@ -49,7 +47,7 @@ const MAIS = {
   anos: ['bolo', (c) => txt(c, 'b'), 'familia'],
   saude: ['cruz', (c) => txt(c, 'b'), 'saude']
 };
-const FOTO = { cabeca: 'ideias', agua: 'agua', sono: 'sono-dia', mov: 'corrida', revisao: 'balanco', hero: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'equilibrio', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude' };
+const FOTO = { agua: 'agua', sono: 'sono-dia', mov: 'corrida', revisao: 'balanco', hero: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'equilibrio', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude' };
 const chama = (id, v) => (id === 'revisao' && v === 'Está na hora') || (id === 'saude' && v.includes('por marcar'));
 const SIZES = [3, 4, 5, 6, 7, 8, 12];
 const LS = 'fp-inicio-layout';
@@ -87,14 +85,13 @@ function css(L, aberto) {
     }
   });
   L.hidden.forEach((id) => { r += `#in:not(.in-editing) .in-dash ${T[id][1]}{display:none}#in.in-editing .in-dash ${T[id][1]}{opacity:.38}`; });
-  const nuvens = (document.documentElement.dataset.theme || '').startsWith('nuvens'); // aí «Despejar a cabeça» fica logo por baixo da saudação
   // Número ímpar de botões em «Mais cartões»: o último ocupa a linha toda.
-  const dobrados = L.order.filter((id) => L.dobra.includes(id) && !L.hidden.includes(id) && !(nuvens && id === 'cabeca'));
+  const dobrados = L.order.filter((id) => L.dobra.includes(id) && !L.hidden.includes(id));
   if (dobrados.length % 2) tel += `#in .in-dash [data-bt-mais="${dobrados.at(-1)}"]{grid-column:1/-1}`;
   // Uma caixa de meia janela sem par ao lado fica com a linha toda, para não deixar um buraco.
   let meia = null;
   const larg = {};
-  L.pcOrdem.filter((id) => !L.hidden.includes(id) && !(nuvens && id === 'cabeca')).forEach((id) => {
+  L.pcOrdem.filter((id) => !L.hidden.includes(id)).forEach((id) => {
     larg[id] = largoPC(L, id);
     if (larg[id] === 12) { if (meia) larg[meia] = 12; meia = null; } else meia = meia ? null : id;
   });
@@ -172,7 +169,6 @@ export function initBento(main) {
   }
   const mostra = (id) => { if (T[id] && telemovel() && L.dobra.includes(id) && !L.hidden.includes(id) && aberto !== id) abreCartao(id); };
   const onMais = (e) => { const b = e.target.closest('button[data-bt-mais]'); if (!b || panel) return; vibra('leve'); abreCartao(aberto === b.dataset.btMais ? null : b.dataset.btMais); };
-  const onMostra = (e) => mostra(e.detail);
   // Os cartões redesenham-se sozinhos: os resumos acompanham.
   let espera = null;
   const obs = new MutationObserver(() => { if (!espera) espera = setTimeout(() => { espera = null; mais(); }, 60); });
@@ -300,11 +296,8 @@ export function initBento(main) {
   main.addEventListener('pointerdown', onGrid);
   main.addEventListener('click', trava, true);
   main.addEventListener('click', onMais);
-  window.addEventListener('fp-inicio-abre', onMostra);
   document.addEventListener('keydown', onKey);
   window.addEventListener('fp-sync', onSync);
-  const onTema = () => aplica(L, aberto);
-  window.addEventListener('fp-tema', onTema);
   return {
     abre, fecha,
     aberto: () => !!panel,
@@ -314,6 +307,6 @@ export function initBento(main) {
       htmlMais = ''; mais(); obs.disconnect(); obs.observe(d, { childList: true, subtree: true });
       if (pedido) { const id = pedido; pedido = null; setTimeout(() => mostra(id), 350); }
     },
-    destroy() { fecha(); obs.disconnect(); clearTimeout(espera); mq.removeEventListener('change', onTel); main.removeEventListener('click', onMais); window.removeEventListener('fp-inicio-abre', onMostra); main.removeEventListener('pointerdown', onGrid); main.removeEventListener('click', trava, true); document.removeEventListener('keydown', onKey); window.removeEventListener('fp-sync', onSync); window.removeEventListener('fp-tema', onTema); }
+    destroy() { fecha(); obs.disconnect(); clearTimeout(espera); mq.removeEventListener('change', onTel); main.removeEventListener('click', onMais); main.removeEventListener('pointerdown', onGrid); main.removeEventListener('click', trava, true); document.removeEventListener('keydown', onKey); window.removeEventListener('fp-sync', onSync); }
   };
 }

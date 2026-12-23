@@ -9,7 +9,6 @@ const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 const dataTxt = (k) => (k && /^\d{4}-\d\d-\d\d/.test(k) ? Number(k.slice(8, 10)) + ' ' + MESES3[Number(k.slice(5, 7)) - 1] + ' ' + k.slice(0, 4) : '');
 
 const ACOES = [
-  ['Despejar a cabeça', 'Escrever ideias e organizar', () => import('./atalhos.js').then((m) => m.runAtalho('cabeca'))],
   ['Novo evento', 'Marcar na agenda com lembrete', () => import('./atalhos.js').then((m) => m.runAtalho('evento'))],
   ['Registar despesa', 'Juntar um gasto ao Dinheiro', () => import('./atalhos.js').then((m) => m.runAtalho('despesa'))],
   ['Falar com a Angel', 'Assistente por voz', () => import('./atalhos.js').then((m) => m.runAtalho('angel'))],

@@ -30,12 +30,10 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     }
     await p.click('[data-htoggle]'); await p.waitForTimeout(150);
     const drops = await p.$$('[data-hcount]'); if (drops[2]) { await drops[2].click(); await p.waitForTimeout(150); }
-    // lema
-    await p.click('#in-lema'); await p.fill('#in-form [name=lema]', 'Escolho viver, não apenas cumprir.'); await p.click('#in-form button[type=submit]'); await p.waitForTimeout(250);
     await p.waitForTimeout(700);
     await p.reload(); await p.waitForSelector('.in-hero'); await p.waitForTimeout(2500);
     console.log(name, 'head', (await p.textContent('.in-head')).replace(/\s+/g, ' ').trim());
-    for (const sel of ['.in-lema-btn,#in-lema', '.in-habits,[class*=habit]', '[class*=year]', '[class*=balance]']) { const el = await p.$(sel); console.log(name, sel, el ? (await el.textContent()).replace(/\s+/g, ' ').trim().slice(0, 300) : 'MISSING'); }
+    for (const sel of ['.in-habits,[class*=habit]', '[class*=year]', '[class*=balance]']) { const el = await p.$(sel); console.log(name, sel, el ? (await el.textContent()).replace(/\s+/g, ' ').trim().slice(0, 300) : 'MISSING'); }
     await p.screenshot({ path: `/tmp/in-${name}.jpg`, type: 'jpeg', quality: 72, fullPage: true });
     if (!mobile) {
       await p.click('#in-screen'); await p.waitForTimeout(2500);

@@ -1,7 +1,7 @@
-// Cartões do dia no Início (inspirados no painel "2027"): despejar a cabeça, água, sono
+// Cartões do dia no Início (inspirados no painel "2027"): água, sono
 // e movimento. Tudo em settings (sincroniza):
-// 'cabeca' (rascunho), 'corpo:AAAA-MM-DD' {agua, sono, mov}, 'corpo-metas' {agua, sono, mov}.
-// O Top 3, o Check-in e o «ano dia a dia» saíram em dezembro de 2026; os registos antigos ('top3:', 'checkin:') ficam guardados.
+// 'corpo:AAAA-MM-DD' {agua, sono, mov}, 'corpo-metas' {agua, sono, mov}.
+// O Top 3, o Check-in, o «ano dia a dia» e o «Despejar a cabeça» saíram em dezembro de 2026; os registos antigos ('top3:', 'checkin:', 'cabeca') ficam guardados.
 import { db } from './db.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -15,7 +15,6 @@ import { vibra as vib } from './toque.js';
 const vibra = (p = 12) => vib(p);
 
 const IC = {
-  cabeca: 'M9 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h8v-3c1-1 2-2 2-4a5 5 0 0 0-5-5z M8 20h4',
   agua: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
   sono: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   mov: 'M13 4a2 2 0 1 0 0 .01 M10 21l2-6 3 3v3 M7 12l3-3 4 1 3 3 M12 9l-1 6'
@@ -28,8 +27,6 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
   el.className = 'dia-grid';
   let S = new Map();
   let today = keyOf(new Date());
-  let preview = null; // linhas interpretadas à espera de confirmação
-  let voz = null;
   let aguaPrev = null; // nível anterior do copo, para animar a subida da água
   const get = (k, d) => (S.has(k) ? S.get(k) : d);
   const set = async (k, v) => { S.set(k, v); await db.set('settings', k, v); };
@@ -42,17 +39,6 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
 
   const metas = () => ({ agua: 8, sono: 8, mov: 30, ...get('corpo-metas', {}) });
   const corpo = (k = today) => ({ agua: 0, sono: 0, mov: 0, ...get('corpo:' + k, {}) });
-
-  function cabecaCard() {
-    const draft = get('cabeca', '');
-    return `<section class="card dia-card dia-cabeca">
-      <div class="dia-head">${ic('cabeca')}<b>Despejar a cabeça</b><span class="dia-meta">uma ideia por linha</span></div>
-      ${preview ? `<ul class="dia-prev">${preview.map((p, i) => `<li class="${p.x ? p.x.kind : 'nada'}"><label><input type="checkbox" data-prev="${i}" ${p.x && p.on ? 'checked' : ''} ${p.x ? '' : 'disabled'}><span><b>${esc(p.x ? p.x.title : p.line)}</b><small>${p.x ? esc(voz.descreve(p.x)) : 'Não percebi esta linha'}</small></span></label></li>`).join('')}</ul>
-        <div class="dia-row"><button class="btn ghost small" data-a="prev-cancel">Voltar</button><span class="spacer"></span><button class="btn small dia-glow" data-a="prev-save">Guardar ${preview.filter((p) => p.x && p.on).length}</button></div>`
-      : `<textarea class="dia-ta" id="dia-cabeca" rows="4" placeholder="Por exemplo:&#10;dentista terça às 16h&#10;ginásio seg, qua e sex às 7h&#10;comprar flores&#10;enviar orçamento até sexta">${esc(draft)}</textarea>
-        <div class="dia-row"><span class="dia-hint">Com hora vai para a agenda; sem hora fica tarefa.</span><span class="spacer"></span><button class="btn small dia-glow" data-a="organizar">Organizar →</button></div>`}
-    </section>`;
-  }
 
   function aguaCard() {
     const c = corpo(), m = metas();
@@ -164,43 +150,15 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
 
   function paint() {
     const act = document.activeElement;
-    const keep = act && el.contains(act) && act.id === 'dia-cabeca' ? [act.selectionStart, act.selectionEnd] : null;
     const bt = act && el.contains(act) && act.dataset.corpo ? `[data-corpo="${act.dataset.corpo}"][data-d="${act.dataset.d}"]` : null;
-    el.innerHTML = cabecaCard() + aguaCard() + sonoCard() + movCard();
-    if (keep) { const t = el.querySelector('#dia-cabeca'); t.focus(); t.setSelectionRange(keep[0], keep[1]); }
+    el.innerHTML = aguaCard() + sonoCard() + movCard();
     if (bt) el.querySelector(bt)?.focus({ preventScroll: true });
   }
 
-  let draftT = null;
-  const onInput = (e) => {
-    if (e.target.id === 'dia-cabeca') { clearTimeout(draftT); const v = e.target.value; draftT = setTimeout(() => set('cabeca', v), 600); }
-  };
   const onClick = async (e) => {
-    const b = e.target.closest('button, input[type=checkbox]');
+    const b = e.target.closest('button');
     if (!b || !el.contains(b)) return;
     const d = b.dataset;
-    if (d.a === 'organizar') {
-      clearTimeout(draftT);
-      const txt = el.querySelector('#dia-cabeca').value;
-      const lines = txt.split(/\n+/).map((l) => l.trim()).filter(Boolean);
-      if (!lines.length) { toast('Escreve primeiro o que tens na cabeça, uma ideia por linha.'); return; }
-      voz = voz || await import('./voz.js');
-      preview = lines.map((line) => { const x = voz.interpreta(line); return { line, x, on: !!x }; });
-      paint(); return;
-    }
-    if (d.a === 'prev-cancel') { preview = null; paint(); return; }
-    if (d.prev != null) { preview[Number(d.prev)].on = b.checked; el.querySelector('[data-a=prev-save]').textContent = 'Guardar ' + preview.filter((p) => p.x && p.on).length; return; }
-    if (d.a === 'prev-save') {
-      const sel = preview.filter((p) => p.x && p.on);
-      for (const p of sel) await voz.guardaInterpretado(p.x);
-      const ev = sel.filter((p) => p.x.kind === 'evento').length, tf = sel.length - ev;
-      const resto = preview.filter((p) => !(p.x && p.on)).map((p) => p.line).join('\n');
-      preview = null; await set('cabeca', resto);
-      paint(); vibra([10, 40, 10]);
-      toast([ev ? ev + (ev === 1 ? ' na agenda' : ' na agenda') : '', tf ? tf + (tf === 1 ? ' tarefa nova' : ' tarefas novas') : ''].filter(Boolean).join(' e ') + '. Cabeça mais leve ✓');
-      if (ev) window.dispatchEvent(new CustomEvent('fp-eventos'));
-      return;
-    }
     if (d.corpo) {
       const c = corpo(); const delta = Number(d.d);
       const max = { agua: 30, sono: 14, mov: 600 }[d.corpo];
@@ -216,7 +174,6 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
     }
     if (d.a === 'mov-undo') { const last = get('mov-last:' + today); if (!last) return; const c = corpo(); c.mov = Math.max(0, c.mov - last); await set('corpo:' + today, c); await set('mov-last:' + today, 0); paint(); return; }
   };
-  el.addEventListener('input', onInput);
   el.addEventListener('click', onClick);
   // Arrastar a lua do sono.
   let arrasto = null;
@@ -227,13 +184,13 @@ export function mountDia(host, { toast = () => {}, grande = () => null } = {}) {
   const largaLua = async () => { if (!arrasto) return; const h = arrasto.h; arrasto = null; const c = corpo(); c.sono = h; await set('corpo:' + today, c); paint(); };
   el.addEventListener('pointerup', largaLua); el.addEventListener('pointercancel', largaLua);
   el.addEventListener('keydown', async (ev) => { const svg = ev.target.closest && ev.target.closest('[data-sono-arco]'); if (!svg || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return; ev.preventDefault(); const c = corpo(); c.sono = Math.max(0, Math.min(12, c.sono + (ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 0.5 : -0.5))); await set('corpo:' + today, c); paint(); el.querySelector('[data-sono-arco]')?.focus(); });
-  const onSync = () => { if (!el.contains(document.activeElement) && !preview) load(); };
+  const onSync = () => { if (!el.contains(document.activeElement)) load(); };
   window.addEventListener('fp-sync', onSync);
   load();
   return {
     el,
     attach(slot) { if (slot && el.parentNode !== slot) slot.appendChild(el); },
     refresh: load,
-    destroy() { window.removeEventListener('fp-sync', onSync); clearTimeout(draftT); el.remove(); }
+    destroy() { window.removeEventListener('fp-sync', onSync); el.remove(); }
   };
 }

@@ -9,7 +9,7 @@ import { vibra } from './toque.js';
 import { eNuvens, montaPalco } from './nv-palco.js';
 import { initBento } from './bento.js';
 
-// Painel (Início): tudo num só ecrã. Saudação e lema do ano, o meu dia, o ano em números, hábitos por área,
+// Painel (Início): tudo num só ecrã. Saudação, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, e Saúde. Tem modo Ecrã para TV.
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -95,7 +95,7 @@ async function gather() {
   settings.forEach(([k, v]) => { if (String(k).startsWith('hfeito:')) feitos[k.slice(7)] = v; });
   const habitosAno = Object.entries(feitos).filter(([k, v]) => k.startsWith(year) && v).length;
   const [saude, dinScore] = await extras;
-  return { dinScore, today, year, hoje, feitasHoje, feitasL, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, poupancas, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', lema: S.get('lema') || '', energia: S.get('energia:' + today), rodaEu: S.get('roda-eu') || null, rodaModo: S.get('roda-modo') || 'auto' };
+  return { dinScore, today, year, hoje, feitasHoje, feitasL, atrasadas, tarefasAno, up, publicadosAno, bdays, words, diasEscritosAno, poupancas, habitos, feitos, habitosAno, saude, nome: S.get('nome') || '', energia: S.get('energia:' + today), rodaEu: S.get('roda-eu') || null, rodaModo: S.get('roda-modo') || 'auto' };
 }
 
 // ---------- Gráficos (SVG feitos à mão, sem bibliotecas) ----------
@@ -310,7 +310,6 @@ export function renderInicio(main) {
         </div>
       </header>
       ${manha ? `<div class="in-manha in-a" style="--d:1"><button class="btn" id="in-manha">${icon('som')}<span>Ouvir o resumo da manhã</span></button><button class="icon-btn sm" id="in-manha-x" aria-label="Hoje não">✕</button></div>` : ''}`}
-      <button class="in-lema in-a" style="--d:1" id="in-lema">${data.lema ? '“' + esc(data.lema) + '”' : '<span>Escreve aqui o teu lema para ' + data.year + '…</span>'}</button>
       <div class="in-dash">
         <div class="dia-slot" id="dia-slot"></div>
         <div class="dia-slot mt-slot" id="mt-slot"></div>
@@ -356,7 +355,7 @@ export function renderInicio(main) {
     if (!metasCards) metasCards = mountMetas();
     metasCards.attach($('#mt-slot'));
     if (eNuvens() && !palco) palco = montaPalco(main);
-    if (palco) palco.poe(data);
+    if (palco) palco.poe();
     if (G && !faixa) faixa = G.montaFaixa();
     if (G) { faixa.poe($('#fx-slot')); faixa.atualiza(); }
     bento.pinta();
@@ -394,16 +393,12 @@ export function renderInicio(main) {
   function openEditor(type, item) {
     editing = { type, item: item || null };
     const v = item || {};
-    if (type === 'habito') {
-      const days = v.days && v.days.length ? v.days : [0, 1, 2, 3, 4, 5, 6];
-      form.innerHTML = `<h2 id="in-dlg-title">${item ? 'Hábito' : 'Novo hábito'}</h2>
-        <div class="row2"><label>Nome<input name="name" required value="${esc(v.name)}" placeholder="Ex.: Beber água, Ler 10 páginas"></label>${areaSelect(v.area)}</div>
-        <div class="row2"><label>Símbolo<input name="icon" maxlength="4" value="${esc(v.icon || '')}" placeholder="💧 📚 🏃 💶"></label><label>Vezes por dia<input name="goal" type="number" min="1" max="12" value="${v.goal || 1}"></label></div>
-        <fieldset class="in-days"><legend>Em que dias</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="in-day"><input type="checkbox" name="day" value="${d}" ${days.includes(d) ? 'checked' : ''}><span>${DIAS[d].slice(0, 3)}</span></label>`).join('')}</fieldset>
-        ${actions(!!item)}`;
-    } else {
-      form.innerHTML = `<h2 id="in-dlg-title">Lema do ano</h2><label>Uma frase para te guiar em ${data.year}<input name="lema" maxlength="120" value="${esc(data.lema)}" placeholder="Ex.: Escolho viver, não apenas cumprir."></label>${actions(false)}`;
-    }
+    const days = v.days && v.days.length ? v.days : [0, 1, 2, 3, 4, 5, 6];
+    form.innerHTML = `<h2 id="in-dlg-title">${item ? 'Hábito' : 'Novo hábito'}</h2>
+      <div class="row2"><label>Nome<input name="name" required value="${esc(v.name)}" placeholder="Ex.: Beber água, Ler 10 páginas"></label>${areaSelect(v.area)}</div>
+      <div class="row2"><label>Símbolo<input name="icon" maxlength="4" value="${esc(v.icon || '')}" placeholder="💧 📚 🏃 💶"></label><label>Vezes por dia<input name="goal" type="number" min="1" max="12" value="${v.goal || 1}"></label></div>
+      <fieldset class="in-days"><legend>Em que dias</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="in-day"><input type="checkbox" name="day" value="${d}" ${days.includes(d) ? 'checked' : ''}><span>${DIAS[d].slice(0, 3)}</span></label>`).join('')}</fieldset>
+      ${actions(!!item)}`;
     dlg.showModal();
   }
 
@@ -422,14 +417,10 @@ export function renderInicio(main) {
     if (!form.reportValidity()) return;
     const id = editing.item ? editing.item.id : uid();
     const created = editing.item ? editing.item.created : new Date().toISOString();
-    if (editing.type === 'habito') {
-      const days = Array.from(form.querySelectorAll('[name=day]:checked')).map((i) => Number(i.value));
-      if (!days.length) { alert('Escolhe pelo menos um dia.'); return; }
-      await db.set('settings', 'habito:' + id, { id, created, name: form.name.value.trim(), area: form.area.value, icon: form.icon.value.trim(), goal: Math.max(1, Math.min(12, Number(form.goal.value) || 1)), days: days.length === 7 ? [] : days, order: editing.item ? editing.item.order : data.habitos.length });
-      toast('Hábito guardado.');
-    } else {
-      await db.set('settings', 'lema', form.lema.value.trim());
-    }
+    const days = Array.from(form.querySelectorAll('[name=day]:checked')).map((i) => Number(i.value));
+    if (!days.length) { alert('Escolhe pelo menos um dia.'); return; }
+    await db.set('settings', 'habito:' + id, { id, created, name: form.name.value.trim(), area: form.area.value, icon: form.icon.value.trim(), goal: Math.max(1, Math.min(12, Number(form.goal.value) || 1)), days: days.length === 7 ? [] : days, order: editing.item ? editing.item.order : data.habitos.length });
+    toast('Hábito guardado.');
     dlg.close(); load();
   });
 
@@ -474,7 +465,6 @@ export function renderInicio(main) {
     if (t.id === 'in-org') { bento.aberto() ? bento.fecha() : bento.abre(); return; }
     if (t.dataset.roda) { data.rodaModo = t.dataset.roda; await db.set('settings', 'roda-modo', data.rodaModo); paint(); return; }
     if (t.id === 'in-name') { const nome = prompt('Como te devo chamar?', data.nome || ''); if (nome !== null) { await db.set('settings', 'nome', nome.trim().slice(0, 30)); load(); } return; }
-    if (t.id === 'in-lema') { openEditor('lema'); return; }
     if (t.dataset.new) { openEditor(t.dataset.new); return; }
     if (t.dataset.hedit) { openEditor('habito', data.habitos.find((h) => h.id === t.dataset.hedit)); return; }
     if (t.dataset.htoggle) { const h = data.habitos.find((x) => x.id === t.dataset.htoggle); setHabit(h.id, (data.feitos[data.today + ':' + h.id] || 0) >= 1 ? 0 : 1); return; }

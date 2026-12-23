@@ -29,7 +29,7 @@ const semear = async () => {
 
   const base = async () => {
     const p = await abre(1440), t = (s) => p.textContent(s), m = await medidas(p);
-    ok('14 caixas, de ponta a ponta, sem buracos ' + JSON.stringify(m), m.n === 14 && !m.larga && !m.buracos && !m.baixas.length);
+    ok('13 caixas, de ponta a ponta, sem buracos ' + JSON.stringify(m), m.n === 13 && !m.larga && !m.buracos && !m.baixas.length);
     ok('números certos', /3 de 8 copos\. Faltam 5\./.test(await t('.cx-agua .cx-p')) && /20 dos 30 minutos/.test(await t('.cx-mov .cx-p')) && /2 de 7 esta semana/.test(await t('.cx-mov')) && /60 de 210 min/.test(await t('.cx-mov')) && /Faltam 2 tarefas/.test(await t('.cx-dia .cx-p')) && /Maria faz anos daqui a 5 dias/.test(await t('.cx-fam')) && /Reel amanhã, às 18:30\. «Olá»/.test(await t('.cx-ig')));
     ok('texto escrito não vira código', await p.locator('.cx-folha span b, .fx-t i').count() === 0 && (await t('[data-tarefa=a] span')) === 'Preparar <b>reunião</b>');
     // marcar e desmarcar uma tarefa
@@ -57,16 +57,16 @@ const semear = async () => {
     await p.focus('.fx-rolo'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); ok('teclado ' + await F(), (await espera('2,2,5')) === '2,2,5');
     await p.evaluate(() => window.dispatchEvent(new Event('fp-sync'))); await p.waitForTimeout(900); ok('um redesenho não a faz voltar ao princípio ' + await F(), (await espera('2,2,5')) === '2,2,5');
     // Organizar no computador tem ordem própria
-    await p.evaluate(() => scrollTo(0, 0)); await p.click('#in-org'); await p.waitForTimeout(400); ok('lista com a faixa', await p.locator('.bt-row').count() === 14);
+    await p.evaluate(() => scrollTo(0, 0)); await p.click('#in-org'); await p.waitForTimeout(400); ok('lista com a faixa', await p.locator('.bt-row').count() === 13);
     ok('com o painel aberto nada sai da janela', !(await medidas(p)).larga);
     await p.click('[data-bt-up=sono]'); await p.click('[data-bt-w="1"][data-id=agua]'); await p.click('[data-bt-vis=faixa]'); await p.waitForTimeout(400); await p.click('[data-bt-fim]'); await p.waitForTimeout(400);
     const L = await p.evaluate(async () => (await (await import('./js/db.js')).db.get('settings', 'inicio-layout')));
-    ok('guarda à parte do telemóvel', L.pcOrdem[0] === 'sono' && L.pcLargo.agua === 12 && L.hidden.includes('faixa') && !L.order.includes('faixa') && L.order[0] === 'cabeca' && !L.span.agua);
-    const m2 = await medidas(p); ok('sem buracos depois de mudar ' + JSON.stringify(m2), m2.n === 13 && !m2.buracos);
+    ok('guarda à parte do telemóvel', L.pcOrdem[0] === 'sono' && L.pcLargo.agua === 12 && L.hidden.includes('faixa') && !L.order.includes('faixa') && L.order[0] === 'agua' && !L.span.agua);
+    const m2 = await medidas(p); ok('sem buracos depois de mudar ' + JSON.stringify(m2), m2.n === 12 && !m2.buracos);
     ok('acaba nas caixas, sem lista de ligações por baixo', await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().bottom; return !document.querySelector('.in-pe') && r('#in') - r('.in-dash') < 40; }));
     // estreitar a janela volta ao Início do telemóvel, alargar volta às caixas
     await p.setViewportSize({ width: 420, height: 880 }); await p.waitForTimeout(900);
-    ok('janela estreita: Início do telemóvel', await p.evaluate(() => !document.querySelector('.grande, .cx, .in-faixa') && !!document.querySelector('.dia-cups')) && await p.locator('[data-bt-mais]').count() === 11);
+    ok('janela estreita: Início do telemóvel', await p.evaluate(() => !document.querySelector('.grande, .cx, .in-faixa') && !!document.querySelector('.dia-cups')) && await p.locator('[data-bt-mais]').count() === 10);
     await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(900); ok('janela larga: caixas grandes', await p.evaluate(() => !!document.querySelector('.grande .cx-agua')));
     await p.click('.cx-dia [data-pc=tarefa]'); await p.waitForTimeout(1200); ok('Nova tarefa abre a janela no Trabalho', await p.evaluate(() => location.hash === '#/trabalho' && !!document.querySelector('dialog[open]')));
     ok('sem erros ' + p.errs, !p.errs.length); await p.context().close();

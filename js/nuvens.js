@@ -18,13 +18,11 @@ export function initNuvens() {
   acorda();
 }
 
-// O menu deste tema: «Começar uma ideia» em cima e o teu perfil em baixo (nos outros temas não se veem).
+// O menu deste tema: o teu perfil em baixo e a paleta ao lado do nome (nos outros temas não se veem).
 function menuNuvens() {
-  const lado = document.getElementById('pq-open-side'), folha = document.getElementById('pq-open-mob');
-  const ideia = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nv-ideia'; b.innerHTML = '<i aria-hidden="true">+</i><span>Começar uma ideia</span>'; b.addEventListener('click', async () => { document.getElementById('settings-sheet').close(); (await import('./atalhos.js')).runAtalho('cabeca'); }); return b; };
   const eu = () => { const a = document.createElement('a'); a.className = 'nv-eu'; a.href = '#/mente'; a.addEventListener('click', () => document.getElementById('settings-sheet').close()); return a; };
   const perfis = [eu(), eu()];
-  lado.before(ideia()); folha.before(perfis[1], ideia());
+  document.getElementById('pq-open-mob').before(perfis[1]);
   document.getElementById('settings-side').before(perfis[0]);
   const paleta = document.createElement('a'); paleta.className = 'nv-paleta'; paleta.href = '#/personalizar'; paleta.innerHTML = '<i></i><i></i><i></i>'; paleta.title = 'Paleta de cores'; paleta.setAttribute('aria-label', 'Paleta de cores');
   document.querySelector('.side .brand').append(paleta);

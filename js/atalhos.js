@@ -21,12 +21,7 @@ function toast(msg) {
 }
 
 export async function runAtalho(nome) {
-  if (nome === 'cabeca') {
-    if (location.hash !== '#/inicio' && location.hash !== '') location.hash = '#/inicio';
-    const ta = await waitFor('#dia-cabeca');
-    window.dispatchEvent(new CustomEvent('fp-inicio-abre', { detail: 'cabeca' }));
-    if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); }
-  } else if (nome === 'evento') {
+  if (nome === 'evento') {
     location.hash = '#/calendario';
     await waitFor('.cal, #cal-ev-new');
     (await import('./eventos.js')).openEventoEditor(null);
@@ -57,7 +52,6 @@ export function openPartilha({ title = '', text = '', url = '' }) {
     <label class="share-txt">Texto<textarea id="share-text" rows="3" maxlength="2000">${esc(corpo)}</textarea></label>
     ${link ? `<p class="share-link">🔗 <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link.length > 60 ? link.slice(0, 60) + '…' : link)}</a></p>` : ''}
     <div class="share-opts">
-      <button class="share-opt" data-dest="cabeca"><b>Despejar a cabeça</b><span>A app percebe se é tarefa ou agenda</span></button>
       <button class="share-opt" data-dest="tarefa"><b>Tarefa</b><span>No Trabalho, para hoje</span></button>
       <button class="share-opt" data-dest="ideia"><b>Ideia para o Instagram</b><span>Fica nas Ideias, com a ligação</span></button>
       <button class="share-opt" data-dest="livro"><b>Livro para ler</b><span>Vai para «Por ler» nos Livros</span></button>
@@ -74,14 +68,6 @@ export function openPartilha({ title = '', text = '', url = '' }) {
     const titulo = (txt || link || 'Partilha').slice(0, 160);
     const nota = [txt, link].filter(Boolean).join('\n');
     const now = new Date().toISOString();
-    if (dest === 'cabeca') {
-      const cur = (await db.get('settings', 'cabeca')) || '';
-      await db.set('settings', 'cabeca', (cur ? cur.replace(/\s+$/, '') + '\n' : '') + titulo);
-      dlg.close(); location.hash = '#/inicio'; window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
-      const ta = await waitFor('#dia-cabeca'); window.dispatchEvent(new CustomEvent('fp-inicio-abre', { detail: 'cabeca' })); if (ta) { ta.focus(); }
-      toast('Juntei a «Despejar a cabeça». Carrega em Organizar quando quiseres.');
-      return;
-    }
     if (dest === 'tarefa') {
       const t = { id: uid(), created: now, updated: now, title: titulo, tag: '', priority: 'Média', status: 'todo', assigned: hoje(), plan: hoje(), due: null, notes: nota };
       await db.set('trabalho', t.id, t); dlg.close(); location.hash = '#/trabalho'; toast('Tarefa criada para hoje.');
