@@ -103,6 +103,7 @@ export function conta(D, ini, ate) {
     sono: media(sonos.map((c) => Number(c.sono))), sonoN: sonos.length,
     agua: media(corpo.filter((c) => c.agua > 0).map((c) => Number(c.agua))),
     mov: soma(corpo, (c) => Number(c.mov) || 0),
+    passos: media(corpo.filter((c) => c.passos > 0).map((c) => Number(c.passos))),
     foco: soma(focos, (f) => Number(f.min) || 0), focoN: soma(focos, (f) => Number(f.n) || 0),
     lidos: D.livros.filter((b) => b.status === 'lido' && dentro(b.end)), aLer: D.livros.filter((b) => b.status === 'a-ler'), paginas,
     filmes: D.filmes.filter((x) => diasVisto(x).some(dentro)),

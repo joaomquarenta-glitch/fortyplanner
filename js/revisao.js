@@ -2,6 +2,7 @@
 // As contas estão em rev-dados.js. O Diário e a Saúde ficam de fora: têm código próprio.
 import { db } from './db.js';
 import { icon } from './icones.js';
+import { milhar } from './dia.js';
 import { vibra } from './toque.js';
 import { DESPESAS, eur } from './dinheiro.js';
 import { carrega, calcula, conta, periodo, vizinho, sugerido, titulo, fromKey, addDays, humorTxt, pl, hm, MESES, DIAS } from './rev-dados.js';
@@ -94,7 +95,7 @@ export function renderRevisao(main) {
     mete(A.lidos.length || A.paginas, 'livros', 'livros', () => bloco('liv', 'livros', 'Livros', A.lidos.length ? `<b>${A.lidos.length}</b> ${A.lidos.length === 1 ? 'acabado' : 'acabados'}` : `<b>${A.paginas}</b> ${A.paginas === 1 ? 'página' : 'páginas'}`,
       `${capas((A.lidos.length ? A.lidos : A.aLer).map((b) => ({ n: b.title, u: b.cover })))}${A.lidos.length && A.paginas ? `<p class="rv-pe">${A.paginas} páginas registadas</p>` : ''}`));
     mete(A.filmes.length, 'filmes', 'filmes e séries', () => bloco('fil', 'filmes', 'Filmes e séries', `<b>${A.filmes.length}</b> ${A.filmes.length === 1 ? 'título visto' : 'títulos vistos'}`, capas(A.filmes.map((x) => ({ n: x.name, u: x.poster })))));
-    const corpoTxt = [A.sonoN ? ['sono', dec(A.sono) + ' h', 'de sono por noite'] : null, A.agua ? ['agua', dec(A.agua / 4) + ' L', 'de água por dia'] : null, A.mov ? ['mov', hm(A.mov), 'de movimento'] : null].filter(Boolean);
+    const corpoTxt = [A.sonoN ? ['sono', dec(A.sono) + ' h', 'de sono por noite'] : null, A.agua ? ['agua', dec(A.agua / 4) + ' L', 'de água por dia'] : null, A.mov ? ['mov', hm(A.mov), 'de movimento'] : null, A.passos ? ['passos', milhar(A.passos), 'passos por dia'] : null].filter(Boolean);
     mete(corpoTxt.length, 'inicio', 'sono, água e movimento', () => bloco('cor', 'inicio', 'Corpo', '', `<dl class="rv-corpo-l">${corpoTxt.map(([, a, b]) => `<div><dt>${b}</dt><dd>${a}</dd></div>`).join('')}</dl>`));
     mete(A.posts.length || A.seguidoresDif, 'instagram', 'Instagram', () => bloco('ig', 'instagram', 'Instagram', `<b>${A.posts.length}</b> ${A.posts.length === 1 ? 'publicação' : 'publicações'} ${difs(A.posts.length, B.posts.length)}`,
       A.seguidores == null ? '' : `<p class="rv-pe">${A.seguidores.toLocaleString('pt-PT')} seguidores${A.seguidoresDif ? ` (${A.seguidoresDif > 0 ? '+' : '−'}${Math.abs(A.seguidoresDif)})` : ''}</p>`));
