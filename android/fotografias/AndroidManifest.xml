@@ -34,7 +34,7 @@
             </intent-filter>
         </activity>
         <!-- O botão «Contar sozinho» do FortyPlanner. É outro endereço (fortypassos) para as versões antigas não o confundirem com as fotografias. -->
-        <activity android:name=".Ligar" android:exported="true" android:launchMode="singleTask" android:label="@string/passos" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+        <activity android:name=".Ligar" android:exported="true" android:launchMode="singleTask" android:taskAffinity="" android:label="@string/passos" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
