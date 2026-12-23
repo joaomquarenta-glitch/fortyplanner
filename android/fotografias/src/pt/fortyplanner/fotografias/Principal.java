@@ -4,6 +4,11 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,6 +28,7 @@ import java.io.IOException;
  */
 public final class Principal extends Activity {
     private static final String FAMILIA = Ponte.ORIGEM + "/fortyplanner/?fotos=%s#/familia", FOTOGRAFIA = Ponte.ORIGEM + "/fortyplanner/?galeria=%s#/fotografia";
+    private static final int AZUL = 0xFF0071E3, TEXTO = 0xFF1D1D1F, SUAVE = 0xFF5B5F6B;
     private TextView titulo, texto;
     private Button principal, outro;
     private boolean saiu, galeria = true;
@@ -32,14 +38,16 @@ public final class Principal extends Activity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        titulo = Aspeto.texto(this, 30, true);
+        titulo = new TextView(this);
+        titulo.setTextSize(30); titulo.setTextColor(TEXTO); titulo.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         l.addView(titulo);
-        texto = Aspeto.texto(this, 17, false);
-        l.addView(texto, Aspeto.margem(this, 14));
-        principal = Aspeto.botao(this, true);
-        l.addView(principal, Aspeto.margem(this, 30));
-        outro = Aspeto.botao(this, false);
-        l.addView(outro, Aspeto.margem(this, 12));
+        texto = new TextView(this);
+        texto.setTextSize(17); texto.setTextColor(SUAVE); texto.setLineSpacing(0, 1.25f);
+        l.addView(texto, margem(14));
+        principal = botao(true);
+        l.addView(principal, margem(30));
+        outro = botao(false);
+        l.addView(outro, margem(12));
         ScrollView s = new ScrollView(this);
         s.setFillViewport(true);
         s.addView(l);
@@ -89,10 +97,21 @@ public final class Principal extends Activity {
             String ligacao = Ponte.abre();
             startForegroundService(new Intent(this, Ponte.class).putExtra(Ponte.GALERIA, galeria));
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(galeria ? FOTOGRAFIA : FAMILIA, ligacao)));
-            i.setPackage(Desenho.forty(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.setPackage(forty(i)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             saiu = true;
             startActivity(i);
         } catch (IOException | RuntimeException x) { Ponte.fecha(); saiu = false; inicio("Não consegui abrir o FortyPlanner. Confirma que o Chrome está instalado."); }
+    }
+
+    // O FortyPlanner instalado no ecrã principal; sem ele, o Chrome, que guarda os mesmos dados.
+    private String forty(Intent i) {
+        String chrome = null;
+        for (ResolveInfo a : getPackageManager().queryIntentActivities(i, PackageManager.MATCH_ALL)) {
+            String p = a.activityInfo.packageName;
+            if (p.startsWith("org.chromium.webapk")) return p;
+            if (p.equals("com.android.chrome")) chrome = p;
+        }
+        return chrome;
     }
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
@@ -102,5 +121,16 @@ public final class Principal extends Activity {
         if (!shouldShowRequestPermissionRationale(p[0])) acao("Abrir as definições", v -> { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))); acao("Trazer as fotografias", w -> comeca()); });
     }
 
-    private int px(int dp) { return Aspeto.px(this, dp); }
+    private Button botao(boolean cheio) {
+        Button b = new Button(this);
+        b.setAllCaps(false); b.setTextSize(17); b.setTextColor(cheio ? 0xFFFFFFFF : AZUL); b.setStateListAnimator(null);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(18)); g.setColor(cheio ? AZUL : 0x140071E3);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000), g, null));
+        b.setMinHeight(px(56));
+        return b;
+    }
+
+    private LinearLayout.LayoutParams margem(int cima) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = px(cima); return p; }
+    private int px(int dp) { return Math.round(dp * getResources().getDisplayMetrics().density); }
 }
