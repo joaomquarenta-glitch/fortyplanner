@@ -10,6 +10,7 @@ const semear = async () => { const { db } = await import('./js/db.js'); const d 
   await s('objetivo:o', { id: 'o', title: 'Viagem ao Japão', area: 'viagens', steps: [{ t: 'Datas', done: true }, { t: 'Voos', done: false }], created: k });
   await s('trk:t', { id: 't', tipo: 'contar', nome: 'Proteína', meta: 120, unid: 'g', passos: [20, 40], created: k }); await s('trk:s', { id: 's', tipo: 'semana', nome: 'Treino', meta: 4, created: k });
   await db.set('trabalho', 'x', { id: 'x', title: 'Preparar reunião', status: 'todo', priority: 'Alta', plan: k, assigned: k }); await db.set('familia', 'f', { id: 'f', name: 'Maria do Carmo', bDay: 2, bMonth: 1 }); };
+const folga = () => { const f = document.querySelector('.in-faixa'), b = document.querySelector('.fx-pts button').getBoundingClientRect(), r = document.querySelector('.fx-rolo').getBoundingClientRect(), y = (e) => e.getBoundingClientRect().top; const s = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length && y(e) > y(f) + 10).sort((x, z) => y(x) - y(z))[0]; return [b.top - r.bottom, y(s) - b.bottom].map(Math.round); };
 (async () => {
   const b = await chromium.launch();
   const abre = async (w, h, layout, aspeto) => { const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(w < 861 ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}) }); await ctx.route(/^https:/, (r) => r.abort());
@@ -39,6 +40,7 @@ const semear = async () => { const { db } = await import('./js/db.js'); const d 
     await p.tap('[data-hcount=a][data-n="4"]'); await p.waitForTimeout(400); ok('marcar um hábito', await p.locator('.in-drop.on').count() === 4);
     await p.tap('[data-tarefa=x]'); await p.waitForTimeout(500); ok('marcar uma tarefa', await p.getAttribute('[data-tarefa=x]', 'aria-pressed') === 'true');
     ok('a faixa tem botões com os nomes ' + await p.evaluate(() => [...document.querySelectorAll('.fx-pts button')].map((b) => b.innerText.trim()).join(',')), await p.evaluate(() => { const b = [...document.querySelectorAll('.fx-pts button')]; return b.length === 5 && b.every((x) => { const r = x.getBoundingClientRect(); return x.innerText.trim() && r.left >= 0 && r.right <= innerWidth; }); }));
+    { await p.locator('.fx-pts').scrollIntoViewIfNeeded(); await p.waitForTimeout(900); const g = await p.evaluate(folga); ok('os botões da faixa têm a mesma distância em cima e em baixo ' + g, Math.abs(g[0] - g[1]) <= 1 && g[0] >= 12); }
     await p.locator('.in-faixa').scrollIntoViewIfNeeded(); await p.tap('.fx-seta.d'); let i; for (let k = 0; k < 40 && i !== 1; k++) { await p.waitForTimeout(100); i = await p.evaluate(() => [...document.querySelectorAll('.fx-pts button')].findIndex((x) => x.getAttribute('aria-current') === 'true')); } ok('a seta da faixa passa à seguinte', i === 1);
     // organizar no telemóvel muda também o computador: é a mesma disposição guardada
     await p.evaluate(() => scrollTo(0, 0)); await p.tap('#in-org'); await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/in-tel-org.png' });
