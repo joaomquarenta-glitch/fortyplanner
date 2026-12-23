@@ -3050,14 +3050,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .in-cena { position: absolute; inset: 0; z-index: -1; }
 .pz-chuva { position: absolute; inset: 0; width: 100%; height: 100%; }
 .in-head.com-cena .eyebrow, .in-head.com-cena .subtitle, .in-head.com-cena .title, .in-head.com-cena .in-clock b, .in-head.com-cena .in-weather, .in-head.com-cena .in-weather small { color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
-.in-head.com-cena .in-weather small { opacity: .85; }
+.in-head.com-cena .in-weather small { opacity: 1; }
 .in-head.com-cena .btn.ghost { color: #fff; background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .in-head.com-cena .btn.ghost:hover { background: rgba(255,255,255,.26); }
 .in-head.com-cena .in-wx { filter: drop-shadow(0 1px 6px rgba(0,0,0,.3)); }
 .pz-chuva line { stroke: rgba(220,232,255,.55); stroke-width: 1.4; animation: pz-chuva .7s linear infinite; animation-delay: var(--dl); }
 @keyframes pz-chuva { from { translate: 0 -40px; } to { translate: -14px 60px; } }
 @media (prefers-reduced-motion: reduce) { .pz-chuva line { animation: none; } }
-html[data-anim="0"] .pz-chuva line { animation: none; }
+.sem-anim .pz-chuva line { animation: none; }
 @media (max-width: 860px) { .in-head.com-cena { min-height: 260px; padding: 20px 18px 22px; } }
 
 /* ---------- Gratidão ---------- */
@@ -4726,18 +4726,17 @@ button.rv-col:hover { transform: translateY(-3px); }
 
 @media (max-width: 860px) { .nv-c { left: 48vw; } }
 
-/* Início: saudação ao centro, por cima do céu do tema (a paisagem desenhada dá-lhe o lugar). */
-[data-theme^="nuvens"] .in-cena { display: none; }
-[data-theme^="nuvens"] .in-head, [data-theme^="nuvens"] .in-head.com-cena { flex-direction: column; align-items: center; gap: 20px; min-height: 0; padding: 22px 0 10px; overflow: visible; box-shadow: none; border-radius: 0; color: var(--text); text-align: center; }
-[data-theme^="nuvens"] .in-head.com-cena :is(.eyebrow, .title, .in-clock b, .in-weather, .in-weather small) { color: var(--ink); text-shadow: none; opacity: 1; }
-[data-theme^="nuvens"] .in-head .eyebrow { color: var(--muted); }
-[data-theme^="nuvens"] .in-head .subtitle, [data-theme^="nuvens"] .in-head.com-cena .subtitle { margin-top: 8px; color: var(--ink); text-shadow: none; font-size: clamp(20px, 2.3vw, 32px); font-style: italic; font-weight: 400; line-height: 1.25; }
+/* Início: saudação ao centro. Sem a paisagem (Personalizar), o fundo é o céu do tema. */
+[data-theme^="nuvens"] .in-head { flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+[data-theme^="nuvens"] .in-head:not(.com-cena) { min-height: 0; padding: 22px 0 10px; color: var(--text); }
+[data-theme^="nuvens"] .in-head:not(.com-cena) .eyebrow { color: var(--muted); }
+[data-theme^="nuvens"] .in-head:not(.com-cena) .subtitle { color: var(--ink); }
+[data-theme^="nuvens"] .in-head .subtitle { margin-top: 8px; font-size: clamp(20px, 2.3vw, 32px); font-style: italic; font-weight: 400; line-height: 1.25; }
 [data-theme^="nuvens"] .in-head .in-name { text-align: center; }
-[data-theme^="nuvens"] .in-head.com-cena .in-wx { filter: none; }
 [data-theme^="nuvens"] .in-head .in-clock { align-items: center; }
-[data-theme^="nuvens"] .in-head .in-btns { background: var(--surface); border-color: var(--line); }
-[data-theme^="nuvens"] .in-head .in-btn { color: var(--text); }
-[data-theme^="nuvens"] .in-head .in-btn + .in-btn::before { background: var(--soft); }
+[data-theme^="nuvens"] .in-head:not(.com-cena) .in-btns { background: var(--surface); border-color: var(--line); }
+[data-theme^="nuvens"] .in-head:not(.com-cena) .in-btn { color: var(--text); }
+[data-theme^="nuvens"] .in-head:not(.com-cena) .in-btn + .in-btn::before { background: var(--soft); }
 [data-theme^="nuvens"] .in-lema { align-self: center; text-align: center; }
 [data-theme^="nuvens"] .in-nuvem { display: block; position: absolute; right: 5%; top: 50%; width: min(280px, 40%); aspect-ratio: 1; transform: translateY(-50%); background: var(--nv-b) center / contain no-repeat; }
 [data-theme^="nuvens"] .in-hero-text { max-width: 62%; }
@@ -5079,9 +5078,9 @@ button.rl-fila:hover { background: var(--soft); }
   .grande .cx-escuro .btn.ghost:hover { background: rgba(255,255,255,.2); }
   .grande .btn:disabled { opacity: .45; }
 
-  /* Nuvens: a entrada é o próprio céu, com a fila de imagens por cima */
-  [data-theme^="nuvens"] .grande .in-head, [data-theme^="nuvens"] .grande .in-head.com-cena { min-height: 0; padding: 40px 24px 30px; background: none; }
-  [data-theme^="nuvens"] .grande .in-head .cx-b .btn.ghost { color: var(--ink); background: var(--surface); border-color: var(--line); }
+  /* Nuvens sem a paisagem: a entrada é o próprio céu, com a fila de imagens por cima */
+  [data-theme^="nuvens"] .grande .in-head:not(.com-cena) { min-height: 0; padding: 40px 24px 30px; background: none; }
+  [data-theme^="nuvens"] .grande .in-head:not(.com-cena) .cx-b .btn.ghost { color: var(--ink); background: var(--surface); border-color: var(--line); }
   [data-theme^="nuvens"] .grande .nv-fila { padding: 26px 24px 6px; max-width: 1240px; } [data-theme^="nuvens"] .grande .nv-base { padding: 8px max(24px, calc((100% - 1240px) / 2)) 22px; }
   [data-theme^="nuvens"] .grande:not(.in-editing) .in-dash .dia-cabeca { border-radius: 32px; }
 
@@ -5167,9 +5166,6 @@ button.rl-fila:hover { background: var(--soft); }
   .fx-pts { display: flex; justify-content: center; height: 46px; align-items: center; } .fx-pts button { width: 30px; height: 30px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
   .fx-pts button::after { content: ''; width: 9px; height: 9px; border-radius: 9px; background: color-mix(in srgb, var(--text) 26%, transparent); transition: width .3s, background .3s; } .fx-pts [aria-current="true"]::after { width: 24px; background: var(--ink); }
 
-  .in-pe { margin-top: var(--vao); padding: 46px max(28px, calc((100% - 1240px) / 2)) 96px; background: var(--folha); }
-  .in-pe > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 30px 24px; }
-  .in-pe h3 { margin: 0 0 6px; font: 700 14px/1.3 var(--font); color: var(--ink); } .in-pe a { display: block; padding: 6px 0; font-size: 14.5px; color: var(--muted); text-decoration: none; } .in-pe a:hover { color: var(--ink); text-decoration: underline; }
 
   .sem-anim .grande svg * { animation: none; }
   /* com o painel «Organizar» aberto há menos largura */
@@ -5258,3 +5254,38 @@ button.rl-fila:hover { background: var(--soft); }
 @media (min-width: 1200px) { .tp-cols:not(.tp-cols-tudo) { grid-template-columns: 1.2fr .9fr 1fr 1.5fr; } }
 @media (min-width: 861px) and (max-width: 1199px) { .tp-foto { display: none; } }
 @media (max-width: 860px) { .page-head.re-topo { min-height: calc(210px + env(safe-area-inset-top, 0px)); padding-top: calc(40px + env(safe-area-inset-top, 0px)); padding-bottom: 18px; } }
+
+/* ---------- Topo do Início: Lisboa com o tempo que faz (js/paisagem.js) ---------- */
+/* A fotografia fica à vista e só se escurece por trás do texto: --veu é quanto, medido para as letras brancas se lerem (4,5:1 ou mais).
+   As fotografias mais claras (nevoeiro, nublado) levam mais. O relógio e os botões têm a sua própria base escura. */
+.in-cena { background: #16213e; }
+.in-cena > .re::after { background: linear-gradient(rgba(8,12,34,.3), rgba(8,12,34,.12) 60%, rgba(8,12,34,.3)); }
+.in-head.com-cena .in-head-main { position: relative; --veu: .5; }
+.in-head.com-cena .in-head-main::before { content: ''; position: absolute; inset: -150px max(-26vw, -420px); z-index: -1; background: radial-gradient(closest-side, rgba(8,12,34,var(--veu)) 38%, rgba(8,12,34,calc(var(--veu) * .82)) 56%, rgba(8,12,34,calc(var(--veu) * .36)) 78%, transparent); pointer-events: none; }
+.in-cena:is([data-ceu="nublado"], [data-ceu="nevoeiro"], [data-ceu="chuva"]) ~ .in-head-main { --veu: .6; }
+.in-head.com-cena .in-clock { padding: 8px 16px 10px; border-radius: 20px; background: rgba(14,19,46,.6); border: 1px solid rgba(255,255,255,.26); }
+.in-cena[data-ceu="chuva"] .re-cx { filter: saturate(.55) brightness(.86); }
+.in-cena .pz-chuva { z-index: 1; }
+.in-head.com-cena :is(.eyebrow, .title, .subtitle, .in-clock b, .in-weather, .in-weather small) { text-shadow: 0 1px 14px rgba(4,6,20,.55); }
+.in-head.com-cena .icon-btn { color: #fff; background: rgba(14,19,46,.6); border-color: rgba(255,255,255,.5); }
+.in-head.com-cena .in-btns { background: rgba(14,19,46,.5); border-color: rgba(255,255,255,.32); }
+@media (min-width: 861px) {
+  .grande .in-head.com-cena .in-clock { top: 16px; }
+  .grande .in-head.com-cena { min-height: clamp(520px, 41vw, 780px); padding-top: clamp(76px, 6vw, 112px); background: #16213e; }
+  .grande .in-head.com-cena .cx-b .btn.ghost { color: #fff; background: rgba(14,19,46,.5); border: 1px solid rgba(255,255,255,.5); }
+  [data-theme^="nuvens"] .grande .in-head.com-cena { padding: 58px 24px 34px; }
+  [data-theme^="nuvens"] .grande .com-cena .nv-fila { width: 100%; margin-top: auto; padding: 34px 0 0; }
+}
+@media (max-width: 860px) {
+  /* no telemóvel o texto vai de um lado ao outro: escurece-se o alto da fotografia, em toda a largura */
+  .in-head.com-cena .in-head-main::before { display: none; }
+  .in-cena { --veu: .6; } .in-cena:is([data-ceu="nublado"], [data-ceu="nevoeiro"], [data-ceu="chuva"]) { --veu: .66; }
+  .in-cena > .re::after { background: linear-gradient(rgba(8,12,34,var(--veu)), rgba(8,12,34,var(--veu)) 34%, rgba(8,12,34,.16) 66%, rgba(8,12,34,.3)); }
+  .in-head.com-cena .in-clock { padding: 8px 14px 10px; }
+  [data-theme^="nuvens"] .in-head.com-cena { min-width: 0; margin: 0 -16px; padding: 26px 16px 18px; border-radius: 0; box-shadow: none; }
+  [data-theme^="nuvens"] .com-cena .nv-fila { width: 100vw; max-width: none; margin: 0 -16px; }
+}
+/* Por cima da fotografia, os cartões da fila são cheios: a transparência deixava ver a cidade por trás das letras. */
+.com-cena .nv-foto { text-align: left; }
+[data-theme="nuvens-claro"] .com-cena .nv-foto { background: rgba(255,255,255,.94); } [data-theme="nuvens-claro"] .com-cena .nv-foto.t1 { background: rgba(228,219,250,.95); } [data-theme="nuvens-claro"] .com-cena .nv-foto.t2 { background: rgba(250,222,234,.95); }
+[data-theme="nuvens-escuro"] .com-cena .nv-foto { background: rgba(44,35,100,.94); }

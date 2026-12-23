@@ -33,9 +33,13 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | japao | 315259160 |
 | lisboa | 818245569 |
 | lisboa-dia | 307807569 |
+| lisboa-limpo | 511240097 |
 | lisboa-manha | 710456336 |
+| lisboa-nevoeiro | 528169628 |
 | lisboa-noite | 307822983 |
+| lisboa-nublado | 636721427 |
 | lisboa-poente | 351008153 |
+| lisboa-sol | 162069893 |
 | livros | 374539865 |
 | londres | 450544446 |
 | madeira-1 | 587327413 |

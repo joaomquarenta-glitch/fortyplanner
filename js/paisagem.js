@@ -1,5 +1,5 @@
-// O topo do Início: Lisboa a sério (js/reais.js), à hora que é. Madrugada, dia, pôr do sol e noite,
-// com chuva por cima quando chove em Lisboa.
+// O topo do Início: uma fotografia de Lisboa (js/reais.js) com o tempo que lá faz e à hora que é.
+// Sol, algumas nuvens, nublado, nevoeiro, nascer e pôr do sol, noite; quando chove, com chuva por cima.
 import { re } from './reais.js';
 
 // Nascer e pôr do sol aproximados em Lisboa, por mês (horas decimais, hora local).
@@ -15,17 +15,32 @@ export function fase(d = new Date()) {
   return { nome: 'dia', h, nas, por };
 }
 
-const LISBOA = { noite: 'lisboa-noite', madrugada: 'lisboa-manha', dia: 'lisboa', poente: 'lisboa-poente' };
+// O céu que está em Lisboa, a partir do código do Open-Meteo (WMO).
+export function ceu(code) {
+  if (code == null || code < 0) return '';
+  if (code === 45 || code === 48) return 'nevoeiro';
+  if (code >= 51) return code >= 71 && code <= 77 ? 'nublado' : 'chuva'; // chuvisco, chuva, aguaceiros e trovoada
+  return code === 3 ? 'nublado' : code === 2 ? 'nuvens' : 'limpo';
+}
+const HORA = { noite: 'lisboa-noite', madrugada: 'lisboa-manha', poente: 'lisboa-poente' };
+const DIA = { limpo: 'lisboa-limpo', nuvens: 'lisboa-sol', nublado: 'lisboa-nublado', chuva: 'lisboa-nublado', nevoeiro: 'lisboa-nevoeiro' };
+// Com céu aberto manda a hora (nascer e pôr do sol, noite); com o céu tapado manda o tempo.
+export function lisboa(nome, c) {
+  if (nome === 'noite') return HORA.noite;
+  if (nome !== 'dia' && !['nublado', 'chuva', 'nevoeiro'].includes(c)) return HORA[nome];
+  return DIA[c] || 'lisboa'; // sem se saber o tempo: o vídeo da cidade
+}
+const CHUVA = `<svg class="pz-chuva" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${Array.from({ length: 90 }, (_, i) => { const x = (i * 397) % 1230, y = (i * 211) % 600; return `<line x1="${x}" y1="${y}" x2="${x - 7}" y2="${y + 22}" style="--dl:-${((i * 37) % 100) / 100}s"/>`; }).join('')}</svg>`;
 export function paisagemHtml(d = new Date(), tempo = null) {
-  const code = tempo?.code ?? -1, chove = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
-  return re(LISBOA[fase(d).nome]) + (chove ? `<svg class="pz-chuva" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${Array.from({ length: 90 }, (_, i) => { const x = (i * 397) % 1230, y = (i * 211) % 600; return `<line x1="${x}" y1="${y}" x2="${x - 7}" y2="${y + 22}" style="--dl:-${((i * 37) % 100) / 100}s"/>`; }).join('')}</svg>` : '');
+  const c = ceu(tempo?.code);
+  return re(lisboa(fase(d).nome, c)) + (c === 'chuva' ? CHUVA : '');
 }
 
 // Monta a paisagem num elemento e atualiza-a de 5 em 5 minutos. Devolve a função para parar.
 export function montaPaisagem(el, tempo) {
   if (!el) return () => {};
   let w = tempo;
-  const draw = () => { el.innerHTML = paisagemHtml(new Date(), w); el.dataset.fase = fase().nome; };
+  const draw = () => { el.innerHTML = paisagemHtml(new Date(), w); el.dataset.fase = fase().nome; el.dataset.ceu = ceu(w?.code); };
   draw();
   const t = setInterval(draw, 5 * 60 * 1000);
   const stop = () => clearInterval(t);

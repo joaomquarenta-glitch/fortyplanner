@@ -98,12 +98,6 @@ const GRUPOS = [
     } }
 ];
 
-// Para o rodapé do Início: os mesmos grupos, só com o que está à vista e uma ligação por secção.
-export function gruposVisiveis() {
-  const v = new Set(visiveis()), ja = new Set();
-  return GRUPOS.map((g) => ({ nome: g.nome, links: g.links.filter((l) => v.has(l[1]) && !ja.has(l[1]) && ja.add(l[1])) })).filter((g) => g.links.length);
-}
-
 // Vai a uma secção e, lá dentro, ao separador e ao botão pedidos. Se a secção estiver trancada, espera pelo código.
 let pedido = 0;
 export async function abreEm(sec, { sel = '', tab = '' } = {}) {

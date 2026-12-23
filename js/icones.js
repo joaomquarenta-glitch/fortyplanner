@@ -60,7 +60,7 @@ export const PATHS = {
 export const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name] || PATHS.etiqueta}"/></svg>`;
 
 // Tempo a partir do código WMO (Open-Meteo): desenho próprio com sol, nuvem, chuva, neve, trovoada e nevoeiro.
-export function weatherSvg(code, cls = 'wx') {
+export function weatherSvg(code, cls = 'wx', noite = false) {
   const sun = '<circle cx="16" cy="13" r="5" class="sun"></circle><path class="sun-r" d="M16 4.5v1.5M16 20v1.5M7.5 13H9M23 13h1.5M10 7l1 1M21 18l1 1M22 7l-1 1"></path>';
   const sunSmall = '<circle cx="13" cy="11" r="4.5" class="sun"></circle>';
   const cloud = '<path class="cl" d="M9 26h15.5a5.5 5.5 0 0 0 0-11 7.5 7.5 0 0 0-14.3 2A4.5 4.5 0 0 0 9 26z"></path>';
@@ -68,8 +68,9 @@ export function weatherSvg(code, cls = 'wx') {
   const snow = '<path class="rn" d="M12 30.5v.1M17.5 31v.1M23 30.5v.1"></path>';
   const bolt = '<path class="bt" d="M18 26l-3 5h4l-2 4"></path>';
   const fog = '<path class="fg" d="M7 14h22M5 19h26M8 24h20"></path>';
-  let inner = sun;
-  if (code === 1 || code === 2) inner = sunSmall + cloud;
+  const lua = (x, y, r) => `<path class="sun" d="M${x + r} ${y + r * .35}A${r} ${r} 0 1 1 ${x - r * .35} ${y - r}A${r * .8} ${r * .8} 0 0 0 ${x + r} ${y + r * .35}z"></path>`;
+  let inner = noite ? lua(17, 17, 9) : sun;
+  if (code === 1 || code === 2) inner = (noite ? lua(14, 12, 6) : sunSmall) + cloud;
   else if (code === 3) inner = cloud;
   else if (code === 45 || code === 48) inner = fog;
   else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) inner = cloud + rain;

@@ -5,7 +5,7 @@ import { db } from './db.js';
 import { icon } from './icones.js';
 import { visiveis } from './menu.js';
 import { re, reDestino } from './reais.js';
-import { gruposVisiveis, abreEm } from './topo.js';
+import { abreEm } from './topo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
@@ -192,6 +192,3 @@ export function acao(q, main) {
   const c = [...main.querySelectorAll('.in-hero, .in-dash')].find((e) => e.offsetParent);
   if (c) c.scrollIntoView({ block: 'start', behavior: calmo() ? 'auto' : 'smooth' });
 }
-
-// ---------- rodapé com tudo ----------
-export const rodape = () => `<footer class="in-pe"><div>${gruposVisiveis().map((g) => `<section><h3>${esc(g.nome)}</h3>${g.links.map(([t, h]) => `<a href="#/${h}">${esc(t)}</a>`).join('')}</section>`).join('')}</div></footer>`;
