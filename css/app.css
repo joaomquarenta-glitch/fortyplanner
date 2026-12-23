@@ -1921,7 +1921,7 @@ body.ec-open { overflow: hidden; }
 .dia-pm { display: flex; gap: 8px; }
 .dia-round { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface2); font-size: 20px; font-weight: 600; color: var(--text); }
 .dia-round.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
-[data-theme="brasa"] .dia-round.on, [data-theme="brasa"] .dia-pill:not(.ghost) { background: linear-gradient(180deg, #ff8a3d, #ff5a14); box-shadow: var(--glow); color: #120a0a; }
+[data-theme="brasa"] .dia-round.on { background: linear-gradient(180deg, #ff8a3d, #ff5a14); box-shadow: var(--glow); color: #120a0a; }
 .dia-ring { position: relative; width: 92px; height: 92px; flex: none; display: grid; place-items: center; }
 .dia-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .dia-ring circle { fill: none; stroke-width: 8; stroke-linecap: round; }
@@ -1929,11 +1929,15 @@ body.ec-open { overflow: hidden; }
 .dia-ring .fg { stroke: var(--accent); transition: stroke-dasharray .5s var(--ease); }
 .dia-ring b { font-size: 28px; line-height: 1; position: relative; margin-top: -6px; }
 .dia-ring small { position: absolute; bottom: 24px; font-size: 12px; color: var(--muted); }
-.dia-mov-act { display: flex; flex-direction: column; gap: 8px; flex: 1; align-items: stretch; }
-.dia-pill { min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--accent); color: var(--on-accent); font-weight: 700; }
-.dia-pill.ghost { background: var(--surface2); color: var(--text); }
-.dia-mov-act .link-btn { align-self: center; font-size: 13px; color: var(--muted); background: none; border: 0; }
-.dia-mov-act .link-btn:disabled { opacity: .4; }
+.mov-campo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; flex: 1; min-width: 0; }
+.mov-campo label { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); cursor: text; }
+.mov-campo label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mov-campo input { width: 2.1em; padding: 0; border: 0; outline: 0; background: none; text-align: right; font-size: 20px; font-weight: 700; }
+.mov-campo input::placeholder { color: inherit; opacity: .6; } .mov-campo span { font-size: 15px; }
+.mov-campo .btn { min-height: 46px; } .mov-campo .link-btn { min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.re-card .mov-campo label { color: #fff; background: rgba(14,19,46,.62); border-color: rgba(255,255,255,.5); }
+@media (max-width: 860px) { .mov-campo label { flex: 1 1 76px; justify-content: center; gap: 4px; padding: 0 6px; } .mov-campo input { width: 2em; } .mov-campo [name=ml] { width: 2.6em; } .mov-campo .btn { flex: 1 1 120px; } .dia-agua > .mov-campo { margin-top: 14px; } }
+.dia-ring b.hm { font-size: 24px; }
 .seg.seg-mini { padding: 3px; }
 .seg.seg-mini button { min-height: 30px; padding: 0 12px; font-size: 12px; }
 .in-roda-eu { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -4666,7 +4670,7 @@ button.rv-col:hover { transform: translateY(-3px); }
   .bt-pin:disabled { opacity: .3; }
   .bt-move button { width: 40px; height: 40px; }
   /* Alvos para o dedo: pelo menos 40 px em todos os cartões do Início */
-  .in .btn.small, .in .icon-btn.sm, .in .mt-rev-ir a, .in .in-link, .in .dia-mov-act .link-btn, .in .seg.seg-mini button, .in .mt-meses button { min-height: 40px; }
+  .in .btn.small, .in .icon-btn.sm, .in .mt-rev-ir a, .in .in-link, .in .seg.seg-mini button, .in .mt-meses button { min-height: 40px; }
   .in .icon-btn.sm, .in .dia-round:not(.dia-mais) { width: 40px; height: 40px; min-width: 40px; }
   .in .dia-round.dia-mais { height: 40px; }
   .in .in-link { display: inline-flex; align-items: center; margin: -12px 0; }
@@ -5081,7 +5085,10 @@ button.rl-fila:hover { background: var(--soft); }
   /* quem corre fica por cima do texto */
   .grande .in-dash .cx-mov, .grande .cx-mov > .re { background: #2a2136; } .grande .cx-mov .re-cx { inset: -44% 0 auto; height: 130%; -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); }
   .grande .cx-copos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; }
-  .grande .cx-copos i { width: 34px; height: 46px; border-radius: 6px 6px 12px 12px; border: 2px solid rgba(255,255,255,.75); background: rgba(255,255,255,.1); transition: background .4s; } .grande .cx-copos i.on { background: linear-gradient(rgba(255,255,255,.35) 18%, #58c6ff 18%, #2b8df0); }
+  .grande .cx-copos i { width: 34px; height: 46px; border-radius: 6px 6px 12px 12px; border: 2px solid rgba(255,255,255,.75); background: rgba(255,255,255,.1); transition: background .4s; } .grande .cx-copos i.on { background: linear-gradient(rgba(255,255,255,.35) calc(100% - 82% * var(--n, 1)), #58c6ff calc(100% - 82% * var(--n, 1)), #2b8df0); }
+  .grande .cx-agua .cx-n { margin: 12px 0 0; font-size: 16px; font-weight: 600; color: #fff; position: relative; z-index: 2; text-align: center; }
+  .grande .cx .mov-campo { flex: none; gap: 12px; margin-top: 20px; position: relative; z-index: 2; } .grande .cx .mov-campo label { color: #fff; background: rgba(14,19,46,.62); border-color: rgba(255,255,255,.5); }
+  .grande .cx .mov-campo .btn { min-height: 46px; padding: 0 24px; border-radius: 99px; font-size: 16px; }
   .grande .cx-mov .cx-vidro { display: flex; align-items: center; gap: 30px; } .grande .cx-mov .cx-vidro > svg { flex: none; width: min(190px, 42%); }
   .grande .cx-mov dl { margin: 0; display: grid; gap: 14px; text-align: left; } .grande .cx-mov dt { font-size: 14px; font-weight: 700; color: var(--c); } .grande .cx-mov dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; }
   .grande .cx-diario .cx-vidro p { margin: 0 0 14px; font-size: 16px; } .grande .cx-diario .cx-vidro p b { font-size: 26px; } .grande .cx-barras { display: block; width: 100%; height: 84px; }

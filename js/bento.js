@@ -34,9 +34,9 @@ const telemovel = () => matchMedia(TEL).matches;
 // Botões de «Mais cartões»: [ícone, resumo tirado do próprio cartão, secção para onde vai (se não abrir no sítio)].
 const txt = (c, s) => (c.querySelector(s)?.textContent || '').trim();
 const MAIS = {
-  agua: ['gota', (c) => txt(c, '.dia-meta')],
+  agua: ['gota', (c) => txt(c, '.dia-big')],
   sono: ['lua', (c) => { const h = txt(c, '.so-h'); return !h || h === '0h' ? 'Por registar' : h; }],
-  mov: ['corrida', (c) => txt(c, '.dia-ring b') + ' min'],
+  mov: ['corrida', (c) => txt(c, '.dia-meta').split(' de ')[0]],
   revisao: ['caderno', (c) => { const n = txt(c, '.mt-nota .on'); return c.querySelector('.mt-hora') ? 'Está na hora' : n ? 'Nota ' + n : 'Por fazer'; }],
   hero: ['pasta', (c) => txt(c, '.in-hero-big')],
   numeros: ['calendario', (c) => txt(c, '.in-year-pct')],

@@ -30,7 +30,7 @@ const semear = async () => {
   const base = async () => {
     const p = await abre(1440), t = (s) => p.textContent(s), m = await medidas(p);
     ok('13 caixas, de ponta a ponta, sem buracos ' + JSON.stringify(m), m.n === 13 && !m.larga && !m.buracos && !m.baixas.length);
-    ok('números certos', /3 de 8 copos\. Faltam 5\./.test(await t('.cx-agua .cx-p')) && /20 dos 30 minutos/.test(await t('.cx-mov .cx-p')) && /2 de 7 esta semana/.test(await t('.cx-mov')) && /60 de 210 min/.test(await t('.cx-mov')) && /Faltam 2 tarefas/.test(await t('.cx-dia .cx-p')) && /Maria faz anos daqui a 5 dias/.test(await t('.cx-fam')) && /Reel amanhã, às 18:30\. «Olá»/.test(await t('.cx-ig')));
+    ok('números certos', /0,75 L de 2 L\. Faltam 1,25 L\./.test(await t('.cx-agua .cx-p')) && /3 de 8 copos/.test(await t('.cx-agua .cx-n')) && /20 dos 30 minutos/.test(await t('.cx-mov .cx-p')) && /2 de 7 esta semana/.test(await t('.cx-mov')) && /1 h de 3 h 30 min/.test(await t('.cx-mov')) && /Faltam 2 tarefas/.test(await t('.cx-dia .cx-p')) && /Maria faz anos daqui a 5 dias/.test(await t('.cx-fam')) && /Reel amanhã, às 18:30\. «Olá»/.test(await t('.cx-ig')));
     ok('texto escrito não vira código', await p.locator('.cx-folha span b, .fx-t i').count() === 0 && (await t('[data-tarefa=a] span')) === 'Preparar <b>reunião</b>');
     // marcar e desmarcar uma tarefa
     const est = () => p.evaluate(async () => { const { db } = await import('./js/db.js'); const x = await db.get('trabalho', 'a'); return x.status + '|' + (x.doneDate ? 1 : 0); });
@@ -38,7 +38,7 @@ const semear = async () => {
     ok('marcar uma tarefa', await est() === 'done|1' && await p.getAttribute('[data-tarefa=a]', 'aria-pressed') === 'true' && /Falta 1 tarefa/.test(await t('.cx-dia .cx-p')));
     await p.click('[data-tarefa=a]'); await p.waitForTimeout(500); ok('desmarcar devolve ao estado em que estava', await est() === 'doing|0');
     // água e movimento
-    await p.click('.cx-agua .btn >> nth=0'); await p.waitForTimeout(300); ok('mais um copo', /4 de 8/.test(await t('.cx-agua .cx-p')));
+    await p.click('.cx-agua .btn >> nth=0'); await p.waitForTimeout(300); ok('mais um copo', /^1 L de 2 L/.test(await t('.cx-agua .cx-p')) && /4 de 8/.test(await t('.cx-agua .cx-n')));
     ok('o teclado continua no mesmo botão', await p.evaluate(() => document.activeElement.dataset.corpo === 'agua'));
     // arrastar a lua até ao topo do arco são 6 horas
     await p.locator('.sono-arco').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
