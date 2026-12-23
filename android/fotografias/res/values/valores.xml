@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nome">Forty Fotografias</string>
+    <string name="passos">Passos do FortyPlanner</string>
     <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#0071E3</item>
         <item name="android:windowBackground">@drawable/fundo</item>

@@ -263,6 +263,7 @@ initAspeto();
 initFoco();
 // A Angel (voz.js, ~60 KB) só carrega depois do primeiro ecrã: a app abre mais depressa.
 const quandoLivre = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 1200));
+quandoLivre(() => import('./passos.js').then((m) => m.initPassos()));
 quandoLivre(() => import('./voz.js').then((m) => m.initVoz()));
 initLembretes();
 initToque();
