@@ -58,9 +58,9 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
     // Início
     await vai(p, 'inicio'); await p.waitForTimeout(700);
     if (w > 860) {
-      const cx = await p.$$eval('.grande .in-dash .cx', (l) => l.map((e) => [e.className.match(/cx-(?!escuro|cima|baixo)[a-z]+/)?.[0], !!e.querySelector(':scope > .re img')]));
+      const cx = await p.$$eval('.in-g .in-dash .cx', (l) => l.map((e) => [e.className.match(/cx-(?!escuro|cima|baixo)[a-z]+/)?.[0], !!e.querySelector(':scope > .re img')]));
       ok('Início: todas as caixas têm imagem real', cx.length >= 9 && cx.every((x) => x[1]), JSON.stringify(cx));
-      const ig = await p.evaluate(() => ['.in-balance', '.mt-rev'].map((q) => { const c = document.querySelector('.grande ' + q), f = c?.querySelector(':scope > .re'), r = f?.getBoundingClientRect(), k = c?.getBoundingClientRect(); return [q, f?.querySelector('img')?.src.match(/real\/([a-z]+)/)?.[1], !!r && Math.abs(r.width - k.width) < 2 && Math.abs(r.height - k.height) < 2]; }));
+      const ig = await p.evaluate(() => ['.in-balance', '.mt-rev'].map((q) => { const c = document.querySelector('.in-g ' + q), f = c?.querySelector(':scope > .re'), r = f?.getBoundingClientRect(), k = c?.getBoundingClientRect(); return [q, f?.querySelector('img')?.src.match(/real\/([a-z]+)/)?.[1], !!r && Math.abs(r.width - k.width) < 2 && Math.abs(r.height - k.height) < 2]; }));
       ok('Início: Equilíbrio e Revisão do mês têm fotografia de um lado ao outro', ig.map((x) => x[1]).join() === 'equilibrio,balanco' && ig.every((x) => x[2]), JSON.stringify(ig));
       ok('Revisão do mês: as perguntas ficam por cima da fotografia', await p.evaluate(() => { const t = document.querySelector('.mt-rev textarea'); t.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = t.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === t && getComputedStyle(t.closest('.mt-q')).zIndex === '1'; }));
       ok('Início: a faixa mostra a série que se está a ver', /metahub\.space\/background\/big\/tt0000001/.test(await p.evaluate(() => [...document.querySelectorAll('.fx-sl .re img')].map((i) => i.src).join(' '))));
@@ -70,7 +70,7 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
       await p.hover('[data-grupo="casa"]'); await p.waitForTimeout(600);
       ok('Menu de cima: o painel tem a fotografia da secção', (await p.evaluate(() => document.querySelector('.tp-foto .re img')?.src || '')).includes('/casa'));
     } else {
-      ok('Telemóvel: «Mais cartões» com fotografias', await p.$$eval('.bt-mais-b', (l) => l.length > 5 && l.every((e) => e.querySelector('.re img'))));
+      ok('Telemóvel: todas as caixas do Início têm imagem real', await p.$$eval('.in-g .in-dash .card:not(.in-faixa)', (l) => l.length === 12 && l.every((e) => e.querySelector(':scope > .re img'))));
       ok('Telemóvel: sem vídeos fora do Wi-Fi', (await p.locator('video[src]').count()) === 0);
       await p.click('#tab-more'); await p.waitForTimeout(300);
       ok('Telemóvel: menu «Mais» com fotografias', await p.$$eval('#more-sections a', (l) => l.length > 10 && l.every((e) => e.querySelector('.re img') && e.textContent.trim())));

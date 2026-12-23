@@ -8,6 +8,7 @@ import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
 import { eNuvens, montaPalco } from './nv-palco.js';
 import { initBento } from './bento.js';
+import * as G from './inicio-pc.js';
 
 // Painel (Início): tudo num só ecrã. Saudação, o meu dia, o ano em números, hábitos por área,
 // equilíbrio de vida, escrita no Diário, Instagram, Família, e Saúde. Tem modo Ecrã para TV.
@@ -35,7 +36,6 @@ const greet = (h) => h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa ta
 const dayDiff = (k) => Math.round((fromKey(k) - fromKey(keyOf(new Date()))) / 86400000);
 const whenLabel = (n) => n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'daqui a ' + n + ' dias';
 const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
-const PC = matchMedia('(min-width: 861px)');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function nextBirthday(c) {
@@ -140,7 +140,6 @@ function balanceWheel(scores) {
   return `<div class="in-wheel-wrap"><svg viewBox="0 0 240 240" class="in-wheel" role="img" aria-label="Equilíbrio de vida: média ${avg}%"><defs>${defs}</defs><g>${tracks}</g><g class="petals">${petals}</g><circle cx="${cx}" cy="${cy}" r="${r0 - 3}" class="hub"></circle><text x="${cx}" y="${cy - 3}" text-anchor="middle" dominant-baseline="middle" class="avg">${avg}</text><text x="${cx}" y="${cy + 11}" text-anchor="middle" class="avg-l">média</text></svg></div><ul class="in-legend">${legend}</ul>`;
 }
 
-const ring = (pct, cls = '') => `<svg viewBox="0 0 44 44" class="in-ring ${cls}" aria-hidden="true"><circle cx="22" cy="22" r="18" class="bg"></circle><circle cx="22" cy="22" r="18" class="fg" stroke-dasharray="${(pct / 100 * 113.1).toFixed(1)} 113.1"></circle></svg>`;
 
 export function renderInicio(main) {
   let disposed = false;
@@ -152,7 +151,7 @@ export function renderInicio(main) {
   const offs = [];
   const on = (el, ev, fn) => { el.addEventListener(ev, fn); offs.push(() => el.removeEventListener(ev, fn)); };
 
-  main.innerHTML = '<div class="in" id="in"></div><div class="toast" id="in-toast" role="status" aria-live="polite"></div>' + `
+  main.innerHTML = '<div class="in in-g" id="in"></div><div class="toast" id="in-toast" role="status" aria-live="polite"></div>' + `
     <dialog class="ig-dialog card in-dialog" id="in-dialog" aria-labelledby="in-dlg-title"><form method="dialog" id="in-form"></form></dialog>`;
   const $ = (s) => main.querySelector(s);
   const dlg = $('#in-dialog'); const form = $('#in-form');
@@ -160,8 +159,7 @@ export function renderInicio(main) {
   let diaCards = null;
   let metasCards = null;
   let palco = null; // só no tema «Nuvens»
-  let pc = null, faixa = null; // os desenhos em grande (inicio-pc.js) e a faixa, só no computador
-  const grande = () => (PC.matches ? pc : null);
+  let faixa = null; // a faixa que passa para os lados
   const bento = initBento(main);
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
@@ -215,42 +213,7 @@ export function renderInicio(main) {
       }
       return s;
     };
-    // Planta que cresce com a semana: 0 a 4 (vaso, rebento, folhas, botão, flor).
-    const planta = (n, cor) => {
-      const st = n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
-      const caule = [0, 10, 16, 22, 26][st];
-      return `<svg class="in-planta s${st}" viewBox="0 0 40 48" aria-hidden="true">
-        ${st ? `<path d="M20 36V${36 - caule}" class="pl-c"/>` : ''}
-        ${st >= 1 ? `<path d="M20 ${36 - Math.min(caule, 10)} q-8 -2 -10 -9 q8 0 10 7z" class="pl-f"/>` : ''}
-        ${st >= 2 ? `<path d="M20 ${36 - caule + 6} q8 -3 10 -10 q-8 0 -10 8z" class="pl-f"/>` : ''}
-        ${st === 3 ? `<ellipse cx="20" cy="${36 - caule - 3}" rx="3.5" ry="5" style="fill:${cor}"/>` : ''}
-        ${st === 4 ? `<g transform="translate(20 ${36 - caule - 3})" class="pl-flor">${[0, 72, 144, 216, 288].map((r) => `<ellipse rx="3.6" ry="6" cy="-5" transform="rotate(${r})" style="fill:${cor}"/>`).join('')}<circle r="3" fill="#ffd75e"/></g>` : ''}
-        <path d="M11 36h18l-2.5 10h-13z" class="pl-v"/><rect x="9.5" y="34" width="21" height="4" rx="2" class="pl-b"/>
-      </svg>`;
-    };
-    const row = (h) => {
-      const [, an, ac] = areaOf(h.area);
-      const v = data.feitos[k + ':' + h.id] || 0;
-      const g = h.goal || 1;
-      const ok = v >= g;
-      const st = streak(h);
-      const semana = week.filter((d) => (data.feitos[d + ':' + h.id] || 0) >= g).length;
-      const ctrl = g > 1
-        ? `<span class="in-count" role="group" aria-label="${esc(h.name)}">${Array.from({ length: g }, (_, i) => `<button class="in-drop${i < v ? ' on' : ''}" data-hcount="${h.id}" data-n="${i + 1}" aria-label="${i + 1} de ${g}"></button>`).join('')}</span>`
-        : `<button class="in-check${ok ? ' on' : ''}" data-htoggle="${h.id}" aria-pressed="${ok}" aria-label="Marcar ${esc(h.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>`;
-      return `<div class="in-hab${ok ? ' done' : ''}${g > 1 ? ' multi' : ''}" style="--ac:${ac}">
-        <div class="in-hab-top">${ctrl}<span class="in-hab-st" title="dias seguidos">${st > 0 ? icon('fogo', 'ic-inline') + st : ''}</span></div>
-        <button class="in-hab-name" data-hedit="${h.id}"><b>${h.icon ? esc(h.icon) + ' ' : ''}${esc(h.name)}</b><span>${g > 1 ? v + '/' + g + ' · ' : ''}${semana}/7 esta semana</span></button>
-        ${planta(semana, ac)}
-      </div>`;
-    };
-    if (grande()) return grande().habitos(todays.map((h) => ({ id: h.id, nome: h.name, icone: h.icon, cor: areaOf(h.area)[2], v: data.feitos[k + ':' + h.id] || 0, meta: h.goal || 1, semana: week.filter((d) => (data.feitos[d + ':' + h.id] || 0) >= (h.goal || 1)).length, seguidos: streak(h) })), { feitos: doneCount, resto: data.habitos.length - todays.length });
-    return `<section class="card in-habits in-a" style="--d:4">
-      <div class="in-card-head"><div><span class="eyebrow">Hábitos de hoje</span><div class="in-sub-num">${todays.length ? doneCount + ' de ' + todays.length : 'Sem hábitos'}</div></div>
-        <div class="in-head-tools">${todays.length ? ring(Math.round(doneCount / todays.length * 100), 'small') : ''}<button class="btn ghost small" data-new="habito">Novo hábito</button></div></div>
-      <div class="in-hab-grid">${todays.length ? todays.map(row).join('') : '<p class="empty small">Cria hábitos por área (beber água, ler 10 páginas, poupar, caminhar…) e marca-os aqui num toque.</p>'}</div>
-      ${data.habitos.length > todays.length ? `<p class="hint">${data.habitos.length - todays.length} ${data.habitos.length - todays.length === 1 ? 'hábito não é' : 'hábitos não são'} para hoje.</p>` : ''}
-    </section>`;
+    return G.habitos(todays.map((h) => ({ id: h.id, nome: h.name, icone: h.icon, cor: areaOf(h.area)[2], v: data.feitos[k + ':' + h.id] || 0, meta: h.goal || 1, semana: week.filter((d) => (data.feitos[d + ':' + h.id] || 0) >= (h.goal || 1)).length, seguidos: streak(h) })), { feitos: doneCount, resto: data.habitos.length - todays.length });
   }
 
   function paint() {
@@ -287,77 +250,35 @@ export function renderInicio(main) {
       nextB && dayDiff(keyOf(nextB.d)) === 0 ? esc(nextB.c.name) + ' faz anos' : '',
       sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma' : ' tomas') + ' por marcar' : ''
     ].filter(Boolean);
-    const weeks = Array.from({ length: 52 }, (_, i) => `<i class="${i + 1 < yn.weekNow ? 'past' : i + 1 === yn.weekNow ? 'now' : ''}"></i>`).join('');
-    const prioCls = (p) => (p || 'Média').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    const G = grande(), cena = localStorage.getItem('fp-pais') !== '0', manha = h >= 5 && h < 13 && localStorage.getItem('fp-manha') !== data.today;
+    const cena = localStorage.getItem('fp-pais') !== '0', manha = h >= 5 && h < 13 && localStorage.getItem('fp-manha') !== data.today;
     const ola = `${greet(h)}${data.nome ? ', ' + esc(data.nome) : ''}.`, dataTxt = `${c.date} · semana ${isoWeek(fromKey(data.today))}`;
     const resumoTxt = resumo.length ? 'Hoje tens ' + resumo.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : 'Hoje não tens tarefas pendentes.';
-    $('#in').classList.toggle('grande', !!G);
     $('#in').innerHTML = `
-      ${G ? G.capa({ ola, data: dataTxt, resumo: resumoTxt, hora: c.time, cena, manha }) : `
-      <header class="in-head in-a${cena ? ' com-cena' : ''}" style="--d:0">${cena ? '<div class="in-cena" id="in-cena"></div>' : ''}
-        <div class="in-head-main">
-          <div class="eyebrow">${dataTxt}</div>
-          <h1 class="title"><button class="in-name" id="in-name" title="Mudar o nome">${ola}</button></h1>
-          <div class="subtitle">${resumoTxt}</div>
-        </div>
-        <div class="in-head-actions">
-          <div class="in-clock"><b id="in-time">${c.time}</b><span id="in-weather" class="in-weather"></span></div>
-          <div class="in-btns" role="group" aria-label="Início">
-            <button class="in-btn in-org" id="in-org" title="Mudar a ordem e o tamanho dos cartões">${icon('grelha')}<span>Organizar</span></button>
-            <button class="in-btn" id="in-screen" title="Painel em ecrã inteiro para a TV">${icon('ecra')}<span>Modo Ecrã</span></button>
-          </div>
-        </div>
-      </header>
-      ${manha ? `<div class="in-manha in-a" style="--d:1"><button class="btn" id="in-manha">${icon('som')}<span>Ouvir o resumo da manhã</span></button><button class="icon-btn sm" id="in-manha-x" aria-label="Hoje não">✕</button></div>` : ''}`}
+      ${G.capa({ ola, data: dataTxt, resumo: resumoTxt, hora: c.time, cena, manha })}
       <div class="in-dash">
         <div class="dia-slot" id="dia-slot"></div>
         <div class="dia-slot mt-slot" id="mt-slot"></div>
-        <div class="dia-slot" id="bt-mais"></div>
-        ${G ? G.hero(data) : `<section class="card in-hero in-a" style="--d:2">
-          <div class="in-nuvem" aria-hidden="true"></div>
-          <div class="in-hero-text">
-            <div class="eyebrow">O meu dia</div>
-            <div class="in-hero-big">${n ? '<span data-count="' + n + '">' + n + '</span> ' + (n === 1 ? 'tarefa' : 'tarefas') : 'Tudo em dia'}</div>
-            <div class="in-hero-sub">${data.feitasHoje ? data.feitasHoje + ' feita' + (data.feitasHoje === 1 ? '' : 's') + ' hoje' : 'Ainda nenhuma feita hoje'}${data.atrasadas ? ' · <b class="warn">' + data.atrasadas + ' atrasada' + (data.atrasadas === 1 ? '' : 's') + '</b>' : ''}${data.energia ? ' · energia ' + data.energia + '%' : ''}</div>
-            ${n ? `<ul class="in-today">${data.hoje.slice(0, 3).map((t) => `<li><i class="p-${prioCls(t.priority)}"></i>${esc(t.title)}</li>`).join('')}</ul>` : ''}
-            <a class="btn small in-on-hero" href="#/trabalho">Abrir o Trabalho</a>
-          </div>
-        </section>`}
-        ${G ? G.numeros(data, yn) : `<section class="card in-year in-a" style="--d:3">
-          <div class="in-card-head"><span class="eyebrow">${data.year} em números</span><span class="in-year-pct">${yn.yearPct}% do ano</span></div>
-          <div class="in-weeks" role="img" aria-label="Semana ${yn.weekNow} de 52">${weeks}</div>
-          <div class="in-nums">
-            <div><b data-count="${yn.weeksLeft}">${yn.weeksLeft}</b><span>${yn.weeksLeft === 1 ? "semana até ao fim do ano" : "semanas até ao fim do ano"}</span></div>
-            <div><b data-count="${data.habitosAno}">${data.habitosAno}</b><span>hábitos feitos</span></div>
-            <div><b data-count="${data.diasEscritosAno}">${data.diasEscritosAno}</b><span>dias escritos</span></div>
-            <div><b data-count="${data.tarefasAno}">${data.tarefasAno}</b><span>tarefas finalizadas</span></div>
-            <div><b data-count="${data.publicadosAno}">${data.publicadosAno}</b><span>publicações</span></div>
-          </div>
-        </section>`}
+        ${G.hero(data)}
+        ${G.numeros(data, yn)}
         ${habitsCard()}
         <section class="card in-balance in-a" style="--d:5">
           <div class="in-card-head"><span class="eyebrow">Equilíbrio de vida</span><div class="seg seg-mini" role="tablist" aria-label="Como se calcula"><button role="tab" data-roda="auto" aria-selected="${data.rodaModo !== 'eu'}">Automático</button><button role="tab" data-roda="eu" aria-selected="${data.rodaModo === 'eu'}">Como me sinto</button></div></div>
           ${data.rodaModo === 'eu' ? rodaEu() : balanceWheel(scores) + '<p class="hint">Dos teus hábitos nos últimos 7 dias e das tuas poupanças.</p>'}
         </section>
-        ${G ? G.diario(data, chart) : `<section class="card in-pulse in-a" style="--d:6">
-          <div class="in-card-head"><span class="eyebrow">Diário · 30 dias</span><a href="#/diario" class="in-link">Escrever</a></div>
-          <div class="in-pulse-num"><b data-count="${chart.total}">${chart.total.toLocaleString('pt-PT')}</b><span>palavras em ${chart.written} ${chart.written === 1 ? 'dia' : 'dias'}${chart.streak > 1 ? ' · ' + icon('fogo', 'ic-inline') + chart.streak + ' seguidos' : ''}</span></div>
-          ${chart.svg}
-        </section>`}
-        ${G ? G.ig(data) : `<a class="card in-kpi in-kpi-ig in-a" style="--d:7" href="#/instagram"><span class="in-kpi-k">Instagram</span><b>${nextPost ? nextPost.time + ' · ' + whenLabel(dayDiff(nextPost.date)) : 'Nada agendado'}</b><span>${nextPost ? esc(nextPost.kind) + ' · ' + esc((nextPost.caption || 'sem legenda').slice(0, 60)) : 'Agenda a próxima publicação'}</span></a>`}
-        ${G ? G.anos(data) : `<a class="card in-kpi in-kpi-fam in-kpi-invert in-a" style="--d:7.5" href="#/familia"><span class="in-kpi-k">Próximo aniversário</span><b>${nextB ? esc(nextB.c.name) : 'Sem aniversários'}</b><span>${nextB ? nextB.d.getDate() + ' de ' + MESES[nextB.d.getMonth()] + ' · ' + whenLabel(dayDiff(keyOf(nextB.d))) : 'Junta a família'}</span></a>`}
-        ${G ? G.saude(data) : `<a class="card in-kpi in-kpi-sd in-a" style="--d:8" href="#/saude"><span class="in-kpi-k">Saúde</span><b>${sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma por marcar' : ' tomas por marcar') : 'Medicação em dia'}</b><span>${nextCons ? 'Consulta ' + whenLabel(dayDiff(nextCons.date)) + ' às ' + nextCons.time : 'Sem consultas nos próximos dias'}</span></a>`}
-        ${G ? '<div class="dia-slot" id="fx-slot"></div>' : ''}
+        ${G.diario(data, chart)}
+        ${G.ig(data)}
+        ${G.anos(data)}
+        ${G.saude(data)}
+        <div class="dia-slot" id="fx-slot"></div>
       </div>`;
-    if (!diaCards) diaCards = mountDia(main, { toast, grande });
+    if (!diaCards) diaCards = mountDia(main, { toast });
     diaCards.attach($('#dia-slot'));
     if (!metasCards) metasCards = mountMetas();
     metasCards.attach($('#mt-slot'));
     if (eNuvens() && !palco) palco = montaPalco(main);
     if (palco) palco.poe();
-    if (G && !faixa) faixa = G.montaFaixa();
-    if (G) { faixa.poe($('#fx-slot')); faixa.atualiza(); }
+    if (!faixa) faixa = G.montaFaixa();
+    faixa.poe($('#fx-slot')); faixa.atualiza();
     bento.pinta();
     if (paisStop) paisStop();
     paisStop = montaPaisagem($('#in-cena'), tempoAtual);
@@ -375,8 +296,6 @@ export function renderInicio(main) {
   }
 
   async function load() {
-    if (PC.matches && !pc) pc = await import('./inicio-pc.js').catch(() => null);
-    if (disposed) return;
     if (eNuvens() && !palco) palco = montaPalco(main);
     const [fresh] = await Promise.all([gather(), palco && firstPaint ? Promise.race([palco.pronto, new Promise((r) => setTimeout(r, 500))]) : null]);
     if (disposed) return;
@@ -455,7 +374,7 @@ export function renderInicio(main) {
     const t = e.target.closest('button');
     if (!t || dlg.contains(t)) return;
     if (t.id === 'in-screen') { toggleScreen(); return; }
-    if (t.dataset.pc) { pc.acao(t.dataset.pc, main); return; }
+    if (t.dataset.pc) { G.acao(t.dataset.pc, main); return; }
     if (t.dataset.tarefa) { marcaTarefa(t.dataset.tarefa); return; }
     if (t.id === 'in-manha' || t.id === 'in-manha-x') {
       localStorage.setItem('fp-manha', data.today); t.closest('.in-manha').remove();
@@ -481,10 +400,6 @@ export function renderInicio(main) {
     if (hr !== lastHour) { lastHour = hr; load(); } // muda a saudação e o resumo à hora certa
   }, 5000);
   load();
-
-  // Passar de janela larga a estreita (ou ao contrário) troca os desenhos.
-  const troca = () => load().then(() => { if (diaCards) diaCards.refresh(); });
-  PC.addEventListener('change', troca); offs.push(() => PC.removeEventListener('change', troca));
 
   // Mudar de tema com o Início aberto põe ou tira a fila e os passos.
   on(window, 'fp-tema', () => { if (palco && !eNuvens()) { palco.fim(); palco = null; } paint(); });

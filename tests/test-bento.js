@@ -1,10 +1,11 @@
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+let mal = 0; const ok = (t, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + t); if (!v) mal = 1; };
 (async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 for (const mob of [false, true]) {
 const tag = mob ? 'mob' : 'pc';
 const ctx = await b.newContext(mob ? { viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 } });
 await ctx.route(/open-meteo|googleapis|supabase/, (r) => r.fulfill({ status: 404, body: '' }));
-const p = await ctx.newPage(); await p.addInitScript(() => { if (!localStorage.getItem('fp-inicio-layout')) localStorage.setItem('fp-inicio-layout', '{\"dobra\":[]}'); }); /* todos os cartões abertos também no telemóvel */ const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
 await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(1800);
 const order = () => p.evaluate(() => [...document.querySelectorAll('#in .in-dash .card')].filter((c) => getComputedStyle(c).display !== 'none').map((c) => ({ c: c.className.split(' ').find((x) => /^(dia|in)-(?!a$|kpi$|kpi-invert$)/.test(x) && x !== 'dia-card'), o: +getComputedStyle(c).order, top: Math.round(c.getBoundingClientRect().top + scrollY), w: Math.round(c.getBoundingClientRect().width) })).sort((a, b) => a.o - b.o));
 const o0 = await order(); console.log(tag, 'tiles', o0.length, o0.slice(0, 4).map((x) => x.c + ':' + x.w).join(' '));
@@ -26,11 +27,12 @@ if (!mob) { // drag sono onto hero on the grid
 }
 await p.click('[data-bt-fim]'); await p.waitForTimeout(300);
 const o1 = await order(); console.log(tag, 'after', o1.slice(0, 4).map((x) => x.c + ':' + x.w).join(' '), 'revisao shown', await p.isVisible('.mt-rev'), 'agua w', o1.find((x) => x.c === 'dia-agua').w);
+ok(tag + ' 13 caixas, a revisão escondida e nada mais', o0.length === 13 && o1.length === 12 && !await p.isVisible('.mt-rev'));
 await p.reload(); await p.waitForTimeout(1800);
-const o2 = await order(); console.log(tag, 'reload same', JSON.stringify(o2.map((x) => x.c)) === JSON.stringify(o1.map((x) => x.c)), 'saved', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const v = await db.get('settings', 'inicio-layout'); return v && v.order.slice(0, 3).join(',') + ' hidden ' + v.hidden + ' span ' + JSON.stringify(v.span); }));
+const o2 = await order(); console.log(tag, 'reload same', JSON.stringify(o2.map((x) => x.c)) === JSON.stringify(o1.map((x) => x.c)), 'saved', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const v = await db.get('settings', 'inicio-layout'); return v && v.pcOrdem.slice(0, 3).join(',') + ' hidden ' + v.hidden + ' largo ' + JSON.stringify(v.pcLargo); }));
 await p.screenshot({ path: `/tmp/bento2-${tag}.jpg`, type: 'jpeg', quality: 60, fullPage: false });
 const ov = await p.evaluate(() => document.documentElement.scrollWidth); console.log(tag, 'overflow', ov);
 await p.click('#in-org'); await p.click('[data-bt-repor]'); await p.waitForTimeout(300); await p.click('[data-bt-fim]');
-const o3 = await order(); console.log(tag, 'reset', mob ? o3.length === 2 : JSON.stringify(o3.map((x) => x.c)) === JSON.stringify(o0.map((x) => x.c))); // no telemóvel, de origem só o essencial fica aberto
-console.log(tag, 'ERRORS', errs.length ? errs : 'none'); await ctx.close(); }
-await b.close(); })();
+const o3 = await order(); ok(tag + ' depois de abrir outra vez fica igual', JSON.stringify(o2.map((x) => x.c)) === JSON.stringify(o1.map((x) => x.c))); ok(tag + ' repor volta à ordem de origem', JSON.stringify(o3.map((x) => x.c)) === JSON.stringify(o0.map((x) => x.c))); ok(tag + ' nada sai do ecrã', ov === (mob ? 412 : 1440));
+ok(tag + ' sem erros ' + errs, !errs.length); await ctx.close(); }
+await b.close(); process.exit(mal); })().catch((e) => { console.error(e); process.exit(1); });

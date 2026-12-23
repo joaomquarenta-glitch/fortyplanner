@@ -1,4 +1,4 @@
-// Início no telemóvel: só o essencial aberto, o resto em «Mais cartões» a um toque, alvos com 40 px ou mais, disposição guardada respeitada.
+// Início no telemóvel: igual ao do computador (as mesmas caixas, a mesma ordem, os mesmos botões), uma por linha, com alvos de 40 px ou mais.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 let mau = 0; const ok = (t, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + t); if (!v) mau = 1; };
 const vistos = () => [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => [...e.classList].find((c) => /^(dia|mt|in)-/.test(c) && !['dia-card', 'in-kpi', 'in-a'].includes(c)));
@@ -15,49 +15,50 @@ const semear = async () => { const { db } = await import('./js/db.js'); const d 
   const abre = async (w, h, layout, aspeto) => { const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(w < 861 ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}) }); await ctx.route(/^https:/, (r) => r.abort());
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('dialog', (d) => d.accept()); await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(700);
     await p.evaluate(semear); await p.evaluate(async ([l, a]) => { if (a) localStorage.setItem('fp-aspeto', JSON.stringify(a)); if (l) { const { db } = await import('./js/db.js'); await db.set('settings', 'inicio-layout', l); } }, [layout, aspeto]);
-    await p.reload(); await p.waitForSelector(w < 861 ? '.in-habits' : '.dia-agua'); await p.waitForTimeout(1300); return p; };
+    await p.reload(); await p.waitForSelector('.in-habits', { state: 'attached' }); await p.waitForTimeout(1300); return p; };
 
-  const essencial = async () => { const p = await abre(400, 880);
-    const v = await p.evaluate(vistos); ok('abertos: ' + v, v.length === 2 && ['in-hero', 'in-habits'].every((x) => v.includes(x)));
-    ok('10 botões em «Mais»', await p.locator('[data-bt-mais]').count() === 10);
-    ok('os sete cartões retirados não aparecem, mesmo com registos antigos', await p.evaluate(() => !document.querySelector('.dia-top,.dia-check,.dia-ano,.mt-trk,.mt-cons,.in-goals,.in-board,#in-note-new,[data-new=objetivo]') && !/Top 3|Check-in|Contadores|Consistência|Objetivos|Post-it|dia a dia/.test(document.querySelector('#in').textContent)));
+  const ORDEM = 'in-hero,dia-sono,dia-agua,dia-mov,in-faixa,in-kpi-fam,in-pulse,in-habits,in-year,in-kpi-ig,in-kpi-sd,in-balance,mt-rev';
+  // Título, frase e botões de cada caixa: têm de ser os mesmos nos dois.
+  const textos = () => [...document.querySelectorAll('#in .in-dash .cx')].map((e) => [...e.querySelectorAll('.cx-t, .cx-p, .btn')].map((x) => x.textContent.trim()).join(' | ')).join('\n');
+  const medidas = () => { const W = innerWidth; return { largo: document.documentElement.scrollWidth, estreitas: [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length && Math.abs(e.offsetWidth - W) > 1).length,
+    fora: [...document.querySelectorAll('#in .in-head *, #in .card *')].filter((e) => e.getClientRects().length && !e.closest('svg, .re, .nv-fila, .fx-rolo, .in-cena') && (e.getBoundingClientRect().right > W + 1 || e.getBoundingClientRect().left < -1)).map((e) => e.className || e.tagName) }; };
+  // O título, a frase, os botões e os campos de uma caixa não se tocam uns nos outros.
+  const tocam = () => [...document.querySelectorAll('#in .in-dash .cx')].flatMap((c) => { const f = [...c.querySelectorAll('.cx-t, .cx-p, .btn, .mov-campo label, .cx-copos, .cx-n, .cx-vidro, .in-nums')].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect()]);
+    return f.flatMap(([a, x], i) => f.slice(i + 1).filter(([d, y]) => !a.contains(d) && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1).map(([d]) => a.className + ' com ' + d.className)); });
+
+  const igual = async () => { const [p, q] = await Promise.all([abre(400, 880), abre(1440, 900)]);
+    const v = await p.evaluate(vistos); ok('no telemóvel, as mesmas 13 caixas pela mesma ordem: ' + v, v.join() === ORDEM);
+    const [a, b2] = [await p.evaluate(textos), await q.evaluate(textos)]; ok('os mesmos textos e botões no telemóvel e no computador', a === b2 && a.split('\n').length === 10);
+    ok('sem «Mais cartões», alfinetes nem cartões antigos', await p.evaluate(() => !document.querySelector('[data-bt-mais], .bt-pin, .dia-top, .dia-check, .dia-ano, .dia-cabeca, .in-lema, .in-goals, .in-board') && !/Mais cartões|Top 3|Check-in|Contadores|Post-it/.test(document.querySelector('#in').textContent)));
     ok('os registos antigos continuam guardados', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const k = (await db.all('settings')).map(([x]) => String(x)); return ['top3:', 'checkin:', 'nota:', 'objetivo:', 'trk:'].every((x) => k.some((y) => y.startsWith(x))); }));
-    const r = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-bt-mais]')].map((e) => [e.dataset.btMais, e.querySelector('small').textContent]))); console.log(JSON.stringify(r));
-    ok('resumos certos', r.agua === '0,75 L de 2 L' && r.sono === '7h 30m' && r.mov === '20 min' && r.anos === 'Maria do Carmo' && !Object.values(r).some((x) => !x || /NaN|undefined/.test(x)));
-    ok('alvos do essencial ' + await p.evaluate(pequenos), !(await p.evaluate(pequenos)).length);
+    const m = await p.evaluate(medidas); ok('cada caixa ocupa a largura toda e nada sai do ecrã ' + JSON.stringify(m), m.largo === 400 && !m.estreitas && !m.fora.length);
+    ok('alvos de 40 px ou mais ' + await p.evaluate(pequenos), !(await p.evaluate(pequenos)).length); ok('nada se toca ' + await p.evaluate(tocam), !(await p.evaluate(tocam)).length);
     await p.screenshot({ path: '/tmp/in-tel.png', fullPage: true });
-    const mal = [];
-    for (const id of await p.evaluate(() => [...document.querySelectorAll('button[data-bt-mais]')].map((e) => e.dataset.btMais))) {
-      await p.click(`[data-bt-mais=${id}]`); await p.waitForTimeout(650);
-      const x = await p.evaluate((i) => { const c = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length); const t = document.querySelector(`[data-bt-mais=${i}]`), rt = t.getBoundingClientRect(); const m = c.map((e) => e.getBoundingClientRect()).filter((q) => q.top >= rt.bottom && q.top - rt.bottom < 20); const fora = c.flatMap((e) => [...e.querySelectorAll('*')].filter((q) => !q.closest('svg,.in-blob') && q.getBoundingClientRect().right > e.getBoundingClientRect().right + 1)).length; return { n: c.length, baixo: m.length, exp: t.getAttribute('aria-expanded'), larg: document.documentElement.scrollWidth, fora, vista: rt.top >= -1 && rt.top < innerHeight }; }, id);
-      const pq = await p.evaluate(pequenos); if (x.n !== 3 || x.baixo !== 1 || x.exp !== 'true' || x.larg > 400 || x.fora || !x.vista || pq.length) mal.push(id + JSON.stringify(x) + pq);
-      if (['agua', 'revisao'].includes(id)) await p.screenshot({ path: `/tmp/in-tel-${id}.png` });
-    }
-    ok('cada botão abre só o seu cartão, por baixo, com alvos de 40 px ' + mal.join('\n   '), !mal.length);
-    const ult = await p.locator('button[data-bt-mais][aria-expanded=true]').getAttribute('data-bt-mais'); await p.click(`[data-bt-mais=${ult}]`); await p.waitForTimeout(400); ok('segundo toque fecha', (await p.evaluate(vistos)).length === 2);
-    await p.click('[data-bt-mais=agua]'); await p.waitForTimeout(400); await p.click('.dia-mais'); await p.waitForTimeout(500);
-    ok('o resumo acompanha e o cartão continua aberto', await p.textContent('[data-bt-mais=agua] small') === '1 L de 2 L' && await p.isVisible('.dia-agua'));
-    await p.click('[data-hcount=a][data-n="4"]'); await p.waitForTimeout(400); ok('marcar um hábito não fecha o cartão', await p.isVisible('.dia-agua') && await p.locator('.in-drop.on').count() === 4);
-    // Organizar: alfinete e interruptor
-    await p.click('#in-org'); await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/in-tel-org.png' });
-    await p.click('[data-bt-pin=agua]'); await p.click('[data-bt-vis=roda]'); await p.click('[data-bt-fim]'); await p.reload(); await p.waitForTimeout(1500);
-    ok('alfinete e esconder ficam guardados', await p.isVisible('.dia-agua') && await p.locator('[data-bt-mais=agua],[data-bt-mais=roda]').count() === 0 && !await p.isVisible('.in-balance'));
-    // Uma ligação abre o cartão recolhido
-    await p.evaluate(() => { location.hash = '#/inicio/revisao'; }); await p.waitForTimeout(1500); ok('uma ligação abre logo o cartão', await p.isVisible('.mt-rev'));
-    await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(900);
-    ok('sem lema nem «Despejar a cabeça»', await p.locator('.dia-cabeca, [data-bt-mais=cabeca], .in-lema').count() === 0);
-    await p.click('[data-bt-mais=ig]'); await p.waitForTimeout(700); ok('Instagram vai direto à secção', await p.evaluate(() => location.hash) === '#/instagram');
-    ok('sem erros ' + p.errs, !p.errs.length); };
+    // usar as caixas com o dedo
+    await p.tap('.cx-agua .btn >> nth=0'); await p.waitForTimeout(400); ok('mais um copo', /^1 L de 2 L/.test(await p.textContent('.cx-agua .cx-p')));
+    await p.tap('[data-hcount=a][data-n="4"]'); await p.waitForTimeout(400); ok('marcar um hábito', await p.locator('.in-drop.on').count() === 4);
+    await p.tap('[data-tarefa=x]'); await p.waitForTimeout(500); ok('marcar uma tarefa', await p.getAttribute('[data-tarefa=x]', 'aria-pressed') === 'true');
+    ok('a faixa tem botões com os nomes ' + await p.evaluate(() => [...document.querySelectorAll('.fx-pts button')].map((b) => b.innerText.trim()).join(',')), await p.evaluate(() => { const b = [...document.querySelectorAll('.fx-pts button')]; return b.length === 5 && b.every((x) => { const r = x.getBoundingClientRect(); return x.innerText.trim() && r.left >= 0 && r.right <= innerWidth; }); }));
+    await p.locator('.in-faixa').scrollIntoViewIfNeeded(); await p.tap('.fx-seta.d'); let i; for (let k = 0; k < 40 && i !== 1; k++) { await p.waitForTimeout(100); i = await p.evaluate(() => [...document.querySelectorAll('.fx-pts button')].findIndex((x) => x.getAttribute('aria-current') === 'true')); } ok('a seta da faixa passa à seguinte', i === 1);
+    // organizar no telemóvel muda também o computador: é a mesma disposição guardada
+    await p.evaluate(() => scrollTo(0, 0)); await p.tap('#in-org'); await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/in-tel-org.png' });
+    await p.tap('[data-bt-up=sono]'); await p.tap('[data-bt-vis=agua]'); await p.waitForTimeout(400); await p.tap('[data-bt-fim]');
+    const L = await p.evaluate(async () => (await import('./js/db.js')).db.get('settings', 'inicio-layout')); await p.reload(); await p.waitForTimeout(1500);
+    const novo = 'dia-sono,in-hero,' + ORDEM.split(',').slice(3).join(); ok('a ordem e o que se esconde ficam guardados ' + (await p.evaluate(vistos)), (await p.evaluate(vistos)).join() === novo);
+    await q.evaluate(async (l) => { const { db } = await import('./js/db.js'); await db.set('settings', 'inicio-layout', l); }, L); await q.reload(); await q.waitForTimeout(1500); ok('e no computador fica igual', await q.evaluate(() => [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length).sort((x, y) => getComputedStyle(x).order - getComputedStyle(y).order).slice(0, 2).map((e) => e.className.match(/in-hero|dia-sono/)?.[0]).join()) === 'dia-sono,in-hero' && !await q.isVisible('.dia-agua'));
+    await p.evaluate(() => { location.hash = '#/calendario'; }); await p.waitForTimeout(700); await p.evaluate(() => { location.hash = '#/inicio/revisao'; }); await p.waitForTimeout(2000); ok('uma ligação vai logo para a revisão do mês', await p.evaluate(() => Math.abs(document.querySelector('.mt-rev').getBoundingClientRect().top) < 120));
+    await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(900); await p.tap('.cx-dia [data-pc=tarefa]'); await p.waitForTimeout(1200);
+    ok('a janela «Nova tarefa» cabe toda no telemóvel', await p.evaluate(() => { const d = document.querySelector('dialog[open]'); return !!d && d.scrollWidth <= d.clientWidth + 1 && [...d.querySelectorAll('input, select, textarea, button')].filter((e) => e.getClientRects().length).every((e) => e.getBoundingClientRect().right <= d.getBoundingClientRect().right); }));
+    ok('sem erros ' + p.errs + q.errs, !p.errs.length && !q.errs.length); };
 
-  const guardada = async () => { const p = await abre(400, 880, { order: ['habitos', 'top3', 'agua'], dobra: ['check', 'mov'], span: { agua: 6 }, hidden: ['sono', 'hero'] });
-    const v = await p.evaluate(vistos); ok('disposição antiga respeitada: ' + v, v[0] === 'in-habits' && v[1] === 'dia-agua' && !v.includes('dia-top') && !v.includes('dia-mov') && await p.locator('[data-bt-mais=sono],[data-bt-mais=hero]').count() === 0); ok('sem erros ' + p.errs, !p.errs.length); };
+  // Quem tinha a disposição antiga do telemóvel fica com a do computador; o que estava escondido continua escondido.
+  const guardada = async () => { const p = await abre(400, 880, { order: ['habitos', 'top3', 'agua'], dobra: ['check', 'mov'], span: { agua: 6 }, hidden: ['sono', 'saude'] });
+    const v = await p.evaluate(vistos); ok('disposição antiga: ' + v, v.join() === ORDEM.split(',').filter((x) => !['dia-sono', 'in-kpi-sd'].includes(x)).join()); ok('sem erros ' + p.errs, !p.errs.length); };
 
-  const pc = async () => { const p = await abre(1440, 900); const v = await p.evaluate(vistos); ok('no computador ficam os 12 cartões e a faixa', v.length === 13 && v.includes('in-faixa') && await p.locator('[data-bt-mais]:visible,.bt-mais-t:visible').count() === 0);
-    await p.click('#in-org'); await p.waitForTimeout(400); ok('sem alfinetes no computador', await p.locator('.bt-pin:visible').count() === 0);
-    await p.screenshot({ path: '/tmp/in-pc.png' }); await p.click('[data-bt-fim]'); await p.setViewportSize({ width: 400, height: 880 }); await p.waitForTimeout(400); ok('ao estreitar a janela aparece «Mais»', await p.locator('[data-bt-mais]:visible').count() === 10); ok('sem erros ' + p.errs, !p.errs.length); };
-
-  const temas = async (e, modo) => { const p = await abre(400, 880, null, { estilo: e, modo, paleta: null, letra: null, cantos: null }); await p.click('[data-bt-mais=mov]'); await p.waitForTimeout(700); await p.screenshot({ path: `/tmp/in-tema-${e}-${modo}.png`, fullPage: true }); ok(`${e} ${modo} (${await p.evaluate(() => document.documentElement.dataset.theme)}) sem erros ` + p.errs, !p.errs.length); };
-  await Promise.all([essencial(), guardada(), pc()]);
-  await Promise.all([temas('vidro', 'escuro'), temas('atelier', 'claro'), temas('nexus', 'escuro'), temas('brasa', 'escuro')]);
+  const temas = async (w, e, modo) => { const p = await abre(w, 880, null, { estilo: e, modo, paleta: null, letra: null, cantos: null }); const m = await p.evaluate(medidas), t = await p.evaluate(tocam), q = await p.evaluate(pequenos); await p.screenshot({ path: `/tmp/in-tema-${e}-${modo}.png`, fullPage: true });
+    ok(`${w} ${e} ${modo} ${JSON.stringify(m)} ${t} ${q} ${p.errs}`, m.largo === w && !m.estreitas && !m.fora.length && !t.length && !q.length && !p.errs.length); };
+  await Promise.all([igual(), guardada()]);
+  await Promise.all([temas(360, 'vidro', 'escuro'), temas(412, 'atelier', 'claro'), temas(393, 'nexus', 'escuro')]);
+  await Promise.all([temas(360, 'brasa', 'escuro'), temas(412, 'nuvens', 'claro'), temas(700, 'nuvens', 'escuro')]);
   await b.close(); process.exit(mau);
 })().catch((e) => { console.error(e); process.exit(1); });
