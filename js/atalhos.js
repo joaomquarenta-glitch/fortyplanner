@@ -40,10 +40,6 @@ export async function runAtalho(nome) {
   } else if (nome === 'angel') {
     const b = await waitFor('.voz-btn');
     if (b) b.click();
-  } else if (nome === 'widget') {
-    // Espera pela conta: a janela depende dela.
-    const { syncState } = await import('./sync.js'); for (let i = 0; i < 40 && !syncState().signedIn; i++) await new Promise((k) => setTimeout(k, 100));
-    (await import('./widget.js')).openWidget();
   }
 }
 
