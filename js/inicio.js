@@ -3,7 +3,7 @@ import { db } from './db.js';
 import { palavras } from './cofre.js';
 import { mountDia } from './dia.js';
 import { mountMetas } from './metas.js';
-import { montaPaisagem } from './paisagem.js';
+import { montaPaisagem, fase } from './paisagem.js';
 import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
 import { eNuvens, montaPalco } from './nv-palco.js';
@@ -350,7 +350,7 @@ export function renderInicio(main) {
         ${G ? G.anos(data) : `<a class="card in-kpi in-kpi-fam in-kpi-invert in-a" style="--d:7.5" href="#/familia"><span class="in-kpi-k">Próximo aniversário</span><b>${nextB ? esc(nextB.c.name) : 'Sem aniversários'}</b><span>${nextB ? nextB.d.getDate() + ' de ' + MESES[nextB.d.getMonth()] + ' · ' + whenLabel(dayDiff(keyOf(nextB.d))) : 'Junta a família'}</span></a>`}
         ${G ? G.saude(data) : `<a class="card in-kpi in-kpi-sd in-a" style="--d:8" href="#/saude"><span class="in-kpi-k">Saúde</span><b>${sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma por marcar' : ' tomas por marcar') : 'Medicação em dia'}</b><span>${nextCons ? 'Consulta ' + whenLabel(dayDiff(nextCons.date)) + ' às ' + nextCons.time : 'Sem consultas nos próximos dias'}</span></a>`}
         ${G ? '<div class="dia-slot" id="fx-slot"></div>' : ''}
-      </div>${G ? G.rodape() : ''}`;
+      </div>`;
     if (!diaCards) diaCards = mountDia(main, { toast, grande });
     diaCards.attach($('#dia-slot'));
     if (!metasCards) metasCards = mountMetas();
@@ -372,7 +372,7 @@ export function renderInicio(main) {
     if (!el) return;
     if (!w) { el.textContent = ''; return; }
     const txt = TEMPO[w.code] || '';
-    el.innerHTML = `${weatherSvg(w.code, 'wx in-wx')} ${w.t}° <small>Lisboa · ${esc(txt)} · ${w.min}°/${w.max}°</small>`;
+    el.innerHTML = `${weatherSvg(w.code, 'wx in-wx', fase().nome === 'noite')} ${w.t}° <small>Lisboa · ${esc(txt)} · ${w.min}°/${w.max}°</small>`;
   }
 
   async function load() {

@@ -115,7 +115,8 @@ export function montaPalco(main) {
       const caixa = main.querySelector('#in'), cab = caixa && caixa.querySelector('.in-head'), dash = caixa && caixa.querySelector('.in-dash');
       if (!cab || !dash || !eNuvens()) return;
       resumo = r; desenha();
-      cab.before(topo); dash.append(base);
+      if (cab.classList.contains('com-cena')) cab.append(topo); else cab.before(topo); // com a fotografia de Lisboa, o texto fica no céu e a fila em baixo
+      dash.append(base);
       if (primeira && fluido()) { const n = palavras(cab.querySelector('.in-name'), 260); palavras(cab.querySelector('.subtitle'), 260 + n * 95); }
       primeira = false;
     },
