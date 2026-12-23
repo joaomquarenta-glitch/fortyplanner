@@ -15,9 +15,9 @@ import android.widget.Toast;
 /** Recebe do FortyPlanner a ligação dos passos, pede as autorizações e conta logo. Com tudo já autorizado, conta e volta sozinha. */
 public final class Ligar extends Activity {
     private TextView texto;
-    private Button sim;
+    private Button sim, volta;
     private String t, k;
-    private boolean aLigar; // a primeira vez fica no ecrã, para se ver o resultado
+    private boolean aLigar, pediuFechada; // aLigar: a primeira vez fica no ecrã, para se ver o resultado
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -33,7 +33,7 @@ public final class Ligar extends Activity {
         l.addView(texto, Aspeto.margem(this, 14));
         sim = Aspeto.botao(this, true);
         l.addView(sim, Aspeto.margem(this, 30));
-        Button volta = Aspeto.botao(this, false);
+        volta = Aspeto.botao(this, false);
         volta.setText("Voltar ao FortyPlanner");
         volta.setOnClickListener(v -> finish());
         l.addView(volta, Aspeto.margem(this, 12));
@@ -46,6 +46,7 @@ public final class Ligar extends Activity {
     private void diz(String s, String botao, Runnable faz) {
         texto.setText(s);
         sim.setVisibility(botao == null ? View.GONE : View.VISIBLE);
+        volta.setLayoutParams(Aspeto.margem(this, botao == null ? 30 : 12)); // sozinho, fica à distância do texto que o outro teria
         if (botao != null) { sim.setText(botao); sim.setOnClickListener(v -> faz.run()); }
     }
 
@@ -62,16 +63,22 @@ public final class Ligar extends Activity {
     }
 
     private void autoriza() {
-        if (Passos.pode(this, Passos.LER) && (Passos.pode(this, Passos.FECHADA) || !aLigar)) { conta(); return; }
-        aLigar = true;
-        diz("O telemóvel vai perguntar se esta app pode ler os passos. Escolhe «Permitir» e, a seguir, permite também o acesso em segundo plano, para contar com o FortyPlanner fechado.", "Autorizar", this::pede);
+        if (Passos.pode(this, Passos.LER) && Passos.pode(this, Passos.FECHADA)) { conta(); return; }
+        aLigar = true; pediuFechada = false;
+        diz("O telemóvel vai pedir duas autorizações: para ler os passos (liga «Passos» e toca em «Permitir») e para os ler em segundo plano, com o FortyPlanner fechado.", "Autorizar", this::pede);
         pede();
     }
-    private void pede() { requestPermissions(new String[] {Passos.LER, Passos.FECHADA}, 1); }
+    // Uma de cada vez: o Health Connect só mostra a segunda depois de ter a primeira.
+    private void pede() { requestPermissions(new String[] {Passos.pode(this, Passos.LER) ? Passos.FECHADA : Passos.LER}, 1); }
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         if (r.length == 0) return; // pedido interrompido
-        if (Passos.pode(this, Passos.LER)) { conta(); return; }
+        if (Passos.pode(this, Passos.LER)) {
+            if (Passos.pode(this, Passos.FECHADA) || pediuFechada || p[0].equals(Passos.FECHADA)) { conta(); return; }
+            pediuFechada = true;
+            pede();
+            return;
+        }
         diz("Sem autorização para ler os passos não os consigo contar. Toca em «Abrir as autorizações», escolhe esta app e liga os passos. Depois volta ao FortyPlanner e toca outra vez em «Ligar».", "Abrir as autorizações", this::definicoes);
     }
 

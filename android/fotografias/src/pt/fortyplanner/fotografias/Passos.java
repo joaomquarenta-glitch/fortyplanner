@@ -57,11 +57,12 @@ final class Passos {
     static boolean outro(Context c, String t) { return ligado(c) && !t.equals(prefs(c).getString("t", "")); }
     static void liga(Context c, String t, String k) { prefs(c).edit().putString("t", t).putString("k", k).remove("mandado").commit(); }
 
-    /** De meia em meia hora, também depois de reiniciar o telemóvel. O Android escolhe o momento certo para poupar bateria. */
+    /** De meia em meia hora, também depois de reiniciar o telemóvel. O Android escolhe o momento certo para poupar bateria.
+     *  Sem exigir rede: isso pedia uma autorização que esta app não tem; se não houver internet, segue na vez seguinte. */
     static void agenda(Context c) {
         JobScheduler j = c.getSystemService(JobScheduler.class);
         if (j.getPendingJob(TAREFA) != null) return;
-        j.schedule(new JobInfo.Builder(TAREFA, new ComponentName(c, Conta.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(30 * 60_000L).setPersisted(true).build());
+        j.schedule(new JobInfo.Builder(TAREFA, new ComponentName(c, Conta.class)).setPeriodic(30 * 60_000L).setPersisted(true).build());
     }
 
     static void jaEDepois(Context c) {
