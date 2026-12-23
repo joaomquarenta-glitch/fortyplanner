@@ -1,5 +1,5 @@
 // Tema «Nuvens» no Início: a fila de cartões com as tuas imagens, a saudação que chega palavra a palavra,
-// os passos do dia e a fita da semana. Só lê o que já está na app: não guarda nada.
+// e a fita com as imagens mais recentes. Só lê o que já está na app: não guarda nada.
 import { reSeccao } from './reais.js';
 import { db } from './db.js';
 import { fluido, SUAVE } from './fluidez.js';
@@ -82,39 +82,27 @@ async function reune(urls) {
 
 const fila = (d) => d.cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.img ? '' : ' sem'}" href="#/${c.h}"><span class="nv-foto-i">${c.img ? `<img src="${esc(c.img)}" alt="" decoding="async" referrerpolicy="no-referrer">` : reSeccao(c.h.split('/')[0])}<em>${esc(c.et)}</em></span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></a>`).join('');
 
-function passos(d, r) {
-  const p = [
-    ['Escrever', r.words[r.today] ? conta(r.words[r.today], 'palavra', 'palavras') + ' hoje' : 'O Diário está em branco', 'diario'],
-    ['Fazer', r.hoje.length ? conta(r.hoje.length, 'tarefa', 'tarefas') + ' para hoje' : 'Tudo em dia', 'trabalho'],
-    ['Publicar', d.prox ? quando(dias(d.prox.date)) + ' às ' + d.prox.time : 'Nada agendado', 'instagram'],
-    ['Contas', Math.round(d.gasto).toLocaleString('pt-PT') + ' € este mês', 'dinheiro'],
-    ['Ler', d.ler && d.ler.status === 'a-ler' ? d.ler.title : 'Escolhe um livro', 'livros'],
-    ['Rever', 'Como correu a semana', 'revisao']
-  ];
-  return p.map(([t, s, h], i) => `<a class="nv-passo t${i % 3}" href="#/${h}"><b><i>${i + 1}</i>${t}</b><small>${esc(s)}</small></a>`).join('');
-}
-
 // Fica montado enquanto o Início está aberto; volta ao sítio a cada redesenho, sem repetir a entrada.
 export function montaPalco(main) {
   const urls = [];
   const topo = document.createElement('nav'), base = document.createElement('div');
   topo.className = 'nv-fila'; topo.setAttribute('aria-label', 'Do que tens na app');
   base.className = 'nv-base';
-  let dados = null, resumo = null, vA = '', vB = '', primeira = true, fora = false;
+  let dados = null, vA = '', vB = '', primeira = true, fora = false;
   const desenha = () => {
-    if (!dados || !resumo) return;
+    if (!dados) return;
     const a = fila(dados); if (vA !== a) { topo.innerHTML = a; vA = a; }
-    const b = `<p class="nv-linha">Da primeira ideia ao fim do dia, um passo de cada vez.</p><nav class="nv-passos" aria-label="Passos do dia">${passos(dados, resumo)}</nav>${dados.fita.length > 3 ? `<section class="card nv-semana"><div class="nv-semana-h"><b>O que tens guardado</b><small>as imagens mais recentes</small><a class="btn ghost small" href="#/fotografia">Ver as fotografias</a></div><div class="nv-tira">${dados.fita.map((f) => `<a class="nv-t" href="#/${f.h}" aria-label="${esc(f.n)}"><img src="${esc(f.img)}" alt="" decoding="async"></a>`).join('')}</div></section>` : ''}`;
+    const b = `${dados.fita.length > 3 ? `<section class="card nv-semana"><div class="nv-semana-h"><b>O que tens guardado</b><small>as imagens mais recentes</small><a class="btn ghost small" href="#/fotografia">Ver as fotografias</a></div><div class="nv-tira">${dados.fita.map((f) => `<a class="nv-t" href="#/${f.h}" aria-label="${esc(f.n)}"><img src="${esc(f.img)}" alt="" decoding="async"></a>`).join('')}</div></section>` : ''}`;
     if (vB !== b) { base.innerHTML = b; vB = b; }
   };
   topo.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && !e.target.closest('.re')) { const c = e.target.closest('.nv-foto'); e.target.remove(); c.classList.add('sem'); if (!c.querySelector('.re')) c.querySelector('.nv-foto-i')?.insertAdjacentHTML('afterbegin', reSeccao(c.getAttribute('href').slice(2).split('/')[0])); } }, true);
   const pronto = reune(urls).then((d) => { dados = d; if (!fora) desenha(); }).catch(() => {});
   return {
     pronto,
-    poe(r) {
+    poe() {
       const caixa = main.querySelector('#in'), cab = caixa && caixa.querySelector('.in-head'), dash = caixa && caixa.querySelector('.in-dash');
       if (!cab || !dash || !eNuvens()) return;
-      resumo = r; desenha();
+      desenha();
       if (cab.classList.contains('com-cena')) cab.append(topo); else cab.before(topo); // com a fotografia de Lisboa, o texto fica no céu e a fila em baixo
       dash.append(base);
       if (primeira && fluido()) { const n = palavras(cab.querySelector('.in-name'), 260); palavras(cab.querySelector('.subtitle'), 260 + n * 95); }

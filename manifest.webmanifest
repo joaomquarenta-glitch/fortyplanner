@@ -29,19 +29,6 @@
   "id": "./",
   "shortcuts": [
     {
-      "name": "Despejar a cabeça",
-      "short_name": "Despejar",
-      "description": "Escrever o que tens na cabeça",
-      "url": "./?atalho=cabeca",
-      "icons": [
-        {
-          "src": "icons/sc-cabeca.png",
-          "sizes": "96x96",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "Novo evento",
       "short_name": "Evento",
       "description": "Marcar na agenda com lembrete",

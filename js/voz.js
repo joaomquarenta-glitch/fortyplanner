@@ -333,62 +333,6 @@ async function igInfo(n) {
 
 const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
-// ---------- «Despejar a cabeça» (Início): uma ideia por linha, a app percebe o que é cada uma ----------
-const ab = (w) => new RegExp('(?<![\\p{L}])' + w + '(?![\\p{L}])\\.?', 'giu');
-const ABREV = [[ab('seg'), 'segunda'], [ab('ter'), 'terça'], [ab('qua'), 'quarta'], [ab('qui'), 'quinta'], [ab('sex'), 'sexta'], [ab('s[áa]b'), 'sábado'], [ab('dom'), 'domingo'], [ab('amanha'), 'amanhã'], [ab('hj'), 'hoje']];
-const DSEM_RX = '(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feiras?|s)?';
-export function interpreta(linha, base = new Date()) {
-  let o = ' ' + limpa(String(linha || '').replace(/^[\s\-•*·\d.)]+/, '')) + ' ';
-  ABREV.forEach(([r, v]) => { o = o.replace(r, v); });
-  o = o.replace(/\s(\d{1,2})\s?(h|horas)(?=[\s,.;!?])/gi, ' às $1h').replace(/\s(?:às|as)\s(?:às|as)\s/gi, ' às ');
-  // Vários dias da semana: "ginásio segunda, quarta e sexta às 7h" (repete todas as semanas nesses dias).
-  let dias = null;
-  const multi = o.match(new RegExp('\\s(?:todas as\\s|todos os\\s|às\\s|as\\s|à\\s|nas\\s|aos\\s)?' + DSEM_RX + '(?:\\s*(?:,|e)\\s*' + DSEM_RX + ')+(?=[\\s,.;!?])', 'i'));
-  if (multi) {
-    const sem = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/-feiras?|s$/, '');
-    dias = [...multi[0].matchAll(new RegExp(DSEM_RX, 'gi'))].map((m) => DSEM[sem(m[1])]).filter((v) => v != null);
-    o = o.replace(multi[0], ' ');
-  }
-  const ate = /\bat[ée]\s(?:ao\s|à\s)?(?:dia|amanh|hoje|segunda|ter|quarta|quinta|sexta|s[áa]bado|domingo|\d)/i.test(o);
-  if (ate) o = o.replace(/\bat[ée]\s(?=(?:ao\s|à\s)?(?:dia|amanh|hoje|segunda|ter|quarta|quinta|sexta|s[áa]bado|domingo|\d))/i, '');
-  const opc = tiraOpcoes(o.trim());
-  const d0 = tiraData(opc.rest, base);
-  const h0 = tiraIntervalo(d0.rest);
-  let title = h0.rest.replace(VERBO_AGENDA, ' ').replace(/^\s*(?:de|do|da|dos|das|que|para|com)\s+/i, ' ').replace(/\s+(?:e|,)\s*$/i, ' ').replace(/\s+/g, ' ').replace(/^[\s,:-]+|[\s,:-]+$/g, '').trim().replace(/^(?:um|uma)\s+/i, '');
-  if (!title) return null;
-  title = cap1(title).slice(0, 160);
-  if (dias && dias.length) return { kind: 'evento', title, dias, date: null, start: h0.start || '', end: h0.end || '', repeat: 'weekly', remind: opc.remind ?? (h0.start ? 30 : 0) };
-  let date = d0.date;
-  if (!date && opc.weekday != null) { date = new Date(base); while (date.getDay() !== opc.weekday) date = addDays(date, 1); }
-  const evento = !!h0.start || !!opc.repeat || (PALAVRA_AGENDA.test(o) && !!date && !ate);
-  if (evento) return { kind: 'evento', title, date: keyOf(date || base), start: h0.start || '', end: h0.end || '', repeat: opc.repeat || 'none', remind: opc.remind ?? (h0.start ? 60 : 0) };
-  return { kind: 'tarefa', title, plan: ate || !date ? keyOf(base) : keyOf(date), due: ate && date ? keyOf(date) : null };
-}
-export function descreve(x) {
-  if (!x) return '';
-  const hoje = keyOf(new Date()); const am = keyOf(addDays(new Date(), 1));
-  const dia = (k) => k === hoje ? 'hoje' : k === am ? 'amanhã' : nice(new Date(k + 'T12:00')).toLowerCase();
-  const ABR = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  if (x.kind === 'evento') {
-    const h = x.start ? (x.end ? x.start + '–' + x.end : 'às ' + x.start) : 'dia inteiro';
-    if (x.dias) return 'Agenda · ' + x.dias.map((d) => ABR[d]).join(', ') + ' ' + h + ', todas as semanas';
-    return 'Agenda · ' + dia(x.date) + ', ' + h + (x.repeat !== 'none' ? ' · ' + repeteLabel(x.repeat).toLowerCase() : '');
-  }
-  return 'Tarefa · ' + (x.due ? 'prazo ' + dia(x.due) : dia(x.plan));
-}
-export async function guardaInterpretado(x) {
-  if (!x) return;
-  if (x.kind === 'evento') {
-    const base = { title: x.title, start: x.start, end: x.end, allDay: !x.start, remind: x.remind, sound: true, repeat: x.repeat, color: EV_COLORS[0], notes: 'De «Despejar a cabeça».' };
-    if (x.dias) { for (const g of x.dias) { let d = new Date(); while (d.getDay() !== g) d = addDays(d, 1); await saveEvento({ ...base, date: keyOf(d) }); } }
-    else await saveEvento({ ...base, date: x.date });
-    return;
-  }
-  const now = new Date().toISOString();
-  const t = { id: uid(), created: now, updated: now, title: x.title, tag: '', priority: 'Média', status: 'todo', assigned: keyOf(new Date()), plan: x.plan, due: x.due, notes: 'De «Despejar a cabeça».' };
-  await db.set('trabalho', t.id, t);
-}
-
 // «Bom dia»: tempo, agenda, tarefas, aniversários, episódios e contactos, dito de seguida.
 export async function resumoManha(agora = new Date()) {
   const nome = (await db.get('settings', 'nome')) || ''; const h = agora.getHours();

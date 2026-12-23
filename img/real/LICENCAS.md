@@ -28,7 +28,6 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | fogo | 241256174 |
 | fotografia | 505416119 |
 | herois | 368233005 |
-| ideias | 1901704527 |
 | instagram | 264829361 |
 | japao | 315259160 |
 | lisboa | 818245569 |

@@ -19,7 +19,7 @@ const semear = async () => { const { db } = await import('./js/db.js'); const d 
 
   const essencial = async () => { const p = await abre(400, 880);
     const v = await p.evaluate(vistos); ok('abertos: ' + v, v.length === 2 && ['in-hero', 'in-habits'].every((x) => v.includes(x)));
-    ok('11 botões em «Mais»', await p.locator('[data-bt-mais]').count() === 11);
+    ok('10 botões em «Mais»', await p.locator('[data-bt-mais]').count() === 10);
     ok('os sete cartões retirados não aparecem, mesmo com registos antigos', await p.evaluate(() => !document.querySelector('.dia-top,.dia-check,.dia-ano,.mt-trk,.mt-cons,.in-goals,.in-board,#in-note-new,[data-new=objetivo]') && !/Top 3|Check-in|Contadores|Consistência|Objetivos|Post-it|dia a dia/.test(document.querySelector('#in').textContent)));
     ok('os registos antigos continuam guardados', await p.evaluate(async () => { const { db } = await import('./js/db.js'); const k = (await db.all('settings')).map(([x]) => String(x)); return ['top3:', 'checkin:', 'nota:', 'objetivo:', 'trk:'].every((x) => k.some((y) => y.startsWith(x))); }));
     const r = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-bt-mais]')].map((e) => [e.dataset.btMais, e.querySelector('small').textContent]))); console.log(JSON.stringify(r));
@@ -42,18 +42,19 @@ const semear = async () => { const { db } = await import('./js/db.js'); const d 
     await p.click('#in-org'); await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/in-tel-org.png' });
     await p.click('[data-bt-pin=agua]'); await p.click('[data-bt-vis=roda]'); await p.click('[data-bt-fim]'); await p.reload(); await p.waitForTimeout(1500);
     ok('alfinete e esconder ficam guardados', await p.isVisible('.dia-agua') && await p.locator('[data-bt-mais=agua],[data-bt-mais=roda]').count() === 0 && !await p.isVisible('.in-balance'));
-    // Pesquisa e atalho abrem o cartão recolhido
+    // Uma ligação abre o cartão recolhido
     await p.evaluate(() => { location.hash = '#/inicio/revisao'; }); await p.waitForTimeout(1500); ok('uma ligação abre logo o cartão', await p.isVisible('.mt-rev'));
-    await p.evaluate(async () => { location.hash = '#/inicio'; (await import('./js/atalhos.js')).runAtalho('cabeca'); }); await p.waitForTimeout(1500); ok('atalho abre «Despejar a cabeça» e põe lá o cursor', await p.isVisible('#dia-cabeca') && await p.evaluate(() => document.activeElement.id === 'dia-cabeca'));
+    await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(900);
+    ok('sem lema nem «Despejar a cabeça»', await p.locator('.dia-cabeca, [data-bt-mais=cabeca], .in-lema').count() === 0);
     await p.click('[data-bt-mais=ig]'); await p.waitForTimeout(700); ok('Instagram vai direto à secção', await p.evaluate(() => location.hash) === '#/instagram');
     ok('sem erros ' + p.errs, !p.errs.length); };
 
   const guardada = async () => { const p = await abre(400, 880, { order: ['habitos', 'top3', 'agua'], dobra: ['check', 'mov'], span: { agua: 6 }, hidden: ['sono', 'hero'] });
     const v = await p.evaluate(vistos); ok('disposição antiga respeitada: ' + v, v[0] === 'in-habits' && v[1] === 'dia-agua' && !v.includes('dia-top') && !v.includes('dia-mov') && await p.locator('[data-bt-mais=sono],[data-bt-mais=hero]').count() === 0); ok('sem erros ' + p.errs, !p.errs.length); };
 
-  const pc = async () => { const p = await abre(1440, 900); const v = await p.evaluate(vistos); ok('no computador ficam os 13 cartões e a faixa', v.length === 14 && v.includes('in-faixa') && await p.locator('[data-bt-mais]:visible,.bt-mais-t:visible').count() === 0);
+  const pc = async () => { const p = await abre(1440, 900); const v = await p.evaluate(vistos); ok('no computador ficam os 12 cartões e a faixa', v.length === 13 && v.includes('in-faixa') && await p.locator('[data-bt-mais]:visible,.bt-mais-t:visible').count() === 0);
     await p.click('#in-org'); await p.waitForTimeout(400); ok('sem alfinetes no computador', await p.locator('.bt-pin:visible').count() === 0);
-    await p.screenshot({ path: '/tmp/in-pc.png' }); await p.click('[data-bt-fim]'); await p.setViewportSize({ width: 400, height: 880 }); await p.waitForTimeout(400); ok('ao estreitar a janela aparece «Mais»', await p.locator('[data-bt-mais]:visible').count() === 11); ok('sem erros ' + p.errs, !p.errs.length); };
+    await p.screenshot({ path: '/tmp/in-pc.png' }); await p.click('[data-bt-fim]'); await p.setViewportSize({ width: 400, height: 880 }); await p.waitForTimeout(400); ok('ao estreitar a janela aparece «Mais»', await p.locator('[data-bt-mais]:visible').count() === 10); ok('sem erros ' + p.errs, !p.errs.length); };
 
   const temas = async (e, modo) => { const p = await abre(400, 880, null, { estilo: e, modo, paleta: null, letra: null, cantos: null }); await p.click('[data-bt-mais=mov]'); await p.waitForTimeout(700); await p.screenshot({ path: `/tmp/in-tema-${e}-${modo}.png`, fullPage: true }); ok(`${e} ${modo} (${await p.evaluate(() => document.documentElement.dataset.theme)}) sem erros ` + p.errs, !p.errs.length); };
   await Promise.all([essencial(), guardada(), pc()]);
