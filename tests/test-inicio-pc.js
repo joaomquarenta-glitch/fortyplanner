@@ -13,6 +13,7 @@ const semear = async () => {
   await db.set('livros', 'l', { id: 'l', title: 'O Livro <i>', author: 'Autora', status: 'a-ler', pages: 300 });
   await db.set('instagram', 'p', { id: 'p', date: f(1), time: '18:30', kind: 'Reel', caption: 'Olá', status: 'Agendado' });
 };
+const folga = () => { const f = document.querySelector('.in-faixa'), b = document.querySelector('.fx-pts button').getBoundingClientRect(), r = document.querySelector('.fx-rolo').getBoundingClientRect(), y = (e) => e.getBoundingClientRect().top; const s = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length && y(e) > y(f) + 10).sort((x, z) => y(x) - y(z))[0]; return [b.top - r.bottom, y(s) - b.bottom].map(Math.round); };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const abre = async (w, tema, dados = true) => {
@@ -48,6 +49,7 @@ const semear = async () => {
     // hábitos: nove plantas cabem na caixa
     ok('nove hábitos à vista', await p.evaluate(() => { const c = document.querySelector('.cx-hab').getBoundingClientRect(); const h = [...document.querySelectorAll('.cx-hab .in-hab')].map((e) => e.getBoundingClientRect()); return h.length === 9 && h.every((r) => r.bottom <= c.bottom + 1 && r.left >= c.left - 1 && r.right <= c.right + 1); }));
     // faixa
+    { await p.locator('.fx-pts').scrollIntoViewIfNeeded(); await p.waitForTimeout(900); const g = await p.evaluate(folga); ok('os botões da faixa têm a mesma distância em cima e em baixo ' + g, Math.abs(g[0] - g[1]) <= 1 && g[0] >= 12); }
     const F = () => p.evaluate(() => { const R = document.querySelector('.fx-rolo'), m = R.getBoundingClientRect(), i = [...R.children].findIndex((s) => Math.abs((s.getBoundingClientRect().left + s.getBoundingClientRect().right) / 2 - (m.left + m.right) / 2) < 4); return [i, [...document.querySelectorAll('.fx-pts button')].findIndex((x) => x.getAttribute('aria-current') === 'true'), R.children.length].join(); });
     const espera = async (q) => { let v; for (let i = 0; i < 40; i++) { v = await F(); if (v === q) break; await p.waitForTimeout(100); } return v; }; // o deslizar acaba quando acaba, não a uma hora certa
     await p.locator('.in-faixa').scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
