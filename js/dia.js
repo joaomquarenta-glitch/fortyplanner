@@ -1,6 +1,6 @@
 // Cartões do dia no Início (inspirados no painel "2027"): água, sono
 // e movimento. Tudo em settings (sincroniza):
-// 'corpo:AAAA-MM-DD' {agua, sono, mov}, 'corpo-metas' {agua, sono, mov}. A água guarda-se em copos de 250 ml (0,5 L = 2) e mostra-se em litros.
+// 'corpo:AAAA-MM-DD' {agua, sono, mov, passos}, 'corpo-metas' com os mesmos nomes. Os passos são o total do dia. A água guarda-se em copos de 250 ml (0,5 L = 2) e mostra-se em litros.
 // O Top 3, o Check-in, o «ano dia a dia» e o «Despejar a cabeça» saíram em dezembro de 2026; os registos antigos ('top3:', 'checkin:', 'cabeca') ficam guardados.
 import { db } from './db.js';
 
@@ -29,12 +29,19 @@ export const campoMov = ({ h, m }, desfaz) => `<form class="mov-campo" data-qt="
   <label><input name="m" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="00" value="${esc(m)}" aria-label="Minutos de movimento"><span aria-hidden="true">min</span></label>
   <button class="btn">Juntar</button>${desfaz ? '<button type="button" class="link-btn" data-a="mov-undo">Desfazer</button>' : ''}</form>`;
 
+// O campo dos Passos: o total do dia, tal como o telemóvel o mostra; o mesmo campo muda a meta.
+export const milhar = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
+export const campoPassos = ({ p }, desfaz, meta) => `<form class="mov-campo" data-qt="passos"${meta ? ' data-meta' : ''} novalidate>
+  <label><input name="p" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="${meta ? milhar(meta) : '0'}" value="${esc(p)}" aria-label="${meta ? 'Meta de passos por dia' : 'Passos de hoje, no total'}"><span aria-hidden="true">${meta ? 'por dia' : 'passos'}</span></label>
+  <button class="btn">Guardar</button><span class="mov-l">${desfaz && !meta ? '<button type="button" class="link-btn" data-a="passos-undo">Desfazer</button>' : ''}<button type="button" class="link-btn" data-a="passos-meta">${meta ? 'Cancelar' : 'Mudar a meta'}</button></span></form>`;
+
 export function mountDia(host, { toast = () => {} } = {}) {
   const el = document.createElement('div');
   el.className = 'dia-grid';
   let S = new Map();
   let today = keyOf(new Date());
-  let escrito = { h: '', m: '', ml: '' }; // o que está nos campos da Água e do Movimento: não se perde se os cartões se redesenharem
+  let mudaMeta = false; // o campo dos Passos está a mudar a meta
+  let escrito = { h: '', m: '', ml: '', p: '' }; // o que está nos campos da Água e do Movimento: não se perde se os cartões se redesenharem
   const get = (k, d) => (S.has(k) ? S.get(k) : d);
   const set = async (k, v) => { S.set(k, v); await db.set('settings', k, v); };
 
@@ -44,8 +51,8 @@ export function mountDia(host, { toast = () => {} } = {}) {
     paint();
   }
 
-  const metas = () => ({ agua: 8, sono: 8, mov: 30, ...get('corpo-metas', {}) });
-  const corpo = (k = today) => ({ agua: 0, sono: 0, mov: 0, ...get('corpo:' + k, {}) });
+  const metas = () => ({ agua: 8, sono: 8, mov: 30, passos: 8000, ...get('corpo-metas', {}) });
+  const corpo = (k = today) => ({ agua: 0, sono: 0, mov: 0, passos: 0, ...get('corpo:' + k, {}) });
 
   function aguaCard() {
     const c = corpo(), m = metas();
@@ -79,7 +86,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
   function movCard() {
     const c = corpo(), m = metas();
     const sem = Array.from({ length: 7 }, (_, i) => corpo(addDays(today, i - 6)).mov);
-    return G.mov({ min: c.mov, meta: m.mov, dias: sem.filter((v) => v > 0).length, semana: sem.reduce((a, b) => a + b, 0), campo: campoMov(escrito, !!get('mov-last:' + today)) });
+    return G.mov({ passos: c.passos, metaPassos: m.passos, campoPassos: campoPassos(escrito, !!get('passos-last:' + today), mudaMeta ? m.passos : 0), min: c.mov, meta: m.mov, dias: sem.filter((v) => v > 0).length, semana: sem.reduce((a, b) => a + b, 0), campo: campoMov(escrito, !!get('mov-last:' + today)) });
   }
 
   function paint() {
@@ -103,6 +110,11 @@ export function mountDia(host, { toast = () => {} } = {}) {
       if (delta > 0 && d.corpo === 'agua' && c.agua >= m.agua && c.agua - delta < m.agua) toast('Meta da água cumprida 💧');
       return;
     }
+    if (d.a === 'passos-meta') { mudaMeta = !mudaMeta; escrito.p = ''; paint(); el.querySelector('[data-qt=passos] input').focus(); return; }
+    if (d.a === 'passos-undo') { // volta ao número que estava antes
+      const last = get('passos-last:' + today); if (!last) return;
+      const c = corpo(); c.passos = last.antes; await set('corpo:' + today, c); await set('passos-last:' + today, null); paint(); return;
+    }
     if (d.a === 'mov-undo' || d.a === 'agua-undo') {
       const q = d.a.split('-')[0], last = get(q + '-last:' + today); if (!last) return;
       const c = corpo(); c[q] = Math.max(0, Math.round((c[q] - last) * 1000) / 1000);
@@ -117,6 +129,18 @@ export function mountDia(host, { toast = () => {} } = {}) {
   el.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-qt]'); if (!f) return;
     e.preventDefault();
+    if (f.dataset.qt === 'passos') {
+      const n = Number(f.p.value.replace(/\D/g, '')), c = corpo(), antes = c.passos, meta = metas().passos;
+      if (!f.p.value || (mudaMeta && !n)) { toast(mudaMeta ? 'Escreve a meta de passos por dia.' : 'Escreve quantos passos deste hoje.'); f.p.focus(); return; }
+      if (n > 150000) { toast('O máximo são 150 000 passos.'); f.p.select(); return; }
+      escrito.p = '';
+      if (mudaMeta) { mudaMeta = false; await set('corpo-metas', { ...get('corpo-metas', {}), passos: n }); toast(`Meta: ${milhar(n)} passos por dia`); }
+      else {
+        c.passos = n; await set('corpo:' + today, c); await set('passos-last:' + today, { antes });
+        toast(antes < meta && n >= meta ? 'Meta dos passos cumprida' : `${milhar(n)} passos hoje`);
+      }
+      vibra(); paint(); el.querySelector('[data-a=passos-undo], [data-a=passos-meta]')?.focus({ preventScroll: true }); return;
+    }
     const q = f.dataset.qt, agua = q === 'agua', c = corpo(), antes = c[q], meta = metas()[q], campo = f.querySelector('input');
     const mais = agua ? Number(f.ml.value || 0) / COPO : Number(f.h.value || 0) * 60 + Number(f.m.value || 0);
     if (!mais) { toast(agua ? 'Escreve quantos mililitros bebeste.' : 'Escreve quanto tempo te mexeste.'); campo.focus(); return; }

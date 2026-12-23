@@ -19,7 +19,7 @@ await p.evaluate(async () => { const { db } = await import('./js/db.js'); const 
   await M('1', '2026-12-14', 42.5, 'super'); await M('2', '2026-12-15', 60, 'restaurantes'); await M('3', '2026-12-07', 50, 'super'); await M('4', '2026-12-12', 500, 'casa'); await M('5', '2026-12-01', 1500, 'salario', 'receita');
   await db.set('dinheiro', 'orcamento', { restaurantes: 40 });
   await s('habito:h1', { id: 'h1', name: 'Meditar', goal: 1, days: [], created: '2026-11-01T10:00' }); await s('habito:h2', { id: 'h2', name: 'Alongar', goal: 1, days: [], created: '2026-11-01T10:00' });
-  for (let d = 1; d <= 15; d++) { const k = '2026-12-' + String(d).padStart(2, '0'); await s(`hfeito:${k}:h1`, 1); await s('checkin:' + k, { humor: d < 14 ? 2 : 4, energia: 3, grato: d === 15 ? 'O jantar em família' : '' }); await s('corpo:' + k, { agua: 7, sono: 7.5, mov: 30 }); }
+  for (let d = 1; d <= 15; d++) { const k = '2026-12-' + String(d).padStart(2, '0'); await s(`hfeito:${k}:h1`, 1); await s('checkin:' + k, { humor: d < 14 ? 2 : 4, energia: 3, grato: d === 15 ? 'O jantar em família' : '' }); await s('corpo:' + k, { agua: 7, sono: 7.5, mov: 30, passos: 6000 + d * 100 }); }
   await s('foco:2026-12-14', { min: 100, n: 4 });
   await db.set('livros', 'l1', { id: 'l1', title: 'Pensa Num Número', status: 'lido', end: '2026-12-15', log: [{ date: '2026-12-10', page: 100 }, { date: '2026-12-15', page: 160 }] });
   await db.set('cinema', 'sv:tt1', { id: 'tt1', type: 'series', name: 'Slow Horses', estado: 'aver', lastWatched: '2026-12-15T22:30:00Z', dias: ['2026-12-08', '2026-12-15'] });
