@@ -22,7 +22,7 @@ const semear = async () => {
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForTimeout(700); if (dados) await p.evaluate(semear);
     await p.reload(); await p.waitForSelector('.dia-agua', { state: 'attached' }); await p.waitForTimeout(1500); return p;
   };
-  const medidas = (p) => p.evaluate(() => { const W = document.documentElement.clientWidth, cs = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length && !e.matches('.nv-semana')).map((e) => ({ n: e.className, r: e.getBoundingClientRect() }));
+  const medidas = (p) => p.evaluate(() => { const W = document.documentElement.clientWidth, cs = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length).map((e) => ({ n: e.className, r: e.getBoundingClientRect() }));
     const larga = document.documentElement.scrollWidth > W, linhas = {}; cs.forEach((c) => { (linhas[Math.round(c.r.top)] ||= []).push(c.r); });
     const buracos = Object.values(linhas).filter((l) => Math.min(...l.map((r) => r.left)) > 1 || Math.max(...l.map((r) => r.right)) < W - 1 || Math.abs(Math.max(...l.map((r) => r.height)) - Math.min(...l.map((r) => r.height))) > 1).length;
     return { n: cs.length, larga, buracos, baixas: cs.filter((c) => c.r.height < 280).map((c) => c.n), W }; });
