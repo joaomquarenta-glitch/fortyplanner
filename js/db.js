@@ -50,7 +50,7 @@ const wrap = (req) => new Promise((resolve, reject) => { req.onsuccess = () => r
 export const STORES = ['settings', 'diario', 'instagram', 'trabalho', 'familia', 'saude', 'livros', 'dinheiro', 'fotos', 'cinema', 'musica', 'festivais', 'viagens', 'reunioes', 'herois'];
 let changeHook = null;
 export const onLocalChange = (fn) => { changeHook = fn; };
-const changed = (store, key, value) => { if (changeHook) try { changeHook(store, key, value); } catch (e) { /* a sincronização nunca bloqueia a escrita */ } window.dispatchEvent(new CustomEvent('fp-mudou', { detail: { store, key } })); };
+const changed = (store, key, value) => { if (changeHook) try { changeHook(store, key, value); } catch (e) { /* a sincronização nunca bloqueia a escrita */ } };
 
 // ---------- registos protegidos ----------
 // Fechar leva um instante, por isso as escritas entram numa fila: ficam pela ordem em que foram pedidas

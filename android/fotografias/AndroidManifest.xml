@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A autorização INTERNET serve para duas coisas: entregar as fotografias dentro do próprio telemóvel (127.0.0.1, ver Ponte.java) e ir buscar à conta da pessoa
-     o resumo cifrado do widget (ver Busca.java). As fotografias e os contactos nunca são enviados para fora. -->
+<!-- A autorização INTERNET serve só para entregar as fotografias dentro do próprio telemóvel (127.0.0.1): ver Ponte.java. Nada é enviado para fora. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -30,24 +29,6 @@
                 <data android:scheme="fortyfotos" />
             </intent-filter>
         </activity>
-        <!-- O botão «Pôr no ecrã do telemóvel» do FortyPlanner. É outro endereço (fortywidget) para as versões sem widget não o confundirem com as fotografias. -->
-        <activity android:name=".Ligar" android:exported="true" android:launchMode="singleTask" android:label="@string/widget" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="fortywidget" />
-            </intent-filter>
-        </activity>
-        <receiver android:name=".Widget" android:exported="true" android:label="@string/widget">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
-        </receiver>
         <service android:name=".Ponte" android:exported="false" android:foregroundServiceType="shortService|dataSync" />
         <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
         <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />

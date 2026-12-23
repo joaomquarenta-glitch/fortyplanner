@@ -5138,17 +5138,6 @@ button.rl-fila:hover { background: var(--soft); }
 @media (min-width: 981px) and (max-width: 1240px) { .grande .in-dash .cx { min-height: 560px; } .grande .cx-obj { min-height: 260px; } }
 @media (min-width: 861px) and (max-width: 1080px) { .fx-sl h2 { font-size: 40px; } }
 
-/* ---------- Widget do telemóvel (js/widget.js) ---------- */
-#settings-mobile .widget-btn { min-height: 44px; }
-.wd-dialog { width: min(480px, calc(100vw - 24px)); padding: 22px; background: var(--surface); display: none; flex-direction: column; gap: 14px; max-height: calc(100dvh - 24px); overflow: auto; }
-.wd-dialog[open] { display: flex; }
-.wd-dialog h2, .wd-dialog p { margin: 0; }
-.wd-img { display: block; width: 100%; height: auto; }
-.wd-txt { color: var(--text); line-height: 1.5; }
-.wd-acts { display: flex; flex-wrap: wrap; gap: 10px; }
-.wd-acts .btn { flex: 1 1 auto; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.wd-dialog > .link-btn { align-self: center; min-height: 44px; }
-
 /* ---------- Fotografias e vídeos reais (js/reais.js) ---------- */
 .re { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #16213e; font-style: normal; border-radius: inherit; }
 .re::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(6,9,26,.12) 20%, rgba(6,9,26,.4) 55%, rgba(6,9,26,.74)); }

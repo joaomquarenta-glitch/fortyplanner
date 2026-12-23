@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- O canto dos widgets deste telemóvel. -->
-    <dimen name="canto">@android:dimen/system_app_widget_background_radius</dimen>
-</resources>
