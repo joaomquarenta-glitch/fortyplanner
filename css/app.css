@@ -4762,8 +4762,8 @@ html:not(.sem-anim) .nav a:active { scale: .98; }
 /* Os cartões passam do branco ao lilás e ao rosa. */
 [data-theme="nuvens-claro"] { --t1: rgba(214,198,250,.58); --t2: rgba(248,205,226,.58); }
 [data-theme="nuvens-escuro"] { --t1: rgba(66,50,140,.78); --t2: rgba(98,48,116,.74); }
-:where([data-theme^="nuvens"]) :is(.t1, .card:nth-child(3n+2):not(dialog, .in-hero, .dia-sono, .nv-semana)) { --surface: var(--t1); }
-:where([data-theme^="nuvens"]) :is(.t2, .card:nth-child(3n+3):not(dialog, .in-hero, .dia-sono, .nv-semana)) { --surface: var(--t2); }
+:where([data-theme^="nuvens"]) :is(.t1, .card:nth-child(3n+2):not(dialog, .in-hero, .dia-sono)) { --surface: var(--t1); }
+:where([data-theme^="nuvens"]) :is(.t2, .card:nth-child(3n+3):not(dialog, .in-hero, .dia-sono)) { --surface: var(--t2); }
 .nv-eu, .nv-paleta { display: none; }
 [data-theme^="nuvens"] .nv-paleta { display: inline-flex; align-items: center; margin-left: auto; min-height: 32px; padding: 0 12px; border-radius: 99px; background: var(--nav-active); color: var(--side-text); font-size: 12px; font-weight: 600; text-decoration: none; }
 .nv-paleta i { width: 9px; height: 9px; border-radius: 50%; background: #b9a4f2; } .nv-paleta i + i { margin-left: -3px; background: #f0bfe0; } .nv-paleta i + i + i { background: #ffd2b8; }
@@ -4773,7 +4773,7 @@ html:not(.sem-anim) .nav a:active { scale: .98; }
 .nv-eu-f { width: 38px; height: 38px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(160deg, #b9a4f2, #f0bfe0); color: #2a2142; font-weight: 700; } .nv-eu-f img { width: 100%; height: 100%; object-fit: cover; }
 .nv-eu-t { display: grid; min-width: 0; } .nv-eu-t b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-eu-t small { font-size: 12px; color: var(--side-muted); }
 /* Início: fila de cartões */
-.nv-fila, .nv-base { display: none; }
+.nv-fila { display: none; }
 [data-theme^="nuvens"] .nv-fila { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; max-width: 1080px; margin: 0 auto; padding: 4px 0 6px; }
 .nv-foto { --surface: rgba(255,255,255,.66); display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); text-decoration: none; min-width: 0; transition: box-shadow .25s var(--ease); }
 .nv-foto:hover { box-shadow: 0 20px 46px rgba(96,62,150,.26); }
@@ -4785,9 +4785,6 @@ html:not(.sem-anim) .nav a:active { scale: .98; }
 [data-theme="nuvens-escuro"] .nv-foto:not(.t1, .t2) { --surface: rgba(44,35,100,.76); }
 .nv-pal { display: inline-block; }
 /* o campo grande das ideias, ao centro, logo por baixo da saudação */
-[data-theme^="nuvens"] .nv-base:not(:empty) { display: grid; gap: 16px; order: -2; grid-column: 1 / -1; min-width: 0; margin-bottom: 8px; }
-.nv-semana { padding: 14px 16px 16px; min-width: 0; } .nv-semana-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; } .nv-semana-h small { color: var(--muted); } .nv-semana-h .btn { margin-left: auto; display: inline-flex; align-items: center; text-decoration: none; }
-.nv-tira { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .nv-t { flex: 0 0 74px; height: 98px; border-radius: 12px; overflow: hidden; } .nv-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Fotografia: pastas */
 .nv-pastas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .nv-pasta { display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; min-height: 190px; padding: 14px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
@@ -4812,7 +4809,6 @@ html:not(.sem-anim) .nav a:active { scale: .98; }
 @media (max-width: 1240px) and (min-width: 861px) { .mn-palco { grid-template-columns: minmax(220px, 1fr) minmax(270px, 1.2fr); gap: 20px 44px; } .mn-ficha { grid-column: 1 / -1; position: static; } }
 @media (max-width: 860px) {
   [data-theme^="nuvens"] .nv-fila { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 4px 16px 12px; scrollbar-width: none; } .nv-foto { flex: 0 0 132px; scroll-snap-align: center; }
-  .nv-semana-h small { display: none; }
   .nv-pastas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .nv-pasta { min-height: 150px; padding: 12px; } .nv-pasta-f { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mn-palco { display: flex; flex-direction: column; align-items: stretch; gap: 14px; } .mn-eu { position: relative; top: 0; } .mn-flor-c { width: 270px; } .mn-fichas { padding-left: 24px; } .mn-ficha { position: static; }
 }
@@ -5051,7 +5047,7 @@ button.rl-fila:hover { background: var(--soft); }
   /* Nuvens sem a paisagem: a entrada é o próprio céu, com a fila de imagens por cima */
   [data-theme^="nuvens"] .grande .in-head:not(.com-cena) { min-height: 0; padding: 40px 24px 30px; background: none; }
   [data-theme^="nuvens"] .grande .in-head:not(.com-cena) .cx-b .btn.ghost { color: var(--ink); background: var(--surface); border-color: var(--line); }
-  [data-theme^="nuvens"] .grande .nv-fila { padding: 26px 24px 6px; max-width: 1240px; } [data-theme^="nuvens"] .grande .nv-base:not(:empty) { padding: 8px max(24px, calc((100% - 1240px) / 2)) 22px; }
+  [data-theme^="nuvens"] .grande .nv-fila { padding: 26px 24px 6px; max-width: 1240px; }
 
   /* o meu dia */
   .grande .cx-folha { align-self: flex-end; width: min(540px, 86%); min-height: 200px; padding: 28px 34px 18px; border-radius: 32px 32px 0 0; background: #fff; box-shadow: 0 -4px 60px rgba(20,30,80,.13); text-align: left; }
@@ -5108,8 +5104,8 @@ button.rl-fila:hover { background: var(--soft); }
   .grande .cx-ano .in-nums div { align-items: center; padding: 6px 4px; border: 0; background: none; text-align: center; } .grande .cx-ano .in-nums b { font-size: clamp(28px, 2.4vw, 40px); } .grande .cx-ano .in-nums span { font-size: 13.5px; line-height: 1.25; }
 
   /* as caixas que são sobretudo controlos: o mesmo título ao centro, tudo maior */
-  .grande .in-dash .card:not(.cx, .in-faixa, .nv-semana) { display: flex; flex-direction: column; justify-content: flex-start; gap: 20px; padding: clamp(42px, 3.4vw, 66px) clamp(24px, 3vw, 60px) clamp(38px, 3vw, 56px); }
-  .grande .in-dash .card:not(.cx, .in-faixa, .nv-semana) > * { width: 100%; max-width: 760px; margin-inline: auto; }
+  .grande .in-dash .card:not(.cx, .in-faixa) { display: flex; flex-direction: column; justify-content: flex-start; gap: 20px; padding: clamp(42px, 3.4vw, 66px) clamp(24px, 3vw, 60px) clamp(38px, 3vw, 56px); }
+  .grande .in-dash .card:not(.cx, .in-faixa) > * { width: 100%; max-width: 760px; margin-inline: auto; }
   .grande :is(.dia-head, .in-card-head) { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
   .grande .dia-head .dia-ic { display: none; }
   .grande .dia-head > b, .grande .in-card-head .eyebrow { margin: 0; font-family: var(--display); font-weight: var(--dw); font-size: clamp(34px, 3vw, 54px); line-height: 1.1; letter-spacing: -.026em; text-transform: none; color: var(--ink); }

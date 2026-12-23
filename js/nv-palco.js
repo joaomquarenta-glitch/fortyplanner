@@ -1,5 +1,5 @@
-// Tema «Nuvens» no Início: a fila de cartões com as tuas imagens, a saudação que chega palavra a palavra,
-// e a fita com as imagens mais recentes. Só lê o que já está na app: não guarda nada.
+// Tema «Nuvens» no Início: a fila de cartões com as tuas imagens e a saudação que chega palavra a palavra.
+// Só lê o que já está na app: não guarda nada.
 import { reSeccao } from './reais.js';
 import { db } from './db.js';
 import { fluido, SUAVE } from './fluidez.js';
@@ -45,7 +45,7 @@ function palavras(el, espera) {
 }
 
 async function reune(urls) {
-  const [fotos, livros, ig, sv, fam, viagens, dinheiro] = await Promise.all(['fotos', 'livros', 'instagram', 'cinema', 'familia', 'viagens', 'dinheiro'].map((s) => db.all(s).catch(() => [])));
+  const [fotos, livros, ig, sv, fam, viagens] = await Promise.all(['fotos', 'livros', 'instagram', 'cinema', 'familia', 'viagens'].map((s) => db.all(s).catch(() => [])));
   const hoje = keyOf(new Date());
   const val = (l, f = () => true) => l.filter(([k, v]) => v && f(String(k), v)).map(([, v]) => v);
   const url = (f) => { const u = URL.createObjectURL(f.thumb || f.img); urls.push(u); return u; };
@@ -70,44 +70,33 @@ async function reune(urls) {
     { ic: 'viagem', et: 'A próxima viagem', img: fs.find((f) => viagem && f.place && f.place.toLowerCase().includes(String(viagem.destino).toLowerCase())), t: viagem ? viagem.destino : 'Para onde vamos?', s: viagem ? quando(dias(viagem.inicio)) : 'Planeia uma viagem', h: 'viagens' }
   ];
   if (cartoes[5].img) cartoes[5].img = url(cartoes[5].img);
-  // Fita: as imagens mais recentes de toda a app, das fotografias às capas
-  const fita = [...fs.slice(0, 14).map((f) => ({ d: f.date, img: url(f), h: 'fotografia', n: f.title || 'Fotografia de ' + curta(f.date) })),
-    ...posts.filter((p) => p.image).map((p) => ({ d: p.date, img: p.image, h: 'instagram', n: 'Publicação de ' + curta(p.date) })),
-    ...lv.filter((b) => b.cover && (b.end || b.start)).map((b) => ({ d: b.end || b.start, img: b.cover, h: 'livros', n: b.title }))]
-    .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 16);
-  const mes = hoje.slice(0, 7);
-  const gasto = val(dinheiro, (k, v) => k.startsWith('mov:') && v.kind === 'despesa' && String(v.date).startsWith(mes)).reduce((s, v) => s + Number(v.amount || 0), 0);
-  return { cartoes, fita, prox, ler, gasto };
+  return cartoes;
 }
 
-const fila = (d) => d.cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.img ? '' : ' sem'}" href="#/${c.h}"><span class="nv-foto-i">${c.img ? `<img src="${esc(c.img)}" alt="" decoding="async" referrerpolicy="no-referrer">` : reSeccao(c.h.split('/')[0])}<em>${esc(c.et)}</em></span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></a>`).join('');
+const fila = (cartoes) => cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.img ? '' : ' sem'}" href="#/${c.h}"><span class="nv-foto-i">${c.img ? `<img src="${esc(c.img)}" alt="" decoding="async" referrerpolicy="no-referrer">` : reSeccao(c.h.split('/')[0])}<em>${esc(c.et)}</em></span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></a>`).join('');
 
 // Fica montado enquanto o Início está aberto; volta ao sítio a cada redesenho, sem repetir a entrada.
 export function montaPalco(main) {
   const urls = [];
-  const topo = document.createElement('nav'), base = document.createElement('div');
+  const topo = document.createElement('nav');
   topo.className = 'nv-fila'; topo.setAttribute('aria-label', 'Do que tens na app');
-  base.className = 'nv-base';
-  let dados = null, vA = '', vB = '', primeira = true, fora = false;
+  let dados = null, vA = '', primeira = true, fora = false;
   const desenha = () => {
     if (!dados) return;
     const a = fila(dados); if (vA !== a) { topo.innerHTML = a; vA = a; }
-    const b = `${dados.fita.length > 3 ? `<section class="card nv-semana"><div class="nv-semana-h"><b>O que tens guardado</b><small>as imagens mais recentes</small><a class="btn ghost small" href="#/fotografia">Ver as fotografias</a></div><div class="nv-tira">${dados.fita.map((f) => `<a class="nv-t" href="#/${f.h}" aria-label="${esc(f.n)}"><img src="${esc(f.img)}" alt="" decoding="async"></a>`).join('')}</div></section>` : ''}`;
-    if (vB !== b) { base.innerHTML = b; vB = b; }
   };
   topo.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && !e.target.closest('.re')) { const c = e.target.closest('.nv-foto'); e.target.remove(); c.classList.add('sem'); if (!c.querySelector('.re')) c.querySelector('.nv-foto-i')?.insertAdjacentHTML('afterbegin', reSeccao(c.getAttribute('href').slice(2).split('/')[0])); } }, true);
   const pronto = reune(urls).then((d) => { dados = d; if (!fora) desenha(); }).catch(() => {});
   return {
     pronto,
     poe() {
-      const caixa = main.querySelector('#in'), cab = caixa && caixa.querySelector('.in-head'), dash = caixa && caixa.querySelector('.in-dash');
-      if (!cab || !dash || !eNuvens()) return;
+      const caixa = main.querySelector('#in'), cab = caixa && caixa.querySelector('.in-head');
+      if (!cab || !eNuvens()) return;
       desenha();
       if (cab.classList.contains('com-cena')) cab.append(topo); else cab.before(topo); // com a fotografia de Lisboa, o texto fica no céu e a fila em baixo
-      dash.append(base);
       if (primeira && fluido()) { const n = palavras(cab.querySelector('.in-name'), 260); palavras(cab.querySelector('.subtitle'), 260 + n * 95); }
       primeira = false;
     },
-    fim() { fora = true; topo.remove(); base.remove(); setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 1500); }
+    fim() { fora = true; topo.remove(); setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 1500); }
   };
 }
