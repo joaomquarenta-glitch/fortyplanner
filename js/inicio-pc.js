@@ -5,6 +5,7 @@ import { db } from './db.js';
 import { icon } from './icones.js';
 import { visiveis } from './menu.js';
 import { re, reDestino } from './reais.js';
+import { horas } from './dia.js';
 import { abreEm } from './topo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,8 +50,8 @@ export function hero(d) {
 }
 
 // ---------- Água ----------
-export const agua = (x) => cx(`dia-card dia-agua cx-agua${x.agua >= x.meta ? ' meta' : ''}`, 'agua', `${cab('Água', `${x.agua} de ${x.meta} copos. ${x.msg}`, bt('Mais um copo', 'data-corpo="agua" data-d="1"') + bt('Tirar um', `data-corpo="agua" data-d="-1"${x.agua ? '' : ' disabled'}`, 1))}
-  <div class="cx-copos" aria-hidden="true">${Array.from({ length: Math.max(x.meta, x.agua) }, (_, i) => `<i${i < x.agua ? ' class="on"' : ''}></i>`).join('')}</div>`);
+export const agua = (x) => cx(`dia-card dia-agua cx-agua${x.agua >= x.meta ? ' meta' : ''}`, 'agua', `${cab('Água', x.texto, bt('Mais um copo', 'data-corpo="agua" data-d="1"') + bt('Tirar um', `data-corpo="agua" data-d="-1"${x.agua ? '' : ' disabled'}`, 1))}${x.campo}
+  <div class="cx-copos" aria-hidden="true">${Array.from({ length: Math.ceil(Math.max(x.meta, x.agua)) }, (_, i) => `<i${i < x.agua ? ` class="on" style="--n:${Math.min(1, x.agua - i).toFixed(2)}"` : ''}></i>`).join('')}</div><p class="cx-n">${x.nCopos}</p>`);
 
 // ---------- Sono: a lua arrasta-se no arco ----------
 export const sono = (x) => cx('dia-card dia-sono noite cx-sono', 'sono-dia', `${cab('Sono', x.msg + (x.media ? ` Média de ${num(x.media)} h nos últimos 7 dias.` : ''), bt('Mais meia hora', 'data-corpo="sono" data-d="0.5"') + bt('Menos meia hora', `data-corpo="sono" data-d="-0.5"${x.h ? '' : ' disabled'}`, 1))}
@@ -66,9 +67,9 @@ export const sono = (x) => cx('dia-card dia-sono noite cx-sono', 'sono-dia', `${
 export function mov(x) {
   const c = (r) => 2 * Math.PI * r, an = (r, p, g) => `<circle cx="100" cy="100" r="${r}" fill="none" stroke="url(#pc-${g})" stroke-width="21" opacity=".28"/>${p > 0 ? `<circle cx="100" cy="100" r="${r}" fill="none" stroke="url(#pc-${g})" stroke-width="21" stroke-linecap="round" stroke-dasharray="${(c(r) * Math.min(1, p)).toFixed(1)} ${c(r).toFixed(1)}" transform="rotate(-90 100 100)"/>` : ''}`;
   const leg = (cor, a, b) => `<div style="--c:${cor}"><dt>${a}</dt><dd>${b}</dd></div>`;
-  return cx('dia-card dia-mov cx-mov', 'corrida', `${cab('Movimento', `${x.min} dos ${x.meta} minutos de hoje.${x.min >= x.meta ? ' Meta cumprida.' : ''}`, bt('Mais 5 minutos', 'data-corpo="mov" data-d="5"') + bt('Mais 15 minutos', 'data-corpo="mov" data-d="15"', 1) + (x.desfaz ? '<button type="button" class="link-btn" data-a="mov-undo">Desfazer</button>' : ''))}
+  return cx('dia-card dia-mov cx-mov', 'corrida', `${cab('Movimento', `${x.min < 60 && x.meta < 60 ? `${x.min} dos ${x.meta} minutos de hoje.` : `${horas(x.min)} hoje, para uma meta de ${horas(x.meta)}.`}${x.min >= x.meta ? ' Meta cumprida.' : ''}`)}${x.campo}
     <div class="cx-vidro"><svg viewBox="0 0 200 200" aria-hidden="true"><defs>${lg('mv1', ['#ff2d6f', '#ff7a3d'], 1, 1)}${lg('mv2', ['#a6ff2e', '#29d66a'], 1, 1)}${lg('mv3', ['#28e0ff', '#2a7bff'], 1, 1)}</defs>${an(86, x.min / x.meta, 'mv1')}${an(61, x.dias / 7, 'mv2')}${an(36, x.semana / (x.meta * 7), 'mv3')}</svg>
-      <dl>${leg('#ff4b5e', 'Hoje', `${x.min} de ${x.meta} min`)}${leg('#6bea4b', 'Dias ativos', `${x.dias} de 7 esta semana`)}${leg('#29a9ff', 'Semana', `${x.semana} de ${x.meta * 7} min`)}</dl></div>`);
+      <dl>${leg('#ff4b5e', 'Hoje', `${horas(x.min)} de ${horas(x.meta)}`)}${leg('#6bea4b', 'Dias ativos', `${x.dias} de 7 esta semana`)}${leg('#29a9ff', 'Semana', `${horas(x.semana)} de ${horas(x.meta * 7)}`)}</dl></div>`);
 }
 
 // ---------- Família: o próximo aniversário, com a fotografia da pessoa se já lá estiver ----------
