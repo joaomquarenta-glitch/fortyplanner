@@ -63,8 +63,7 @@ const semear = async () => {
     const L = await p.evaluate(async () => (await (await import('./js/db.js')).db.get('settings', 'inicio-layout')));
     ok('guarda à parte do telemóvel', L.pcOrdem[0] === 'sono' && L.pcLargo.agua === 12 && L.hidden.includes('faixa') && !L.order.includes('faixa') && L.order[0] === 'cabeca' && !L.span.agua);
     const m2 = await medidas(p); ok('sem buracos depois de mudar ' + JSON.stringify(m2), m2.n === 13 && !m2.buracos);
-    // rodapé e botões que levam a outro sítio
-    ok('rodapé leva a todas as secções', await p.locator('.in-pe a').count() >= 20);
+    ok('acaba nas caixas, sem lista de ligações por baixo', await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().bottom; return !document.querySelector('.in-pe') && r('#in') - r('.in-dash') < 40; }));
     // estreitar a janela volta ao Início do telemóvel, alargar volta às caixas
     await p.setViewportSize({ width: 420, height: 880 }); await p.waitForTimeout(900);
     ok('janela estreita: Início do telemóvel', await p.evaluate(() => !document.querySelector('.grande, .cx, .in-faixa') && !!document.querySelector('.dia-cups')) && await p.locator('[data-bt-mais]').count() === 11);
