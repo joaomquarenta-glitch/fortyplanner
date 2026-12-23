@@ -35,6 +35,7 @@ public final class Principal extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Passos.jaEDepois(this); // abrir esta app também atualiza os passos, se estiverem ligados
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER_VERTICAL);

@@ -5086,3 +5086,13 @@ button.rl-fila:hover { background: var(--soft); }
   [data-theme="vidro-claro"] .tabbar::before, [data-theme="prata-claro"] .tabbar::before, [data-theme="nuvens-claro"] .tabbar::before { background: rgba(255,255,255,.72); }
   [data-theme^="atelier"] .tabbar::before { content: none; }
 }
+
+/* ---------- Passos do telemóvel (js/passos.js) ---------- */
+.mov-l .link-btn { white-space: nowrap; }
+.ps-dialog { width: min(480px, calc(100vw - 24px)); padding: 24px; background: var(--surface); display: none; flex-direction: column; gap: 16px; }
+.ps-dialog[open] { display: flex; }
+.ps-dialog h2, .ps-dialog p { margin: 0; }
+.ps-txt { color: var(--text); line-height: 1.5; }
+.ps-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.ps-acts .btn { flex: 1 1 auto; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.ps-dialog > .link-btn { align-self: center; min-height: 44px; }

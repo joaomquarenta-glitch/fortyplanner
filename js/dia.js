@@ -2,6 +2,7 @@
 // e movimento. Tudo em settings (sincroniza):
 // 'corpo:AAAA-MM-DD' {agua, sono, mov, passos}, 'corpo-metas' com os mesmos nomes. Os passos são o total do dia. A água guarda-se em copos de 250 ml (0,5 L = 2) e mostra-se em litros.
 // O Top 3, o Check-in, o «ano dia a dia» e o «Despejar a cabeça» saíram em dezembro de 2026; os registos antigos ('top3:', 'checkin:', 'cabeca') ficam guardados.
+import { totalPassos, abrePassos } from './passos.js';
 import { db } from './db.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -31,9 +32,9 @@ export const campoMov = ({ h, m }, desfaz) => `<form class="mov-campo" data-qt="
 
 // O campo dos Passos: o total do dia, tal como o telemóvel o mostra; o mesmo campo muda a meta.
 export const milhar = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
-export const campoPassos = ({ p }, desfaz, meta) => `<form class="mov-campo" data-qt="passos"${meta ? ' data-meta' : ''} novalidate>
+export const campoPassos = ({ p }, desfaz, meta, ligado) => `<form class="mov-campo" data-qt="passos"${meta ? ' data-meta' : ''} novalidate>
   <label><input name="p" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="${meta ? milhar(meta) : '0'}" value="${esc(p)}" aria-label="${meta ? 'Meta de passos por dia' : 'Passos de hoje, no total'}"><span aria-hidden="true">${meta ? 'por dia' : 'passos'}</span></label>
-  <button class="btn">Guardar</button><span class="mov-l">${desfaz && !meta ? '<button type="button" class="link-btn" data-a="passos-undo">Desfazer</button>' : ''}<button type="button" class="link-btn" data-a="passos-meta">${meta ? 'Cancelar' : 'Mudar a meta'}</button></span></form>`;
+  <button class="btn">Guardar</button><span class="mov-l">${desfaz && !meta ? '<button type="button" class="link-btn" data-a="passos-undo">Desfazer</button>' : ''}<button type="button" class="link-btn" data-a="passos-meta">${meta ? 'Cancelar' : 'Mudar a meta'}</button>${meta ? '' : `<button type="button" class="link-btn" data-a="passos-tel">${ligado ? 'Do telemóvel' : 'Contar sozinho'}</button>`}</span></form>`;
 
 export function mountDia(host, { toast = () => {} } = {}) {
   const el = document.createElement('div');
@@ -84,9 +85,9 @@ export function mountDia(host, { toast = () => {} } = {}) {
   }
 
   function movCard() {
-    const c = corpo(), m = metas();
+    const c = corpo(), m = metas(), passos = totalPassos(S, today);
     const sem = Array.from({ length: 7 }, (_, i) => corpo(addDays(today, i - 6)).mov);
-    return G.mov({ passos: c.passos, metaPassos: m.passos, campoPassos: campoPassos(escrito, !!get('passos-last:' + today), mudaMeta ? m.passos : 0), min: c.mov, meta: m.mov, dias: sem.filter((v) => v > 0).length, semana: sem.reduce((a, b) => a + b, 0), campo: campoMov(escrito, !!get('mov-last:' + today)) });
+    return G.mov({ passos, metaPassos: m.passos, campoPassos: campoPassos(escrito, !!get('passos-last:' + today), mudaMeta ? m.passos : 0, get('ligacao:passos')?.on), min: c.mov, meta: m.mov, dias: sem.filter((v) => v > 0).length, semana: sem.reduce((a, b) => a + b, 0), campo: campoMov(escrito, !!get('mov-last:' + today)) });
   }
 
   function paint() {
@@ -111,6 +112,7 @@ export function mountDia(host, { toast = () => {} } = {}) {
       return;
     }
     if (d.a === 'passos-meta') { mudaMeta = !mudaMeta; escrito.p = ''; paint(); el.querySelector('[data-qt=passos] input').focus(); return; }
+    if (d.a === 'passos-tel') { abrePassos(); return; }
     if (d.a === 'passos-undo') { // volta ao número que estava antes
       const last = get('passos-last:' + today); if (!last) return;
       const c = corpo(); c.passos = last.antes; await set('corpo:' + today, c); await set('passos-last:' + today, null); paint(); return;
@@ -130,14 +132,14 @@ export function mountDia(host, { toast = () => {} } = {}) {
     const f = e.target.closest('[data-qt]'); if (!f) return;
     e.preventDefault();
     if (f.dataset.qt === 'passos') {
-      const n = Number(f.p.value.replace(/\D/g, '')), c = corpo(), antes = c.passos, meta = metas().passos;
+      const n = Number(f.p.value.replace(/\D/g, '')), c = corpo(), antes = c.passos, contado = totalPassos(S, today), meta = metas().passos;
       if (!f.p.value || (mudaMeta && !n)) { toast(mudaMeta ? 'Escreve a meta de passos por dia.' : 'Escreve quantos passos deste hoje.'); f.p.focus(); return; }
       if (n > 150000) { toast('O máximo são 150 000 passos.'); f.p.select(); return; }
       escrito.p = '';
       if (mudaMeta) { mudaMeta = false; await set('corpo-metas', { ...get('corpo-metas', {}), passos: n }); toast(`Meta: ${milhar(n)} passos por dia`); }
       else {
         c.passos = n; await set('corpo:' + today, c); await set('passos-last:' + today, { antes });
-        toast(antes < meta && n >= meta ? 'Meta dos passos cumprida' : `${milhar(n)} passos hoje`);
+        toast(n < contado && antes < contado ? `O telemóvel já contou ${milhar(contado)} passos hoje.` : contado < meta && n >= meta ? 'Meta dos passos cumprida' : `${milhar(n)} passos hoje`);
       }
       vibra(); paint(); el.querySelector('[data-a=passos-undo], [data-a=passos-meta]')?.focus({ preventScroll: true }); return;
     }
@@ -162,12 +164,12 @@ export function mountDia(host, { toast = () => {} } = {}) {
   el.addEventListener('pointerup', largaLua); el.addEventListener('pointercancel', largaLua);
   el.addEventListener('keydown', async (ev) => { const svg = ev.target.closest && ev.target.closest('[data-sono-arco]'); if (!svg || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return; ev.preventDefault(); const c = corpo(); c.sono = Math.max(0, Math.min(12, c.sono + (ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 0.5 : -0.5))); await set('corpo:' + today, c); paint(); el.querySelector('[data-sono-arco]')?.focus(); });
   const onSync = () => { if (!el.contains(document.activeElement)) load(); };
-  window.addEventListener('fp-sync', onSync);
+  window.addEventListener('fp-sync', onSync); window.addEventListener('fp-passos', load);
   load();
   return {
     el,
     attach(slot) { if (slot && el.parentNode !== slot) slot.appendChild(el); },
     refresh: load,
-    destroy() { window.removeEventListener('fp-sync', onSync); el.remove(); }
+    destroy() { window.removeEventListener('fp-sync', onSync); window.removeEventListener('fp-passos', load); el.remove(); }
   };
 }
