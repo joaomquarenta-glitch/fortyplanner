@@ -151,7 +151,7 @@ export function renderInicio(main) {
   const offs = [];
   const on = (el, ev, fn) => { el.addEventListener(ev, fn); offs.push(() => el.removeEventListener(ev, fn)); };
 
-  main.innerHTML = '<div class="in grande" id="in"></div><div class="toast" id="in-toast" role="status" aria-live="polite"></div>' + `
+  main.innerHTML = '<div class="in in-g" id="in"></div><div class="toast" id="in-toast" role="status" aria-live="polite"></div>' + `
     <dialog class="ig-dialog card in-dialog" id="in-dialog" aria-labelledby="in-dlg-title"><form method="dialog" id="in-form"></form></dialog>`;
   const $ = (s) => main.querySelector(s);
   const dlg = $('#in-dialog'); const form = $('#in-form');

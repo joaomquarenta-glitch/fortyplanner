@@ -67,12 +67,12 @@ const semear = async () => {
     // estreitar a janela deixa as mesmas caixas, uma por linha
     await p.setViewportSize({ width: 420, height: 880 }); await p.waitForTimeout(900);
     const m3 = await medidas(p); ok('janela estreita: as mesmas caixas, uma por linha ' + JSON.stringify(m3), m3.n === 12 && !m3.larga && !m3.buracos && await p.isVisible('.cx-agua'));
-    await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(900); ok('janela larga: caixas grandes', await p.evaluate(() => !!document.querySelector('.grande .cx-agua')));
+    await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(900); ok('janela larga: caixas grandes', await p.evaluate(() => !!document.querySelector('.in-g .cx-agua')));
     await p.click('.cx-dia [data-pc=tarefa]'); await p.waitForTimeout(1200); ok('Nova tarefa abre a janela no Trabalho', await p.evaluate(() => location.hash === '#/trabalho' && !!document.querySelector('dialog[open]')));
     ok('sem erros ' + p.errs, !p.errs.length); await p.context().close();
   };
   const janelas = async ([w, tema, dados]) => { const p = await abre(w, tema, dados), m = await medidas(p), nome = `${w} ${tema || ''}${dados === false ? ' sem dados' : ''} `;
-    const s = await p.evaluate(() => { const v = (e) => e.getClientRects().length, junta = []; document.querySelectorAll('.grande .cx-t, .grande .cx-p, .fx-sl h2, .fx-t').forEach((e) => { if (v(e) && e.scrollWidth > e.clientWidth + 1) junta.push(e.textContent.slice(0, 30)); }); return junta.join() + (/undefined|NaN|null/.test(document.querySelector('#in').innerText) ? ' texto estragado' : ''); });
+    const s = await p.evaluate(() => { const v = (e) => e.getClientRects().length, junta = []; document.querySelectorAll('.in-g .cx-t, .in-g .cx-p, .fx-sl h2, .fx-t').forEach((e) => { if (v(e) && e.scrollWidth > e.clientWidth + 1) junta.push(e.textContent.slice(0, 30)); }); return junta.join() + (/undefined|NaN|null/.test(document.querySelector('#in').innerText) ? ' texto estragado' : ''); });
     const nuvens = tema && tema[0] === 'nuvens'; ok(nome + JSON.stringify(m) + s, !m.larga && !s && (nuvens || !m.buracos) && !p.errs.length); await p.context().close(); };
   await Promise.all([base(), (async () => { for (const j of [[861], [1100, ['nuvens', 'escuro']], [1920, ['atelier', 'claro']]]) await janelas(j); })(), (async () => { for (const j of [[1280, ['brasa', 'escuro'], false], [980, null, false], [1000, ['nexus', 'escuro']]]) await janelas(j); })()]);
   await b.close(); console.log(falhas.length ? 'FALHARAM ' + falhas.length : 'TUDO CERTO'); if (falhas.length) process.exit(1);
