@@ -136,10 +136,8 @@ function enche(el) {
 // ---------- o topo das secções ----------
 const ligadas = () => localStorage.getItem('fp-ilu') !== '0';
 const secAtual = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
-// No telemóvel as caixas do Início são as de sempre, com a fotografia por trás.
-const CARTOES = [['.in-hero', 'trabalho'], ['.dia-agua', 'agua'], ['.dia-sono', 'sono-dia'], ['.dia-mov', 'corrida'], ['.in-habits', 'planta'], ['.in-pulse', 'escrever'], ['.in-kpi-ig', 'instagram'], ['.in-kpi-fam', 'bolo'], ['.in-kpi-sd', 'saude'], ['.in-year', 'fogo'], ['.in-balance', 'equilibrio'], ['.mt-rev', 'balanco']];
-// No computador, as caixas que são as mesmas do telemóvel. As outras já trazem a sua (inicio-pc.js).
-const CARTOES_PC = [...CARTOES.slice(-2)];
+// As caixas do Início que não trazem já a sua fotografia (as outras, em inicio-pc.js, trazem).
+const CARTOES = [['.in-balance', 'equilibrio'], ['.mt-rev', 'balanco']];
 
 export function initReais(main, extras = []) {
   const olha = () => {
@@ -148,7 +146,7 @@ export function initReais(main, extras = []) {
       if (!h.querySelector('h1')) continue;
       h.classList.add('re-topo'); if (!h.querySelector(':scope > .re')) h.insertAdjacentHTML('afterbegin', re(SECCAO[s]));
     }
-    if (s === 'inicio' && ligadas()) for (const d of main.querySelectorAll('.in .in-dash')) for (const [q, n] of d.closest('.grande') ? CARTOES_PC : CARTOES) for (const c of d.querySelectorAll(q + ':not(.re-card)')) { c.classList.add('re-card'); c.insertAdjacentHTML('afterbegin', re(n, d.closest('.grande') ? '' : 'mini')); }
+    if (s === 'inicio' && ligadas()) for (const d of main.querySelectorAll('.in .in-dash')) for (const [q, n] of CARTOES) for (const c of d.querySelectorAll(q + ':not(.re-card)')) { c.classList.add('re-card'); c.insertAdjacentHTML('afterbegin', re(n)); }
     for (const r of [main, ...extras]) for (const el of r.querySelectorAll('.re:empty')) enche(el);
   };
   // Largura e margens da página, para a fotografia ir de um lado ao outro mesmo com o painel do lado aberto.

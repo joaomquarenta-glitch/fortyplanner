@@ -56,17 +56,17 @@ const semear = async () => {
     await p.click('.fx-pts button >> nth=3'); await p.waitForTimeout(1000); ok('pontos ' + await F(), (await espera('3,3,5')) === '3,3,5' && /O Livro <i>/.test(await p.textContent('.fx-sl >> nth=3')));
     await p.focus('.fx-rolo'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); ok('teclado ' + await F(), (await espera('2,2,5')) === '2,2,5');
     await p.evaluate(() => window.dispatchEvent(new Event('fp-sync'))); await p.waitForTimeout(900); ok('um redesenho não a faz voltar ao princípio ' + await F(), (await espera('2,2,5')) === '2,2,5');
-    // Organizar no computador tem ordem própria
+    // Organizar
     await p.evaluate(() => scrollTo(0, 0)); await p.click('#in-org'); await p.waitForTimeout(400); ok('lista com a faixa', await p.locator('.bt-row').count() === 13);
     ok('com o painel aberto nada sai da janela', !(await medidas(p)).larga);
     await p.click('[data-bt-up=sono]'); await p.click('[data-bt-w="1"][data-id=agua]'); await p.click('[data-bt-vis=faixa]'); await p.waitForTimeout(400); await p.click('[data-bt-fim]'); await p.waitForTimeout(400);
     const L = await p.evaluate(async () => (await (await import('./js/db.js')).db.get('settings', 'inicio-layout')));
-    ok('guarda à parte do telemóvel', L.pcOrdem[0] === 'sono' && L.pcLargo.agua === 12 && L.hidden.includes('faixa') && !L.order.includes('faixa') && L.order[0] === 'agua' && !L.span.agua);
+    ok('guarda a ordem, a largura e o que se esconde', L.pcOrdem[0] === 'sono' && L.pcLargo.agua === 12 && L.hidden.includes('faixa'));
     const m2 = await medidas(p); ok('sem buracos depois de mudar ' + JSON.stringify(m2), m2.n === 12 && !m2.buracos);
     ok('acaba nas caixas, sem lista de ligações por baixo', await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().bottom; return !document.querySelector('.in-pe') && r('#in') - r('.in-dash') < 40; }));
-    // estreitar a janela volta ao Início do telemóvel, alargar volta às caixas
+    // estreitar a janela deixa as mesmas caixas, uma por linha
     await p.setViewportSize({ width: 420, height: 880 }); await p.waitForTimeout(900);
-    ok('janela estreita: Início do telemóvel', await p.evaluate(() => !document.querySelector('.grande, .cx, .in-faixa') && !!document.querySelector('.dia-cups')) && await p.locator('[data-bt-mais]').count() === 10);
+    const m3 = await medidas(p); ok('janela estreita: as mesmas caixas, uma por linha ' + JSON.stringify(m3), m3.n === 12 && !m3.larga && !m3.buracos && await p.isVisible('.cx-agua'));
     await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(900); ok('janela larga: caixas grandes', await p.evaluate(() => !!document.querySelector('.grande .cx-agua')));
     await p.click('.cx-dia [data-pc=tarefa]'); await p.waitForTimeout(1200); ok('Nova tarefa abre a janela no Trabalho', await p.evaluate(() => location.hash === '#/trabalho' && !!document.querySelector('dialog[open]')));
     ok('sem erros ' + p.errs, !p.errs.length); await p.context().close();

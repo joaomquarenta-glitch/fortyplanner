@@ -1,93 +1,51 @@
-// Início à tua medida: escolher, ordenar e alargar os cartões do Início.
-// A disposição é só CSS (order, largura, esconder), por isso sobrevive a cada redesenho dos cartões.
-// No telemóvel só o essencial fica aberto; os outros cartões são botões em «Mais cartões», com o resumo à vista, e abrem no sítio.
-// Guarda-se em settings 'inicio-layout' {order, span, hidden, dobra, pcOrdem, pcLargo} (vai para os outros aparelhos) e em localStorage para abrir logo certo.
-import { re } from './reais.js';
+// Início à tua medida: escolher, ordenar e alargar as caixas do Início. A ordem é a mesma no computador e no telemóvel;
+// a largura só conta em janelas largas, porque no telemóvel cada caixa ocupa a largura toda.
+// A disposição é só CSS (order, largura, esconder), por isso sobrevive a cada redesenho das caixas.
+// Guarda-se em settings 'inicio-layout' {pcOrdem, pcLargo, hidden} (vai para os outros aparelhos) e em localStorage para abrir logo certo.
+// Os campos order, span e dobra eram do telemóvel, até dezembro de 2026: ficam guardados mas já não contam.
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
 
-// [id, seletor do cartão, nome, largura por omissão em colunas de 12]
+// [id, seletor da caixa, nome]
 export const TILES = [
-  ['agua', '.dia-agua', 'Água', 4],
-  ['sono', '.dia-sono', 'Sono', 4],
-  ['mov', '.dia-mov', 'Movimento', 4],
-  ['revisao', '.mt-rev', 'Revisão do mês', 5],
-  ['hero', '.in-hero', 'O meu dia', 7],
-  ['numeros', '.in-year', 'Ano em números', 5],
-  ['habitos', '.in-habits', 'Hábitos', 6],
-  ['roda', '.in-balance', 'Equilíbrio de vida', 3],
-  ['diario', '.in-pulse', 'Diário · 30 dias', 3],
-  ['ig', '.in-kpi-ig', 'Instagram', 4],
-  ['anos', '.in-kpi-fam', 'Próximo aniversário', 4],
-  ['saude', '.in-kpi-sd', 'Saúde', 4],
-  ['faixa', '.in-faixa', 'Faixa com setas', 12]
+  ['agua', '.dia-agua', 'Água'],
+  ['sono', '.dia-sono', 'Sono'],
+  ['mov', '.dia-mov', 'Movimento'],
+  ['revisao', '.mt-rev', 'Revisão do mês'],
+  ['hero', '.in-hero', 'O meu dia'],
+  ['numeros', '.in-year', 'Ano em números'],
+  ['habitos', '.in-habits', 'Hábitos'],
+  ['roda', '.in-balance', 'Equilíbrio de vida'],
+  ['diario', '.in-pulse', 'Diário · 30 dias'],
+  ['ig', '.in-kpi-ig', 'Instagram'],
+  ['anos', '.in-kpi-fam', 'Próximo aniversário'],
+  ['saude', '.in-kpi-sd', 'Saúde'],
+  ['faixa', '.in-faixa', 'Faixa com setas']
 ];
-const SO_PC = ['faixa']; // não existe no telemóvel
-// No computador as caixas são grandes: metade da janela ou toda. Têm ordem e largura próprias (pcOrdem, pcLargo).
+// Cada caixa ocupa metade da janela ou toda.
 const PC_ORDEM = ['hero', 'sono', 'agua', 'mov', 'faixa', 'anos', 'diario', 'habitos', 'numeros', 'ig', 'saude', 'roda', 'revisao'];
 const PC_TODA = ['faixa'];
-const FIXOS = ['hero', 'habitos']; // sempre abertos no telemóvel, por omissão
 const TEL = '(max-width: 860px)';
-const telemovel = () => matchMedia(TEL).matches;
-
-// Botões de «Mais cartões»: [ícone, resumo tirado do próprio cartão, secção para onde vai (se não abrir no sítio)].
-const txt = (c, s) => (c.querySelector(s)?.textContent || '').trim();
-const MAIS = {
-  agua: ['gota', (c) => txt(c, '.dia-big')],
-  sono: ['lua', (c) => { const h = txt(c, '.so-h'); return !h || h === '0h' ? 'Por registar' : h; }],
-  mov: ['corrida', (c) => txt(c, '.dia-meta').split(' de ')[0]],
-  revisao: ['caderno', (c) => { const n = txt(c, '.mt-nota .on'); return c.querySelector('.mt-hora') ? 'Está na hora' : n ? 'Nota ' + n : 'Por fazer'; }],
-  hero: ['pasta', (c) => txt(c, '.in-hero-big')],
-  numeros: ['calendario', (c) => txt(c, '.in-year-pct')],
-  habitos: ['visto', (c) => txt(c, '.in-sub-num')],
-  roda: ['roda', (c) => 'Média ' + txt(c, '.avg') + '%'],
-  diario: ['livro', (c) => { const n = Number(c.querySelector('[data-count]')?.dataset.count || 0); return n.toLocaleString('pt-PT') + (n === 1 ? ' palavra' : ' palavras'); }],
-  ig: ['camara', (c) => txt(c, 'b'), 'instagram'],
-  anos: ['bolo', (c) => txt(c, 'b'), 'familia'],
-  saude: ['cruz', (c) => txt(c, 'b'), 'saude']
-};
-const FOTO = { agua: 'agua', sono: 'sono-dia', mov: 'corrida', revisao: 'balanco', hero: 'trabalho', numeros: 'fogo', habitos: 'planta', roda: 'equilibrio', diario: 'escrever', ig: 'instagram', anos: 'bolo', saude: 'saude' };
-const chama = (id, v) => (id === 'revisao' && v === 'Está na hora') || (id === 'saude' && v.includes('por marcar'));
-const SIZES = [3, 4, 5, 6, 7, 8, 12];
 const LS = 'fp-inicio-layout';
 const T = Object.fromEntries(TILES.map((t) => [t[0], t]));
-const largura = (s) => ({ 3: '¼', 4: '⅓', 5: '5/12', 6: '½', 7: '7/12', 8: '⅔', 12: 'toda' })[s];
+const largura = (s) => (s === 6 ? '½' : 'toda');
 
 function normaliza(L) {
-  const l = { order: [], span: {}, hidden: [], ...(L || {}) };
-  l.order = l.order.filter((id) => T[id] && !SO_PC.includes(id));
-  TILES.forEach(([id]) => { if (!l.order.includes(id) && !SO_PC.includes(id)) l.order.push(id); });
+  const l = { hidden: [], ...(L || {}) };
   l.pcOrdem = (Array.isArray(l.pcOrdem) ? l.pcOrdem : []).filter((id) => T[id]);
   PC_ORDEM.forEach((id, i) => { if (!l.pcOrdem.includes(id)) l.pcOrdem.splice(i, 0, id); });
   l.pcLargo = Object.fromEntries(Object.entries(l.pcLargo || {}).filter(([id, s]) => T[id] && (s === 6 || s === 12)));
   l.hidden = l.hidden.filter((id) => T[id]);
-  // Quem já tinha uma disposição guardada fica com a mesma ordem e os mesmos cartões escondidos.
-  l.dobra = Array.isArray(l.dobra) ? l.dobra.filter((id) => T[id] && !SO_PC.includes(id)) : TILES.map((t) => t[0]).filter((id) => !FIXOS.includes(id) && !SO_PC.includes(id));
-  Object.keys(l.span).forEach((id) => { if (!T[id] || !SIZES.includes(l.span[id])) delete l.span[id]; });
   return l;
 }
 const largoPC = (L, id) => L.pcLargo[id] || (PC_TODA.includes(id) ? 12 : 6);
-const spanDe = (L, id) => (telemovel() ? L.span[id] || T[id][3] : largoPC(L, id));
-const tamanhos = () => (telemovel() ? SIZES : [6, 12]);
-const ordem = (L) => (telemovel() ? L.order : L.pcOrdem);
+const TAMANHOS = [6, 12];
 
-function css(L, aberto) {
-  let r = '', pc = '', tel = '#in .in-dash .bt-mais-t{order:99}';
-  L.order.forEach((id, i) => {
-    const sel = '#in .in-dash ' + T[id][1];
-    tel += `${sel}{order:${i}}`;
-    const s = L.span[id];
-    if (s) tel += `${sel}{grid-column:span ${s <= 3 ? 6 : 12}}`;
-    if (L.dobra.includes(id)) {
-      tel += `#in .in-dash [data-bt-mais="${id}"]{order:${100 + i * 2}}${sel}{order:${101 + i * 2}}`;
-      tel += id === aberto ? `${sel}{grid-column:span 12;animation:none}` : `${sel}{display:none}`;
-    }
-  });
+function css(L) {
+  let r = '', pc = '';
+  L.pcOrdem.forEach((id, i) => { r += `#in .in-dash ${T[id][1]}{order:${i}}`; });
   L.hidden.forEach((id) => { r += `#in:not(.in-editing) .in-dash ${T[id][1]}{display:none}#in.in-editing .in-dash ${T[id][1]}{opacity:.38}`; });
-  // Número ímpar de botões em «Mais cartões»: o último ocupa a linha toda.
-  const dobrados = L.order.filter((id) => L.dobra.includes(id) && !L.hidden.includes(id));
-  if (dobrados.length % 2) tel += `#in .in-dash [data-bt-mais="${dobrados.at(-1)}"]{grid-column:1/-1}`;
   // Uma caixa de meia janela sem par ao lado fica com a linha toda, para não deixar um buraco.
   let meia = null;
   const larg = {};
@@ -96,19 +54,19 @@ function css(L, aberto) {
     if (larg[id] === 12) { if (meia) larg[meia] = 12; meia = null; } else meia = meia ? null : id;
   });
   if (meia) larg[meia] = 12;
-  L.pcOrdem.forEach((id, i) => { pc += `#in .in-dash ${T[id][1]}{order:${i};grid-column:span ${larg[id] || largoPC(L, id)}}`; });
-  return r + `@media ${TEL}{${tel}}@media (min-width:861px){${pc}}@media (min-width:861px) and (max-width:980px){#in .in-dash .card{grid-column:1/-1}}`;
+  L.pcOrdem.forEach((id) => { pc += `#in .in-dash ${T[id][1]}{grid-column:span ${larg[id] || largoPC(L, id)}}`; });
+  return r + `@media (min-width:981px){${pc}}@media (max-width:980px){#in .in-dash .card{grid-column:1/-1}}`;
 }
 
-function aplica(L, aberto) {
+function aplica(L) {
   let st = document.getElementById('fp-bento');
   if (!st) { st = document.createElement('style'); st.id = 'fp-bento'; document.head.appendChild(st); }
-  st.textContent = css(L, aberto);
+  st.textContent = css(L);
 }
 
 // Anima a mudança de lugar dos cartões (técnica FLIP): sem saltos, mesmo a 144 Hz.
 function flip(host, mudar) {
-  const els = [...host.querySelectorAll(TILES.map((t) => t[1]).join(',') + ',.bt-mais-b')];
+  const els = [...host.querySelectorAll(TILES.map((t) => t[1]).join(','))];
   const antes = new Map(els.map((e) => [e, e.getBoundingClientRect()]));
   mudar();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('fp-anim') === '0') return;
@@ -124,74 +82,37 @@ function flip(host, mudar) {
 
 export function initBento(main) {
   let L = normaliza(JSON.parse(localStorage.getItem(LS) || 'null'));
-  let aberto = null, pedido = location.hash.split('/')[2] || null; // #/inicio/revisao abre logo a revisão do mês
+  let pedido = location.hash.split('/')[2] || null; // #/inicio/revisao abre logo a revisão do mês
   aplica(L);
-  db.get('settings', 'inicio-layout').then((v) => { if (v) { L = normaliza(v); localStorage.setItem(LS, JSON.stringify(L)); aplica(L, aberto); mais(); if (panel) lista(); } }).catch(() => {});
+  db.get('settings', 'inicio-layout').then((v) => { if (v) { L = normaliza(v); localStorage.setItem(LS, JSON.stringify(L)); aplica(L); if (panel) lista(); } }).catch(() => {});
 
   let panel = null, sel = null;
   const $in = () => main.querySelector('#in');
   const guarda = () => { localStorage.setItem(LS, JSON.stringify(L)); db.set('settings', 'inicio-layout', L).catch(() => {}); };
-  const muda = (fn) => { const host = $in(); if (host) flip(host, () => { fn(); aplica(L, aberto); mais(); }); else { fn(); aplica(L, aberto); } guarda(); };
+  const muda = (fn) => { const host = $in(), f = () => { fn(); aplica(L); }; if (host) flip(host, f); else f(); guarda(); };
   const tileDe = (el) => { for (const [id, s] of TILES) { const c = el.closest(s); if (c && $in()?.contains(c)) return [id, c]; } return [null, null]; };
 
-  // ---------- «Mais cartões» (telemóvel) ----------
-  let htmlMais = '';
-  function mais() {
-    const host = $in()?.querySelector('#bt-mais'); if (!host || !telemovel()) return;
-    const ids = L.order.filter((id) => L.dobra.includes(id) && !L.hidden.includes(id));
-    const h = ids.map((id) => {
-      const c = $in().querySelector(T[id][1]); if (!c) return '';
-      const [ic, resumo, ir] = MAIS[id], v = resumo(c);
-      const dentro = `${re(FOTO[id], 'mini m')}<span class="dia-ic" aria-hidden="true">${icon(ic)}</span><span class="bt-mais-x"><b>${T[id][2]}</b><small></small></span>`;
-      const cls = `bt-mais-b${chama(id, v) ? ' chama' : ''}`;
-      return (ir ? `<a class="${cls}" href="#/${ir}" data-bt-mais="${id}">${dentro}</a>` : `<button type="button" class="${cls}" data-bt-mais="${id}" aria-expanded="${id === aberto}">${dentro}</button>`) + `<!--${encodeURIComponent(v)}-->`;
-    }).join('');
-    const tudo = h && `<h2 class="bt-mais-t">Mais cartões</h2>${h}`;
-    if (tudo === htmlMais && host.childElementCount) return;
-    const foco = host.contains(document.activeElement) ? document.activeElement.dataset.btMais : null;
-    htmlMais = tudo; host.innerHTML = tudo;
-    host.querySelectorAll('[data-bt-mais]').forEach((b) => { b.querySelector('small').textContent = MAIS[b.dataset.btMais][1]($in().querySelector(T[b.dataset.btMais][1])); });
-    if (foco) host.querySelector(`[data-bt-mais="${foco}"]`)?.focus({ preventScroll: true });
-  }
-  // Abre um cartão no sítio, por baixo do botão. Só um de cada vez, para a página ficar curta.
-  function abreCartao(id) {
-    const host = $in(); if (!host) return;
-    const muda1 = () => { aberto = id; aplica(L, aberto); mais(); };
-    flip(host, muda1);
-    if (!id) return;
-    const c = host.querySelector(T[id][1]), b = host.querySelector(`[data-bt-mais="${id}"]`); if (!c) return;
+  // #/inicio/revisao vai logo para a revisão do mês.
+  function mostra(id) {
+    const c = T[id] && !L.hidden.includes(id) && $in()?.querySelector(T[id][1]); if (!c) return;
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('fp-anim') === '0';
-    if (!calmo) c.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    // offsetTop não conta com a animação dos botões: a página vai logo para o sítio final.
-    const topo = (e) => { let y = 0; for (; e; e = e.offsetParent) y += e.offsetTop; return y; };
-    const y = topo(b || c) - 12, fim = topo(c) + c.offsetHeight + 110;
-    if (y < scrollY || fim > scrollY + innerHeight) scrollTo({ top: Math.min(y, Math.max(scrollY, fim - innerHeight)), behavior: calmo ? 'auto' : 'smooth' });
+    c.scrollIntoView({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
   }
-  const mostra = (id) => { if (T[id] && telemovel() && L.dobra.includes(id) && !L.hidden.includes(id) && aberto !== id) abreCartao(id); };
-  const onMais = (e) => { const b = e.target.closest('button[data-bt-mais]'); if (!b || panel) return; vibra('leve'); abreCartao(aberto === b.dataset.btMais ? null : b.dataset.btMais); };
-  // Os cartões redesenham-se sozinhos: os resumos acompanham.
-  let espera = null;
-  const obs = new MutationObserver(() => { if (!espera) espera = setTimeout(() => { espera = null; mais(); }, 60); });
-  const onTel = () => { mais(); lista(); };
-  const mq = matchMedia(TEL); mq.addEventListener('change', onTel);
 
   function linha(id, i) {
-    const s = spanDe(L, id), esc = L.hidden.includes(id), O = ordem(L), S = tamanhos();
+    const s = largoPC(L, id), esc = L.hidden.includes(id);
     return `<li class="bt-row${esc ? ' off' : ''}${sel === id ? ' sel' : ''}" data-bt="${id}">
       <span class="bt-handle" aria-hidden="true" title="Arrastar"><i></i><i></i><i></i></span>
       <button type="button" class="switch bt-sw${esc ? '' : ' on'}" role="switch" aria-checked="${!esc}" aria-label="Mostrar ${T[id][2]}" data-bt-vis="${id}"><i></i></button>
       <b>${T[id][2]}</b>
-      <button type="button" class="bt-pin" data-bt-pin="${id}" aria-pressed="${!L.dobra.includes(id)}" aria-label="Manter ${T[id][2]} sempre aberto" ${esc ? 'disabled' : ''}>${icon('alfinete')}</button>
-      <span class="bt-size"><button type="button" data-bt-w="-1" data-id="${id}" aria-label="Mais estreito" ${s === S[0] ? 'disabled' : ''}>−</button><em>${largura(s)}</em><button type="button" data-bt-w="1" data-id="${id}" aria-label="Mais largo" ${s === 12 ? 'disabled' : ''}>+</button></span>
-      <span class="bt-move"><button type="button" data-bt-up="${id}" aria-label="Subir ${T[id][2]}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-bt-down="${id}" aria-label="Descer ${T[id][2]}" ${i === O.length - 1 ? 'disabled' : ''}>↓</button></span>
+      <span class="bt-size"><button type="button" data-bt-w="-1" data-id="${id}" aria-label="Mais estreito" ${s === 6 ? 'disabled' : ''}>−</button><em>${largura(s)}</em><button type="button" data-bt-w="1" data-id="${id}" aria-label="Mais largo" ${s === 12 ? 'disabled' : ''}>+</button></span>
+      <span class="bt-move"><button type="button" data-bt-up="${id}" aria-label="Subir ${T[id][2]}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-bt-down="${id}" aria-label="Descer ${T[id][2]}" ${i === L.pcOrdem.length - 1 ? 'disabled' : ''}>↓</button></span>
     </li>`;
   }
   function lista() {
     if (!panel) return;
-    panel.querySelector('.bt-list').innerHTML = ordem(L).map(linha).join('');
-    panel.querySelector('.bt-count').textContent = telemovel()
-      ? `${L.order.filter((id) => !L.hidden.includes(id) && !L.dobra.includes(id)).length} sempre abertos, ${L.order.filter((id) => !L.hidden.includes(id) && L.dobra.includes(id)).length} em «Mais cartões»`
-      : (L.pcOrdem.length - L.hidden.length) + ' de ' + L.pcOrdem.length + ' caixas à vista';
+    panel.querySelector('.bt-list').innerHTML = L.pcOrdem.map(linha).join('');
+    panel.querySelector('.bt-count').textContent = (L.pcOrdem.length - L.hidden.length) + ' de ' + L.pcOrdem.length + ' caixas à vista';
   }
 
   function abre() {
@@ -202,7 +123,7 @@ export function initBento(main) {
     panel.className = 'card bt-panel';
     panel.setAttribute('aria-label', 'Organizar o Início');
     panel.innerHTML = `<div class="bt-head"><div><h2>Organizar o Início</h2><span class="bt-count"></span></div><button type="button" class="btn small" data-bt-fim>Feito</button></div>
-      <p class="hint">${matchMedia('(max-width: 860px)').matches ? 'O alfinete deixa o cartão sempre aberto; sem ele fica em «Mais cartões», a um toque. O interruptor esconde. Arrasta pela pega ou usa as setas para mudar a ordem.' : 'Arrasta as caixas, no próprio Início ou nesta lista. O interruptor esconde, o − e o + mudam entre meia janela e a janela toda.'}</p>
+      <p class="hint">${matchMedia(TEL).matches ? 'Arrasta pela pega ou usa as setas para mudar a ordem. O interruptor esconde. No computador fica igual.' : 'Arrasta as caixas, no próprio Início ou nesta lista. O interruptor esconde, o − e o + mudam entre meia janela e a janela toda. A ordem é a mesma no telemóvel.'}</p>
       <ul class="bt-list"></ul>
       <div class="bt-foot"><button type="button" class="btn ghost small" data-bt-repor>Repor como estava</button></div>`;
     main.appendChild(panel);
@@ -228,20 +149,15 @@ export function initBento(main) {
       muda(() => { L.hidden = mostra ? L.hidden.filter((x) => x !== id) : [...L.hidden, id]; });
       vibra('leve'); sel = id; lista(); panel.querySelector(`[data-bt-vis="${id}"]`)?.focus(); return;
     }
-    if (b.dataset.btPin) {
-      const id = b.dataset.btPin;
-      muda(() => { L.dobra = L.dobra.includes(id) ? L.dobra.filter((x) => x !== id) : [...L.dobra, id]; if (aberto === id) aberto = null; });
-      vibra('leve'); sel = id; lista(); panel.querySelector(`[data-bt-pin="${id}"]`)?.focus(); return;
-    }
     if (b.hasAttribute('data-bt-fim')) { fecha(); return; }
-    if (b.hasAttribute('data-bt-repor')) { if (!confirm('Repor o Início como estava de origem?')) return; muda(() => { L = normaliza(telemovel() ? { pcOrdem: L.pcOrdem, pcLargo: L.pcLargo } : { ...L, pcOrdem: null, pcLargo: null, hidden: [] }); }); lista(); return; }
+    if (b.hasAttribute('data-bt-repor')) { if (!confirm('Repor o Início como estava de origem?')) return; muda(() => { L = normaliza({ ...L, pcOrdem: null, pcLargo: null, hidden: [] }); }); lista(); return; }
     if (b.dataset.btW) {
-      const id = b.dataset.id, S = tamanhos(), n = S[Math.max(0, Math.min(S.length - 1, S.indexOf(spanDe(L, id)) + Number(b.dataset.btW)))];
-      muda(() => { if (!telemovel()) L.pcLargo[id] = n; else if (n === T[id][3]) delete L.span[id]; else L.span[id] = n; });
+      const id = b.dataset.id, n = TAMANHOS[Math.max(0, Math.min(1, TAMANHOS.indexOf(largoPC(L, id)) + Number(b.dataset.btW)))];
+      muda(() => { L.pcLargo[id] = n; });
       sel = id; lista(); return;
     }
     const up = b.dataset.btUp, down = b.dataset.btDown;
-    if (up || down) { const id = up || down; const O = ordem(L), i = O.indexOf(id), j = i + (up ? -1 : 1); if (j < 0 || j >= O.length) return; muda(() => { O.splice(i, 1); O.splice(j, 0, id); }); sel = id; lista(); panel.querySelector(`[data-bt="${id}"] [data-bt-${up ? 'up' : 'down'}]`)?.focus(); }
+    if (up || down) { const id = up || down; const O = L.pcOrdem, i = O.indexOf(id), j = i + (up ? -1 : 1); if (j < 0 || j >= O.length) return; muda(() => { O.splice(i, 1); O.splice(j, 0, id); }); sel = id; lista(); panel.querySelector(`[data-bt="${id}"] [data-bt-${up ? 'up' : 'down'}]`)?.focus(); }
   }
 
   // Arrastar na lista (pela pega, funciona com o dedo).
@@ -253,7 +169,7 @@ export function initBento(main) {
     const move = (ev) => {
       const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.bt-row');
       if (!over || over === row) return;
-      const O = ordem(L), to = O.indexOf(over.dataset.bt);
+      const O = L.pcOrdem, to = O.indexOf(over.dataset.bt);
       const r = over.getBoundingClientRect();
       over.parentNode.insertBefore(row, ev.clientY > r.top + r.height / 2 ? over.nextSibling : over);
       muda(() => { O.splice(O.indexOf(id), 1); O.splice(to, 0, id); });
@@ -276,7 +192,7 @@ export function initBento(main) {
       const [oid] = tileDe(document.elementFromPoint(ev.clientX, ev.clientY) || document.body);
       card.style.pointerEvents = '';
       if (!oid || oid === id) return;
-      const O = ordem(L), to = O.indexOf(oid);
+      const O = L.pcOrdem, to = O.indexOf(oid);
       muda(() => { O.splice(O.indexOf(id), 1); O.splice(to, 0, id); });
     };
     const up = () => {
@@ -289,24 +205,18 @@ export function initBento(main) {
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
   }
   // Enquanto se organiza, os cartões não abrem links nem botões.
-  const trava = (e) => { if (panel && $in()?.contains(e.target) && (tileDe(e.target)[0] || e.target.closest('[data-bt-mais]'))) { e.preventDefault(); e.stopPropagation(); } };
+  const trava = (e) => { if (panel && $in()?.contains(e.target) && tileDe(e.target)[0]) { e.preventDefault(); e.stopPropagation(); } };
   const onKey = (e) => { if (panel && e.key === 'Escape') fecha(); };
-  const onSync = () => db.get('settings', 'inicio-layout').then((v) => { if (v && JSON.stringify(normaliza(v)) !== JSON.stringify(L)) { L = normaliza(v); localStorage.setItem(LS, JSON.stringify(L)); aplica(L, aberto); mais(); lista(); } }).catch(() => {});
+  const onSync = () => db.get('settings', 'inicio-layout').then((v) => { if (v && JSON.stringify(normaliza(v)) !== JSON.stringify(L)) { L = normaliza(v); localStorage.setItem(LS, JSON.stringify(L)); aplica(L); lista(); } }).catch(() => {});
 
   main.addEventListener('pointerdown', onGrid);
   main.addEventListener('click', trava, true);
-  main.addEventListener('click', onMais);
   document.addEventListener('keydown', onKey);
   window.addEventListener('fp-sync', onSync);
   return {
     abre, fecha,
     aberto: () => !!panel,
-    // Depois de cada redesenho do Início: volta a pôr os botões de «Mais cartões».
-    pinta() {
-      const d = $in()?.querySelector('.in-dash'); if (!d) return;
-      htmlMais = ''; mais(); obs.disconnect(); obs.observe(d, { childList: true, subtree: true });
-      if (pedido) { const id = pedido; pedido = null; setTimeout(() => mostra(id), 350); }
-    },
-    destroy() { fecha(); obs.disconnect(); clearTimeout(espera); mq.removeEventListener('change', onTel); main.removeEventListener('click', onMais); main.removeEventListener('pointerdown', onGrid); main.removeEventListener('click', trava, true); document.removeEventListener('keydown', onKey); window.removeEventListener('fp-sync', onSync); }
+    pinta() { if (pedido && $in()?.querySelector('.in-dash')) { const id = pedido; pedido = null; setTimeout(() => mostra(id), 350); } },
+    destroy() { fecha(); main.removeEventListener('pointerdown', onGrid); main.removeEventListener('click', trava, true); document.removeEventListener('keydown', onKey); window.removeEventListener('fp-sync', onSync); }
   };
 }

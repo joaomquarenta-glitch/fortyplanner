@@ -70,7 +70,7 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
       await p.hover('[data-grupo="casa"]'); await p.waitForTimeout(600);
       ok('Menu de cima: o painel tem a fotografia da secção', (await p.evaluate(() => document.querySelector('.tp-foto .re img')?.src || '')).includes('/casa'));
     } else {
-      ok('Telemóvel: «Mais cartões» com fotografias', await p.$$eval('.bt-mais-b', (l) => l.length > 5 && l.every((e) => e.querySelector('.re img'))));
+      ok('Telemóvel: todas as caixas do Início têm imagem real', await p.$$eval('.grande .in-dash .card:not(.in-faixa)', (l) => l.length === 12 && l.every((e) => e.querySelector(':scope > .re img'))));
       ok('Telemóvel: sem vídeos fora do Wi-Fi', (await p.locator('video[src]').count()) === 0);
       await p.click('#tab-more'); await p.waitForTimeout(300);
       ok('Telemóvel: menu «Mais» com fotografias', await p.$$eval('#more-sections a', (l) => l.length > 10 && l.every((e) => e.querySelector('.re img') && e.textContent.trim())));

@@ -1,5 +1,5 @@
-// O Início no computador: caixas grandes de ponta a ponta, cada uma com a sua fotografia ou vídeo
-// (js/reais.js), e uma faixa que passa para os lados. Só é carregado em ecrãs largos; os dados e os botões são os mesmos do telemóvel
+// O Início, igual no computador e no telemóvel: caixas grandes de ponta a ponta, cada uma com a sua fotografia ou vídeo
+// (js/reais.js), e uma faixa que passa para os lados. No telemóvel fica uma caixa por linha (fim do app.css)
 // (inicio.js, dia.js e metas.js tratam dos toques pelas classes e pelos data-*).
 import { db } from './db.js';
 import { icon } from './icones.js';
@@ -156,6 +156,8 @@ async function dadosFaixa() {
   return out;
 }
 
+// O nome de cada imagem da faixa, nos botões por baixo.
+const NOMES = { viagens: 'Viagens', filmes: 'Filmes<span> e séries</span>', musica: 'Música', livros: 'Livros', festivais: 'Festivais' };
 // Fica montada enquanto o Início está aberto: um redesenho dos cartões não a faz voltar ao princípio.
 export function montaFaixa() {
   const el = document.createElement('section');
@@ -177,7 +179,7 @@ export function montaFaixa() {
     const S = await dadosFaixa().catch(() => []); if (fora) return;
     const h = S.map((s) => `<article class="fx-sl">${s.arte}<h2><small>${esc(s.sup)}</small>${esc(s.t)}</h2><div class="fx-t"><a class="btn" href="#/${s.id}">${esc(s.b)}</a><span><b>${esc(s.x[0])}</b> ${esc(s.x[1] || '')}</span></div></article>`).join('');
     if (h === vista) return;
-    vista = h; R.innerHTML = h; pts.innerHTML = S.map((s) => `<button type="button" aria-label="${esc(s.t)}"></button>`).join('');
+    vista = h; R.innerHTML = h; pts.innerHTML = S.map((s) => `<button type="button">${NOMES[s.id]}</button>`).join('');
     el.classList.toggle('vazia', !S.length); at = Math.min(at, Math.max(0, S.length - 1)); marca(); if (el.isConnected) R.scrollTo({ left: pos(at), behavior: 'instant' });
   }
   const tam = new ResizeObserver(() => { if (R.clientWidth) R.scrollTo({ left: pos(at), behavior: 'instant' }); });
