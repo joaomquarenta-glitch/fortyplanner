@@ -54,12 +54,12 @@ export function abrePassos() {
   const pinta = (txt, botao = '') => { dlg.innerHTML = `<h2 id="ps-title">Passos do telemóvel</h2><p class="ps-txt" role="status">${txt}</p><div class="ps-acts">${botao}<button class="btn ghost" type="button" data-ps="fecha">Fechar</button></div>${c?.on ? '<button class="link-btn" type="button" data-ps="desliga">Deixar de contar pelo telemóvel</button>' : ''}`; };
   const BOTAO = (t) => `<a class="btn" id="ps-ligar" href="${ligacao(c)}">${t}</a>`;
   const prepara = async () => {
+    pinta('A preparar…'); // nunca se vê o texto da vez anterior enquanto se lê a ligação
     try {
       if (!syncState().signedIn) return pinta('Primeiro liga a sincronização: é por ela que os passos chegam a todos os teus aparelhos.', '<button class="btn" type="button" data-ps="sync">Ligar a sincronização</button>');
       c = await cfg();
       if (!naAndroid()) return pinta(c?.on ? 'O telemóvel conta os passos e eles aparecem aqui sozinhos.' : 'Abre o FortyPlanner no telemóvel e, no Movimento, toca em «Contar sozinho».');
       if (c?.on && contadoEm()) return pinta('O telemóvel conta os passos e eles aparecem sozinhos, aqui e no computador.', BOTAO('Contar agora'));
-      pinta('A preparar…');
       if (!c?.t || !c?.k) { c = { t: b64url(crypto.getRandomValues(new Uint8Array(32))), k: b64url(crypto.getRandomValues(new Uint8Array(32))), on: false }; }
       await syncApi('/rest/v1/planner_passos?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { codigo: await codigo(c.t) } });
       pinta('O telemóvel passa a contar os passos, mesmo com o FortyPlanner fechado. Toca em «Ligar» e aceita as autorizações.', BOTAO('Ligar'));
