@@ -13,7 +13,7 @@ const semear = async () => {
   await db.set('livros', 'l', { id: 'l', title: 'O Livro <i>', author: 'Autora', status: 'a-ler', pages: 300 });
   await db.set('instagram', 'p', { id: 'p', date: f(1), time: '18:30', kind: 'Reel', caption: 'Olá', status: 'Agendado' });
 };
-const folga = () => { const f = document.querySelector('.in-faixa'), b = document.querySelector('.fx-pts button').getBoundingClientRect(), r = document.querySelector('.fx-rolo').getBoundingClientRect(), y = (e) => e.getBoundingClientRect().top; const s = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length && y(e) > y(f) + 10).sort((x, z) => y(x) - y(z))[0]; return [b.top - r.bottom, y(s) - b.bottom].map(Math.round); };
+const folga = () => { const f = document.querySelector('.in-faixa'), b = f.querySelector('.fx-pts button').getBoundingClientRect(), r = f.querySelector('.fx-rolo').getBoundingClientRect(), y = (e) => e.getBoundingClientRect().top; const s = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length && y(e) > y(f) + 10).sort((x, z) => y(x) - y(z))[0]; return [b.top - r.bottom, y(s) - b.bottom].map(Math.round); };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const abre = async (w, tema, dados = true) => {
@@ -24,8 +24,9 @@ const folga = () => { const f = document.querySelector('.in-faixa'), b = documen
     await p.reload(); await p.waitForSelector('.dia-agua', { state: 'attached' }); await p.waitForTimeout(1500); return p;
   };
   const medidas = (p) => p.evaluate(() => { const W = document.documentElement.clientWidth, cs = [...document.querySelectorAll('#in .in-dash .card')].filter((e) => e.getClientRects().length).map((e) => ({ n: e.className, r: e.getBoundingClientRect() }));
-    const larga = document.documentElement.scrollWidth > W, linhas = {}; cs.forEach((c) => { (linhas[Math.round(c.r.top)] ||= []).push(c.r); });
-    const buracos = Object.values(linhas).filter((l) => Math.min(...l.map((r) => r.left)) > 1 || Math.max(...l.map((r) => r.right)) < W - 1 || Math.abs(Math.max(...l.map((r) => r.height)) - Math.min(...l.map((r) => r.height))) > 1).length;
+    const larga = document.documentElement.scrollWidth > W, linhas = {}; const blocos = [...document.querySelectorAll('#in .in-dash :is(.in-fila, .in-hero, .in-faixa)')].filter((e) => e.getClientRects().length).map((e) => ({ r: e.getBoundingClientRect() })); blocos.forEach((c) => { (linhas[Math.round(c.r.top)] ||= []).push(c.r); });
+    const tortas = [...document.querySelectorAll('.in-fila')].filter((f) => new Set([...f.querySelectorAll('.card')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).map((r) => Math.round(r.top) + '/' + Math.round(r.height) + '/' + Math.round(r.width))).size > 1).length; // na mesma fila, todas do mesmo tamanho
+    const buracos = tortas + Object.values(linhas).filter((l) => Math.min(...l.map((r) => r.left)) > 1 || Math.max(...l.map((r) => r.right)) < W - 1 || Math.abs(Math.max(...l.map((r) => r.height)) - Math.min(...l.map((r) => r.height))) > 1).length;
     return { n: cs.length, larga, buracos, baixas: cs.filter((c) => c.r.height < 280).map((c) => c.n), W }; });
 
   const base = async () => {
@@ -49,21 +50,21 @@ const folga = () => { const f = document.querySelector('.in-faixa'), b = documen
     // hábitos: nove plantas cabem na caixa
     ok('nove hábitos à vista', await p.evaluate(() => { const c = document.querySelector('.cx-hab').getBoundingClientRect(); const h = [...document.querySelectorAll('.cx-hab .in-hab')].map((e) => e.getBoundingClientRect()); return h.length === 9 && h.every((r) => r.bottom <= c.bottom + 1 && r.left >= c.left - 1 && r.right <= c.right + 1); }));
     // faixa
-    { await p.locator('.fx-pts').scrollIntoViewIfNeeded(); await p.waitForTimeout(900); const g = await p.evaluate(folga); ok('os botões da faixa têm a mesma distância em cima e em baixo ' + g, Math.abs(g[0] - g[1]) <= 1 && g[0] >= 12); }
-    const F = () => p.evaluate(() => { const R = document.querySelector('.fx-rolo'), m = R.getBoundingClientRect(), i = [...R.children].findIndex((s) => Math.abs((s.getBoundingClientRect().left + s.getBoundingClientRect().right) / 2 - (m.left + m.right) / 2) < 4); return [i, [...document.querySelectorAll('.fx-pts button')].findIndex((x) => x.getAttribute('aria-current') === 'true'), R.children.length].join(); });
+    { await p.locator('.in-faixa .fx-pts').scrollIntoViewIfNeeded(); await p.waitForTimeout(900); const g = await p.evaluate(folga); ok('os botões da faixa têm a mesma distância em cima e em baixo ' + g, Math.abs(g[0] - g[1]) <= 1 && g[0] >= 12); }
+    const F = () => p.evaluate(() => { const R = document.querySelector('.in-faixa .fx-rolo'), m = R.getBoundingClientRect(), i = [...R.children].findIndex((s) => Math.abs((s.getBoundingClientRect().left + s.getBoundingClientRect().right) / 2 - (m.left + m.right) / 2) < 4); return [i, [...document.querySelectorAll('.in-faixa .fx-pts button')].findIndex((x) => x.getAttribute('aria-current') === 'true'), R.children.length].join(); });
     const espera = async (q) => { let v; for (let i = 0; i < 40; i++) { v = await F(); if (v === q) break; await p.waitForTimeout(100); } return v; }; // o deslizar acaba quando acaba, não a uma hora certa
     await p.locator('.in-faixa').scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
-    ok('faixa começa na primeira ' + await F(), (await espera('0,0,5')) === '0,0,5' && await p.isHidden('.fx-seta.e') && /Quioto/.test(await t('.fx-sl')) && /Daqui a 10 dias/.test(await t('.fx-sl')));
-    await p.click('.fx-seta.d'); await p.waitForTimeout(900); ok('seta passa à seguinte ' + await F(), (await espera('1,1,5')) === '1,1,5');
-    await p.click('.fx-pts button >> nth=3'); await p.waitForTimeout(1000); ok('pontos ' + await F(), (await espera('3,3,5')) === '3,3,5' && /O Livro <i>/.test(await p.textContent('.fx-sl >> nth=3')));
-    await p.focus('.fx-rolo'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); ok('teclado ' + await F(), (await espera('2,2,5')) === '2,2,5');
+    ok('faixa começa na primeira ' + await F(), (await espera('0,0,5')) === '0,0,5' && await p.isHidden('.in-faixa .fx-seta.e') && /Quioto/.test(await t('.fx-sl')) && /Daqui a 10 dias/.test(await t('.fx-sl')));
+    await p.click('.in-faixa .fx-seta.d'); await p.waitForTimeout(900); ok('seta passa à seguinte ' + await F(), (await espera('1,1,5')) === '1,1,5');
+    await p.click('.in-faixa .fx-pts button >> nth=3'); await p.waitForTimeout(1000); ok('pontos ' + await F(), (await espera('3,3,5')) === '3,3,5' && /O Livro <i>/.test(await p.textContent('.fx-sl >> nth=3')));
+    await p.focus('.in-faixa .fx-rolo'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); ok('teclado ' + await F(), (await espera('2,2,5')) === '2,2,5');
     await p.evaluate(() => window.dispatchEvent(new Event('fp-sync'))); await p.waitForTimeout(900); ok('um redesenho não a faz voltar ao princípio ' + await F(), (await espera('2,2,5')) === '2,2,5');
     // Organizar
     await p.evaluate(() => scrollTo(0, 0)); await p.click('#in-org'); await p.waitForTimeout(400); ok('lista com a faixa', await p.locator('.bt-row').count() === 13);
     ok('com o painel aberto nada sai da janela', !(await medidas(p)).larga);
-    await p.click('[data-bt-up=sono]'); await p.click('[data-bt-w="1"][data-id=agua]'); await p.click('[data-bt-vis=faixa]'); await p.waitForTimeout(400); await p.click('[data-bt-fim]'); await p.waitForTimeout(400);
+    await p.click('[data-bt-up=sono]'); await p.click('[data-bt-up=mov]'); await p.click('[data-bt-vis=faixa]'); await p.waitForTimeout(400); await p.click('[data-bt-fim]'); await p.waitForTimeout(400);
     const L = await p.evaluate(async () => (await (await import('./js/db.js')).db.get('settings', 'inicio-layout')));
-    ok('guarda a ordem, a largura e o que se esconde', L.pcOrdem[0] === 'sono' && L.pcLargo.agua === 12 && L.hidden.includes('faixa'));
+    ok('guarda a ordem (a fila sobe inteira; dentro dela troca-se) e o que se esconde ' + L.pcOrdem.slice(0, 4), L.pcOrdem.slice(0, 4).join() === 'sono,mov,agua,hero' && L.hidden.includes('faixa'));
     const m2 = await medidas(p); ok('sem buracos depois de mudar ' + JSON.stringify(m2), m2.n === 12 && !m2.buracos);
     ok('acaba nas caixas, sem lista de ligações por baixo', await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().bottom; return !document.querySelector('.in-pe') && r('#in') - r('.in-dash') < 40; }));
     // estreitar a janela deixa as mesmas caixas, uma por linha
