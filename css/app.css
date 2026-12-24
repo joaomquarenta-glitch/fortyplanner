@@ -5159,3 +5159,9 @@ button.rl-fila:hover { background: var(--soft); }
 .sn-foto, .sn-mini { position: relative; isolation: isolate; } .sn-mini { overflow: hidden; }
 @media (max-width: 1240px) { .sn-ideias { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .sn-ideias { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sn-ideias button { padding: 14px; } .sn-ideias b { font-size: 16.5px; } .sn-ideias small { font-size: 13px; } .sn-ideias button:last-child:nth-child(odd) { grid-column: span 2; aspect-ratio: 2 / 1; } }
+/* Casa: cada lista abre com uma fotografia, de lado a lado */
+.cs-rots { align-items: stretch; }
+.cs-rot { overflow: hidden; } .cs-rot-h { position: relative; isolation: isolate; align-items: flex-end; aspect-ratio: 16 / 10; margin: -18px -18px 4px; padding: 18px; color: #fff; }
+.cs-rot-h > .re { z-index: -1; border-radius: 0; } .cs-rot-h > .re::after { background: linear-gradient(rgba(6,9,26,0) 34%, rgba(6,9,26,.5) 66%, rgba(6,9,26,.82)); }
+.cs-rot-h h3 { color: #fff; font-size: 24px; line-height: 1.2; } .cs-rot-h small { display: block; margin-top: 2px; color: #fff; font-size: 15px; } .cs-rot-h :is(h3, small) { text-shadow: 0 1px 14px rgba(4,6,20,.65); }
+.cs-rot-h .bg { stroke: rgba(255,255,255,.36); } .cs-rot-h .fg { stroke: #fff; }
