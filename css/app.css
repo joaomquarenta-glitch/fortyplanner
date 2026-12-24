@@ -5181,7 +5181,7 @@ button.rl-fila:hover { background: var(--soft); }
 /* Casa, Refeições: os ingredientes do dia para as Compras */
 .cs-ingr { width: 100%; min-height: 44px; margin-top: auto; padding: 8px 6px; } .cs-ingr[hidden] { display: none; }
 @media (max-width: 860px) { .cs-ingr { grid-column: 1 / -1; } }
-.cs-sem-nav { margin-bottom: 14px; }
+.cs-sem-nav, .cs-proj-bar { margin-bottom: 14px; } .cn-lhead + .lv-empty { margin-top: 14px; }
 @media (max-width: 860px) { .cs-sem-nav b { flex: 1 1 calc(100% - 140px); text-align: center; } .cs-sem-nav .spacer { display: none; } .cs-sem-nav .btn { flex: 1 1 40%; min-height: 44px; padding: 0 8px; white-space: nowrap; } .cs-sem-nav .btn[data-a=copiasem] { flex-basis: 100%; } .cs-sem-nav .hint { order: 1; flex: 1 1 100%; margin: 0; text-align: center; } }
 .cs-ing .hint { margin: 6px 0 0; } .cs-ing-g { display: grid; gap: 24px; } .cs-ing section { display: grid; gap: 12px; } .cs-ing section .hint { margin: 0; } .cs-ing h3 { margin: 0; font-size: 18px; color: var(--ink); overflow-wrap: anywhere; }
 .cs-ing .cs-hab-l { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cs-ing .cs-hab-l button[aria-pressed="false"] span { color: var(--muted); } .cs-ing .cs-hab-l button:disabled { opacity: .6; cursor: default; } .cs-ing .cs-hab-l small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }

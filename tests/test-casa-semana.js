@@ -33,6 +33,10 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
     ok(`${tag}: aprende cada prato`, R['prato da avo'].length === 2 && R['bacalhau a bras'].length === 7 && R['bacalhau a bras'].find((x) => x.t === 'Alho').on === false && !R.lasanha, R);
     await p.click('[data-sem="1"]'); await p.fill('[data-plano="0|jantar"]', 'Lasanha'); await abre();
     ok(`${tag}: noutra semana conta desde segunda`, (await p.innerText('.cs-ing .hint')).startsWith('De segunda a domingo.') && (await grupos()).join().includes('Folhas de lasanha')); await p.click('.cs-ing [data-fechar]');
+    const folga = (cima, baixo) => p.evaluate(([c, x]) => document.querySelector(x).getBoundingClientRect().top - Math.max(...[...document.querySelectorAll(c)].map((e) => e.getBoundingClientRect().bottom)), [cima, baixo]);
+    await p.waitForSelector('.cs-ing', { state: 'detached' }); await p.click('[data-tab=projetos]'); const f1 = await folga('.cs-proj-bar .btn', '.cs-proj-bar + *');
+    await p.goto('http://localhost:8765/#/musica'); await p.click('#main [role=tab]:has-text("Discos")'); await p.waitForSelector('.cn-lhead + .lv-empty'); const f2 = await folga('.cn-lhead button', '.cn-lhead + .lv-empty');
+    ok(`${tag}: nos Projetos e nos Discos os botões não tocam na caixa de baixo`, f1 >= 10 && f2 >= 10, [f1, f2]);
     ok(`${tag}: sem erros`, !errs.length, errs); await ctx.close();
   };
   await Promise.all([corre('tel', 412, 915, 'vidro-claro'), corre('pc', 1440, 900, 'vidro-claro'), corre('pequeno', 360, 740, 'nexus'), corre('tablet', 1000, 760, 'nuvens-escuro')]);
