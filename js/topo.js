@@ -198,7 +198,7 @@ export function initTopo() {
     const [, sec, sel, tab] = g.acoes[b.dataset.ac];
     if (sec.atalho) import('./atalhos.js').then((m) => m.runAtalho(sec.atalho)); else abreEm(sec, { sel, tab });
   });
-  document.getElementById('tp-cols-tudo').addEventListener('click', (e) => { if (e.target.closest('a, .menu-org, .sync-btn, .backup-btn')) { quieto = true; fecha(); } });
+  document.getElementById('tp-cols-tudo').addEventListener('click', (e) => { if (e.target.closest('a, .menu-org, .sync-btn, .backup-btn, .estado-btn')) { quieto = true; fecha(); } });
   document.getElementById('pq-open-side').addEventListener('click', () => fecha());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto && !document.querySelector('dialog[open]')) fecha(true); });
   barra.addEventListener('keydown', (e) => {
