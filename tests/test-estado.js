@@ -21,6 +21,10 @@ let mal = 0; const ok = (t, c, x = '') => { console.log((c ? 'ok   ' : 'FALHOU '
     const bar = await p.evaluate(() => { const r = document.querySelector('.est-barra').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); ok(T + 'a barra cabe', bar);
     await p.click('.est-barra .btn'); await p.waitForSelector('.est-dialog[open]');
     ok(T + 'diz o que falhou', /^mal .*sem espaço/.test(await linha('copias')) && /uma coisa a falhar/.test(await p.innerText('.est-sum')), await linha('copias'));
+    // o texto lê-se em todos os temas: o fundo é opaco, para a fotografia de trás não o apagar
+    const c1 = await p.evaluate(() => { const root = document.documentElement, era = root.dataset.theme, n = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; }, lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+      const mau = []; for (const t of ['vidro-claro', 'vidro-escuro', 'atelier-claro', 'atelier-escuro', 'nexus', 'brasa', 'prata-claro', 'prata-escuro', 'nuvens-claro', 'nuvens-escuro']) { root.dataset.theme = t; const f = n(getComputedStyle(document.querySelector('.est-dialog')).backgroundColor); for (const s of ['h2', '.est-sum', '.est-l b', '.est-l small', '.est-v']) { const e = document.querySelector('.est-dialog ' + s); e.style.transition = 'none'; const a = lum(n(getComputedStyle(e).color)), b = lum(f), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (f[3] !== 255 || r < 4.5) mau.push(t + ' ' + s + ' ' + r.toFixed(1)); } } root.dataset.theme = era; return mau; });
+    ok(T + 'texto legível nos 10 temas', !c1.length, c1.join(' | '));
     await p.click('.est-dialog [data-a=fecha]'); ok(T + 'não repete no mesmo dia', (await v()).join() === 'false,true');
     await p.evaluate(() => localStorage.setItem('fp-copia-estado', JSON.stringify({ em: Date.now() }))); ok(T + 'passa e o ponto sai', (await v()).join() === 'false,false');
     // erros
