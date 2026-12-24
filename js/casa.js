@@ -82,7 +82,7 @@ export function renderCasa(main) {
     const hoje = keyOf(new Date());
     const fim = new Date(seg); fim.setDate(fim.getDate() + 6);
     const treinos = Object.values(P).filter((x) => x && x.treino).length;
-    return `<div class="cs-sem-nav"><button class="icon-btn" data-sem="-1" aria-label="Semana anterior">‹</button><b>${seg.getDate()} ${MES3[seg.getMonth()]} a ${fim.getDate()} ${MES3[fim.getMonth()]}</b><button class="icon-btn" data-sem="1" aria-label="Semana seguinte">›</button><button class="btn ghost small" data-sem="0">Esta semana</button><span class="spacer"></span><span class="hint">${treinos} ${treinos === 1 ? 'treino' : 'treinos'} planeados</span><button class="btn ghost small" data-a="copiasem">Copiar da semana anterior</button></div>
+    return `<div class="cs-sem-nav"><button class="icon-btn" data-sem="-1" aria-label="Semana anterior">‹</button><b>${seg.getDate()} ${MES3[seg.getMonth()]} a ${fim.getDate()} ${MES3[fim.getMonth()]}</b><button class="icon-btn" data-sem="1" aria-label="Semana seguinte">›</button><button class="btn ghost small" data-sem="0">Esta semana</button><span class="spacer"></span><span class="hint">${treinos} ${treinos === 1 ? 'treino' : 'treinos'} planeados</span><button class="btn ghost small" data-a="comprasem">Compras da semana</button><button class="btn ghost small" data-a="copiasem">Copiar da semana anterior</button></div>
       <div class="cs-sem">${DIAS.map((nome, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); const v = P[i] || {}; return `<section class="card cs-dia${keyOf(d) === hoje ? ' hoje' : ''}">
         <h3>${nome}<small>${d.getDate()} ${MES3[d.getMonth()]}</small></h3>
         <label><span>Almoço</span><input data-plano="${i}|almoco" maxlength="80" value="${esc(v.almoco || '')}" placeholder="—"></label>
@@ -178,9 +178,13 @@ export function renderCasa(main) {
     if (d.rotdel) { const [tipo, id] = d.rotdel.split('|'); const R = rotinas(); R[tipo] = R[tipo].filter((x) => x.id !== id); await comAnular('Tarefa apagada', () => set('casa-rot', R)); paint(); return; }
     if (d.sem) { const n = Number(d.sem); st.semana = n === 0 ? segundaDe(new Date()) : new Date(st.semana.getFullYear(), st.semana.getMonth(), st.semana.getDate() + 7 * n); paint(); return; }
     if (d.a === 'copiasem') { const ant = new Date(st.semana); ant.setDate(ant.getDate() - 7); const P = get('casa-plano:' + isoSemana(ant), null); if (!P) { toast('A semana anterior está vazia'); return; } const cur = get('casa-plano:' + isoSemana(st.semana), {}); if (Object.keys(cur).length && !confirm('Substituir o plano desta semana?')) return; await set('casa-plano:' + isoSemana(st.semana), JSON.parse(JSON.stringify(P))); paint(); toast('Copiado'); return; }
-    if (d.ingr) {
-      const v = (c) => main.querySelector(`[data-plano="${d.ingr}|${c}"]`)?.value.trim(), pratos = ['almoco', 'jantar'].map(v).filter(Boolean); if (!pratos.length) return;
-      await abreIngredientes(DIAS[+d.ingr], pratos, { uid,
+    if (d.ingr || d.a === 'comprasem') {
+      // Na semana em que estamos, os dias que já passaram não vão às compras.
+      const hoje = (new Date().getDay() + 6) % 7, de = isoSemana(st.semana) === isoSemana(new Date()) ? hoje : 0;
+      const dias = d.ingr ? [+d.ingr] : DIAS.map((_, i) => i).filter((i) => i >= de);
+      const pratos = dias.flatMap((i) => ['almoco', 'jantar'].map((c) => main.querySelector(`[data-plano="${i}|${c}"]`)?.value.trim())).filter(Boolean);
+      if (!pratos.length) { toast(de && !d.ingr ? 'Sem refeições até domingo' : 'Escreve primeiro as refeições'); return; }
+      await abreIngredientes(d.ingr ? DIAS[+d.ingr] : de === 6 ? 'Domingo' : `De ${DIAS[de].toLowerCase()} a domingo`, pratos, { uid, semana: !d.ingr,
         contas: (xs) => contaVarios(xs),
         feito: async () => { for (const k of ['casa-compras', 'casa-habituais', 'casa-receitas']) S.set(k, await db.get('settings', k)); } });
       return;
