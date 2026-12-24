@@ -28,6 +28,8 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
       }
       if (s === 'filmes') { const n = await p.evaluate(() => { const r = {}; [...document.querySelectorAll('#main button')].filter((e) => e.offsetParent).forEach((e) => { const t = e.textContent.trim(); r[t] = (r[t] || 0) + 1; }); return r; }); ok(`${tag} filmes: «Ligar ao Stremio» e «Juntar à mão» só uma vez`, n['Ligar ao Stremio'] === 1 && n['Juntar à mão'] === 1, n); }
     }
+    // Com a conta ligada e sem filmes, a conta continua à mão na barra
+    await ir('filmes'); const lig = await p.evaluate(() => { document.querySelector('.sv-bar').classList.add('ligado'); return [!!document.querySelector('#sv-conta').offsetParent, !!document.querySelector('.sv-hero [data-ligar]').offsetParent]; }); ok(`${tag} filmes: ligada, a conta fica na barra`, lig[0] && !lig[1], lig);
     ok(`${tag}: nenhuma secção passa da largura do ecrã`, !largo.length, largo);
 
     // Um destino abre a viagem já com o nome e o país

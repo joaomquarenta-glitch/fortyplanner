@@ -193,7 +193,7 @@ export function renderFilmes(main) {
     const b = $('#sv-conta'); if (!b) return;
     const c = conta();
     b.innerHTML = c ? `<span class="sv-dot${st.syncing ? ' on' : ''}"></span>${st.syncing ? 'A sincronizar…' : 'Stremio ligado'}` : 'Ligar ao Stremio';
-    b.classList.toggle('ghost', !!c);
+    b.classList.toggle('ghost', !!c); b.closest('.sv-bar').classList.toggle('ligado', !!c);
   }
 
   function paintHero() {

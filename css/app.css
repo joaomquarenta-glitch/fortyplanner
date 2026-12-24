@@ -5128,7 +5128,8 @@ button.rl-fila:hover { background: var(--soft); }
 
 /* Relaxar e Filmes: a fotografia vai de um lado ao outro, como nas outras secções */
 .rx-hero, .sv-hero { margin-top: calc(var(--re-t, 0px) * -1); margin-inline: calc((100% - var(--re-l, 100%)) / 2); padding-inline: calc((var(--re-l, 100%) - 100%) / 2); border-radius: 0; box-shadow: none; }
-.sv-hero.vazio ~ .sv-bar .sv-acts { display: none; }
+/* Sem filmes, os botões só aparecem uma vez: no topo enquanto não há conta, na barra quando já está ligada */
+.sv-hero.vazio ~ .sv-bar:not(.ligado) .sv-acts, .sv-hero.vazio:has(~ .sv-bar.ligado) .sv-hbtns { display: none; }
 
 /* Secções por preencher (js/vazio.js) */
 .vz-so { display: none; } .vz .vz-so { display: block; }
