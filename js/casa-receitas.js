@@ -110,33 +110,40 @@ export function ingredientesDe(prato) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// [[secção, artigos]] pela mesma ordem das Compras.
+const porSeccao = (xs) => ['Frescos', 'Mercearia', 'Talho e peixe', 'Limpeza', 'Higiene', 'Outros'].map((c) => [c, xs.filter((x) => (x.cat || 'Outros') === c)]).filter(([, l]) => l.length);
+
 // A janela dos ingredientes: tudo marcado, tira-se o que já há em casa e junta-se às Compras de uma vez.
+// Na semana inteira os ingredientes vêm pelas secções das Compras, e só os pratos desconhecidos aparecem pelo nome.
 // feito(n) corre depois de guardar; contas(lista) diz a casa.js que artigos contar para «Costumas comprar».
-export async function abreIngredientes(quando, pratos, { uid, contas, feito }) {
+export async function abreIngredientes(quando, pratos, { uid, contas, feito, semana = false }) {
   const nomes = [...new Map(pratos.map((t) => [simples(t), t])).values()];
   const [R, L] = await Promise.all([db.get('settings', 'casa-receitas'), db.get('settings', 'casa-compras')]);
   const naLista = new Set((L || []).filter((x) => !x.ok).map((x) => simples(x.t)));
   const on = new Map();
   const G = nomes.map((nome) => ({ k: simples(nome), nome, xs: (R?.[simples(nome)] || ingredientesDe(nome)).map(({ t, cat, on: o }) => { const k = simples(t); on.set(k, (on.get(k) ?? false) || o !== false); return { k, t, cat }; }) }));
+  G.forEach((g) => { g.novo = !g.xs.length; });
   const d = document.createElement('dialog'); d.className = 'ig-dialog card cs-dialog cs-ing';
-  d.innerHTML = `<form method="dialog"><div><h2>Ingredientes</h2><p class="hint">${esc(quando)}. Toca no que já tens em casa para o tirar.</p></div><div class="cs-ing-g"></div>
+  d.innerHTML = `<form method="dialog"><div><h2>${semana ? 'Compras da semana' : 'Ingredientes'}</h2><p class="hint">${esc(quando)}. Toca no que já tens em casa para o tirar.</p></div><div class="cs-ing-g"></div>
     <div class="ig-dlg-actions"><button type="button" class="btn ghost" data-fechar="1">Cancelar</button><button class="btn" type="submit"></button></div></form>`;
   const vai = () => { const v = new Map(); for (const g of G) for (const x of g.xs) if (on.get(x.k) && !naLista.has(x.k)) v.set(x.k, x); return [...v.values()]; };
   const conta = () => { const n = vai().length, b = d.querySelector('[type=submit]'); b.disabled = !n; b.textContent = n ? `Juntar ${n} às Compras` : 'Juntar às Compras'; };
+  const chips = (xs) => `<div class="cs-hab-l">${xs.map((x) => { const ja = naLista.has(x.k); return `<button type="button" data-ing="${esc(x.k)}" aria-pressed="${ja || !!on.get(x.k)}"${ja ? ' disabled' : ''}><i></i><span>${esc(x.t)}${ja ? '<small>já na lista</small>' : ''}</span></button>`; }).join('')}</div>`;
   const draw = () => {
-    const visto = new Set();
-    d.querySelector('.cs-ing-g').innerHTML = G.map((g, i) => { const xs = g.xs.filter((x) => !visto.has(x.k) && visto.add(x.k));
+    const visto = new Set(), novos = (g) => g.xs.filter((x) => !visto.has(x.k) && visto.add(x.k));
+    const seccoes = semana ? porSeccao(G.filter((g) => !g.novo).flatMap(novos)).map(([c, xs]) => `<section><h3>${esc(c)}</h3>${chips(xs)}</section>`).join('') : '';
+    d.querySelector('.cs-ing-g').innerHTML = seccoes + G.map((g, i) => { if (semana && !g.novo) return ''; const xs = novos(g);
       return `<section><h3>${esc(g.nome)}</h3>
-        ${xs.length ? `<div class="cs-hab-l">${xs.map((x) => { const ja = naLista.has(x.k); return `<button type="button" data-ing="${esc(x.k)}" aria-pressed="${ja || !!on.get(x.k)}"${ja ? ' disabled' : ''}><i></i><span>${esc(x.t)}${ja ? '<small>já na lista</small>' : ''}</span></button>`; }).join('')}</div>` : `<p class="hint">${g.xs.length ? 'Os ingredientes já estão em cima.' : 'Ainda não conheço este prato. Escreve o que leva e da próxima vez já aparece.'}</p>`}
+        ${xs.length ? chips(xs) : `<p class="hint">${g.xs.length ? 'Os ingredientes já estão em cima.' : 'Ainda não conheço este prato. Escreve o que leva e da próxima vez já aparece.'}</p>`}
         <div class="cs-ing-n"><input data-novo="${i}" maxlength="60" placeholder="Outro ingrediente" aria-label="Outro ingrediente de ${esc(g.nome)}" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost small" data-mais="${i}">Juntar</button></div></section>`; }).join('');
     conta();
   };
   const novo = (i) => {
-    const el = d.querySelector(`[data-novo="${i}"]`), v = el.value.split(',').map((x) => x.trim()).filter(Boolean); if (!v.length) return false;
+    const el = d.querySelector(`[data-novo="${i}"]`), v = (el?.value || '').split(',').map((x) => x.trim()).filter(Boolean); if (!v.length) return false;
     for (const t of v) { const k = simples(t), c = ingrediente(t); if (!G[i].xs.some((x) => x.k === k)) G[i].xs.push({ k, t: c?.t || t[0].toUpperCase() + t.slice(1), cat: c?.cat || 'Outros' }); on.set(k, true); }
     return true;
   };
-  draw(); document.body.append(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal(); d.querySelector('[type=submit]').focus();
+  draw(); document.body.append(d); d.addEventListener('close', () => setTimeout(() => d.remove(), 300)); d.showModal(); d.querySelector('[type=submit]').focus({ preventScroll: true }); d.scrollTop = 0;
   d.addEventListener('keydown', (e) => { const i = e.target.dataset?.novo; if (e.key !== 'Enter' || i == null) return; e.preventDefault(); if (novo(i)) { draw(); d.querySelector(`[data-novo="${i}"]`).focus(); } });
   d.addEventListener('input', () => { if ([...d.querySelectorAll('[data-novo]')].some((x) => x.value.trim())) d.querySelector('[type=submit]').disabled = false; else conta(); });
   d.addEventListener('click', (e) => {
