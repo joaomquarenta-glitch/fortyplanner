@@ -4,6 +4,7 @@
 //   'sonhos-frase' (frase do ano, ex.: «2027: calma, forte, livre.»)
 import { comAnular } from './anular.js';
 import { db } from './db.js';
+import { re } from './reais.js';
 import { vibra } from './toque.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,12 +17,14 @@ export const CATS = [
 ];
 const CAT = Object.fromEntries(CATS.map((c) => [c[0], c]));
 const IDEIAS = [
-  ['viagens', 'Ver a aurora boreal'], ['viagens', 'Percorrer os Açores ilha a ilha'], ['experiencias', 'Fazer o Caminho de Santiago a pé'],
-  ['saude', 'Correr uma meia maratona'], ['aprender', 'Ler 30 livros num ano'], ['experiencias', 'Viver um mês noutro país'],
-  ['aprender', 'Aprender a tocar um instrumento'], ['viagens', 'Atravessar a Europa de comboio'], ['dinheiro', 'Juntar um fundo de emergência de 6 meses'],
-  ['carreira', 'Escrever e publicar o livro «Heróis»'], ['pessoas', 'Levar os pais a uma viagem especial'], ['experiencias', 'Saltar de paraquedas'],
-  ['casa', 'Ter uma varanda cheia de plantas'], ['carreira', 'Lançar o podcast'], ['saude', 'Dormir 8 horas durante um mês seguido']
+  ['viagens', 'Ver a aurora boreal', 'aurora'], ['viagens', 'Percorrer os Açores ilha a ilha', 'acores'], ['experiencias', 'Fazer o Caminho de Santiago a pé', 'santiago'],
+  ['saude', 'Correr uma meia maratona', 'corrida'], ['aprender', 'Ler 30 livros num ano', 'livros'], ['experiencias', 'Viver um mês noutro país', 'londres'],
+  ['aprender', 'Aprender a tocar um instrumento', 'guitarra'], ['viagens', 'Atravessar a Europa de comboio', 'comboio'], ['dinheiro', 'Juntar um fundo de emergência de 6 meses', 'dinheiro'],
+  ['carreira', 'Escrever e publicar o livro «Heróis»', 'escrever'], ['pessoas', 'Levar os pais a uma viagem especial', 'herois'], ['experiencias', 'Saltar de paraquedas', 'paraquedas'],
+  ['casa', 'Ter uma varanda cheia de plantas', 'varanda'], ['carreira', 'Lançar o podcast', 'podcast'], ['saude', 'Dormir 8 horas durante um mês seguido', 'sono-dia']
 ];
+// Um sonho que veio das ideias e ainda não tem fotografia tua mostra a da ideia.
+const fotoIdeia = (s) => (IDEIAS.find((i) => i[1] === s.titulo) || [])[2];
 // Rotação fixa por id, para cada polaroide ficar sempre igual.
 const rot = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 9) - 4) * 0.8; };
 const ateTxt = (a) => { if (!a) return ''; const [y, m] = a.split('-').map(Number); return m ? `até ${MES[m - 1]} de ${y}` : `até ${y}`; };
@@ -75,15 +78,15 @@ export function renderSonhos(main) {
     const c = CAT[s.cat] || CATS[1];
     return `<button class="sn-pol${s.feito ? ' feito' : ''}" data-id="${s.id}" style="--r:${rot(s.id)}deg;--c:${c[2]}">
       <span class="sn-fita"></span>
-      <span class="sn-foto"${s.foto ? ` style="background-image:url('${s.foto}')"` : ''}>${s.foto ? '' : `<b>${esc(s.titulo)}</b>`}</span>
+      <span class="sn-foto"${s.foto ? ` style="background-image:url('${s.foto}')"` : ''}>${s.foto ? '' : fotoIdeia(s) ? re(fotoIdeia(s), 'mini') : `<b>${esc(s.titulo)}</b>`}</span>
       <span class="sn-leg"><b>${esc(s.titulo)}</b><small>${esc(c[1])}${s.ate ? ' · ' + ateTxt(s.ate) : ''}</small></span>
       ${s.feito ? '<span class="sn-carimbo">Cumprido</span>' : ''}
     </button>`;
   }
 
   function vazio() {
-    return `<section class="card sn-vazio"><h3>Por onde começar</h3><p class="hint">Escolhe ideias para a tua lista ou cria o teu primeiro sonho com uma foto que te inspire.</p>
-      <div class="sn-ideias">${IDEIAS.map(([k, t], i) => lista.some((s) => s.titulo === t) ? '' : `<button class="chip" data-ideia="${i}" style="--c:${CAT[k][2]}"><i></i>${esc(t)}</button>`).join('')}</div></section>`;
+    return `<section class="sn-vazio"><h2 class="mu-h2">Por onde começar</h2><p class="hint">Toca numa ideia para a juntares aos teus sonhos, ou cria um com uma foto tua.</p>
+      <div class="vg-dest sn-ideias">${IDEIAS.map(([k, t, f], i) => lista.some((s) => s.titulo === t) ? '' : `<button data-ideia="${i}">${re(f, 'mini')}<span><small>${esc(CAT[k][1])}</small><b>${esc(t)}</b></span></button>`).join('')}</div></section>`;
   }
 
   function paint() {
@@ -97,7 +100,7 @@ export function renderSonhos(main) {
       corpo = `<div class="sn-lista">${grupos.map(([k, n, c]) => { const g = xs.filter((s) => s.cat === k); return `<section class="card sn-grupo" style="--c:${c}"><h3><i></i>${n}<small>${g.filter((s) => s.feito).length}/${g.length}</small></h3>
         <ul>${g.map((s) => `<li class="${s.feito ? 'feito' : ''}"><button class="sn-tick${s.feito ? ' on' : ''}" data-tick="${s.id}" aria-pressed="${!!s.feito}" aria-label="Cumprido: ${esc(s.titulo)}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
           <button class="sn-li" data-id="${s.id}"><b>${esc(s.titulo)}</b><small>${s.feito ? 'Cumprido' + (s.feitoEm ? ' a ' + new Date(s.feitoEm).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }) : '') : ateTxt(s.ate) || 'um dia'}${s.nota ? ' · ' + esc(s.nota.slice(0, 60)) : ''}</small></button>
-          ${s.foto ? `<span class="sn-mini" style="background-image:url('${s.foto}')"></span>` : ''}</li>`).join('')}</ul></section>`; }).join('')}</div>
+          ${s.foto ? `<span class="sn-mini" style="background-image:url('${s.foto}')"></span>` : fotoIdeia(s) ? `<span class="sn-mini">${re(fotoIdeia(s), 'mini')}</span>` : ''}</li>`).join('')}</ul></section>`; }).join('')}</div>
         ${lista.length < 6 ? vazio() : ''}`;
     }
     $('#sn-body').innerHTML = topo() + corpo;
