@@ -87,7 +87,7 @@ function flip(host, mudar) {
   });
 }
 
-export function initBento(main, aoMudar = () => {}) {
+export function initBento(main, aoMudar = () => {}, abreFila = () => {}) {
   let L = normaliza(JSON.parse(localStorage.getItem(LS) || 'null'));
   let pedido = location.hash.split('/')[2] || null; // #/inicio/revisao abre logo a revisão do mês
   aplica(L);
@@ -101,9 +101,20 @@ export function initBento(main, aoMudar = () => {}) {
 
   // #/inicio/revisao vai logo para a revisão do mês.
   function mostra(id) {
-    const c = T[id] && !L.hidden.includes(id) && $in()?.querySelector(T[id][1]); if (!c) return;
+    if (!T[id] || L.hidden.includes(id)) return;
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('fp-anim') === '0';
-    c.scrollIntoView({ block: 'start', inline: 'center', behavior: calmo ? 'auto' : 'smooth' });
+    // O Início ainda se pode redesenhar ou crescer a meio do caminho: confirma-se que se chegou, até a pessoa tocar no ecrã.
+    let mexeu = false; const toque = () => { mexeu = true; }, G = ['pointerdown', 'wheel', 'keydown'];
+    G.forEach((g) => window.addEventListener(g, toque, { passive: true }));
+    const ir = (vezes) => {
+      const c = !mexeu && $in()?.querySelector(T[id][1]);
+      if (!c || !vezes) { G.forEach((g) => window.removeEventListener(g, toque)); return; }
+      abreFila(id);
+      const falta = c.getBoundingClientRect().top - (parseFloat(getComputedStyle(c).scrollMarginTop) || 0) - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+      if (Math.abs(falta) > 4) c.scrollIntoView({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
+      setTimeout(() => ir(vezes - 1), 700);
+    };
+    ir(5);
   }
 
   function linha(id, i) {

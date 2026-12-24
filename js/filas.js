@@ -74,6 +74,8 @@ export function montaFilas(main) {
     },
     // depois de mudar a ordem ou de esconder caixas
     marca() { main.querySelectorAll('.in-fila').forEach(marca); },
+    // abre a fila nesta caixa
+    abre(id) { const el = main.querySelector(`[data-fila="${filaDe(id)}"]`); if (el) { vai(el, id, false); marca(el); } },
     fim() { tam.disconnect(); refeitas.disconnect(); main.removeEventListener('click', clique, true); main.removeEventListener('focusin', foco); }
   };
 }

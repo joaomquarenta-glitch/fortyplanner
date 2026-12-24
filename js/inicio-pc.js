@@ -168,6 +168,7 @@ export function montaFaixa() {
   const pos = (i) => { const s = R.children[i]; return s ? s.offsetLeft - (R.clientWidth - s.clientWidth) / 2 : 0; };
   const marca = () => { const n = R.children.length; ant.disabled = at <= 0; seg.disabled = at >= n - 1; [...pts.children].forEach((b, i) => b.setAttribute('aria-current', String(i === at))); [...R.children].forEach((s, i) => { s.querySelector('a').tabIndex = i === at ? 0 : -1; }); };
   const vai = (i) => { at = Math.max(0, Math.min(R.children.length - 1, i)); R.scrollTo({ left: pos(at), behavior: calmo() ? 'auto' : 'smooth' }); marca(); };
+  const poeA = (i) => { if (Math.abs(R.scrollLeft - pos(i)) > 1) R.scrollTo({ left: pos(i), behavior: 'instant' }); }; // se já lá está não se mexe: parava o deslizar da página
   let t = 0;
   R.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { if (!R.isConnected || !R.clientWidth) return; const m = R.scrollLeft + R.clientWidth / 2; at = [...R.children].reduce((a, e, i, xs) => (Math.abs(e.offsetLeft + e.clientWidth / 2 - m) < Math.abs(xs[a].offsetLeft + xs[a].clientWidth / 2 - m) ? i : a), 0); marca(); }, 120); }, { passive: true });
   ant.addEventListener('click', () => vai(at - 1)); seg.addEventListener('click', () => vai(at + 1));
@@ -180,11 +181,11 @@ export function montaFaixa() {
     const h = S.map((s) => `<article class="fx-sl">${s.arte}<h2><small>${esc(s.sup)}</small>${esc(s.t)}</h2><div class="fx-t"><a class="btn" href="#/${s.id}">${esc(s.b)}</a><span><b>${esc(s.x[0])}</b> ${esc(s.x[1] || '')}</span></div></article>`).join('');
     if (h === vista) return;
     vista = h; R.innerHTML = h; pts.innerHTML = S.map((s) => `<button type="button">${NOMES[s.id]}</button>`).join('');
-    el.classList.toggle('vazia', !S.length); at = Math.min(at, Math.max(0, S.length - 1)); marca(); if (el.isConnected) R.scrollTo({ left: pos(at), behavior: 'instant' });
+    el.classList.toggle('vazia', !S.length); at = Math.min(at, Math.max(0, S.length - 1)); marca(); if (el.isConnected) poeA(at);
   }
-  const tam = new ResizeObserver(() => { if (R.clientWidth) R.scrollTo({ left: pos(at), behavior: 'instant' }); });
+  const tam = new ResizeObserver(() => { if (R.clientWidth) poeA(at); });
   tam.observe(R); atualiza();
-  return { el, atualiza, poe(sitio) { if (!sitio) return; const a = at; sitio.append(el); at = a; R.scrollTo({ left: pos(a), behavior: 'instant' }); }, fim() { fora = true; tam.disconnect(); el.remove(); } };
+  return { el, atualiza, poe(sitio) { if (!sitio) return; const a = at; sitio.append(el); at = a; poeA(a); }, fim() { fora = true; tam.disconnect(); el.remove(); } };
 }
 
 // Botões das caixas que levam a outro sítio da app (data-pc).
