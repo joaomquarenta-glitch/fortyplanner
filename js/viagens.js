@@ -3,7 +3,8 @@
 // Store 'viagens': 'v:<id>' {id,destino,pais,inicio,fim,estado sonho|marcada|feita,cor,quem,
 //   roteiro:[{id,dia,hora,t,tipo,local}], reservas:[{id,tipo,nome,codigo,data,hora,notas}], mala:[{t,ok}],
 //   orcamento, despesas:[{id,cat,desc,valor,data}], rating, melhor, notas, created}
-import { reDestino } from './reais.js';
+import { re, reDestino } from './reais.js';
+import { topoVazio } from './vazio.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
@@ -33,6 +34,9 @@ const MALA = ['Cartão de cidadão ou passaporte', 'Cartão de embarque', 'Cart�
 const PAISES = ['Portugal', 'Espanha', 'França', 'Itália', 'Alemanha', 'Reino Unido', 'Irlanda', 'Países Baixos', 'Bélgica', 'Suíça', 'Áustria', 'Grécia', 'Croácia', 'Chéquia', 'Hungria', 'Polónia', 'Dinamarca', 'Suécia', 'Noruega', 'Finlândia', 'Islândia', 'Malta', 'Chipre', 'Turquia', 'Marrocos', 'Cabo Verde', 'São Tomé e Príncipe', 'Angola', 'Moçambique', 'Egito', 'África do Sul', 'Brasil', 'Argentina', 'Chile', 'Peru', 'México', 'Cuba', 'República Dominicana', 'Estados Unidos', 'Canadá', 'Japão', 'China', 'Tailândia', 'Vietname', 'Indonésia', 'Índia', 'Maldivas', 'Emirados Árabes Unidos', 'Austrália', 'Nova Zelândia'];
 const pesquisa = (q) => 'https://www.google.com/search?q=' + encodeURIComponent(q);
 const mapa = (q) => 'https://www.google.com/maps/search/' + encodeURIComponent(q);
+
+// Destinos com fotografia em img/real, para quem ainda não tem nenhuma viagem.
+const IDEIAS = [['Madeira', 'Portugal', 'madeira-3'], ['Açores', 'Portugal', 'acores'], ['Porto', 'Portugal', 'porto'], ['Roma', 'Itália', 'roma'], ['Paris', 'França', 'paris'], ['Tóquio', 'Japão', 'japao']];
 
 export function renderViagens(main) {
   let disposed = false, lista = [], aberto = null;
@@ -80,14 +84,15 @@ export function renderViagens(main) {
     const doAno = lista.filter((v) => v.estado !== 'sonho' && v.inicio && pos(v.fim || v.inicio) >= 0 && pos(v.inicio) < 1);
     const meses = Array.from({ length: 12 }, (_, i) => MES3[(ini0.getMonth() + i) % 12]);
     const linha = doAno.length ? `<section class="card fs-ano"><h2 class="card-title">Os próximos 12 meses</h2><div class="fs-meses">${meses.map((m) => `<span>${m}</span>`).join('')}</div><div class="fs-linha">${doAno.map((v) => { const a = Math.max(0, pos(v.inicio)); const b = Math.min(1, pos(v.fim || v.inicio) + 1 / 365); return `<button class="fs-pin" data-abrir="${esc(v.id)}" style="left:${(a * 100).toFixed(2)}%;width:max(10px, ${((b - a) * 100).toFixed(2)}%);--c:${esc(v.cor)}" title="${esc(v.destino)}"><span>${esc(v.destino)}</span></button>`; }).join('')}<i class="fs-hoje" style="left:${(pos(hoje()) * 100).toFixed(2)}%"></i></div></section>` : '';
+    if (!lista.length) return topoVazio('Viagens', 'Para onde vamos?', 'Escolhe um destino e a app trata dos dias que faltam, do roteiro, da mala e do dinheiro.', '<button class="btn" data-novo="marcada">Nova viagem</button><button class="btn ghost" data-planear="1">Planear por orçamento</button><button class="btn ghost" data-novo="sonho">Juntar sonho</button>') +
+      `<section class="vg-ideias"><h2 class="mu-h2">Ideias para começar</h2><p class="hint">Toca num destino para começares a viagem.</p><div class="vg-dest">${IDEIAS.map(([d, , f], i) => `<button data-destino="${i}">${re(f, 'mini')}<b>${d}</b></button>`).join('')}</div></section>`;
     return `<div class="page-head">${p0 || sonhos[0] ? reDestino(p0 || sonhos[0]) : ''}<div><h1 class="title">Viagens</h1><div class="subtitle">Para onde vou, o que quero ver e as memórias de onde já estive.</div></div><div class="wk-head-actions"><button class="btn ghost" data-planear="1">Planear por orçamento</button><button class="btn ghost" data-novo="sonho">Juntar sonho</button><button class="btn" data-novo="marcada">Nova viagem</button></div></div>
       ${lista.length ? `<div class="rn-kpis"><div class="card"><small>Próxima viagem</small><b>${p0 && p0.inicio ? (diasAte(p0.inicio) > 0 ? diasAte(p0.inicio) + ' dias' : 'Agora') : '—'}</b></div><div class="card"><small>Viagens em ${ano}</small><b>${desteAno.length}</b></div><div class="card"><small>Dias fora em ${ano}</small><b>${diasFora}</b></div><div class="card"><small>Países visitados</small><b>${paises.length}</b></div></div>` : ''}
       ${linha}
       ${prox.length ? `<h2 class="mu-h2">Próximas</h2><div class="fs-grid">${prox.map(cartao).join('')}</div>` : ''}
       ${sonhos.length ? `<h2 class="mu-h2">Quero ir um dia</h2><div class="fs-grid vg-sonhos">${sonhos.map(cartao).join('')}</div>` : ''}
       ${memorias.length ? `<h2 class="mu-h2">Memórias</h2><div class="fs-grid">${memorias.map(cartao).join('')}</div>` : ''}
-      ${paises.length ? `<section class="card vg-paises"><h2 class="card-title">Países onde já estive</h2><div>${paises.map((p) => `<span class="chip">${esc(p)}</span>`).join('')}</div></section>` : ''}
-      ${!lista.length ? '<section class="card lv-empty"><h2>Ainda sem viagens</h2><p>Junta a próxima viagem para veres quantos dias faltam e fazeres o roteiro. Guarda também as reservas, a mala e o dinheiro. Os destinos com que sonhas podem ir para «Quero ir um dia».</p></section>' : ''}`;
+      ${paises.length ? `<section class="card vg-paises"><h2 class="card-title">Países onde já estive</h2><div>${paises.map((p) => `<span class="chip">${esc(p)}</span>`).join('')}</div></section>` : ''}`;
   }
 
   // ---------- tempo no destino (Open-Meteo, sem chave) ----------
@@ -346,8 +351,8 @@ export function renderViagens(main) {
     if (v && (!st.tempo || st.tempo.id !== v.id)) { const antes = st.tempo; await carregaTempo(v); if (!disposed && aberto === v && st.tempo !== antes) paint(); }
   }
 
-  function editar(v, estado) {
-    const novo = !v; v = v || { destino: '', pais: '', inicio: '', fim: '', estado: estado || 'marcada', cor: CORES[lista.length % CORES.length], quem: '' };
+  function editar(v, estado, dado) {
+    const novo = !v; v = v || { destino: '', pais: '', inicio: '', fim: '', estado: estado || 'marcada', cor: CORES[lista.length % CORES.length], quem: '', ...dado };
     const d = document.createElement('dialog'); d.className = 'ig-dialog card lx-dialog cn-dlg';
     d.innerHTML = `<form method="dialog" class="lx-cf" autocomplete="off"><h2>${novo ? (v.estado === 'sonho' ? 'Juntar destino de sonho' : 'Nova viagem') : 'Editar viagem'}</h2>
       <div class="row2"><label>Destino<input name="destino" required maxlength="80" value="${esc(v.destino)}" placeholder="Cidade ou região"></label><label>País<input name="pais" list="vg-paises" maxlength="60" value="${esc(v.pais)}" placeholder="Ex.: Itália"></label></div>
@@ -367,12 +372,13 @@ export function renderViagens(main) {
       if (nx.destino !== v.destino || nx.inicio !== v.inicio || nx.fim !== v.fim) st.tempo = null;
       await guarda(nx); d.close(); toast('Guardado.'); await load(); abrir(lista.find((x) => x.id === nx.id) || nx);
     });
-    fm.destino.focus();
+    (fm.destino.value ? fm.inicio : fm.destino).focus();
   }
 
   const onClick = async (e) => {
     const b = e.target.closest('button'); if (!b || !main.contains(b)) return;
     if (b.dataset.novo) { editar(null, b.dataset.novo); return; }
+    if (b.dataset.destino) { const [destino, pais] = IDEIAS[Number(b.dataset.destino)]; editar(null, 'marcada', { destino, pais }); return; }
     if (b.dataset.planear) { st.vista = 'planear'; sessionStorage.setItem('fp-vg-vista', 'planear'); paint(); window.scrollTo(0, 0); return; }
     if (b.dataset.sairplan) { st.vista = 'lista'; sessionStorage.setItem('fp-vg-vista', 'lista'); paint(); return; }
     if (b.dataset.usardest) { st.plan.f.destino = b.dataset.usardest; planear(); window.scrollTo(0, 0); return; }

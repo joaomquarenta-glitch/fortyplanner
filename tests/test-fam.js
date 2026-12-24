@@ -10,7 +10,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     p.on('dialog', (d) => d.accept());
     await p.addInitScript((t) => localStorage.setItem('fp-theme', t), theme);
     await p.goto('http://localhost:8765/#/familia');
-    await p.waitForSelector('.fam-rows');
+    await p.waitForSelector('.fam-rows', { state: 'attached' });
     const add = async (name, rel, phone, d, m, y, notify, photo) => {
       await p.click('#fam-new');
       await p.fill('#fam-form [name=name]', name); await p.fill('#fam-form [name=relation]', rel);

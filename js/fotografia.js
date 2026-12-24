@@ -12,6 +12,7 @@ import * as gal from './galeria.js';
 import { envioNuvem, voltaNuvem } from './gal-nuvem.js';
 import { syncState } from './sync.js';
 import { pais } from './gal-arruma.js';
+import { caixaVazia } from './vazio.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -166,7 +167,7 @@ export function renderFotografia(main) {
   }
 
   function vazio() {
-    return `<section class="card lv-empty ft-empty"><h2>Começa a tua fototeca</h2><p>Carrega em «Juntar fotos» e escolhe uma ou várias. A data vem da própria foto e escolhes a categoria. Ficam guardadas neste aparelho, e nos outros se ligares a sincronização.</p></section>`;
+    return caixaVazia('lisboa-poente', 'Começa a tua fototeca', 'Carrega em «Juntar fotos» e escolhe uma ou várias. A data vem da própria foto e escolhes a categoria. Ficam guardadas neste aparelho, e nos outros se ligares a sincronização.', '<label class="btn" for="ft-add">Escolher fotos</label>');
   }
 
   // Tema «Nuvens»: as categorias são pastas e as fotografias voam do monte para dentro delas.

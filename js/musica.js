@@ -8,6 +8,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
+import { caixaVazia } from './vazio.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -191,7 +192,7 @@ export function renderMusica(main) {
     return (ab ? `<section class="card mu-player"><div class="mu-player-h"><b>${esc(ab.nome)}</b><span><a class="btn ghost small" href="https://open.spotify.com/${esc(ab.tipo)}/${esc(ab.sid)}" target="_blank" rel="noopener">Abrir no Spotify</a> <button class="btn ghost small" data-fechar="1">Fechar</button></span></div>${embed(ab.tipo, ab.sid, ab.tipo === 'track' || ab.tipo === 'episode' ? 152 : 380)}</section>` : '') +
       `<section class="card mu-addlink"><form id="mu-link" class="cn-key"><input name="u" placeholder="Cola aqui o link de uma playlist, álbum, artista ou canção" autocomplete="off" aria-label="Link do Spotify"><button class="btn">Guardar</button></form>
         <p class="hint">No Spotify (conta grátis serve): toca em ⋯, depois Partilhar e Copiar link. Se tiveres sessão iniciada no Spotify neste navegador, ouves aqui as músicas; sem sessão, o leitor toca excertos.</p></section>` +
-      (guardadas.length ? `<h2 class="mu-h2">As minhas</h2><div class="mu-pls">${guardadas.map((x) => cartao(x, true)).join('')}</div>` : '<section class="card lv-empty"><h2>Ainda sem playlists guardadas</h2><p>Guarda aqui as playlists que ouves para estudar, treinar, relaxar ou conduzir, e toca-as sem sair da app.</p></section>') +
+      (guardadas.length ? `<h2 class="mu-h2">As minhas</h2><div class="mu-pls">${guardadas.map((x) => cartao(x, true)).join('')}</div>` : caixaVazia('corrida', 'Ainda sem playlists guardadas', 'Guarda aqui as playlists que ouves para estudar, treinar, relaxar ou conduzir, e toca-as sem sair da app.')) +
       (spLigado() ? `<h2 class="mu-h2">Do teu Spotify</h2>${msgErro()}${playlists ? `<div class="mu-pls">${doSp.map((x) => cartao(x, false)).join('')}</div>` : '<p class="hint">A carregar…</p>'}` : ligar());
   }
 

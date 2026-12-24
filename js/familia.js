@@ -155,7 +155,7 @@ export function renderFamilia(main) {
   main.innerHTML = `
     <div class="fam">
       <div class="page-head">
-        <div><h1 class="title">Família</h1><div class="subtitle">Contactos, aniversários com aviso e chamadas num toque.</div></div>
+        <div><span class="eyebrow vz-so">Família</span><h1 class="title">Família</h1><div class="subtitle">Contactos, aniversários com aviso e chamadas num toque.</div></div>
         <div class="fam-head-actions">
           <button class="btn ghost" id="fam-notif" hidden>Ativar avisos</button>
           ${temContactos() ? '<button class="btn ghost" id="fam-tel">Dos contactos do telemóvel</button>' : ''}
@@ -249,7 +249,16 @@ export function renderFamilia(main) {
     </div>`;
   }
 
+  // Sem contactos: o topo cresce e as duas colunas vazias não aparecem.
+  function paintTopo() {
+    const v = !contacts.length, h = main.querySelector('.fam > .page-head');
+    main.querySelector('.fam').classList.toggle('vazia', v); h.classList.toggle('vz', v);
+    h.querySelector('.title').textContent = v ? 'Quem mais importa?' : 'Família';
+    h.querySelector('.subtitle').textContent = v ? 'Junta as pessoas com foto, telemóvel e aniversário. Ligas num toque e nenhuma data passa em branco.' : 'Contactos, aniversários com aviso e chamadas num toque.';
+  }
+
   function paintList() {
+    paintTopo();
     main.querySelectorAll('[data-sort]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sort === st.sort)));
     const list = sorted();
     $('#fam-rows').innerHTML = list.length ? list.map((c) => {

@@ -9,6 +9,7 @@
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
+import { caixaVazia } from './vazio.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -100,7 +101,7 @@ export function renderCasa(main) {
         <span class="cs-proj-foto"${foto ? ` style="background-image:url('${foto}')"` : ''}>${p.antes && p.depois ? '<i>antes e depois</i>' : ''}<em>${esc((ESTADOS.find((e) => e[0] === p.estado) || ESTADOS[0])[1])}</em></span>
         <span class="cs-proj-t"><b>${esc(p.titulo)}</b><small>${esc(p.divisao || '')}${t ? ' · ' + n + '/' + t + ' passos' : ''}${p.orcamento ? ' · ' + Number(p.gasto || 0).toLocaleString('pt-PT') + ' de ' + Number(p.orcamento).toLocaleString('pt-PT') + ' €' : ''}</small>
         ${t ? `<span class="cs-bar"><i style="width:${Math.round(n / t * 100)}%"></i></span>` : ''}</span></button>`; }).join('')}</div>`
-        : '<section class="card lv-empty"><h2>Sem projetos</h2><p>Cria um projeto, junta uma foto de antes, divide-o em passos e, no fim, a foto de depois.</p></section>'}`;
+        : caixaVazia('planta', 'Sem projetos', 'Cria um projeto, junta uma foto de antes, divide-o em passos e, no fim, a foto de depois.')}`;
   }
 
   function projEditor(p = null) {

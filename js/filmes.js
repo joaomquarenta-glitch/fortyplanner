@@ -275,7 +275,7 @@ export function renderFilmes(main) {
         <select id="sv-gen" aria-label="Género"><option value="">Todos os géneros</option>${gensAll.map((g) => `<option value="${esc(g)}"${st.gen === g ? ' selected' : ''}>${esc(gen(g))}</option>`).join('')}</select>
         <select id="sv-ord" aria-label="Ordenar">${[['recente', 'Vistos há menos tempo'], ['imdb', 'Nota IMDb'], ['nota', 'A minha nota'], ['ano', 'Ano'], ['nome', 'Nome']].map(([o, l]) => `<option value="${o}"${st.ord === o ? ' selected' : ''}>${l}</option>`).join('')}</select>
       </div></div>
-      ${xs.length ? `<div class="sv-grelha">${xs.map(poster).join('')}</div>` : `<div class="sv-vazio"><p>${v.length ? 'Nada com estes filtros.' : 'Ainda não tens nada aqui.'}</p>${v.length ? '' : '<button class="btn" data-ligar="1">Ligar ao Stremio</button>'}</div>`}`;
+      ${xs.length ? `<div class="sv-grelha">${xs.map(poster).join('')}</div>` : `<div class="sv-vazio"><p>${v.length ? 'Nada com estes filtros.' : 'Ainda não tens nada aqui.'}</p></div>`}`;
   }
 
   function barras(dados, fmt = (n) => num(n)) {
@@ -304,7 +304,7 @@ export function renderFilmes(main) {
   }
 
   function analises(v) {
-    if (!v.length) return '<div class="sv-vazio"><p>As análises aparecem quando tiveres filmes ou séries.</p><button class="btn" data-ligar="1">Ligar ao Stremio</button></div>';
+    if (!v.length) return '<div class="sv-vazio"><p>As análises aparecem quando tiveres filmes ou séries.</p></div>';
     const ano = new Date().getFullYear();
     const vistos = v.filter((x) => ['visto', 'aver'].includes(estadoDe(x)));
     const meses = []; const d0 = new Date(); d0.setDate(1);

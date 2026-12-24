@@ -5,6 +5,7 @@
 //   mbid (edição no MusicBrainz), poster (imagem), sync (último ts de atualização automática do cartaz)}
 // O cartaz vem da internet (MusicBrainz + Event Art Archive + Wikipédia + fotos Deezer): ver fs-net.js.
 import { re } from './reais.js';
+import { topoVazio } from './vazio.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
@@ -70,12 +71,11 @@ export function renderFestivais(main) {
     const doAno = lista.filter((f) => f.inicio && pos(f.fim || f.inicio) >= 0 && pos(f.inicio) < 1);
     const meses = Array.from({ length: 12 }, (_, i) => MES3[(ini0.getMonth() + i) % 12]);
     const linha = doAno.length ? `<section class="card fs-ano"><h2 class="card-title">Os próximos 12 meses</h2><div class="fs-meses">${meses.map((m) => `<span>${m}</span>`).join('')}</div><div class="fs-linha">${doAno.map((f) => { const a = Math.max(0, pos(f.inicio)); const b = Math.min(1, pos(f.fim || f.inicio) + 1 / 365); return `<button class="fs-pin" data-abrir="${esc(f.id)}" style="left:${(a * 100).toFixed(2)}%;width:max(10px, ${((b - a) * 100).toFixed(2)}%);--c:${esc(f.cor)}" title="${esc(f.nome)}"><span>${esc(f.nome)}</span></button>`; }).join('')}<i class="fs-hoje" style="left:${(pos(hoje()) * 100).toFixed(2)}%"></i></div></section>` : '';
-    return `<div class="page-head"><div><h1 class="title">Festivais</h1><div class="subtitle">Os concertos que não posso perder e as memórias dos que já vivi.</div></div><div class="wk-head-actions"><button class="btn" data-novo="1">Juntar festival</button></div></div>
+    return `${lista.length ? '<div class="page-head"><div><h1 class="title">Festivais</h1><div class="subtitle">Os concertos que não posso perder e as memórias dos que já vivi.</div></div><div class="wk-head-actions"><button class="btn" data-novo="1">Juntar festival</button></div></div>' : topoVazio('Festivais', 'Qual é o próximo?', 'Vês quantos dias faltam, escolhes os concertos, preparas a mala e contas o dinheiro.', '<button class="btn" data-novo="1">Juntar festival</button>')}
       ${lista.length ? `<div class="rn-kpis"><div class="card"><small>Próximos</small><b>${prox.length}</b></div><div class="card"><small>Com bilhete</small><b>${lista.filter((f) => f.estado === 'bilhete').length}</b></div><div class="card"><small>Já fui</small><b>${lista.filter((f) => f.estado === 'fui').length}</b></div><div class="card"><small>Previsto nos próximos</small><b>${eur(prox.reduce((a, f) => a + total(f), 0))}</b></div></div>` : ''}
       ${linha}
       ${prox.length ? `<h2 class="mu-h2">Próximos</h2><div class="fs-grid">${prox.map(cartao).join('')}</div>` : ''}
       ${passados.length ? `<h2 class="mu-h2">Memórias</h2><div class="fs-grid">${passados.map(cartao).join('')}</div>` : ''}
-      ${!lista.length ? '<section class="card lv-empty"><h2>Ainda sem festivais</h2><p>Junta o próximo festival: vês quantos dias faltam, escolhes os concertos, preparas a mala e contas o dinheiro.</p></section>' : ''}
       <section class="fs-desc"><div class="fs-desc-h"><div><h2 class="mu-h2">Festivais em Portugal ${curados?.festivais?.[0] ? curados.festivais[0].ano : ''}</h2><p class="hint">Datas e nomes já anunciados${curados?.atualizado ? ', atualizados a ' + esc(dataCurta(curados.atualizado)) : ''}. Toca num cartaz para ver os artistas.</p></div>
         <form id="fs-procura" class="fs-inline" role="search"><input name="q" placeholder="Procurar outro festival" maxlength="60" aria-label="Procurar festival"><button class="btn ghost small">Procurar</button></form></div>
         ${resultados ? `<div class="fs-res-h"><b>Resultados para «${esc(resultados.q)}»</b><button class="linkish" data-limpar="1">Limpar</button></div><div class="cn-grid fs-posters">${resultados.erro ? `<p class="hint">${esc(resultados.erro)}</p>` : resultados.l === null ? '<p class="hint">A procurar…</p>' : resultados.l.length ? resultados.l.map((e, i) => posterCard({ nome: semAno(e.nome), ano: e.ano, local: '', inicio: e.inicio, fim: e.fim, artistas: [] }, 'res:' + i)).join('') : '<p class="hint">Não encontrei festivais com esse nome.</p>'}</div>` : ''}
