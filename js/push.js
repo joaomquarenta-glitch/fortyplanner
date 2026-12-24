@@ -196,11 +196,34 @@ async function confirmaRegisto() {
     if (sub && la && la.length) localStorage.setItem(LS_REG, JSON.stringify({ e: sub.endpoint, at: Date.now() }));
     else await regista(!!sub);
   } catch (e) {
-    if (navigator.onLine) localStorage.setItem(LS_REG, JSON.stringify({ ...r, erro: 1 }));
+    if (navigator.onLine) localStorage.setItem(LS_REG, JSON.stringify({ ...r, erro: 1, nome: e.name || '' }));
     throw e;
   }
 }
 export const pushRegisto = () => { try { return JSON.parse(localStorage.getItem(LS_REG) || '{}'); } catch (e) { return {}; } };
+
+// Porque é que os avisos, estando ligados, não chegam a este aparelho ('' quando está tudo bem).
+const ONDE = 'Mantém o dedo no ícone do FortyPlanner, abre as informações da app, entra em Notificações e liga-as. Depois volta aqui.';
+export function pushFalha() {
+  if (!pushSupported() || !pushOn()) return '';
+  if (Notification.permission === 'denied') return 'As notificações do FortyPlanner estão bloqueadas neste aparelho. ' + (/Android/.test(navigator.userAgent) ? ONDE : 'Permite-as nas definições do navegador para este site.');
+  if (Notification.permission !== 'granted') return 'Falta autorizares os avisos neste aparelho.';
+  const r = pushRegisto();
+  return r.erro ? 'Este aparelho não se conseguiu registar para os receber' + (r.nome ? ' (' + r.nome + ')' : '') + '.' : '';
+}
+// Voltar a ligar com um toque: pede a licença, um endereço novo e envia os avisos. Tem de ser chamada logo no toque.
+export async function religaPush() {
+  if (!pushReady()) throw new Error('Primeiro entra na sincronização: os avisos usam a tua conta.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error(pushFalha());
+  try { await regista(true); }
+  catch (e) {
+    if (!navigator.onLine) throw new Error('Sem internet. Tenta outra vez quando houver rede.');
+    localStorage.setItem(LS_REG, JSON.stringify({ erro: 1, nome: e.name || '' }));
+    throw new Error(pushFalha());
+  }
+  await sendQueue(true);
+}
 
 // Ligar: pede licença, regista este aparelho e envia os avisos.
 export async function enablePush() {
@@ -236,7 +259,8 @@ export function initPush() {
     if (st.signedIn && signed !== true) schedulePush(false, 6000);
     signed = st.signedIn;
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) schedulePush(false, 0); });
+  document.addEventListener('visibilitychange', () => { schedulePush(false, document.hidden ? 0 : 3000); }); // ao voltar das definições do telemóvel, regista logo
+  navigator.permissions?.query({ name: 'notifications' }).then((s) => { s.onchange = () => schedulePush(false, 500); }).catch(() => {});
   window.addEventListener('hashchange', () => schedulePush(false, 4000));
   window.addEventListener('fp-eventos', () => schedulePush(false, 3000));
   window.addEventListener('fp-sync', () => schedulePush(false, 8000));

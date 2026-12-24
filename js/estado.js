@@ -2,7 +2,7 @@
 // Cada linha: {id, nome, e: 'ok' | 'mal' | 'off', txt, acao, abre}. «off» é o que não está ligado: não é uma falha.
 import { db } from './db.js';
 import { syncState } from './sync.js';
-import { pushOn, pushSupported, pushRegisto, pushInfo } from './push.js';
+import { pushOn, pushSupported, pushRegisto, pushInfo, pushFalha, religaPush } from './push.js';
 import { estadoCopias, openCopias } from './copias.js';
 import { erros, limpaErros } from './erros.js';
 import { version } from './update.js';
@@ -30,11 +30,12 @@ export async function verifica(descarrega) {
     : c.erro ? { e: 'mal', txt: 'A última falhou: ' + c.erro + '. Última boa: ' + quando(ult) + '.' }
       : !ult ? { e: 'off', txt: 'A primeira é feita hoje.' } : { e: 'ok', txt: 'Última: ' + quando(ult) + '.' }) });
 
-  const p = pushRegisto(), n = pushInfo().n;
-  l.push({ id: 'avisos', nome: 'Avisos com a app fechada', acao: pushSupported() ? 'Abrir' : '', abre: abreSync, ...(!pushSupported() || !pushOn() ? { e: 'off', txt: 'Desligados. Liga-os para receberes lembretes sem abrir a app.' }
-    : Notification.permission !== 'granted' ? { e: 'mal', txt: 'O navegador está a bloquear as notificações deste site.' }
-      : p.erro ? { e: 'mal', txt: 'Este aparelho não se conseguiu registar para os receber.' }
-        : !p.e ? { e: 'off', txt: 'A registar este aparelho.' } : { e: 'ok', txt: 'Ligados' + (n != null ? '. Marcados para os próximos 14 dias: ' + n : '') + '.' }) });
+  const p = pushRegisto(), n = pushInfo().n, falha = pushFalha();
+  // A falhar, um toque basta: volta a pedir a licença e a registar, e diz o resultado.
+  const religa = () => religaPush().then(() => '✓ Pronto. Os avisos já chegam a este aparelho.', (e) => e.message).then((t) => abreEstado(descarrega, t));
+  l.push({ id: 'avisos', nome: 'Avisos com a app fechada', acao: falha ? 'Ligar' : pushSupported() ? 'Abrir' : '', abre: falha ? religa : abreSync, barra: ['Os avisos não chegam a este aparelho.', 'Ligar'], ...(!pushSupported() || !pushOn() ? { e: 'off', txt: 'Desligados. Liga-os para receberes lembretes sem abrir a app.' }
+    : falha ? { e: 'mal', txt: falha }
+      : !p.e ? { e: 'off', txt: 'A registar este aparelho.' } : { e: 'ok', txt: 'Ligados' + (n != null ? '. Marcados para os próximos 14 dias: ' + n : '') + '.' }) });
 
   const lig = await db.get('settings', 'ligacao:passos').catch(() => null);
   const { contadoEm, abrePassos } = await import('./passos.js'); const ce = contadoEm();
@@ -48,10 +49,10 @@ export async function verifica(descarrega) {
 }
 
 const PAL = { ok: 'Bem', mal: 'A falhar' }, PONTO = { ok: 'ok', mal: 'warn', off: 'off' };
-export async function abreEstado(descarrega) {
+export async function abreEstado(descarrega, msg = '') {
   document.querySelector('.est-dialog')?.close();
   const dlg = document.createElement('dialog'); dlg.className = 'card ig-dialog est-dialog'; dlg.setAttribute('aria-labelledby', 'est-title'); document.body.appendChild(dlg);
-  let l = [], msg = '';
+  let l = [];
   const v = await Promise.race([version(), new Promise((r) => setTimeout(r, 800))]).catch(() => null);
   const pinta = async () => {
     l = await verifica(descarrega); const mal = l.filter((x) => x.e === 'mal').length, er = erros();
@@ -59,7 +60,7 @@ export async function abreEstado(descarrega) {
       <p class="est-sum">${mal ? (mal === 1 ? 'Há uma coisa a falhar.' : 'Há ' + mal + ' coisas a falhar.') : 'Está tudo a funcionar.'}</p>
       <ul class="est-l">${l.map((x, i) => `<li data-est="${x.id}" data-e="${x.e}"><span class="sync-dot ${PONTO[x.e]}" aria-hidden="true"></span><div><b>${x.nome}</b><small>${PAL[x.e] ? `<span class="est-p">${PAL[x.e]}.</span> ` : ''}${esc(x.txt)}</small></div>${x.acao ? `<button class="btn ghost small" type="button" data-i="${i}" aria-label="${x.acao}: ${x.nome}">${x.acao}</button>` : ''}</li>`).join('')}</ul>
       ${er.length ? `<details class="est-er"><summary>Erros guardados neste aparelho: ${er.length}</summary><ul>${er.map((x) => `<li><b>${esc(x.m)}</b><small>${esc([x.r, x.s, quando(x.t), x.n > 1 ? x.n + ' vezes' : ''].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul><div class="est-er-a"><button class="btn ghost small" type="button" data-a="copia">Copiar</button><button class="btn ghost small" type="button" data-a="limpa">Limpar</button></div></details>` : ''}
-      ${msg ? `<p class="sync-msg ok" role="status">${msg}</p>` : ''}
+      ${msg ? `<p class="sync-msg ${/^✓|^Copiado|^Lista/.test(msg) ? 'ok' : 'warn'}" role="status">${esc(msg)}</p>` : ''}
       <div class="ig-dlg-actions"><span class="est-v">${v ? 'Versão ' + esc(v) : ''}</span><span class="spacer"></span><button class="btn" type="button" data-a="fecha">Fechar</button></div>`;
   };
   dlg.addEventListener('click', async (e) => {
@@ -77,11 +78,11 @@ export async function abreEstado(descarrega) {
 
 // ---------- avisar ----------
 const marca = (mal) => document.querySelectorAll('.estado-btn, #tab-more, #tp-tudo').forEach((b) => b.classList.toggle('est-mal', mal));
-function barra(txt, descarrega) {
+function barra(txt, descarrega, botao = 'Ver', faz = () => abreEstado(descarrega)) {
   document.querySelector('.est-barra')?.remove(); if (!txt) return;
   const b = document.createElement('div'); b.className = 'est-barra card'; b.setAttribute('role', 'status');
-  b.innerHTML = `<span>${esc(txt)}</span><button class="btn small" type="button">Ver</button><button class="est-x" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-  b.addEventListener('click', (e) => { const q = e.target.closest('button'); if (!q) return; b.remove(); if (!q.classList.contains('est-x')) abreEstado(descarrega); });
+  b.innerHTML = `<span>${esc(txt)}</span><button class="btn small" type="button">${botao}</button><button class="est-x" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  b.addEventListener('click', (e) => { const q = e.target.closest('button'); if (!q) return; b.remove(); if (!q.classList.contains('est-x')) faz(); });
   document.body.appendChild(b);
 }
 export async function vigia(descarrega) {
@@ -89,10 +90,11 @@ export async function vigia(descarrega) {
   if (!mal.length) { barra(''); localStorage.removeItem(LS); return mal; }
   // A mesma falha avisa uma vez por dia; uma falha nova avisa logo.
   let a = {}; try { a = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { /* recomeça */ }
-  const novas = mal.filter((x) => Date.now() - (a[x.id] || 0) > DIA);
+  const ch = (x) => (x.barra ? x.id + '-ligar' : x.id), novas = mal.filter((x) => Date.now() - (a[ch(x)] || 0) > DIA);
   if (novas.length && !document.querySelector('dialog[open], .update-banner.on') && !document.hidden) {
-    barra(novas.length === 1 ? novas[0].nome + ': está a falhar.' : 'Há ' + novas.length + ' coisas a falhar na app.', descarrega);
-    novas.forEach((x) => { a[x.id] = Date.now(); }); localStorage.setItem(LS, JSON.stringify(a));
+    const um = novas.length === 1 && novas[0].barra;
+    if (um) barra(um[0], descarrega, um[1], novas[0].abre); else barra(novas.length === 1 ? novas[0].nome + ': está a falhar.' : 'Há ' + novas.length + ' coisas a falhar na app.', descarrega);
+    novas.forEach((x) => { a[ch(x)] = Date.now(); }); localStorage.setItem(LS, JSON.stringify(a));
   }
   return mal;
 }

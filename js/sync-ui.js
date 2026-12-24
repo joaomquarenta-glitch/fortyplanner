@@ -1,7 +1,7 @@
 // Janela "Sincronização": entrar/criar conta, estado e sair.
 import { icon } from './icones.js';
 import { onSyncState, signIn, signUp, signOut, syncNow, syncState, criarRecuperacao, recuperacaoFeita, recuperar } from './sync.js';
-import { pushSupported, pushOn, enablePush, disablePush, pushInfo, pushRegisto } from './push.js';
+import { pushSupported, pushOn, enablePush, disablePush, pushInfo, pushFalha, religaPush } from './push.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (d) => {
@@ -64,11 +64,12 @@ export function openSyncDialog() {
     if (!pushSupported()) return `<section class="push-box"><h3>Avisos com a app fechada</h3><p class="side-small">Este navegador não deixa. No telemóvel, abre a app instalada no ecrã principal.</p></section>`;
     const on = pushOn();
     const info = pushInfo();
-    const estado = on && Notification.permission !== 'granted' ? 'Ligados, mas o navegador está a bloquear as notificações. Permite-as nas definições deste site.' : on && pushRegisto().erro ? 'Este aparelho não se conseguiu registar para receber avisos. A app volta a tentar sozinha.' : on ? (info.n != null ? 'Ligados neste aparelho · ' + info.n + ' avisos marcados para os próximos 14 dias.' : 'Ligados neste aparelho.') : 'Desligados neste aparelho.';
+    const estado = pushFalha() || (on ? (info.n != null ? 'Ligados neste aparelho · ' + info.n + ' avisos marcados para os próximos 14 dias.' : 'Ligados neste aparelho.') : 'Desligados neste aparelho.');
     return `<section class="push-box">
       <div class="push-row"><div><h3>Avisos com a app fechada</h3><p class="side-small">Eventos, aniversários, contas fixas, consultas, medicação e publicações. Chegam ao telemóvel mesmo com a app fechada.</p></div>
       <button class="switch ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" aria-label="Avisos com a app fechada" data-act="push" ${pushBusy ? 'disabled' : ''}><i></i></button></div>
-      <p class="side-small push-state">${pushBusy ? 'A tratar…' : esc(estado)}</p>
+      <p class="side-small push-state">${pushBusy ? 'A tratar…' : esc(pushMsg ? '' : estado)}</p>
+      ${!pushBusy && pushFalha() ? '<button class="btn small push-liga" type="button" data-act="push-liga">Ligar de novo</button>' : ''}
       ${pushMsg ? `<p class="sync-msg ${pushMsg.startsWith('✓') ? 'ok' : 'warn'}" role="alert">${esc(pushMsg)}</p>` : ''}
       <p class="sync-note">${icon('cadeado', 'ic-inline')}O texto de cada aviso vai cifrado: o servidor só sabe a hora.</p>
     </section>`;
@@ -124,6 +125,11 @@ export function openSyncDialog() {
         if (pushOn()) { await disablePush(); pushMsg = '✓ Avisos desligados neste aparelho.'; }
         else { await enablePush(); pushMsg = '✓ Pronto. Os avisos chegam mesmo com a app fechada.'; }
       } catch (err) { pushMsg = err.message || 'Não foi possível ligar os avisos.'; }
+      pushBusy = false; paint();
+    }
+    else if (act === 'push-liga') {
+      const feito = religaPush(); pushBusy = true; pushMsg = ''; paint();
+      pushMsg = await feito.then(() => '✓ Pronto. Os avisos já chegam a este aparelho.', (err) => err.message);
       pushBusy = false; paint();
     }
     else if (act === 'sair') {
