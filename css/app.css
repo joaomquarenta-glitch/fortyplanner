@@ -5165,3 +5165,16 @@ button.rl-fila:hover { background: var(--soft); }
 .cs-rot-h > .re { z-index: -1; border-radius: 0; } .cs-rot-h > .re::after { background: linear-gradient(rgba(6,9,26,0) 34%, rgba(6,9,26,.5) 66%, rgba(6,9,26,.82)); }
 .cs-rot-h h3 { color: #fff; font-size: 24px; line-height: 1.2; } .cs-rot-h small { display: block; margin-top: 2px; color: #fff; font-size: 15px; } .cs-rot-h :is(h3, small) { text-shadow: 0 1px 14px rgba(4,6,20,.65); }
 .cs-rot-h .bg { stroke: rgba(255,255,255,.36); } .cs-rot-h .fg { stroke: #fff; }
+/* Casa, Compras: os artigos do costume, para juntar com um toque */
+.cs-hab { display: grid; gap: 10px; } .cs-hab-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cs-hab-h h4 { margin: 0; font-size: 17px; color: var(--ink); }
+.cs-hab-l { display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.cs-hab-l button { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface2); color: var(--text); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; }
+.cs-hab-l span { min-width: 0; overflow-wrap: anywhere; } .cs-hab-l button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface2)); }
+.cs-hab-l i { position: relative; flex: none; width: 16px; height: 16px; } .cs-hab-l i::before, .cs-hab-l i::after { content: ''; position: absolute; left: 1px; top: 7px; width: 14px; height: 2px; border-radius: 2px; background: var(--accent); } .cs-hab-l i::after { transform: rotate(90deg); }
+.cs-hab-l i.x { transform: rotate(45deg); } .cs-hab-l i.x::before, .cs-hab-l i.x::after { background: var(--muted); }
+.cs-hab-l [aria-pressed="true"] i::after { display: none; } .cs-hab-l [aria-pressed="true"] i::before { left: 2px; top: 2px; width: 12px; height: 6px; border: solid var(--accent); border-width: 0 0 2.5px 2.5px; border-radius: 1px; background: none; transform: rotate(-45deg); }
+@media (max-width: 860px) { .cs-hab-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cs-comp { max-width: none; } .cs-comp-a, .cs-comp-l { display: flex; flex-direction: column; gap: 14px; min-width: 0; } .cs-comp-l > .btn { align-self: flex-start; } .cs-comp-add .btn { min-height: 42px; padding: 0 20px; }
+@media (min-width: 861px) { .cs-comp { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; padding: 26px; } .cs-comp-l { padding-left: 36px; border-left: 1px solid var(--line); } }
+@media (min-width: 861px) and (max-width: 1240px) { .cs-hab-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .cs-comp-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; } .cs-comp-add input { grid-column: 1 / -1; min-width: 0; } }
