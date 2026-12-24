@@ -116,19 +116,47 @@ function hue(hex) {
 // Esses tons passam a magenta/rosa no fundo; a cor de destaque mantém-se viva.
 const darkSafe = (c) => { const h = hue(c); return h >= 8 && h <= 70 ? '#e0408a' : c; };
 
+// Contraste entre duas cores (1 a 21). Texto normal precisa de 4,5 para se ler bem.
+const contraste = (a, b) => { const x = lum(a) + 0.05, y = lum(b) + 0.05; return x > y ? x / y : y / x; };
+const LEGIVEL = 4.5;
+const escurece = (hex, k) => { const n = parseInt(hex.slice(1), 16); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join(''); };
+// Letras em cima da cor de destaque: brancas se se lerem bem, senão escuras.
+export const letraSobre = (acc) => (contraste(acc, '#ffffff') >= LEGIVEL ? '#fff' : '#0b0b0f');
+// Letras da cor de destaque sobre fundo claro: a cor escurece até se ler bem (com folga, porque
+// as caixas são coloridas). Amarelos e laranjas escurecidos ficam castanhos, por isso usam a cor do texto.
+export function textoDestaque(acc) {
+  const h = hue(acc), alvo = 5.6;
+  if (contraste(acc, '#ffffff') >= alvo) return acc;
+  if (h >= 5 && h <= 70) return 'var(--ink)';
+  let k = 1, c = acc;
+  while (contraste(c, '#ffffff') < alvo && k > 0.3) { k -= 0.02; c = escurece(acc, k); }
+  return c;
+}
+
+// No escuro a cor clareia até se ler sobre as caixas (o azul da noite das Nuvens é o fundo mais exigente).
+function destaqueEscuro(acc) {
+  const n = parseInt(acc.slice(1), 16), v = [n >> 16, (n >> 8) & 255, n & 255];
+  for (let k = 0.72; ; k -= 0.04) {
+    const c = '#' + v.map((x) => Math.round(x * k + 255 * (1 - k)).toString(16).padStart(2, '0')).join('');
+    if (k < 0.3 || contraste(c, '#1b1847') >= 5) return `color-mix(in srgb, ${acc} ${Math.round(k * 100)}%, #fff)`;
+  }
+}
+
 function paletteCss(p, dark, estilo) {
   const [, , acc, [o1, o2, o3]] = p;
-  const accent = dark ? `color-mix(in srgb, ${acc} 72%, #fff)` : acc;
-  const onAccent = dark ? (lum(acc) > 0.18 ? '#0b0b0f' : '#0b0b0f') : (lum(acc) > 0.42 ? '#111' : '#fff');
-  let css = `--accent: ${accent}; --on-accent: ${onAccent}; --o1: ${dark ? darkSafe(o1) : o1}; --o2: ${dark ? darkSafe(o2) : o2}; --o3: ${dark ? darkSafe(o3) : o3};`;
+  const accent = dark ? destaqueEscuro(acc) : acc;
+  const onAccent = dark ? '#0b0b0f' : letraSobre(acc);
+  const texto = dark ? accent : textoDestaque(acc);
+  const quente = texto === 'var(--ink)';
+  let css = `--accent: ${accent}; --accent-text: ${texto}; --on-accent: ${onAccent}; --o1: ${dark ? darkSafe(o1) : o1}; --o2: ${dark ? darkSafe(o2) : o2}; --o3: ${dark ? darkSafe(o3) : o3};`;
   if (estilo === 'vidro' || estilo === 'nexus' || estilo === 'brasa') {
     const a = dark ? 38 : 58;
     const orb = (c, pos, size) => `radial-gradient(${size} at ${pos}, color-mix(in srgb, ${dark ? darkSafe(c) : c} ${a}%, transparent), transparent 62%)`;
     css += ` --bg: ${dark ? '#050507' : `color-mix(in srgb, ${acc} 6%, #f1f2f6)`};`;
     css += ` --orbs: ${orb(o1, '12% 8%', '620px 520px')}, ${orb(o2, '88% 14%', '680px 560px')}, ${orb(o3, '62% 100%', '820px 680px')};`;
-    css += ` --nav-active-text: ${dark ? '#fff' : `color-mix(in srgb, ${acc} 85%, #000)`};`;
+    css += ` --nav-active-text: ${dark ? '#fff' : quente ? texto : `color-mix(in srgb, ${texto} 85%, #000)`};`;
   } else if (estilo === 'nuvens') { // o céu e as nuvens ficam; a paleta muda só a cor de destaque
-    css += ` --nav-active-text: ${dark ? '#fff' : `color-mix(in srgb, ${acc} 70%, #000)`};`;
+    css += ` --nav-active-text: ${dark ? '#fff' : quente ? texto : `color-mix(in srgb, ${acc} 70%, #000)`};`;
   } else if (estilo === 'atelier') {
     css += ` --nav-active-text: ${dark ? '#fff' : '#1d2433'};`;
   }
