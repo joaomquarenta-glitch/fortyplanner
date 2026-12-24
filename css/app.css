@@ -5096,3 +5096,34 @@ button.rl-fila:hover { background: var(--soft); }
 .ps-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .ps-acts .btn { flex: 1 1 auto; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .ps-dialog > .link-btn { align-self: center; min-height: 44px; }
+
+/* No computador a Angel fica na barra de cima, ao lado de «Tudo»: em baixo tapava botões ao rolar a página. */
+@media (min-width: 861px) {
+  .voz-btn { top: 8px; right: 20px; bottom: auto; width: 36px; height: 36px; z-index: 41; box-shadow: 0 0 14px rgba(60, 170, 255, .5); }
+  .voz-btn.wake::after { inset: -4px; }
+  body:has(.voz-btn) .side { padding-right: max(68px, calc((100% - 1280px) / 2)); }
+}
+/* ---------- Estado da app (js/estado.js) ---------- */
+.est-dialog { width: min(520px, calc(100vw - 24px)); padding: 22px; background: var(--bg); max-height: calc(100dvh - 24px); overflow: auto; }
+.est-dialog h2, .est-sum { margin: 0; }
+.est-sum { margin: 6px 0 16px; color: var(--text); font-size: 16px; }
+.est-l, .est-er ul { list-style: none; margin: 0; padding: 0; }
+.est-l li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); }
+.est-l b, .est-er b { display: block; font-size: 15px; color: var(--ink); }
+.est-l small, .est-er small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.est-l .btn { min-width: 76px; min-height: 40px; }
+.est-l [data-e="mal"] .est-p { color: var(--ink); font-weight: 700; }
+.est-l .sync-dot { width: 10px; height: 10px; } .est-l .sync-dot.warn { background: #ff3b5c; }
+.est-er { border-top: 1px solid var(--line); padding: 14px 0; }
+.est-er summary { cursor: pointer; font-size: 14px; min-height: 32px; }
+.est-er li { padding: 8px 0; overflow-wrap: anywhere; } .est-er b { font-size: 13px; font-weight: 600; }
+.est-er-a { display: flex; gap: 10px; margin-top: 8px; }
+.est-v { font-size: 12px; color: var(--muted); }
+.est-dialog .ig-dlg-actions { align-items: center; margin-top: 14px; }
+.est-barra { position: fixed; z-index: 40; left: 50%; top: calc(env(safe-area-inset-top) + 14px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 8px 8px 18px; border-radius: 26px; background: var(--bg); font-weight: 600; font-size: 14px; }
+.est-barra .btn { flex: none; min-height: 40px; }
+.est-x { flex: none; display: grid; place-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.est-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.est-mal { position: relative; }
+.est-mal::after { content: ''; position: absolute; top: 8px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b5c; }
+@media (min-width: 861px) { .est-barra { top: 66px; } }

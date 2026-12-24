@@ -1,4 +1,5 @@
-import { keepData, backup } from './db.js';
+import './erros.js';
+import { keepData } from './db.js';
 import { initUpdates, applyUpdate, version } from './update.js';
 import { initSync, onSyncState } from './sync.js';
 import { openSyncDialog, syncLabel } from './sync-ui.js';
@@ -158,11 +159,13 @@ function buildSettings(box, id) {
     <button class="btn ghost small sync-btn" type="button"><span class="sync-dot"></span><span class="sync-txt">Sincronizar aparelhos</span></button>
     <button class="btn ghost small update-btn" type="button">Atualizar a app</button>
     <span class="update-status side-small" role="status" aria-live="polite"></span>
+    <button class="btn ghost small estado-btn" type="button">Estado da app</button>
     <button class="link-btn backup-btn" type="button">Cópias de segurança</button>`;
   box.querySelector('select').addEventListener('change', (e) => setTheme(e.target.value));
   const status = box.querySelector('.update-status');
   box.querySelector('.update-btn').addEventListener('click', () => applyUpdate((t) => { status.textContent = t; }));
   box.querySelector('.backup-btn').addEventListener('click', () => { document.getElementById('settings-sheet').close(); import('./copias.js').then((m) => m.openCopias(downloadBackup)); });
+  box.querySelector('.estado-btn').addEventListener('click', () => { document.getElementById('settings-sheet').close(); import('./estado.js').then((m) => m.abreEstado(downloadBackup)); });
   box.querySelector('.ps-link').addEventListener('click', () => document.getElementById('settings-sheet').close());
   const sb = box.querySelector('.sync-btn');
   sb.addEventListener('click', () => { document.getElementById('settings-sheet').close(); openSyncDialog(); });
@@ -238,13 +241,12 @@ function mostrar(section, label, main, token) {
 }
 
 async function downloadBackup() {
-  const data = await backup();
-  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const { blob, ext } = await (await import('./copias.js')).ficheiroCopia();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'fortyplanner-copia-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.download = 'fortyplanner-copia-' + new Date().toISOString().slice(0, 10) + '.' + ext;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
 buildNav();
@@ -272,6 +274,7 @@ initIlustras(document.getElementById('main'));
 initReais(document.getElementById('main'), [document.getElementById('tp-painel'), document.getElementById('settings-sheet')]);
 initPush();
 import('./copias.js').then((m) => m.initCopias());
+quandoLivre(() => import('./estado.js').then((m) => m.initEstado(downloadBackup)));
 if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());
 window.addEventListener('hashchange', route);
 route();

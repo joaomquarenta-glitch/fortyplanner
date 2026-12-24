@@ -257,7 +257,7 @@ export function renderLivros(main) {
     const pct = Math.min(100, Math.round(lidosAno.length / Math.max(1, meta) * 100));
     const k = [['Lidos em ' + y, lidosAno.length, `meta: ${meta}`], ['Páginas lidas', pags.toLocaleString('pt-PT'), 'este ano'], ['A ler', books.filter((b) => b.status === 'a-ler').length, 'agora'], ['Por ler', books.filter((b) => b.status === 'por-ler').length, 'na estante']];
     $('#lv-kpis').innerHTML = k.map(([l, v, s]) => `<div class="card wk-kpi"><div class="wk-kpi-l">${l}</div><div class="wk-kpi-v">${v}</div><div class="wk-kpi-s">${s}</div></div>`).join('') +
-      `<button class="card wk-kpi wk-ring lv-meta" id="lv-meta" aria-label="Mudar a meta de leitura"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" class="ring-bg"/><circle cx="30" cy="30" r="24" class="ring-fg" stroke-dasharray="${(150.8 * pct / 100).toFixed(1)} 151" transform="rotate(-90 30 30)"/></svg><div><div class="wk-ring-v">${pct}%</div><div class="wk-kpi-s">da meta anual</div></div></button>`;
+      `<button class="card wk-kpi wk-ring lv-meta" data-lvmeta aria-label="Mudar a meta de leitura"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" class="ring-bg"/><circle cx="30" cy="30" r="24" class="ring-fg" stroke-dasharray="${(150.8 * pct / 100).toFixed(1)} 151" transform="rotate(-90 30 30)"/></svg><div><div class="wk-ring-v">${pct}%</div><div class="wk-kpi-s">da meta anual</div></div></button>`;
   }
 
   const bookCard = (b) => `<button class="lv-book" data-oid="${b.id}" data-edit="${b.id}" title="${esc(b.title)}">
@@ -553,7 +553,7 @@ export function renderLivros(main) {
     if (b.dataset.report) { openReport(b.dataset.report, b); return; }
     if (b.dataset.tenho) { const x = books.find((y) => y.id === b.dataset.tenho); if (x) { x.desejo = false; x.status = 'por-ler'; x.updated = new Date().toISOString(); await db.set('livros', x.id, x); toast('Boa compra! Está agora na estante «Por ler».'); paint(); } return; }
     if (b.dataset.edit) { openEditor(books.find((x) => x.id === b.dataset.edit)); return; }
-    if (b.id === 'lv-meta') { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paint(); } return; }
+    if ('lvmeta' in b.dataset) { const v = prompt('Quantos livros queres ler este ano?', String(meta)); const n = Number(v); if (v !== null && n > 0 && n < 1000) { meta = Math.round(n); await db.set('settings', 'livros-meta', meta); paint(); } return; }
     if (b.dataset.gosto) { const t = b.dataset.gosto; gostos = gostos.includes(t) ? gostos.filter((x) => x !== t) : [...gostos, t]; await db.set('settings', 'livros-gostos', gostos); paintSugestoes(); return; }
     if (b.dataset.nao) { nao = [...nao, b.dataset.nao]; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }
     if (b.dataset.resetNao) { nao = []; await db.set('settings', 'livros-nao', nao); paintSugestoes(); return; }

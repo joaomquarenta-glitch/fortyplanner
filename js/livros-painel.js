@@ -89,7 +89,7 @@ export function painelHtml(books, meta, coverHtml, spineFn, op = {}) {
   return `<div class="bt">
     <section class="bt-bloco bt-ano">
       <div class="bt-ano-t"><h2>O meu ano em livros</h2><select data-lpano aria-label="Ano">${anos.map((a) => `<option${a === y ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
-      <button class="bt-meta" id="lv-meta" aria-label="Mudar a meta de leitura"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" class="bg"/><circle cx="60" cy="60" r="50" class="fg" stroke-dasharray="${(pct * 314.2).toFixed(1)} 314.2" transform="rotate(-90 60 60)"/></svg><span><b>${lidosAno.length}<small> / ${meta}</small></b><em>meta de ${y}</em></span></button>
+      <button class="bt-meta" data-lvmeta aria-label="Mudar a meta de leitura"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" class="bg"/><circle cx="60" cy="60" r="50" class="fg" stroke-dasharray="${(pct * 314.2).toFixed(1)} 314.2" transform="rotate(-90 60 60)"/></svg><span><b>${lidosAno.length}<small> / ${meta}</small></b><em>meta de ${y}</em></span></button>
       <div class="bt-meta-barra"><i style="width:${Math.round(pct * 100)}%"></i></div>
       <p class="bt-meta-p">${pct >= 1 ? 'Meta cumprida. Que ano!' : `Faltam ${Math.max(0, meta - lidosAno.length)} livros. Toca no anel para mudar a meta.`}</p>
     </section>

@@ -281,7 +281,7 @@ export function renderReunioes(main) {
       <section class="card rn-nova">
         <div class="rn-nova-t"><h2>Nova gravação</h2><p class="hint">Avisa as pessoas de que estás a gravar. Escolhe a língua principal; podes trocar durante a reunião.</p></div>
         <form id="rn-form" class="rn-nova-f">
-          <input name="title" maxlength="100" placeholder="Nome da reunião (opcional)">
+          <input name="title" maxlength="100" placeholder="Nome da reunião (opcional)" aria-label="Nome da reunião (opcional)">
           <div class="seg seg-mini" role="radiogroup" aria-label="Língua">${Object.entries(LINGUAS).map(([v, l], i) => `<label class="rn-opt"><input type="radio" name="lang" value="${v}"${i === 0 ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
           ${faixaOK ? '<div class="seg seg-mini" role="radiogroup" aria-label="Onde"><label class="rn-opt"><input type="radio" name="fonte" value="mic" checked><span>Na sala</span></label><label class="rn-opt"><input type="radio" name="fonte" value="online"><span>Online (Teams, Zoom, Meet)</span></label></div>' : ''}
           <button class="btn rn-rec-btn"><i class="rn-dot"></i> Gravar</button>
