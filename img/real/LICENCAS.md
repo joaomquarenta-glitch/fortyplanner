@@ -17,12 +17,14 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | barcelona | 521013170 |
 | bolo | 487441413 |
 | calendario | 403197237 |
+| cama | 353148603 |
 | casa | 1246229897 |
 | cascata | 378056670 |
 | cinema | 258665030 |
 | comboio | 457486536 |
 | concerto | 420573467 |
 | corrida | 402402026 |
+| cozinha | 476590317 |
 | dinheiro | 357328821 |
 | equilibrio | 537768684 |
 | escrever | 662965939 |
@@ -59,6 +61,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | reunioes | 482476001 |
 | revisao | 394315313 |
 | roma | 370616633 |
+| roupa | 281986213 |
 | santiago | 481014288 |
 | saude | 251586919 |
 | sonhos | 624683554 |

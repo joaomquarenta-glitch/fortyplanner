@@ -10,6 +10,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { caixaVazia } from './vazio.js';
+import { re } from './reais.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -55,11 +56,11 @@ export function renderCasa(main) {
 
   function rotinasHtml() {
     const R = rotinas();
-    const bloco = (tipo, titulo, quando, cor) => {
+    const bloco = (tipo, titulo, quando, cor, foto) => {
       const ok = get(chave(tipo), []); const xs = R[tipo] || []; const n = xs.filter((x) => ok.includes(x.id)).length;
       const pct = xs.length ? n / xs.length : 0; const C = 2 * Math.PI * 20;
       return `<section class="card cs-rot" style="--c:${cor}">
-        <div class="cs-rot-h"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" class="bg"/><circle cx="24" cy="24" r="20" class="fg" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/></svg>
+        <div class="cs-rot-h">${re(foto, 'mini', 'casa')}<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" class="bg"/><circle cx="24" cy="24" r="20" class="fg" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/></svg>
           <div><h3>${titulo}</h3><small>${n} de ${xs.length} · ${quando}</small></div></div>
         <ul>${xs.map((x) => `<li class="${ok.includes(x.id) ? 'ok' : ''}">${st.editRot ? `<input data-rotnome="${tipo}|${x.id}" value="${esc(x.t)}" maxlength="80" aria-label="Tarefa"><button class="icon-btn sm" data-rotdel="${tipo}|${x.id}" aria-label="Apagar">✕</button>` : `<button class="cs-tick" data-rot="${tipo}|${x.id}" aria-pressed="${ok.includes(x.id)}"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>${esc(x.t)}</button>`}</li>`).join('')}</ul>
         ${st.editRot ? `<button class="btn ghost small" data-rotadd="${tipo}">+ Tarefa</button>` : pct >= 1 && xs.length ? '<p class="cs-feito">Tudo feito. Casa em ordem ✓</p>' : ''}
@@ -67,7 +68,7 @@ export function renderCasa(main) {
     };
     const d = new Date(); const fimSem = 7 - ((d.getDay() + 6) % 7); const fimMes = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
     return `<div class="cs-rot-bar"><p class="hint">As listas recomeçam sozinhas: a diária todos os dias, a semanal à segunda e a mensal no dia 1.</p><button class="btn ghost small" data-a="editrot">${st.editRot ? 'Feito' : 'Editar listas'}</button></div>
-      <div class="cs-rots">${bloco('diaria', 'Todos os dias', 'recomeça amanhã', '#0a84ff')}${bloco('semanal', 'Esta semana', fimSem === 1 ? 'último dia' : 'faltam ' + fimSem + ' dias', '#00b3a4')}${bloco('mensal', 'Este mês', fimMes === 1 ? 'último dia' : 'faltam ' + fimMes + ' dias', '#7c5cff')}</div>`;
+      <div class="cs-rots">${bloco('diaria', 'Todos os dias', 'recomeça amanhã', '#0a84ff', 'cama')}${bloco('semanal', 'Esta semana', fimSem === 1 ? 'último dia' : 'faltam ' + fimSem + ' dias', '#00b3a4', 'roupa')}${bloco('mensal', 'Este mês', fimMes === 1 ? 'último dia' : 'faltam ' + fimMes + ' dias', '#7c5cff', 'cozinha')}</div>`;
   }
 
   function semanaHtml() {
