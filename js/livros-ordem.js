@@ -144,6 +144,7 @@ export function initOrdenar(raiz, { livros, depois }) {
 
   const solta = () => { if (pega) { clearTimeout(pega.t); pega = null; } };
   const onDown = (e) => {
+    fimEm = 0; // o clique a ignorar é só o de largar; um toque novo, por mais rápido que seja, conta
     if (a || e.button || !e.isPrimary) return;
     const el = e.target.closest('[data-oid]'); if (!el || !el.closest('[data-ord]')) return;
     if (e.target.closest('a, [data-tenho]')) return;
