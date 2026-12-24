@@ -10,6 +10,7 @@ import { loadEventos, occursOn, keyOf } from './eventos.js';
 export const VAPID_PUBLIC = 'BGRb3D2yaHndnDYje1Pg-2onZ_CjW-ehXVBXt84Lkub9hXsBYm6BiTubr2YuMfoj95DRgN5dFjO3wOLJgoVVahs';
 const LS = 'fp-push';
 const LS_HASH = 'fp-push-h';
+const LS_REG = 'fp-push-r'; // {e: endereço registado, at: última confirmação, erro}
 const DAYS = 14;
 const MAX = 300;
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -142,6 +143,7 @@ async function sendQueue(force) {
   if (running) return running;
   running = (async () => {
     try {
+      await confirmaRegisto().catch(() => {});
       const list = await buildAvisos();
       const hash = list.map((a) => a.fire.getTime() + a.tag + a.t + a.b).join('|');
       const prev = JSON.parse(localStorage.getItem(LS_HASH) || '{}');
@@ -162,23 +164,51 @@ function hashOf(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h <<
 
 export const pushInfo = () => { try { return JSON.parse(localStorage.getItem(LS_HASH) || '{}'); } catch (e) { return {}; } };
 
+// Regista este aparelho no servidor de avisos. Com «novo», pede um endereço novo ao navegador.
+async function regista(novo = false) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && novo) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  const opts = { userVisibleOnly: true, applicationServerKey: urlB64(VAPID_PUBLIC) };
+  if (!sub) {
+    try { sub = await reg.pushManager.subscribe(opts); }
+    catch (e) {
+      const velho = await reg.pushManager.getSubscription();
+      if (velho) await velho.unsubscribe().catch(() => {});
+      sub = await reg.pushManager.subscribe(opts);
+    }
+  }
+  const j = sub.toJSON();
+  await syncApi('/rest/v1/planner_push_subs?on_conflict=endpoint', { method: 'POST', body: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) }, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+  localStorage.setItem(LS_REG, JSON.stringify({ e: j.endpoint, at: Date.now() }));
+}
+
+// O navegador pode trocar ou perder o endereço deste aparelho, e o servidor apaga os que deixaram de responder.
+// Sem esta confirmação os avisos continuavam «ligados» no ecrã e não chegavam a lado nenhum.
+async function confirmaRegisto() {
+  if (Notification.permission !== 'granted') return;
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  const r = pushRegisto();
+  if (sub && !r.erro && r.e === sub.endpoint && Date.now() - (r.at || 0) < 6 * 3600000) return;
+  try {
+    const la = sub ? await syncApi('/rest/v1/planner_push_subs?select=endpoint&endpoint=eq.' + encodeURIComponent(sub.endpoint)) : [];
+    if (!pushOn()) return; // desligado entretanto
+    if (sub && la && la.length) localStorage.setItem(LS_REG, JSON.stringify({ e: sub.endpoint, at: Date.now() }));
+    else await regista(!!sub);
+  } catch (e) {
+    if (navigator.onLine) localStorage.setItem(LS_REG, JSON.stringify({ ...r, erro: 1 }));
+    throw e;
+  }
+}
+export const pushRegisto = () => { try { return JSON.parse(localStorage.getItem(LS_REG) || '{}'); } catch (e) { return {}; } };
+
 // Ligar: pede licença, regista este aparelho e envia os avisos.
 export async function enablePush() {
   if (!pushSupported()) throw new Error('Este navegador não deixa receber avisos com a app fechada. No iPhone, primeiro instala a app no ecrã principal.');
   if (!pushReady()) throw new Error('Primeiro entra na sincronização: os avisos usam a tua conta.');
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('As notificações estão bloqueadas. Permite-as nas definições do navegador para este site.');
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  const key = urlB64(VAPID_PUBLIC);
-  try {
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  } catch (e) {
-    if (sub) await sub.unsubscribe().catch(() => {});
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  }
-  const j = sub.toJSON();
-  await syncApi('/rest/v1/planner_push_subs?on_conflict=endpoint', { method: 'POST', body: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) }, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+  await regista();
   localStorage.setItem(LS, '1');
   return sendQueue(true);
 }
@@ -187,6 +217,7 @@ export async function enablePush() {
 export async function disablePush() {
   localStorage.removeItem(LS);
   localStorage.removeItem(LS_HASH);
+  localStorage.removeItem(LS_REG);
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
