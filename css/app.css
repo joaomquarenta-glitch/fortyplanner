@@ -5178,3 +5178,12 @@ button.rl-fila:hover { background: var(--soft); }
 @media (min-width: 861px) { .cs-comp { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; padding: 26px; } .cs-comp-l { padding-left: 36px; border-left: 1px solid var(--line); } }
 @media (min-width: 861px) and (max-width: 1240px) { .cs-hab-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .cs-comp-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; } .cs-comp-add input { grid-column: 1 / -1; min-width: 0; } }
+/* Casa, Refeições: os ingredientes do dia para as Compras */
+.cs-ingr { width: 100%; min-height: 44px; margin-top: auto; padding: 8px 6px; } .cs-ingr[hidden] { display: none; }
+@media (max-width: 860px) { .cs-ingr { grid-column: 1 / -1; } }
+.cs-ing .hint { margin: 6px 0 0; } .cs-ing-g { display: grid; gap: 24px; } .cs-ing section { display: grid; gap: 12px; } .cs-ing section .hint { margin: 0; } .cs-ing h3 { margin: 0; font-size: 18px; color: var(--ink); overflow-wrap: anywhere; }
+.cs-ing .cs-hab-l { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cs-ing .cs-hab-l button[aria-pressed="false"] span { color: var(--muted); } .cs-ing .cs-hab-l button:disabled { opacity: .6; cursor: default; } .cs-ing .cs-hab-l small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.cs-ing-n { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; } .cs-ing-n input { min-width: 0; } .cs-ing-n input::placeholder { color: var(--muted); opacity: 1; } .cs-ing-n .btn { min-height: 44px; padding: 0 20px; }
+.cs-ing .ig-dlg-actions { justify-content: flex-end; } .cs-ing .ig-dlg-actions .btn { min-height: 46px; }
+@media (max-width: 860px) { .cs-ing .cs-hab-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-ing .ig-dlg-actions { display: grid; grid-template-columns: auto 1fr; } }
+@media (max-width: 400px) { .cs-ing form { padding: 20px 16px; } .cs-ing .cs-hab-l button { gap: 8px; padding: 8px 10px; font-size: 15px; } .cs-ing .ig-dlg-actions .btn { padding: 0 14px; font-size: 15px; white-space: nowrap; } }

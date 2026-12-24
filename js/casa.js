@@ -6,12 +6,14 @@
 //   'casa-plano:AAAA-Www' {0..6: {almoco, jantar, treino}}  (0 = segunda)
 //   'casa-compras' [{id,t,ok,cat}]
 //   'casa-habituais' {<nome simples>: {t,cat,n,off}}  quantas vezes cada artigo foi para a lista; off = não sugerir
+//   'casa-receitas' os ingredientes que cada prato leva, aprendidos com o uso (js/casa-receitas.js)
 //   'casa-proj:<id>' {id,titulo,divisao,estado ideia|curso|feito,antes,depois (dataURL),passos:[{t,ok}],orcamento,gasto,notas,created}
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { caixaVazia } from './vazio.js';
 import { re } from './reais.js';
+import { abreIngredientes, simples } from './casa-receitas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -33,7 +35,6 @@ const CATS_COMPRAS = ['Frescos', 'Mercearia', 'Talho e peixe', 'Limpeza', 'Higie
 // Os oito artigos à mão: primeiro os que já se repetiram, depois estes, até a lista ter história própria.
 const HAB_BASE = [['Leite', 'Frescos'], ['Pão', 'Frescos'], ['Ovos', 'Frescos'], ['Fruta', 'Frescos'], ['Legumes', 'Frescos'], ['Iogurtes', 'Frescos'], ['Café', 'Mercearia'], ['Papel higiénico', 'Higiene'], ['Arroz', 'Mercearia'], ['Massa', 'Mercearia'], ['Água', 'Mercearia'], ['Queijo', 'Frescos']];
 const HAB_N = 8;
-const simples = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 function reduzFoto(file, max = 1100) {
   return new Promise((resolve, reject) => { const img = new Image(); img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); resolve(c.toDataURL('image/jpeg', 0.82)); }; img.onerror = reject; img.src = URL.createObjectURL(file); });
@@ -87,6 +88,7 @@ export function renderCasa(main) {
         <label><span>Almoço</span><input data-plano="${i}|almoco" maxlength="80" value="${esc(v.almoco || '')}" placeholder="—"></label>
         <label><span>Jantar</span><input data-plano="${i}|jantar" maxlength="80" value="${esc(v.jantar || '')}" placeholder="—"></label>
         <label class="treino"><span>Treino</span><input data-plano="${i}|treino" maxlength="80" value="${esc(v.treino || '')}" placeholder="descanso" list="cs-treinos"></label>
+        <button class="btn ghost small cs-ingr" data-ingr="${i}"${v.almoco || v.jantar ? '' : ' hidden'} aria-label="Ingredientes de ${nome} para as Compras">Ingredientes</button>
       </section>`; }).join('')}</div>
       <datalist id="cs-treinos">${['Ginásio: peito e tríceps', 'Ginásio: costas e bíceps', 'Ginásio: pernas', 'Corrida 5 km', 'Caminhada 45 min', 'Natação', 'Ioga', 'Pilates', 'Bicicleta'].map((t) => `<option value="${t}">`).join('')}</datalist>`;
   }
@@ -100,7 +102,8 @@ export function renderCasa(main) {
     }
     return st.hab.map((k) => { const b = HAB_BASE.find(([t]) => simples(t) === k) || []; return { k, t: H[k]?.t || b[0], cat: H[k]?.cat || b[1] || 'Outros' }; });
   }
-  const contaHab = (t, cat, mais = 1) => { const H = { ...get('casa-habituais', {}) }, k = simples(t), x = H[k] || { n: 0 }; H[k] = { ...x, t: x.t || t, cat, n: Math.max(0, (x.n || 0) + mais) }; return set('casa-habituais', H); };
+  const contaVarios = (xs, mais = 1) => { const H = { ...get('casa-habituais', {}) }; for (const { t, cat } of xs) { const k = simples(t), x = H[k] || { n: 0 }; H[k] = { ...x, t: x.t || t, cat, n: Math.max(0, (x.n || 0) + mais) }; } return set('casa-habituais', H); };
+  const contaHab = (t, cat, mais = 1) => contaVarios([{ t, cat }], mais);
   const habHtml = (L) => { const xs = habituais(); const na = new Set(L.filter((x) => !x.ok).map((x) => simples(x.t)));
     return `<div class="cs-hab"><div class="cs-hab-h"><h4>Costumas comprar</h4><button class="btn ghost small" data-a="edithab">${st.editHab ? 'Feito' : 'Editar'}</button></div>
       ${xs.length ? `<div class="cs-hab-l">${xs.map((x) => st.editHab ? `<button data-habdel="${esc(x.k)}" aria-label="Não sugerir ${esc(x.t)}"><i class="x"></i><span>${esc(x.t)}</span></button>` : `<button data-hab="${esc(x.k)}" aria-pressed="${na.has(x.k)}"><i></i><span>${esc(x.t)}</span></button>`).join('')}</div>` : '<p class="hint">Os artigos que juntares mais de uma vez aparecem aqui.</p>'}</div>`; };
@@ -175,6 +178,13 @@ export function renderCasa(main) {
     if (d.rotdel) { const [tipo, id] = d.rotdel.split('|'); const R = rotinas(); R[tipo] = R[tipo].filter((x) => x.id !== id); await comAnular('Tarefa apagada', () => set('casa-rot', R)); paint(); return; }
     if (d.sem) { const n = Number(d.sem); st.semana = n === 0 ? segundaDe(new Date()) : new Date(st.semana.getFullYear(), st.semana.getMonth(), st.semana.getDate() + 7 * n); paint(); return; }
     if (d.a === 'copiasem') { const ant = new Date(st.semana); ant.setDate(ant.getDate() - 7); const P = get('casa-plano:' + isoSemana(ant), null); if (!P) { toast('A semana anterior está vazia'); return; } const cur = get('casa-plano:' + isoSemana(st.semana), {}); if (Object.keys(cur).length && !confirm('Substituir o plano desta semana?')) return; await set('casa-plano:' + isoSemana(st.semana), JSON.parse(JSON.stringify(P))); paint(); toast('Copiado'); return; }
+    if (d.ingr) {
+      const v = (c) => main.querySelector(`[data-plano="${d.ingr}|${c}"]`)?.value.trim(), pratos = ['almoco', 'jantar'].map(v).filter(Boolean); if (!pratos.length) return;
+      await abreIngredientes(DIAS[+d.ingr], pratos, { uid,
+        contas: (xs) => contaVarios(xs),
+        feito: async () => { for (const k of ['casa-compras', 'casa-habituais', 'casa-receitas']) S.set(k, await db.get('settings', k)); } });
+      return;
+    }
     if (d.comp) { const L = get('casa-compras', []).map((x) => x.id === d.comp ? { ...x, ok: !x.ok } : x); await set('casa-compras', L); paint(); return; }
     if (d.hab) {
       const x = habituais().find((y) => y.k === d.hab), L = get('casa-compras', []), igual = (y) => simples(y.t) === x.k;
@@ -193,6 +203,7 @@ export function renderCasa(main) {
   const depois = (k, fn) => { clearTimeout(timers.get(k)); timers.set(k, setTimeout(() => { timers.delete(k); fn(); }, 500)); };
   const onInput = (e) => {
     const t = e.target;
+    if (t.dataset.plano) { const dia = t.closest('.cs-dia'); dia.querySelector('.cs-ingr').hidden = !['almoco', 'jantar'].some((c) => dia.querySelector(`[data-plano$="|${c}"]`).value.trim()); }
     if (t.dataset.plano) { const sk = isoSemana(st.semana); depois('p' + sk + t.dataset.plano, async () => { const [i, campo] = t.dataset.plano.split('|'); const k = 'casa-plano:' + sk; const P = { ...get(k, {}) }; P[i] = { ...(P[i] || {}), [campo]: t.value.trim() }; await set(k, P); }); }
     if (t.dataset.rotnome) { depois('r' + t.dataset.rotnome, async () => { const [tipo, id] = t.dataset.rotnome.split('|'); const R = rotinas(); const x = R[tipo].find((y) => y.id === id); if (x) { x.t = t.value.trim() || x.t; await set('casa-rot', R); } }); }
   };
