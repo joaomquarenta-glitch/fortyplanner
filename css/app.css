@@ -3714,7 +3714,7 @@ li.ok .cs-tick { color: var(--muted); text-decoration: line-through; }
   .sv-hero { grid-template-columns: minmax(0,1fr); padding: 26px 22px 28px; min-height: 480px; border-radius: 0 0 var(--sv-r) var(--sv-r); margin: -12px -12px 0; }
   .sv-hero::before { background: linear-gradient(0deg, rgba(4,4,8,.96) 8%, rgba(4,4,8,.6) 50%, rgba(4,4,8,.15)), radial-gradient(120% 70% at 0% 100%, color-mix(in srgb, var(--sv-a) 34%, transparent), transparent 60%); }
   .sv-hlado { display: none; }
-  .sv-hdesc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .sv-hdesc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .sv-hero.vazio .sv-hdesc { -webkit-line-clamp: none; }
   .sv-bar { margin: 14px 0 22px; border-radius: 24px; }
   .sv-abas { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; }
   .sv-abas button { padding: 0 13px; white-space: nowrap; }
