@@ -77,7 +77,7 @@ const lib = T.map((t, i) => {
   await p.goto('http://localhost:8765/#/filmes'); await p.waitForTimeout(1500);
   if (process.argv[6] !== 'skipvazio') await p.screenshot({ path: out + '-vazio.png' });
   // ligar: palavra-passe errada, depois certa
-  await p.click('#sv-conta'); await p.fill('dialog.sv-dlg input[name=email]', 'eu@exemplo.pt'); await p.fill('dialog.sv-dlg input[name=pass]', 'errada'); await p.click('dialog.sv-dlg button[type=submit]'); await p.waitForTimeout(400);
+  await p.click('.sv-hero [data-ligar]'); await p.fill('dialog.sv-dlg input[name=email]', 'eu@exemplo.pt'); await p.fill('dialog.sv-dlg input[name=pass]', 'errada'); await p.click('dialog.sv-dlg button[type=submit]'); await p.waitForTimeout(400);
   const erro = await p.textContent('#sv-erro'); const passVazia = await p.inputValue('dialog.sv-dlg input[name=pass]');
   await p.fill('dialog.sv-dlg input[name=pass]', 'certa'); await p.click('dialog.sv-dlg button[type=submit]'); await p.waitForTimeout(3500);
   const ls = await p.evaluate(() => localStorage.getItem('fp-stremio'));

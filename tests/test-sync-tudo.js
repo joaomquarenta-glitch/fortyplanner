@@ -73,7 +73,7 @@ const ok = (nome, x) => { console.log(x ? '✓' : '✗ ERRO', nome); if (!x) fal
   const ligado = (p) => p.evaluate(() => { const c = JSON.parse(localStorage.getItem('fp-stremio') || 'null'); return c && c.authKey; });
   const filme = (p) => p.evaluate(async () => (await import('./js/db.js')).db.get('cinema', 'sv:tt0903747'));
   await vai(tel, '#/filmes'); await vai(pc, '#/filmes');
-  await pc.click('#sv-conta'); await pc.fill('dialog.sv-dlg input[name=email]', 'eu@exemplo.pt'); await pc.fill('dialog.sv-dlg input[name=pass]', 'certa'); await pc.click('dialog.sv-dlg button[type=submit]');
+  await pc.click('.sv-hero [data-ligar]'); await pc.fill('dialog.sv-dlg input[name=email]', 'eu@exemplo.pt'); await pc.fill('dialog.sv-dlg input[name=pass]', 'certa'); await pc.click('dialog.sv-dlg button[type=submit]');
   ok('Stremio: liga no computador', await espera(pc, () => document.querySelector('#sv-conta').textContent.includes('Stremio ligado')));
   ok('Stremio: o telemóvel fica ligado sozinho', await espera(tel, () => document.querySelector('#sv-conta')?.textContent.includes('Stremio ligado')) && await ligado(tel) === 'CHAVE-1' && entradas === 1);
   ok('Stremio: e mostra a série', await chega(tel, 'Breaking Bad'));

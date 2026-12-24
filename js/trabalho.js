@@ -72,15 +72,15 @@ export function renderTrabalho(main) {
         <button class="icon-btn" data-shift="-1" aria-label="Anterior">‹</button>
         <button class="btn ghost small" data-shift="0">Hoje</button>
         <button class="icon-btn" data-shift="1" aria-label="Seguinte">›</button>
+        <div class="wk-lin" id="wk-lin"></div>
+        <button class="btn" data-nova="1">Nova tarefa</button>
       </div>
-      <div class="wk-kpis" id="wk-kpis"></div>
       <div class="wk-grid">
+        <div class="wk-board" id="wk-board"></div>
         <div class="wk-left">
           <section class="card wk-energy" id="wk-energy" aria-labelledby="wk-en-title"></section>
-          <section class="card wk-prio" id="wk-prio"></section>
           <section class="card foco" id="wk-foco" aria-label="Temporizador de foco"></section>
         </div>
-        <div class="wk-board" id="wk-board"></div>
       </div>
     </div>
     <dialog class="ig-dialog card" id="wk-dialog" aria-labelledby="wk-dlg-title">
@@ -160,19 +160,14 @@ export function renderTrabalho(main) {
     return { cap, todayCount: todays.length, moves, extra, days: [today, ...days], stuck: excess - moves.length };
   }
 
-  function paintKpis(list) {
-    const open = list.filter(isOpen);
-    const k = [
-      ['Total', list.length, 'tarefas'],
-      ['Para fazer', open.filter((t) => plan(t) <= today).length, 'hoje'],
-      ['Prazos', open.filter((t) => t.due && t.due >= today && t.due <= addDays(today, 7)).length, 'próximos 7 dias'],
-      ['Em curso', list.filter((t) => t.status === 'doing').length, 'tarefas'],
-      ['Finalizadas', list.filter((t) => t.status === 'done').length, 'tarefas'],
-      ['Atrasadas', open.filter((t) => t.due && t.due < today).length, 'a rever']
-    ];
-    const pct = list.length ? Math.round(list.filter((t) => t.status === 'done').length / list.length * 100) : 0;
-    $('#wk-kpis').innerHTML = k.map(([l, v, s], i) => `<div class="card wk-kpi${i === 5 && v > 0 ? ' warn' : ''}"><div class="wk-kpi-l">${l}</div><div class="wk-kpi-v">${v}</div><div class="wk-kpi-s">${s}</div></div>`).join('') +
-      `<div class="card wk-kpi wk-ring"><svg viewBox="0 0 60 60" role="img" aria-label="Progresso ${pct}%"><circle cx="30" cy="30" r="24" class="ring-bg"/><circle cx="30" cy="30" r="24" class="ring-fg" stroke-dasharray="${(150.8 * pct / 100).toFixed(1)} 151" transform="rotate(-90 30 30)"/></svg><div><div class="wk-ring-v">${pct}%</div><div class="wk-kpi-s">concluído</div></div></div>`;
+  // Os números numa linha, por cima das tarefas. Só aparecem os que dizem alguma coisa.
+  function paintLinha(list) {
+    const open = list.filter(isOpen), n = (s) => list.filter((t) => t.status === s).length;
+    const prazos = open.filter((t) => t.due && t.due >= today && t.due <= addDays(today, 7)).length, atras = open.filter((t) => t.due && t.due < today).length, feitas = n('done');
+    const k = [[n('todo'), 'para fazer'], [n('doing'), 'em curso'], [feitas, feitas === 1 ? 'finalizada' : 'finalizadas']];
+    if (prazos) k.push([prazos, prazos === 1 ? 'prazo em 7 dias' : 'prazos em 7 dias']);
+    if (atras) k.push([atras, atras === 1 ? 'atrasada' : 'atrasadas', 'mal']);
+    $('#wk-lin').innerHTML = k.map(([v, l, c]) => `<span${c ? ` class="${c}"` : ''}><b>${v}</b> ${l}</span>`).join('');
   }
 
   function paintEnergy() {
@@ -209,14 +204,6 @@ export function renderTrabalho(main) {
       <button class="btn" id="wk-confirm" ${moved ? '' : 'disabled'}>Confirmar novo plano</button>`;
   }
 
-  function paintPrio(list) {
-    const n = PRIOS.map((p) => list.filter((t) => t.priority === p).length);
-    const total = n.reduce((a, b) => a + b, 0);
-    $('#wk-prio').innerHTML = `<h2 class="card-title">Por prioridade</h2>
-      <div class="prio-bar">${total ? PRIOS.map((p, i) => n[i] ? `<span class="p-${i}" style="flex:${n[i]}"></span>` : '').join('') : '<span class="p-none"></span>'}</div>
-      <div class="prio-leg">${PRIOS.map((p, i) => `<span><i class="p-${i}"></i>${p} · ${n[i]}</span>`).join('')}</div>`;
-  }
-
   function card(t) {
     const late = isOpen(t) && t.due && t.due < today;
     const idx = COLS.findIndex((c) => c[0] === t.status);
@@ -248,7 +235,7 @@ export function renderTrabalho(main) {
     main.querySelectorAll('[data-period]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.period === st.period)));
     $('#wk-label').textContent = label(st.period, st.anchor);
     const list = inPeriod();
-    paintKpis(list); paintEnergy(); paintPrio(list); paintBoard(list);
+    paintLinha(list); paintEnergy(); paintBoard(list);
     $('#wk-tags').innerHTML = [...new Set(tasks.map((t) => t.tag).filter(Boolean))].map((t) => `<option value="${esc(t)}">`).join('');
   }
 
@@ -302,7 +289,7 @@ export function renderTrabalho(main) {
     if (b.dataset.energy) { energy = Number(b.dataset.energy); await db.set('settings', 'energia:' + today, energy); paint(); return; }
     if (b.dataset.edit) { openEditor(tasks.find((t) => t.id === b.dataset.edit)); return; }
     if (b.dataset.move) { setStatus(b.dataset.move, b.dataset.to); return; }
-    if (b.id === 'wk-add') { openEditor(null); return; }
+    if (b.id === 'wk-add' || b.dataset.nova) { openEditor(null); return; }
     if (b.id === 'wk-repetidas') { openModelos({ onChange: () => { if (!disposed) load(); } }); return; }
     if (b.id === 'wk-export') { exportXlsx(); return; }
     if (b.id === 'wk-confirm') {

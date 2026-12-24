@@ -17,7 +17,7 @@ const entradas = () => document.getAnimations().filter((a) => a.id === 'fp-entra
     // muda de secção e apanha a entrada
     await p.evaluate(() => { window.__nuvem = document.querySelector('.nv-a').getAnimations()[0]; window.__t = window.__nuvem.currentTime; location.hash = '#/trabalho'; });
     let e = []; for (let i = 0; i < 60 && !e.length; i++) { e = await p.evaluate(entradas); if (!e.length) await p.waitForTimeout(15); }
-    ok(q + 'os cartões entram um a um', e.length > 4 && e.every((x, i) => !i || x.espera >= e[i - 1].espera) && e[1].espera > e[0].espera, JSON.stringify(e));
+    ok(q + 'os cartões entram um a um', e.length > 3 && e.every((x, i) => !i || x.espera >= e[i - 1].espera) && e[1].espera > e[0].espera, JSON.stringify(e));
     await p.waitForFunction(() => !document.getAnimations().some((a) => a.id === 'fp-entra'), null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(400);
     ok(q + 'no fim nada fica escondido', await p.evaluate(() => !document.getAnimations().some((a) => a.id === 'fp-entra') && document.getElementById('main').style.opacity === '' && [...document.querySelectorAll('main .card:not(dialog)')].every((c) => getComputedStyle(c).opacity === '1' && getComputedStyle(c).filter === 'none')));
     ok(q + 'o céu não recomeça', await p.evaluate(() => document.querySelector('.nv-a').getAnimations()[0] === window.__nuvem && window.__nuvem.currentTime > window.__t));

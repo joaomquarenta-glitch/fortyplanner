@@ -7,6 +7,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
+import { caixaVazia } from './vazio.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -289,7 +290,7 @@ export function renderReunioes(main) {
         ${faixaOK ? '<label class="btn ghost small rn-imp">Transcrever um ficheiro de áudio<input type="file" accept="audio/*,video/*" id="rn-ficheiro" hidden></label>' : ''}
       </section>
       ${lista.length ? `<div class="rn-lista">${lista.map((r) => { const z = resumir(r.partes); return `<button class="card rn-item" data-abrir="${esc(r.id)}"><span class="rn-item-ic">${icon('reuniao')}</span><span class="rn-item-t"><b>${esc(r.title)}</b><small>${quando(r.date)} · ${duracao(r.dur)} · ${z.words} palavras</small><span class="rn-chips">${z.temas.slice(0, 4).map((t) => `<em>${esc(t.w)}</em>`).join('')}${z.tarefas.length ? `<em class="c">${z.tarefas.length} ${z.tarefas.length === 1 ? 'tarefa' : 'tarefas'}</em>` : ''}${z.decisoes.length ? `<em class="b">${z.decisoes.length} ${z.decisoes.length === 1 ? 'decisão' : 'decisões'}</em>` : ''}</span></span></button>`; }).join('')}</div>`
-        : '<section class="card lv-empty"><h2>Ainda sem reuniões</h2><p>Carrega em Gravar no início de uma reunião. No fim tens a transcrição, um esquema com decisões, tarefas e datas, e a tradução.</p></section>'}`;
+        : caixaVazia('escrever', 'Ainda sem reuniões', 'Carrega em Gravar no início de uma reunião. No fim tens a transcrição, um esquema com decisões, tarefas e datas, e a tradução.')}`;
   }
 
   // vista: uma reunião
