@@ -8,6 +8,7 @@ import { icon, weatherSvg } from './icones.js';
 import { vibra } from './toque.js';
 import { eNuvens, montaPalco } from './nv-palco.js';
 import { initBento } from './bento.js';
+import { fila, montaFilas } from './filas.js';
 import * as G from './inicio-pc.js';
 
 // Painel (Início): tudo num só ecrã. Saudação, o meu dia, o ano em números, hábitos por área,
@@ -160,7 +161,8 @@ export function renderInicio(main) {
   let metasCards = null;
   let palco = null; // só no tema «Nuvens»
   let faixa = null; // a faixa que passa para os lados
-  const bento = initBento(main);
+  const filas = montaFilas(main); // as caixas que passam para os lados
+  const bento = initBento(main, () => filas.marca());
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
   const clockText = () => { const n = new Date(); return { time: pad(n.getHours()) + ':' + pad(n.getMinutes()), date: DIAS[n.getDay()] + ', ' + n.getDate() + ' de ' + MESES[n.getMonth()] }; };
@@ -256,19 +258,15 @@ export function renderInicio(main) {
     $('#in').innerHTML = `
       ${G.capa({ ola, data: dataTxt, resumo: resumoTxt, hora: c.time, cena, manha })}
       <div class="in-dash">
-        <div class="dia-slot" id="dia-slot"></div>
-        <div class="dia-slot mt-slot" id="mt-slot"></div>
         ${G.hero(data)}
-        ${G.numeros(data, yn)}
-        ${habitsCard()}
+        ${fila('corpo', '<div class="dia-slot" id="dia-slot"></div>')}
+        ${fila('vida', G.anos(data) + G.diario(data, chart) + habitsCard() + G.ig(data) + G.saude(data))}
+        ${fila('balanco', `${G.numeros(data, yn)}
         <section class="card in-balance in-a" style="--d:5">
           <div class="in-card-head"><span class="eyebrow">Equilíbrio de vida</span><div class="seg seg-mini" role="tablist" aria-label="Como se calcula"><button role="tab" data-roda="auto" aria-selected="${data.rodaModo !== 'eu'}">Automático</button><button role="tab" data-roda="eu" aria-selected="${data.rodaModo === 'eu'}">Como me sinto</button></div></div>
           ${data.rodaModo === 'eu' ? rodaEu() : balanceWheel(scores) + '<p class="hint">Dos teus hábitos nos últimos 7 dias e das tuas poupanças.</p>'}
         </section>
-        ${G.diario(data, chart)}
-        ${G.ig(data)}
-        ${G.anos(data)}
-        ${G.saude(data)}
+        <div class="dia-slot mt-slot" id="mt-slot"></div>`)}
         <div class="dia-slot" id="fx-slot"></div>
       </div>`;
     if (!diaCards) diaCards = mountDia(main, { toast });
@@ -279,6 +277,7 @@ export function renderInicio(main) {
     if (palco) palco.poe();
     if (!faixa) faixa = G.montaFaixa();
     faixa.poe($('#fx-slot')); faixa.atualiza();
+    filas.poe();
     bento.pinta();
     if (paisStop) paisStop();
     paisStop = montaPaisagem($('#in-cena'), tempoAtual);
@@ -409,7 +408,7 @@ export function renderInicio(main) {
     offs.forEach((f) => f());
     if (diaCards) diaCards.destroy();
     if (metasCards) metasCards.destroy();
-    bento.destroy(); if (palco) palco.fim(); if (faixa) faixa.fim();
+    bento.destroy(); filas.fim(); if (palco) palco.fim(); if (faixa) faixa.fim();
     clearInterval(clockTimer); if (paisStop) paisStop(); clearInterval(refreshTimer);
     if (screen() && !document.querySelector('.ec')) { document.body.classList.remove('screen-mode'); wakeLock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
     if (dlg.open) dlg.close();
