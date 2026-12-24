@@ -11,6 +11,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | acores | 795545062 |
 | agua | 120562306 |
 | algarve | 398033932 |
+| aurora | 357891480 |
 | aviao | 323800235 |
 | balanco | 532768787 |
 | barcelona | 521013170 |
@@ -19,6 +20,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | casa | 1246229897 |
 | cascata | 378056670 |
 | cinema | 258665030 |
+| comboio | 457486536 |
 | concerto | 420573467 |
 | corrida | 402402026 |
 | dinheiro | 357328821 |
@@ -27,6 +29,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | familia | 197760141 |
 | fogo | 241256174 |
 | fotografia | 505416119 |
+| guitarra | 430758498 |
 | herois | 368233005 |
 | instagram | 264829361 |
 | japao | 315259160 |
@@ -47,6 +50,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | madeira-4 | 1861968455 |
 | mente | 602260106 |
 | novaiorque | 190249586 |
+| paraquedas | 368816128 |
 | paris | 473133461 |
 | planta | 317244726 |
 | podcast | 438349265 |
@@ -55,8 +59,10 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | reunioes | 482476001 |
 | revisao | 394315313 |
 | roma | 370616633 |
+| santiago | 481014288 |
 | saude | 251586919 |
 | sonhos | 624683554 |
 | sono-dia | 356161287 |
 | trabalho | 335992848 |
+| varanda | 276163096 |
 | vinil | 468016845 |

@@ -61,7 +61,8 @@ export function painelHtml(books, meta, coverHtml, spineFn, op = {}) {
   const tit = (t, extra = '') => `<h3 class="bt-tit"><span>${t}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>${extra}</h3>`;
   const capaB = (b, sub = '') => `<button class="bt-capa" data-oid="${b.id}" data-report="${b.id}" title="${esc(b.title)}"><span class="lv-cover">${coverHtml(b)}</span>${b.rating ? `<span class="bt-est" aria-label="${b.rating} estrelas">${'★'.repeat(b.rating)}<i>${'★'.repeat(5 - b.rating)}</i></span>` : '<span class="bt-est" aria-hidden="true">&nbsp;</span>'}<b>${esc(b.title)}</b><small>${sub || esc(b.author || '')}</small></button>`;
   const capas = (xs, vazio, fn = (b) => capaB(b), ord = '') => xs.length ? `<div class="bt-capas"${ord}>${xs.map(fn).join('')}</div>` : `<p class="bt-vazio">${vazio}</p>`;
-  const caixa = (cor, l, v, s = '') => `<div class="bt-caixa ${cor}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+  // Quatro caixas grandes: o número principal e, por baixo, o resto do mesmo assunto.
+  const caixa = (cor, l, v, linhas) => `<div class="bt-caixa ${cor}"><span>${l}</span><b>${v}</b><dl>${linhas.map(([n, x]) => `<div><dt>${n}</dt><dd>${x}</dd></div>`).join('')}</dl></div>`;
 
   // Gráfico de barras: livros por estrelas; e anel com o estado da biblioteca.
   const porNota = [1, 2, 3, 4, 5].map((n) => lidosAno.filter((b) => b.rating === n).length);
@@ -94,18 +95,10 @@ export function painelHtml(books, meta, coverHtml, spineFn, op = {}) {
       <p class="bt-meta-p">${pct >= 1 ? 'Meta cumprida. Que ano!' : `Faltam ${Math.max(0, meta - lidosAno.length)} livros. Toca no anel para mudar a meta.`}</p>
     </section>
     <section class="bt-bloco bt-numeros">
-      ${caixa('p1', 'Livros lidos', lidosAno.length, 'em ' + y)}
-      ${caixa('p2', 'Páginas lidas', pags.toLocaleString('pt-PT'))}
-      ${caixa('p3', 'Dias por livro', ritmo ? ritmo + ' dias' : '—', 'em média')}
-      ${caixa('p4', 'Gasto em livros', eur(gasto))}
-      ${caixa('p5', 'Lista de desejos', eur(custoDesejos), desejos.length + (desejos.length === 1 ? ' livro' : ' livros'))}
-      ${caixa('p6', 'Nota média', media ? media.toFixed(1).replace('.', ',') + ' ★' : '—')}
-      ${caixa('p3', 'Género preferido', genero ? esc(genero[0]) : '—')}
-      ${caixa('p1', 'Autor preferido', autor ? esc(autor[0]) : '—')}
-      ${caixa('p5', 'Melhor mês', melhorMes >= 0 ? MESES[melhorMes] : '—')}
-      ${caixa('p2', 'Saga preferida', saga ? esc(saga[0]) : '—')}
-      ${caixa('p4', 'Formato', formato ? esc(formato[0]) : '—')}
-      ${caixa('p6', 'A ler agora', aLer.length, porLer.length + ' por ler')}
+      ${caixa('p1', 'Livros lidos em ' + y, lidosAno.length, [['Páginas', pags.toLocaleString('pt-PT')], ['Melhor mês', melhorMes >= 0 ? MESES[melhorMes] : '—']])}
+      ${caixa('p3', 'Dias por livro', ritmo || '—', [['A ler agora', aLer.length], ['Por ler', porLer.length]])}
+      ${caixa('p6', 'Nota média', media ? media.toFixed(1).replace('.', ',') + ' ★' : '—', [['Autor', autor ? esc(autor[0]) : '—'], ['Género', genero ? esc(genero[0]) : '—'], ['Saga', saga ? esc(saga[0]) : '—']])}
+      ${caixa('p4', 'Gasto em livros', eur(gasto), [['Desejos', desejos.length], ['Custam', eur(custoDesejos)], ['Formato', formato ? esc(formato[0]) : '—']])}
     </section>
     <section class="bt-bloco bt-graf">${tit('Estrelas')}${barras}${tit('A biblioteca')}${anel}</section>
 
