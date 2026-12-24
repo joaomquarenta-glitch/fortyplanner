@@ -5,7 +5,7 @@ let mal = 0; const ok = (t, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + t
   const b = await chromium.launch();
   const corre = async (w, h) => {
     const tel = w < 861, c = await b.newContext({ viewport: { width: w, height: h }, locale: 'pt-PT', reducedMotion: 'reduce', ...(tel ? { hasTouch: true, isMobile: true } : {}) }); await c.route(/^https:/, (r) => r.abort());
-    const p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+    const p = await c.newPage(), errs = [], as = async (h) => { const d = new Date(); d.setHours(h, 30, 0, 0); await p.clock.setFixedTime(d); }; await as(9); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForSelector('.in-fila .dia-mov', { state: 'attached' }); await p.waitForTimeout(1200);
     const toca = (q) => (tel ? p.tap(q) : p.click(q)), T = (t, v) => ok(w + ' ' + t, v);
     // [nome marcado, nome no meio, seta da esquerda, seta da direita]
@@ -41,6 +41,14 @@ let mal = 0; const ok = (t, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + t
     await org('mov'); T('uma caixa só: sem setas nem nomes', await vis('.dia-sono') && !await vis('[data-fila=corpo] .fx-pts') && !await vis('[data-fila=corpo] .fx-seta.d'));
     await org('sono'); T('nenhuma: a fila desaparece sem deixar espaço', !await vis('[data-fila=corpo]'));
     await org('sono', 'agua', 'mov'); await e('mostrar outra vez', 'corpo', 'Sono,dia-sono,false,true');
+    // a fila do corpo abre na caixa certa para a hora
+    const abre = async () => { await p.reload(); await p.waitForSelector('.in-fila .dia-mov', { state: 'attached' }); };
+    for (const [h, q] of [[0, 'Sono,dia-sono,false,true'], [11, 'Sono,dia-sono,false,true'], [12, 'Água,dia-agua,true,true'], [17, 'Água,dia-agua,true,true'], [18, 'Movimento,dia-mov,true,false'], [23, 'Movimento,dia-mov,true,false']]) { await as(h); await abre(); await e('às ' + h + ' h', 'corpo', q); }
+    await e('as outras filas abrem na primeira', 'vida', 'Família,in-kpi-fam,false,true');
+    const redesenha = async () => { await p.evaluate(() => { document.querySelector('.in-fila').marca = 1; window.dispatchEvent(new Event('fp-sync')); }); await p.waitForFunction(() => !document.querySelector('.in-fila').marca, null, { timeout: 8000 }); };
+    await p.locator('[data-fila=corpo]').scrollIntoViewIfNeeded(); await toca('[data-fl=sono]'); await e('quem escolhe outra', 'corpo', 'Sono,dia-sono,false,true'); await redesenha(); await e('fica com a que escolheu', 'corpo', 'Sono,dia-sono,false,true');
+    await as(13); await redesenha(); await e('com a app aberta, muda com a parte do dia', 'corpo', 'Água,dia-agua,true,true');
+    await org('agua'); await abre(); await e('se a da hora está escondida, abre na primeira', 'corpo', 'Sono,dia-sono,false,true'); await org('agua');
     T('sem erros ' + errs, !errs.length); await c.close();
   };
   await Promise.all([corre(412, 900), corre(1440, 900)]);

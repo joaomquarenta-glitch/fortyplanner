@@ -54,11 +54,14 @@ export function mountMetas() {
   let today = keyOf(new Date());
   let mesRev = null;
   const get = (k, d) => (S.has(k) ? S.get(k) : d);
-  const set = async (k, v) => { S.set(k, v); await db.set('settings', k, v); };
+  // Tocar enquanto os dados ainda se estão a ler não pode perder o que se fez: nesse caso lê-se outra vez.
+  let mexidas = 0, porGuardar = Promise.resolve();
+  const set = async (k, v) => { S.set(k, v); mexidas++; const g = db.set('settings', k, v); porGuardar = Promise.allSettled([porGuardar, g]); await g; };
+  const le = async () => { for (;;) { const n = mexidas; await porGuardar; const m = new Map(await db.all('settings').catch(() => [])); if (n === mexidas) return m; } };
 
   async function load() {
     today = keyOf(new Date());
-    S = new Map(await db.all('settings').catch(() => []));
+    S = await le();
     paint();
   }
   // ---------- revisão do mês ----------
