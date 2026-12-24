@@ -1,7 +1,7 @@
 // Janela "Sincronização": entrar/criar conta, estado e sair.
 import { icon } from './icones.js';
 import { onSyncState, signIn, signUp, signOut, syncNow, syncState, criarRecuperacao, recuperacaoFeita, recuperar } from './sync.js';
-import { pushSupported, pushOn, enablePush, disablePush, pushInfo } from './push.js';
+import { pushSupported, pushOn, enablePush, disablePush, pushInfo, pushRegisto } from './push.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (d) => {
@@ -64,7 +64,7 @@ export function openSyncDialog() {
     if (!pushSupported()) return `<section class="push-box"><h3>Avisos com a app fechada</h3><p class="side-small">Este navegador não deixa. No telemóvel, abre a app instalada no ecrã principal.</p></section>`;
     const on = pushOn();
     const info = pushInfo();
-    const estado = on ? (info.n != null ? 'Ligados neste aparelho · ' + info.n + ' avisos marcados para os próximos 14 dias.' : 'Ligados neste aparelho.') : 'Desligados neste aparelho.';
+    const estado = on && Notification.permission !== 'granted' ? 'Ligados, mas o navegador está a bloquear as notificações. Permite-as nas definições deste site.' : on && pushRegisto().erro ? 'Este aparelho não se conseguiu registar para receber avisos. A app volta a tentar sozinha.' : on ? (info.n != null ? 'Ligados neste aparelho · ' + info.n + ' avisos marcados para os próximos 14 dias.' : 'Ligados neste aparelho.') : 'Desligados neste aparelho.';
     return `<section class="push-box">
       <div class="push-row"><div><h3>Avisos com a app fechada</h3><p class="side-small">Eventos, aniversários, contas fixas, consultas, medicação e publicações. Chegam ao telemóvel mesmo com a app fechada.</p></div>
       <button class="switch ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" aria-label="Avisos com a app fechada" data-act="push" ${pushBusy ? 'disabled' : ''}><i></i></button></div>
