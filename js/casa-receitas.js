@@ -7,11 +7,17 @@ import { vibra } from './toque.js';
 
 export const simples = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+// A semana das refeições, de segunda a domingo: a chave é 'casa-plano:' + isoSemana(dia).
+export function isoSemana(d) { const p = (n) => String(n).padStart(2, '0'), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return t.getUTCFullYear() + '-W' + p(Math.ceil(((t - y0) / 864e5 + 1) / 7)); }
+export const segundaDe = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(0, 0, 0, 0); return x; };
+/** «Costumas comprar»: soma cada artigo que foi para a lista. */
+export const somaHabituais = (antes, xs, mais = 1) => { const H = { ...antes }; for (const { t, cat } of xs) { const k = simples(t), x = H[k] || { n: 0 }; H[k] = { ...x, t: x.t || t, cat, n: Math.max(0, (x.n || 0) + mais) }; } return H; };
+
 // Secção das Compras de cada ingrediente.
 const SEC = {
   Frescos: 'Alface|Alho|Alho-francês|Batatas|Batata-doce|Beterraba|Brócolos|Cebola|Cenouras|Coentros|Cogumelos|Couve|Couve-flor|Couve-lombarda|Courgette|Espargos|Espinafres|Favas|Feijão-verde|Abóbora|Fruta|Hortelã|Iogurtes|Legumes|Leite|Limão|Manteiga|Manjericão|Mozarela|Natas|Nabo|Ovos|Pão|Pepino|Pimento|Queijo|Queijo parmesão|Queijo fresco|Queijo feta|Rúcula|Salsa|Tomate|Abacate|Massa folhada|Massa de piza|Bechamel|Grelos|Beringela|Banana|Laranja',
   'Talho e peixe': 'Atum fresco|Bacalhau|Bacon|Bifes|Bifes de peru|Peito de frango|Camarão|Carne de porco|Carne de vaca|Carne picada|Chouriço|Costeletas|Dourada|Entrecosto|Farinheira|Fiambre|Frango|Hambúrgueres|Lulas|Mexilhão|Pato|Peixe|Pescada|Peru|Polvo|Presunto|Robalo|Salmão|Salsichas|Sardinhas|Amêijoas|Borrego|Marisco|Morcela|Alheira|Coelho|Choco|Almôndegas|Leitão',
-  Mercearia: 'Arroz|Arroz arbóreo|Atum em lata|Azeitonas|Açúcar|Aveia|Batata palha|Canela|Caril|Cuscuz|Ervilhas|Esparguete|Farinha|Feijão|Feijão-preto|Folhas de lasanha|Gelatina|Grão|Leite de coco|Lentilhas|Macarrão|Massa|Milho|Molho de soja|Mostarda|Noodles|Pão ralado|Polpa de tomate|Quinoa|Tortilhas|Vinho branco|Vinho tinto|Maionese|Cerveja|Nozes|Tofu|Seitan|Pão de hambúrguer|Broa|Alcaparras|Pickles'
+  Mercearia: 'Arroz|Arroz arbóreo|Atum em lata|Cavala em lata|Sardinhas em lata|Azeitonas|Açúcar|Aveia|Batata palha|Canela|Caril|Cuscuz|Ervilhas|Esparguete|Farinha|Feijão|Feijão-frade|Feijão-preto|Folhas de lasanha|Gelatina|Grão|Leite de coco|Lentilhas|Macarrão|Massa|Massa integral|Milho|Molho de soja|Mostarda|Noodles|Pão ralado|Polpa de tomate|Quinoa|Tortilhas|Vinho branco|Vinho tinto|Maionese|Cerveja|Nozes|Tofu|Seitan|Pão de hambúrguer|Broa|Alcaparras|Pickles'
 };
 const SECCAO = new Map(Object.entries(SEC).flatMap(([c, l]) => l.split('|').map((t) => [simples(t), { t, cat: c }])));
 export const ingrediente = (t) => SECCAO.get(simples(t)) || null;

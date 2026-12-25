@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
       crise: ['quero morrer', 'já não quero viver', 'penso em matar-me', 'não aguento mais isto', 'NÃO VALE A PENA VIVER'].every(g.eCrise), naoCrise: ['estou a morrer de fome', 'quero emagrecer', 'não vale a pena continuar a dieta'].some(g.eCrise), alarme: ['não consigo urinar', 'dormência entre as pernas', 'dor no peito'].every(g.eAlarme), naoAlarme: ['dói-me o calcanhar', 'posso nadar?'].some(g.eAlarme) }; });
   ok('regras', r.min === 60 && r.marcos === '95!,90,85,80' && r.baixa === null && r.piso === 1500 && r.semSexo === null && r.ritmo === -1 && r.cedo === null, r); ok('o passeio só cresce com o sim do médico e pouca dor', r.sobe === 15 && r.semSim === null && r.teto === null && r.desce === 5 && r.cedoDemais === null, r);
   ok('sinais de crise e de alarme', r.crise && !r.naoCrise && r.alarme && !r.naoAlarme && r.baixo && !r.naoBaixo, r);
-  ok('todas as fontes existem', await p.evaluate(async () => { const e = await import('./js/gold-equipa.js'); return e.EQUIPA.length === 5 && e.EMENTA.length === 7 && e.EQUIPA.every((x) => x.qs.every((q) => q[2].every((f) => /^https:/.test(e.FONTES[f][1])))); }));
+  ok('todas as fontes existem', await p.evaluate(async () => { const e = await import('./js/gold-equipa.js'); return e.EQUIPA.length === 5 && e.MANHAS.length === 7 && e.LANCHES.length === 7 && e.EQUIPA.every((x) => x.qs.every((q) => q[2].every((f) => /^https:/.test(e.FONTES[f][1])))); }));
 
   // Começar
   const enche = async (o) => { for (const [k, v] of Object.entries(o)) await p.fill(`#gd-form [name=${k}]`, v); };
@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
   await p.click('[data-tab=hoje]'); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/gd-hoje.png', fullPage: true });
 
   // Plano
-  await p.click('[data-tab=plano]'); const co = await p.innerText('#gd-body'); ok('comer', /kcal/.test(co) && /Metade/.test(co) && (await p.$$('.gd-em div')).length === 4); await p.screenshot({ path: '/tmp/gd-comer.png', fullPage: true });
+  await p.click('[data-tab=plano]'); const co = await p.innerText('#gd-body'); ok('comer', /kcal/.test(co) && /Metade/.test(co) && (await p.$$('.gd-em div')).length === 2 && (await p.$$('.gd-ml')).length >= 2); await p.screenshot({ path: '/tmp/gd-comer.png', fullPage: true });
   await p.click('[data-plano=mexer]'); ok('mexer espera pelo médico', /sem forçar/.test(await p.innerText('#gd-body')) && /6 kg/.test(await p.innerText('.gd-nao'))); await p.click('[data-ativ=caminhar][data-n=sim]'); await p.waitForFunction(() => /15 minutos/.test(document.querySelector('#gd-body').innerText)); ok('arranque nunca passa de 15 minutos', true); await p.screenshot({ path: '/tmp/gd-mexer.png', fullPage: true });
 
   // Equipa
