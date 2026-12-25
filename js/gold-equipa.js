@@ -92,12 +92,24 @@ export const EVITAR = ['Pegar em mais do que o teu limite, ou levantar carga aci
 
 export const ZONAS = ['Pescoço (cervical)', 'Fundo das costas (lombar)', 'Ombro', 'Joelho', 'Anca', 'Pé ou calcanhar', 'Mão ou punho', 'Barriga ou hérnia', 'Coração', 'Outra'];
 
+// Consultas a marcar, por ordem: [nome, para quê, o que a reconhece, zonas que a pedem (sem zonas, serve a todos)].
+const COLUNA = ['Pescoço (cervical)', 'Fundo das costas (lombar)'];
+export const CONSULTAS = [
+  ['Medicina Geral e Familiar', 'É quem junta tudo. Pede análises e ajuda a encaminhar-te para as outras.', /geral|fam[ií]lia|assistente|medicina interna/i],
+  ['Psicologia Clínica', 'Para o ânimo e a relação com a comida. Não precisa de esperar pelas outras.', /psic[oó]l|psiqui/i],
+  ['Neurocirurgia', 'Para confirmar o teu limite de peso e o que a coluna permite. Leva os relatórios da operação.', /neurocir|coluna/i, COLUNA],
+  ['Medicina Física e de Reabilitação', 'Para te dizer que exercício podes fazer. Pergunta pela fisioterapia e pelo exercício na água.', /f[ií]sica|fisi|reabilita/i],
+  ['Endocrinologia e Nutrição', 'Para o plano alimentar e para saber se um tratamento da obesidade faz sentido.', /endocrin|nutri|obesidade/i],
+  ['Cardiologia', 'Para saber até onde podes ir no esforço.', /cardio/i, ['Coração']],
+  ['Ortopedia', 'Só se tiveres dor numa zona operada ou se ela te limitar.', /ortop/i, ['Ombro', 'Joelho', 'Anca', 'Pé ou calcanhar', 'Mão ou punho']]
+];
+
 export const PERGUNTAS = [
   'Posso caminhar mais? Quantos minutos e quantas vezes por semana?',
   'Que exercícios posso fazer com o que já foi operado, e quais nunca devo fazer?',
   'O meu limite de peso é para sempre ou pode ser revisto com fisioterapia?',
   'Pode referenciar-me para fisioterapia ou medicina física e de reabilitação?',
-  'Pode referenciar-me para a equipa multidisciplinar da obesidade do SNS?',
+  'Há uma consulta ou equipa de obesidade para onde me possa encaminhar?',
   'Pode referenciar-me para consulta de nutrição?',
   'Tenho andado em baixo. Que apoio psicológico posso ter?',
   'Que análises devo fazer agora (açúcar, colesterol, fígado, tiroide)?',

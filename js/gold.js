@@ -3,7 +3,8 @@ import { db } from './db.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
 import { lerNumero } from './tabela.js';
 import { imc, metaMinima, energia, marcos, ritmo, diaLeve, animoEmBaixo, proposta, reuniao, eCrise, eAlarme } from './gold-regras.js';
-import { EQUIPA, quem, FONTES, FOCOS, EMENTA, ATIVIDADES, EVITAR, ZONAS, PERGUNTAS } from './gold-equipa.js';
+import { EQUIPA, quem, FONTES, FOCOS, EMENTA, ATIVIDADES, EVITAR, ZONAS, PERGUNTAS, CONSULTAS } from './gold-equipa.js';
+import { MESES, nice, docRow, consultaRow, fichas, paraGuardar } from './saude-fichas.js';
 
 // Gold 80: peso, movimento, comida e ânimo, com uma equipa de especialistas virtuais. Não são médicos e a app diz isso.
 // Os registos ficam na loja da Saúde (chaves «gold:…»), por isso estão cifrados no aparelho e atrás do mesmo código.
@@ -22,7 +23,7 @@ const ALARME = 'Isto precisa de ser visto por um médico agora, e não por mim.\
 const novasPerguntas = () => PERGUNTAS.map((q) => ({ q, r: '' }));
 
 // Quando chega algo do outro aparelho, a app volta a desenhar a secção: o sítio onde se estava fica guardado aqui até trancar.
-const inicio = () => ({ tab: 'hoje', esp: '', plano: 'comer', dia: (new Date().getDay() + 6) % 7, pensa: '', editar: false, falhou: '' });
+const inicio = () => ({ tab: 'hoje', esp: '', plano: 'comer', dia: (new Date().getDay() + 6) % 7, pensa: '', editar: false, falhou: '', mes: hojeK().slice(0, 7), diaC: '' });
 let st = inicio();
 
 export function renderGold(main) {
@@ -32,18 +33,21 @@ export function renderGold(main) {
   const showLock = () => { st = inicio(); return lockScreen(main, on, () => disposed, 'Gold 80', () => { teardown(); showApp(); }); };
 
   function showApp() {
-    let S = null, ro = null;
+    let S = null, ro = null, fila = [], total = 0;
     main.innerHTML = `<div class="gd"><div class="page-head"><div><div class="eyebrow">A tua equipa de saúde</div><h1 class="title">Gold 80</h1><div class="subtitle">Um passo de cada vez, com quem cuida de ti.</div></div>
-      <div class="sd-head-actions"><div class="seg" role="tablist" aria-label="Partes do Gold 80" hidden>${[['hoje', 'Hoje'], ['equipa', 'Equipa'], ['plano', 'Plano'], ['progresso', 'Progresso'], ['consulta', 'Consulta']].map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
+      <div class="sd-head-actions"><div class="seg" role="tablist" aria-label="Partes do Gold 80" hidden>${[['hoje', 'Hoje'], ['equipa', 'Equipa'], ['plano', 'Plano'], ['progresso', 'Progresso'], ['consulta', 'Consultas'], ['exames', 'Exames']].map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
       <button class="icon-btn" id="gd-lock" aria-label="Trancar o Gold 80">${LOCK_SVG}</button></div></div><div id="gd-body"></div></div><div class="toast" id="gd-toast" role="status" aria-live="polite"></div>`;
     const $ = (s) => main.querySelector(s), body = $('#gd-body');
     const toast = (m) => { const t = $('#gd-toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); };
+
+    const fx = fichas({ main, on, toast, load: () => load(), aoFechar: (guardou) => { if (guardou && fila.length) proximo(); else fila = []; } });
 
     async function load() {
       let rows; try { rows = await db.all('saude'); } catch (e) { if (e.trancado) return; throw e; }
       if (disposed) return;
       const m = new Map(rows.filter(([k]) => String(k).startsWith('gold:'))), de = (p) => [...m].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]);
-      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas() };
+      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
+        consultas: rows.map((r) => r[1]).filter((v) => v?.type === 'consulta').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), docs: rows.map((r) => r[1]).filter((v) => v?.type === 'doc').sort((a, b) => (b.date || '').localeCompare(a.date || '')) };
       paint();
     }
     const guarda = async (k, v) => { try { await db.set('saude', 'gold:' + k, { ...v, type: 'gold' }); return true; } catch (e) { toast(e.trancado ? 'Está trancado. Abre outra vez com o código.' : 'Não consegui guardar. O aparelho pode estar sem espaço.'); return false; } };
@@ -193,20 +197,55 @@ export function renderGold(main) {
     function resumo() {
       const p = S.perfil, u = atual(), ds = [...S.dias].filter(([k]) => k > keyOf(new Date(Date.now() - 30 * 864e5))).map(([, v]) => v), med = (c) => { const xs = ds.filter((d) => d[c] != null).map((d) => d[c]); return xs.length ? num(xs.reduce((a, b) => a + b, 0) / xs.length) : null; }, an = med('animo'), dr = med('dor'), at = Object.entries(p.ativ || {}).filter((a) => a[1]);
       return [`Resumo para a consulta, ${dia(hojeK())}`, `Peso: ${num(u.kg)} kg (${dia(u.date)}). Altura: ${p.altura} cm. IMC: ${num(imc(u.kg, p.altura))}.`, `Início: ${num(p.inicio)} kg em ${dia(p.inicioEm)}. Meta: ${num(p.meta)} kg.`, p.limite && `Limite de peso a pegar: ${num(p.limite)} kg.`, p.zonas?.length && `Zonas operadas ou limitadas: ${p.zonas.join(', ')}.`, p.estatina && 'Toma um medicamento para o colesterol.',
-        an && `Ânimo nos últimos 30 dias: média de ${an} em 5.`, dr && `Dor nos últimos 30 dias: média de ${dr} em 10.`, at.length && 'Atividades já faladas: ' + at.map(([k, v]) => `${(ATIVIDADES.find((a) => a[0] === k) || [])[1]} (${v === 'sim' ? 'sim' : 'não'})`).join('; ') + '.', '', 'Perguntas:', ...S.perguntas.map((x, i) => `${i + 1}. ${x.q}${x.r ? `\n   Resposta: ${x.r}` : ''}`)].filter((x) => x !== false && x != null && x !== undefined).filter((x) => typeof x === 'string').join('\n');
+        an && `Ânimo nos últimos 30 dias: média de ${an} em 5.`, dr && `Dor nos últimos 30 dias: média de ${dr} em 10.`, at.length && 'Atividades já faladas: ' + at.map(([k, v]) => `${(ATIVIDADES.find((a) => a[0] === k) || [])[1]} (${v === 'sim' ? 'sim' : 'não'})`).join('; ') + '.', S.docs.length && 'Exames e relatórios que tenho: ' + S.docs.slice(0, 12).map((d) => `${d.title}${d.date ? ` (${dia(d.date)})` : ''}`).join('; ') + '.', '', 'Perguntas:', ...S.perguntas.map((x, i) => `${i + 1}. ${x.q}${x.r ? `\n   Resposta: ${x.r}` : ''}`)].filter((x) => x !== false && x != null && x !== undefined).filter((x) => typeof x === 'string').join('\n');
     }
-    const consulta = () => `<div class="sd-grid"><section class="card sd-panel sd-wide"><div class="sd-panel-head"><h2 class="card-title">Perguntas para levar</h2><button class="btn small" data-g="copia">Copiar resumo</button><button class="btn ghost small" data-g="imprime">Imprimir</button></div><p>Este é o passo que abre todos os outros. Leva o resumo ao teu médico de família e escreve aqui o que ele te disser.</p>
+    const marcadas = () => S.consultas.filter((c) => !c.done && c.date >= hojeK());
+    function calendario() {
+      const [a, m] = st.mes.split('-').map(Number), vazios = (new Date(a, m - 1, 1).getDay() + 6) % 7, n = new Date(a, m, 0).getDate(), k = (d) => st.mes + '-' + p2(d);
+      const doDia = st.diaC && S.consultas.filter((c) => c.date === st.diaC), prox = marcadas();
+      return `<section class="card sd-panel"><div class="sd-panel-head gd-l1"><h2 class="card-title">${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} de ${a}</h2><button class="icon-btn" data-mes="-1" aria-label="Mês anterior">‹</button><button class="icon-btn" data-mes="1" aria-label="Mês seguinte">›</button></div>
+          <div class="gd-cal">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => `<span aria-hidden="true">${d}</span>`).join('')}${'<i></i>'.repeat(vazios)}${Array.from({ length: n }, (_, i) => i + 1).map((d) => { const q = S.consultas.filter((c) => c.date === k(d)).length; return `<button data-diac="${k(d)}" class="${k(d) === hojeK() ? 'hoje' : ''}${q ? ' tem' : ''}" aria-pressed="${st.diaC === k(d)}" aria-label="${nice(k(d))}${q ? `, ${q === 1 ? '1 consulta' : q + ' consultas'}` : ''}">${d}</button>`; }).join('')}</div></section>
+        <section class="card sd-panel"><div class="sd-panel-head${st.diaC ? '' : ' gd-l1'}"><h2 class="card-title">${st.diaC ? nice(st.diaC) : 'Próximas consultas'}</h2>${st.diaC ? '<button class="btn ghost small" data-diac="">Ver todas</button>' : ''}<button class="btn small" data-nova="">Marcar</button></div>
+          <div class="sd-list">${(st.diaC ? doDia : prox).map(consultaRow).join('') || `<p class="empty small">${st.diaC ? 'Nada marcado neste dia.' : 'Ainda não tens consultas marcadas. Começa pela primeira do plano, aqui em baixo.'}</p>`}</div>
+          <p class="hint">Junta-as aqui depois de as marcares. São as mesmas da Saúde e avisam-te antes do dia.</p></section>`;
+    }
+    function planoConsultas() {
+      const z = S.perfil.zonas || [], linha = ([nome, para, re, zs]) => {
+        if (zs && !zs.some((x) => z.includes(x))) return '';
+        const cs = S.consultas.filter((c) => re.test(c.specialty || '')), prox = cs.find((c) => !c.done && c.date >= hojeK()), porVer = cs.find((c) => !c.done && c.date < hojeK()), feita = cs.filter((c) => c.done).at(-1);
+        const [cl, txt] = prox ? ['marcada', `Marcada para ${dia(prox.date)}`] : porVer ? ['', `Era a ${dia(porVer.date)}`] : feita ? ['feita', `Feita a ${dia(feita.date)}`] : ['', 'Por marcar'];
+        return `<li><div><b>${nome}</b><span>${para}</span></div><em class="${cl}">${txt}</em>${prox ? `<button class="btn ghost small" data-cons="${prox.id}">Ver</button>` : porVer ? `<button class="btn small" data-cons="${porVer.id}">Já foste?</button>` : `<button class="btn${feita ? ' ghost' : ''} small" data-nova="${nome}">${feita ? 'Marcar outra' : 'Juntar data'}</button>`}</li>`;
+      };
+      return `<section class="card sd-panel sd-wide"><h2 class="card-title">O plano de consultas</h2><p>Por esta ordem, sem pressa. O teu médico pode mudá-la.</p><ol class="gd-pc">${CONSULTAS.map(linha).join('')}</ol>
+        <label class="gd-c gd-onde"><span>Onde tens as tuas consultas, se quiseres dizer</span><input data-sistema maxlength="80" autocomplete="off" value="${esc(S.perfil.sistema)}" placeholder="Ex.: centro de saúde, hospital, seguro"></label></section>`;
+    }
+    const noSns = () => !S.perfil.sistema || /\bsns\b|centro de sa[uú]de|\busf\b/i.test(S.perfil.sistema);
+    const consulta = () => `<div class="sd-grid">${calendario()}${planoConsultas()}<section class="card sd-panel sd-wide"><div class="sd-panel-head"><h2 class="card-title">Perguntas para levar</h2><button class="btn small" data-g="copia">Copiar resumo</button><button class="btn ghost small" data-g="imprime">Imprimir</button></div><p>Este é o passo que abre todos os outros. Leva o resumo à consulta e escreve aqui o que ele te disser.</p>
         <div class="gd-pg">${S.perguntas.map((x, i) => `<div><label><b>${esc(x.q)}</b><textarea rows="1" data-resp="${i}" placeholder="O que me disseram" maxlength="1000">${esc(x.r)}</textarea></label><button class="icon-btn sm" data-tira="${i}" aria-label="Tirar esta pergunta">×</button></div>`).join('')}</div>
         <form class="gd-nova" id="gd-nova"><input name="q" maxlength="300" placeholder="Juntar uma pergunta minha" aria-label="Pergunta nova" autocomplete="off"><button class="btn small" type="submit">Juntar</button></form></section>
-      <section class="card sd-panel"><h2 class="card-title">O caminho no SNS</h2><ol class="gd-pa"><li>Marca consulta com o teu médico de família.</li><li>Leva o resumo e pede referenciação para a equipa multidisciplinar da obesidade da tua zona.</li><li>Nessa equipa há médico, nutrição, saúde mental e movimento. Está a ser montada em cada região, por isso pergunta o que já existe na tua.</li></ol>${fontes(['sns'])}</section>
+      ${noSns() ? `<section class="card sd-panel"><h2 class="card-title">O caminho no SNS</h2><ol class="gd-pa"><li>Marca consulta com o teu médico de família.</li><li>Leva o resumo e pede referenciação para a equipa multidisciplinar da obesidade da tua zona.</li><li>Nessa equipa há médico, nutrição, saúde mental e movimento. Está a ser montada em cada região, por isso pergunta o que já existe na tua.</li></ol>${fontes(['sns'])}</section>` : `<section class="card sd-panel"><h2 class="card-title">Quando marcares</h2><ol class="gd-pa"><li>Pergunta se precisas de credencial do médico antes de ires a cada especialidade.</li><li>Pergunta se há consulta de obesidade, com médico e nutrição.</li><li>Leva o resumo e os exames. Se puderes, vê todos os especialistas no mesmo sítio, para lerem o que os outros escreveram.</li></ol></section>`}
       <section class="card sd-panel gd-urg"><h2 class="card-title">Não esperes nestes casos</h2><ul><li>Dormência entre as pernas ou nas nádegas</li><li>Dificuldade em urinar, ou em segurar a urina ou as fezes</li><li>Fraqueza nova nas pernas, nos braços ou nas mãos, ou falta de equilíbrio</li><li>Dor no peito ou falta de ar</li><li>Pensamentos de fazer mal a ti</li></ul>${linhas('112')}${fontes(['cauda', 'medula', 'l1411'])}</section>
       <section class="card sd-panel sd-wide gd-fim"><button class="btn ghost" data-g="editar">Mudar os meus dados</button></section></div>`;
+
+    // ---------- exames ----------
+    const exames = () => `<section class="card sd-panel gd-ex"><div class="sd-panel-head"><h2 class="card-title">Os meus exames</h2><label class="btn gd-junta">Juntar PDF ou foto<input type="file" id="gd-fich" accept="application/pdf,image/*" multiple class="visually-hidden"></label></div>
+        <p>Podes escolher vários de uma vez. Cada PDF fica num relatório, e as fotos escolhidas juntas ficam no mesmo. Vai tudo cifrado e aparece também na Saúde.</p>
+        <div class="sd-list">${S.docs.map(docRow).join('') || '<p class="empty">Ainda não há exames. Começa pelos relatórios das operações e pelas últimas análises: são os que os médicos pedem primeiro.</p>'}</div></section>`;
+    function junta(list) {
+      const fs = paraGuardar(list, toast), fotos = fs.filter((f) => f.mime.startsWith('image/')); if (!fs.length) return;
+      fila = fs.filter((f) => !fotos.includes(f)).map((f) => [f]); if (fotos.length) fila.push(fotos); total = fila.length; proximo();
+    }
+    function proximo() {
+      const files = fila.shift(), nome = files[0].name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      fx.openEditor('doc', null, { files, title: files[0].mime.startsWith('image/') ? '' : nome, kind: /an[aá]lise/i.test(nome) ? 'Análises' : /opera|cirurg/i.test(nome) ? 'Operação' : /relat/i.test(nome) ? 'Relatório médico' : 'Exame', semData: true });
+      if (total > 1) main.querySelector('#sd-dlg-title').textContent = `Juntar relatório (${total - fila.length} de ${total})`;
+    }
 
     function paint(aoFundo) {
       const seg = $('.page-head .seg'); seg.hidden = !temMeta();
       seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
       const rasc = $('#gd-chat [name=t]')?.value || '';
-      body.innerHTML = !temMeta() || st.editar ? formulario() : { hoje, equipa, plano, progresso, consulta }[st.tab]();
+      body.innerHTML = !temMeta() || st.editar ? formulario() : { hoje, equipa, plano, progresso, consulta, exames }[st.tab]();
       if (st.tab === 'progresso') grafico();
       const c = $('#gd-chat [name=t]'); if (c && rasc && !aoFundo) c.value = rasc;
       const ms = $('.im-msgs'); if (ms) ms.scrollTop = ms.scrollHeight; if (aoFundo && c && !st.pensa) c.focus({ preventScroll: true });
@@ -216,11 +255,16 @@ export function renderGold(main) {
     async function mudaDia(x) { const v = { ...registo(), ...x }; S.dias.set(hojeK(), v); await guarda('dia:' + hojeK(), v); paint(); }
 
     on(main, 'click', async (e) => {
-      const t = e.target.closest('button'); if (!t || !S && t.id !== 'gd-lock') return; const d = t.dataset;
+      const t = e.target.closest('button'); if (!t || fx.dlg.contains(t) || !S && t.id !== 'gd-lock') return; const d = t.dataset;
       if (t.id === 'gd-lock') { lockNow(); teardown(); ro?.disconnect(); showLock(); return; }
       if (d.tab) { st.tab = d.tab; st.esp = ''; st.editar = false; paint(); return; }
       if (d.esp !== undefined) { st.esp = d.esp; paint(); body.scrollIntoView({ block: 'nearest' }); return; }
       if (d.plano) { st.plano = d.plano; paint(); return; }
+      if (d.mes) { const [a, m] = st.mes.split('-').map(Number); st.mes = keyOf(new Date(a, m - 1 + Number(d.mes), 1)).slice(0, 7); st.diaC = ''; paint(); main.querySelector(`[data-mes="${d.mes}"]`)?.focus({ preventScroll: true }); return; }
+      if (d.diac !== undefined) { st.diaC = st.diaC === d.diac ? '' : d.diac; paint(); if (d.diac) main.querySelector(`.gd-cal [data-diac="${d.diac}"]`)?.focus({ preventScroll: true }); return; }
+      if (d.nova !== undefined) { fx.openEditor('consulta', null, { specialty: d.nova, date: st.diaC || hojeK(), place: S.perfil.sistema }); return; }
+      if (d.cons) { fx.openEditor('consulta', S.consultas.find((c) => c.id === d.cons)); return; }
+      if (d.doc) { fx.abreDoc(S.docs.find((x) => x.id === d.doc)); return; }
       if (d.ementa) { st.dia = Number(d.ementa); paint(); return; }
       if (d.dia) { const n = Number(d.n); await mudaDia({ [d.dia]: registo()[d.dia] === n ? null : n }); main.querySelector(`[data-dia="${d.dia}"][data-n="${n}"]`)?.focus({ preventScroll: true }); return; }
       if (d.ativ) { await guardaPerfil({ ativ: { ...S.perfil.ativ, [d.ativ]: d.n }, ...(d.ativ === 'caminhar' && d.n === 'sim' ? { passeioEm: hojeK() } : {}) }); paint(); main.querySelector(`[data-ativ="${d.ativ}"][data-n="${d.n}"]`)?.focus({ preventScroll: true }); return; }
@@ -235,13 +279,15 @@ export function renderGold(main) {
       else if (d.g === 'imprime') { const q = document.createElement('iframe'); q.className = 'gd-imp'; q.setAttribute('aria-hidden', 'true'); document.body.append(q); const w = q.contentWindow; w.document.title = 'Resumo para a consulta'; const pre = w.document.createElement('pre'); pre.style.cssText = 'font:13pt/1.55 Georgia,serif;white-space:pre-wrap;margin:0'; pre.textContent = resumo(); w.document.body.append(pre); w.onafterprint = () => q.remove(); setTimeout(() => w.print(), 60); setTimeout(() => q.remove(), 120000); }
     });
     on(main, 'change', async (e) => {
-      const d = e.target.dataset; if (!S) return;
+      const d = e.target.dataset; if (!S || fx.dlg.contains(e.target)) return;
+      if (e.target.id === 'gd-fich') { const l = [...e.target.files]; e.target.value = ''; junta(l); return; }
+      if (d.sistema !== undefined) { await guardaPerfil({ sistema: e.target.value.trim() }); paint(); toast('Guardado.'); return; }
       if (d.feito) { const f = new Set(registo().feitos || []); if (e.target.checked) f.add(d.feito); else f.delete(d.feito); const v = { ...registo(), feitos: [...f] }; S.dias.set(hojeK(), v); await guarda('dia:' + hojeK(), v); if (e.target.checked && objetivos(v).every((o) => f.has(o[1]))) toast('Fizeste tudo por hoje. Orgulha-te.'); }
       if (d.resp !== undefined) { S.perguntas[Number(d.resp)].r = e.target.value.trim(); e.target.defaultValue = e.target.value; await guarda('perguntas', { lista: S.perguntas }); }
     });
     on(main, 'input', (e) => { if (e.target.matches('.gd-pg textarea')) cresce(e.target); });
     on(main, 'submit', async (e) => {
-      e.preventDefault(); const f = e.target;
+      e.preventDefault(); const f = e.target; if (fx.dlg.contains(f)) return;
       if (f.id === 'gd-form') return guardaForm(f);
       if (f.id === 'gd-chat') { const t = f.elements.t.value.trim(); if (t && !st.pensa) { f.elements.t.value = ''; pergunta(st.esp, t); } return; }
       if (f.id === 'gd-nova') { const q = f.elements.q.value.trim(); if (!q) return; S.perguntas = [...S.perguntas, { q, r: '' }]; await guarda('perguntas', { lista: S.perguntas }); paint(); return; }
@@ -255,7 +301,7 @@ export function renderGold(main) {
         toast(marcos(S.perfil.inicio, S.perfil.meta, atual().kg).filter((m) => m.feito).length > antes ? 'Chegaste a um marco. Que orgulho!' : 'Guardado. Obrigado por apareceres.');
       }
     });
-    offs.push(() => ro?.disconnect());
+    offs.push(() => ro?.disconnect(), fx.freeUrls);
     load();
   }
   if (isUnlocked()) showApp(); else showLock();
