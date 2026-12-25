@@ -22,6 +22,7 @@ for (let i = 0; i < 7 && await p.isEnabled('[data-bt-up="hero"]'); i++) { await 
 await p.waitForTimeout(400);
 await p.screenshot({ path: `/tmp/bento-${tag}.jpg`, type: 'jpeg', quality: 60 });
 if (!mob) { // drag sono onto hero on the grid
+  await p.click('[data-fl=sono]'); await p.waitForTimeout(900); // a fila abre na caixa da hora: primeiro traz-se o sono
   await p.evaluate(() => scrollTo({ top: document.querySelector('.in-hero').getBoundingClientRect().bottom + scrollY - 450, behavior: 'instant' })); await p.waitForTimeout(300); // as duas à vista
   const src = await p.locator('#in .dia-sono').boundingBox(); const dst = await p.locator('#in .in-hero').boundingBox();
   await p.mouse.move(src.x + 40, src.y + 40); await p.mouse.down(); await p.mouse.move(src.x + 60, src.y + 60, { steps: 3 }); await p.mouse.move(dst.x + 40, dst.y + dst.height - 60, { steps: 8 }); await p.waitForTimeout(300); await p.mouse.up(); await p.waitForTimeout(400);
