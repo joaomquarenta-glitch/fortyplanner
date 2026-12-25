@@ -1,4 +1,4 @@
-// Angel: basquetebol e hóquei em patins («quando joga o Benfica em basquetebol», «classificação do hóquei»).
+// Angel: basquetebol e hóquei em patins («quando joga o Sporting em basquetebol», «classificação do hóquei»).
 // Os dados vêm das páginas da Federação de Basquetebol e do hoqueipatins.pt, lidas pela função planner-jogos. A fonte vai sempre em `links`.
 // Para o andebol e o voleibol não há fonte grátis e certa: diz-se isso e abre-se a página onde se vê.
 import { callFunction } from './sync.js';
@@ -14,7 +14,7 @@ const MOD = {
 };
 // Como se diz: [nome dito, palavra que o identifica nos dados, página no hoqueipatins.pt]
 const EQ = [[/\bbenfica\b/, 'o Benfica', 'benfica', 'sport-lisboa-e-benfica'], [/\bsporting\b(?! de tomar)/, 'o Sporting', 'sporting cp', 'sporting-clube-de-portugal'], [/\bporto\b/, 'o Porto', 'fc porto', 'futebol-clube-do-porto'], [/\bbraga\b/, 'o Braga', 'braga', 'hoquei-clube-de-braga'], [/\boliveirense\b/, 'a Oliveirense', 'oliveirense', 'uniao-desportiva-oliveirense'], [/\bbarcelos\b/, 'o Óquei de Barcelos', 'barcelos', 'oquei-clube-de-barcelos'], [/\bpacense\b/, 'a Juventude Pacense', 'pacense', 'clube-desportivo-cultural-juventude-pacense'], [/\bsanjoanense\b/, 'a Sanjoanense', 'sanjoanense', 'associacao-desportiva-sanjoanense'], [/\bvalongo\b/, 'o Valongo', 'valongo', 'associacao-desportiva-de-valongo'], [/\briba d ?ave\b/, 'o Riba de Ave', 'riba d', 'riba-dave-hoquei-clube'], [/\bcandelaria\b/, 'o Candelária', 'candelaria', 'candelaria-sport-clube'], [/\bviana\b/, 'a Juventude de Viana', 'viana', 'associacao-juventude-de-viana'], [/\btomar\b/, 'o Sporting de Tomar', 'tomar', 'sporting-clube-de-tomar'], [/\boeiras\b/, 'o Oeiras', 'oeiras', 'associacao-desportiva-de-oeiras'],
-  [/\bovarense\b/, 'a Ovarense', 'ovarense'], [/\bqueluz\b/, 'o Queluz', 'queluz'], [/\bpovoa\b/, 'o Póvoa', 'povoa'], [/\besgueira\b/, 'o Esgueira', 'esgueira'], [/\b(vitoria|guimaraes)\b/, 'o Vitória de Guimarães', 'vitoria sc'], [/\bmadeira\b/, 'o CAB Madeira', 'cab madeira'], [/\bportimonense\b/, 'o Portimonense', 'portimonense']];
+  [/\bovarense\b/, 'a Ovarense', 'ovarense'], [/\bqueluz\b/, 'o Queluz', 'queluz'], [/\bpovoa\b/, 'o Póvoa', 'povoa'], [/\besgueira\b/, 'o Esgueira', 'esgueira'], [/\b(vitoria|guimaraes)\b/, 'o Vitória de Guimarães', 'vitoria sc'], [/\bmadeira\b/, 'o CAB Madeira', 'cab madeira'], [/\boriental\b/, 'o Oriental', 'oriental'], [/\bportimonense\b/, 'o Portimonense', 'portimonense']];
 const chave = (s) => semAc(s).replace(/[^a-z0-9]+/g, ' ').trim();
 const nomeDito = (n) => { const k = chave(n); return (EQ.find((e) => k.includes(e[2])) || [])[1] || 'o ' + n; };
 const PROVA = [[/champions/i, 'para a Liga dos Campeões'], [/ta[çc]a de portugal/i, 'para a Taça de Portugal'], [/superta[çc]a/i, 'para a Supertaça'], [/elite cup/i, 'para a Elite Cup'], [/ta[çc]a hugo/i, 'para a Taça Hugo dos Santos'], [/campeonato|liga/i, 'para o campeonato']];
