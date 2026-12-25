@@ -1,6 +1,6 @@
 // Angel: «quem são os atores do Titanic», «quem realizou O Padrinho», «de que ano é o filme…», «quanto dura…», «de que trata…».
 // As respostas vêm de fichas verdadeiras, grátis e sem chave, e não da IA, que às vezes inventa nomes:
-// Wikidata (encontra o título em português ou no original) e Cinemeta (elenco pela ordem do cartaz). Só sai daqui o título.
+// Wikipédia e Wikidata (encontram o título em português ou no original) e Cinemeta (elenco pela ordem do cartaz). Só sai daqui o título.
 const META = 'https://v3-cinemeta.strem.io', WD = 'https://www.wikidata.org/w/api.php';
 export const semAc = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ROM = { ii: '2', iii: '3', iv: '4', vi: '6', vii: '7', viii: '8', dois: '2', tres: '3', quatro: '4' };
@@ -42,8 +42,10 @@ export function lerFilme(frase) {
   return null;
 }
 
-async function pede(u) {
+async function pede(u, vez = 0) {
   const r = await fetch(u, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+  // Muitos pedidos ao mesmo tempo: espera o que o serviço pede (até 5 segundos) e tenta de novo, no máximo três vezes.
+  const s = +r.headers.get('retry-after') || 1; if (r.status === 429 && vez < 3 && s <= 5) { await new Promise((ok) => setTimeout(ok, s * 1000 + 200)); return pede(u, vez + 1); }
   if (!r.ok) throw new Error('rede');
   return r.json();
 }
@@ -51,32 +53,41 @@ export const wd = (p) => pede(WD + '?' + new URLSearchParams({ format: 'json', o
 export const val = (e, p) => (e.claims?.[p] || []).filter((c) => c.rank !== 'deprecated').map((c) => c.mainsnak?.datavalue?.value).filter((v) => v != null);
 const FORA = new Set(['Q21191270', 'Q7889', 'Q3464665', 'Q5']); // episódio, jogo, temporada, pessoa
 
+const nomesDaObra = (e) => [...(e.prt || []), ...Object.values(e.labels || {}).map((x) => x.value), ...Object.values(e.aliases || {}).flat().map((x) => x.value), ...val(e, 'P1476').map((x) => x.text)];
 /** Pontos de uma ficha do Wikidata para o que se pediu; 0 é «não é isto». */
 export function pontos(e, p) {
   const id = val(e, 'P345').find((x) => /^tt\d+$/.test(x)), que = val(e, 'P31').map((x) => x.id);
   if (!id || que.some((x) => FORA.has(x))) return 0;
   const k = chaveTit(p.titulo); if (!k) return 0;
-  const nomes = [...Object.values(e.labels || {}).map((x) => x.value), ...Object.values(e.aliases || {}).flat().map((x) => x.value), ...val(e, 'P1476').map((x) => x.text)].map(chaveTit);
+  const nomes = nomesDaObra(e).map(chaveTit);
   let s = nomes.includes(k) ? 100 : nomes.some((x) => x.startsWith(k + ' ')) ? 50 : nomes.some((x) => k.length > 4 && (' ' + x + ' ').includes(' ' + k + ' ')) ? 30 : 0;
   if (!s) return 0;
+  if ((e.prt || []).some((x) => chaveTit(x) === k)) s += 40;
   s += 5 * Math.log2(1 + Object.keys(e.sitelinks || {}).length);
   const serie = eSerie(e), anos = val(e, 'P577').concat(val(e, 'P580')).map((x) => +String(x.time).slice(1, 5));
-  if (p.tipo) s += (p.tipo === 'series') === serie ? 30 : -30;
+  if (p.tipo && (p.tipo === 'series') !== serie) return 0;
   if (p.ano) { if (!anos.some((a) => Math.abs(a - p.ano) <= 1)) return 0; s += anos.includes(p.ano) ? 20 : 10; }
   return s;
 }
 const eSerie = (e) => !!(e.claims?.P2437 || e.claims?.P1113 || val(e, 'P31').some((x) => ['Q5398426', 'Q1259759', 'Q526877', 'Q581714', 'Q63952888', 'Q15416'].includes(x.id)));
 
+/** Título com que o filme estreou em Portugal, no início do artigo: «(bra: Duro de Matar; prt: Assalto ao Arranha-Céus)». */
+export const titulosPT = (t) => [...String(t || '').matchAll(/(?:[a-z]{2,3}\s*\/\s*)*\b(?:prt|pt|portugal|em portugal)(?:\s*\/\s*[a-z]{2,3})*\s*:\s*([^;)\n]+)/gi)].flatMap((m) => m[1].split(/\s+ou\s+|\s*\/\s*/)).map((x) => x.replace(/["“”«»]/g, '').trim()).filter(Boolean);
+async function naWikipedia(p) {
+  const d = await pede('https://pt.wikipedia.org/w/api.php?' + new URLSearchParams({ format: 'json', origin: '*', action: 'query', generator: 'search', gsrlimit: 6, gsrsearch: `"${p.titulo.replace(/"/g, '')}" ${p.tipo === 'series' ? 'série' : 'filme'}`, prop: 'pageprops|extracts', ppprop: 'wikibase_item', exintro: 1, explaintext: 1, exsentences: 2, exlimit: 6 }));
+  return new Map(Object.values(d.query?.pages || {}).map((x) => [x.pageprops?.wikibase_item, titulosPT(x.extract)]).filter(([q, t]) => q && t.length));
+}
 async function noWikidata(p) {
   const s = (lang) => wd({ action: 'wbsearchentities', search: p.titulo, language: lang, uselang: 'pt', limit: 10, type: 'item' }).then((d) => (d.search || []).map((x) => x.id));
   // A segunda procura só vê filmes e séries: «Titanic» sozinho traz também o navio.
   const so = wd({ action: 'query', list: 'search', srlimit: 10, srsearch: p.titulo + ' haswbstatement:P31=Q11424|P31=Q5398426|P31=Q1259759|P31=Q202866|P31=Q526877' }).then((d) => (d.query?.search || []).map((x) => x.title));
-  const r = await Promise.allSettled([s('pt'), so]);
+  // Muitos títulos portugueses («Parasitas», «Assalto ao Arranha-Céus») só estão na Wikipédia em português.
+  const [w, ...r] = await Promise.allSettled([naWikipedia(p), s('pt'), so]), prt = w.value || new Map();
   if (r.every((x) => x.status === 'rejected')) throw new Error('rede');
-  const ids = [...new Set(r.flatMap((x) => x.value || []))].filter((x) => /^Q\d+$/.test(x)).slice(0, 20);
+  const ids = [...new Set([...prt.keys(), ...r.flatMap((x) => x.value || [])])].filter((x) => /^Q\d+$/.test(x)).slice(0, 20);
   if (!ids.length) return null;
   const d = await wd({ action: 'wbgetentities', ids: ids.join('|'), props: 'claims|labels|aliases|sitelinks', languages: 'pt|pt-br|en' });
-  return Object.values(d.entities || {}).map((e) => ({ e, s: pontos(e, p) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)[0]?.e || null;
+  return Object.values(d.entities || {}).map((e) => Object.assign(e, { prt: prt.get(e.id) })).map((e) => ({ e, s: pontos(e, p) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)[0]?.e || null;
 }
 export async function nomesDe(ids) {
   if (!ids.length) return [];
@@ -102,7 +113,8 @@ export async function fichaDe(p) {
     tipo = x.tipo; m = await doCinemeta(tipo, x.id || x.imdb_id);
     if (!m) return null;
   }
-  const nome = e?.labels?.pt?.value || m?.name || e?.labels?.en?.value || p.titulo;
+  // Diz-se o título que a pessoa usou («O Padrinho»), quando a ficha o conhece.
+  const nome = (e && nomesDaObra(e).find((x) => chaveTit(x) === chaveTit(p.titulo))) || e?.labels?.pt?.value || m?.name || e?.labels?.en?.value || p.titulo;
   const anoE = e ? Math.min(...val(e, 'P577').concat(val(e, 'P580')).map((x) => +String(x.time).slice(1, 5)).filter(Boolean)) : NaN;
   const f = { nome, orig: m?.name || '', tipo, ano: parseInt(m?.releaseInfo || m?.year, 10) || (isFinite(anoE) ? anoE : 0), elenco: (m?.cast || []).filter(Boolean), real: (m?.director || []).filter(Boolean), min: minutos(m?.runtime), nota: parseFloat(m?.imdbRating) || 0, desc: m?.description || '' };
   // O Cinemeta dá os principais (às vezes só três); o Wikidata completa, sem repetir.
