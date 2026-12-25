@@ -66,8 +66,8 @@ const GRUPOS = [
       const S = new Map(await linhas('settings')), r = (S.get('casa-rot') || {}).diaria || [], ok = S.get('casa-ok:d:' + keyOf(new Date())) || [], c = (S.get('casa-compras') || []).filter((x) => !x.ok).length;
       return [r.length ? `${r.filter((x) => ok.includes(x.id)).length} de ${r.length} rotinas de hoje` : '', c ? conta(c, 'artigo por comprar', 'artigos por comprar') : 'Lista de compras vazia'];
     } },
-  { id: 'saude', nome: 'Saúde', secs: ['saude', 'relaxar', 'religiao'],
-    links: [['Medicação', 'saude', 'meds'], ['Consultas', 'saude', 'consultas'], ['Relatórios', 'saude', 'docs'], ['Relaxar', 'relaxar'], ['Religião', 'religiao']],
+  { id: 'saude', nome: 'Saúde', secs: ['saude', 'gold', 'relaxar', 'religiao'],
+    links: [['Medicação', 'saude', 'meds'], ['Consultas', 'saude', 'consultas'], ['Relatórios', 'saude', 'docs'], ['Gold 80', 'gold'], ['Relaxar', 'relaxar'], ['Religião', 'religiao']],
     acoes: [['Marcar consulta', 'saude', '[data-new="consulta"]', 'consultas'], ['Juntar medicamento', 'saude', '[data-new="med"]', 'meds'], ['Juntar relatório', 'saude', '[data-new="doc"]', 'docs']],
     async agora() {
       const a = await (await import('./saude.js')).saudeAlerts(), c = a.consultas[0];

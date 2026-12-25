@@ -3,7 +3,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
 let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHOU ') + t, v ? '' : x); if (!v) mau = 1; };
 const conta = (id) => document.getAnimations().filter((a) => a.id === id).length;
 const TEMAS = [['vidro', 'claro'], ['atelier', 'claro'], ['nexus', 'escuro'], ['brasa', 'escuro']];
-const SECOES = ['diario', 'instagram', 'trabalho', 'reunioes', 'familia', 'casa', 'saude', 'relaxar', 'livros', 'dinheiro', 'sonhos', 'herois', 'podcast', 'calendario', 'revisao', 'fotografia', 'filmes', 'musica', 'festivais', 'viagens', 'personalizar', 'inicio'];
+const SECOES = ['diario', 'instagram', 'trabalho', 'reunioes', 'familia', 'casa', 'saude', 'gold', 'relaxar', 'livros', 'dinheiro', 'sonhos', 'herois', 'podcast', 'calendario', 'revisao', 'fotografia', 'filmes', 'musica', 'festivais', 'viagens', 'personalizar', 'inicio'];
 (async () => {
   const b = await chromium.launch();
   for (const [n, [estilo, modo]] of TEMAS.entries()) {
