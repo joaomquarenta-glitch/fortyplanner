@@ -210,13 +210,12 @@ export function renderGold(main) {
           <p class="hint">Junta-as aqui depois de as marcares. São as mesmas da Saúde e avisam-te antes do dia.</p></section>`;
     }
     function planoConsultas() {
-      const z = S.perfil.zonas || [], linha = ([nome, para, re, zs]) => {
-        if (zs && !zs.some((x) => z.includes(x))) return '';
+      const z = S.perfil.zonas || [], sem = S.perfil.semConsulta || [], serve = ([nome, , , zs]) => !zs || zs.some((x) => z.includes(x)), linha = ([nome, para, re]) => {
         const cs = S.consultas.filter((c) => re.test(c.specialty || '')), prox = cs.find((c) => !c.done && c.date >= hojeK()), porVer = cs.find((c) => !c.done && c.date < hojeK()), feita = cs.filter((c) => c.done).at(-1);
         const [cl, txt] = prox ? ['marcada', `Marcada para ${dia(prox.date)}`] : porVer ? ['', `Era a ${dia(porVer.date)}`] : feita ? ['feita', `Feita a ${dia(feita.date)}`] : ['', 'Por marcar'];
-        return `<li><div><b>${nome}</b><span>${para}</span></div><em class="${cl}">${txt}</em>${prox ? `<button class="btn ghost small" data-cons="${prox.id}">Ver</button>` : porVer ? `<button class="btn small" data-cons="${porVer.id}">Já foste?</button>` : `<button class="btn${feita ? ' ghost' : ''} small" data-nova="${nome}">${feita ? 'Marcar outra' : 'Juntar data'}</button>`}</li>`;
+        return `<li><div><b>${nome}</b><span>${para}</span></div><em class="${cl}">${txt}</em>${prox ? `<button class="btn ghost small" data-cons="${prox.id}">Ver</button>` : porVer ? `<button class="btn small" data-cons="${porVer.id}">Já foste?</button>` : `<button class="btn${feita ? ' ghost' : ''} small" data-nova="${nome}">${feita ? 'Marcar outra' : 'Juntar data'}</button>`}<button class="icon-btn sm" data-semc="${nome}" aria-label="Tirar ${nome} do plano">×</button></li>`;
       };
-      return `<section class="card sd-panel sd-wide"><h2 class="card-title">O plano de consultas</h2><p>Por esta ordem, sem pressa. O teu médico pode mudá-la.</p><ol class="gd-pc">${CONSULTAS.map(linha).join('')}</ol>
+      return `<section class="card sd-panel sd-wide"><h2 class="card-title">O plano de consultas</h2><p>Por esta ordem, sem pressa. O teu médico pode mudá-la.</p><ol class="gd-pc">${CONSULTAS.filter((c) => serve(c) && !sem.includes(c[0])).map(linha).join('')}</ol>${CONSULTAS.some((c) => serve(c) && sem.includes(c[0])) ? `<div class="gd-lin gd-fora"><span>Tiraste do plano:</span>${CONSULTAS.filter((c) => serve(c) && sem.includes(c[0])).map(([n]) => `<button class="btn ghost small" data-poec="${n}">Repor ${n}</button>`).join('')}</div>` : ''}
         <label class="gd-c gd-onde"><span>Onde tens as tuas consultas, se quiseres dizer</span><input data-sistema maxlength="80" autocomplete="off" value="${esc(S.perfil.sistema)}" placeholder="Ex.: centro de saúde, hospital, seguro"></label></section>`;
     }
     const noSns = () => !S.perfil.sistema || /\bsns\b|centro de sa[uú]de|\busf\b/i.test(S.perfil.sistema);
@@ -263,6 +262,7 @@ export function renderGold(main) {
       if (d.mes) { const [a, m] = st.mes.split('-').map(Number); st.mes = keyOf(new Date(a, m - 1 + Number(d.mes), 1)).slice(0, 7); st.diaC = ''; paint(); main.querySelector(`[data-mes="${d.mes}"]`)?.focus({ preventScroll: true }); return; }
       if (d.diac !== undefined) { st.diaC = st.diaC === d.diac ? '' : d.diac; paint(); if (d.diac) main.querySelector(`.gd-cal [data-diac="${d.diac}"]`)?.focus({ preventScroll: true }); return; }
       if (d.nova !== undefined) { fx.openEditor('consulta', null, { specialty: d.nova, date: st.diaC || hojeK(), place: S.perfil.sistema }); return; }
+      if (d.semc || d.poec) { const s = (S.perfil.semConsulta || []).filter((n) => n !== d.poec); await guardaPerfil({ semConsulta: d.semc ? [...s, d.semc] : s }); paint(); toast(d.semc ? 'Tirada do plano. Podes repor quando quiseres.' : 'Está outra vez no plano.'); return; }
       if (d.cons) { fx.openEditor('consulta', S.consultas.find((c) => c.id === d.cons)); return; }
       if (d.doc) { fx.abreDoc(S.docs.find((x) => x.id === d.doc)); return; }
       if (d.ementa) { st.dia = Number(d.ementa); paint(); return; }
