@@ -67,16 +67,9 @@ export const FOCOS = [
   ['Parar quando já não há fome', 'Pedir ajuda numa coisa, sem vergonha']
 ];
 
-// Ementa de exemplo, à portuguesa: [pequeno-almoço, almoço, lanche, jantar]. A quantidade é a do prato, sem pesar comida.
-export const EMENTA = [
-  ['Iogurte natural com aveia e maçã', 'Sopa de legumes. Dourada grelhada, batata cozida e brócolos', 'Um punhado de nozes e uma pera', 'Omelete de cogumelos e espinafres, com salada de tomate'],
-  ['Pão de mistura com queijo fresco e tomate', 'Sopa de agrião. Frango estufado com arroz e feijão-verde', 'Iogurte natural com canela', 'Salada de grão com atum ao natural, ovo cozido e pimento'],
-  ['Papas de aveia com banana', 'Sopa de abóbora. Bacalhau no forno com couve e grelos', 'Maçã e queijo fresco', 'Creme de cenoura. Peito de peru grelhado com legumes salteados'],
-  ['Ovo mexido com pão integral', 'Sopa juliana. Feijoada de legumes com arroz', 'Iogurte natural com frutos vermelhos', 'Sardinhas ou cavala em conserva, com salada e batata-doce'],
-  ['Iogurte natural com kiwi e nozes', 'Caldo verde sem chouriço. Bife de peru com massa integral e salada', 'Uma laranja e amêndoas', 'Pescada cozida com ovo, cenoura e feijão-verde'],
-  ['Pão de centeio com ovo cozido', 'Sopa de nabiças. Lentilhas estufadas com legumes', 'Iogurte natural com maçã', 'Lulas grelhadas com salada grande'],
-  ['Panqueca de aveia e banana', 'Sopa de peixe. Frango assado sem pele, com arroz e salada', 'Pera e queijo fresco', 'Creme de courgette. Tosta integral com atum e tomate']
-];
+// Pequenos-almoços e lanches, um por dia. Os almoços e jantares estão em gold-pratos.js. A quantidade é a do prato, sem pesar comida.
+export const MANHAS = ['Iogurte natural com aveia e maçã', 'Pão de mistura com queijo fresco e tomate', 'Papas de aveia com banana', 'Ovo mexido com pão integral', 'Iogurte natural com kiwi e nozes', 'Pão de centeio com ovo cozido', 'Panqueca de aveia e banana'];
+export const LANCHES = ['Um punhado de nozes e uma pera', 'Iogurte natural com canela', 'Maçã e queijo fresco', 'Iogurte natural com frutos vermelhos', 'Uma laranja e amêndoas', 'Iogurte natural com maçã', 'Pera e queijo fresco'];
 
 // O que se pode levar à consulta para ter um sim ou um não.
 export const ATIVIDADES = [

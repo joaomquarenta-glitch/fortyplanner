@@ -13,7 +13,7 @@ import { db } from './db.js';
 import { vibra } from './toque.js';
 import { caixaVazia } from './vazio.js';
 import { re } from './reais.js';
-import { abreIngredientes, simples } from './casa-receitas.js';
+import { abreIngredientes, isoSemana, segundaDe, simples, somaHabituais } from './casa-receitas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -21,8 +21,6 @@ const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-function isoSemana(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return t.getUTCFullYear() + '-W' + pad(Math.ceil(((t - y0) / 864e5 + 1) / 7)); }
-const segundaDe = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(0, 0, 0, 0); return x; };
 
 const ROT_BASE = {
   diaria: ['Fazer a cama', 'Lavar a loiça ou pôr a máquina', 'Limpar a bancada da cozinha', 'Arrumar 10 minutos', 'Tirar o lixo se estiver cheio'],
@@ -102,7 +100,7 @@ export function renderCasa(main) {
     }
     return st.hab.map((k) => { const b = HAB_BASE.find(([t]) => simples(t) === k) || []; return { k, t: H[k]?.t || b[0], cat: H[k]?.cat || b[1] || 'Outros' }; });
   }
-  const contaVarios = (xs, mais = 1) => { const H = { ...get('casa-habituais', {}) }; for (const { t, cat } of xs) { const k = simples(t), x = H[k] || { n: 0 }; H[k] = { ...x, t: x.t || t, cat, n: Math.max(0, (x.n || 0) + mais) }; } return set('casa-habituais', H); };
+  const contaVarios = (xs, mais = 1) => set('casa-habituais', somaHabituais(get('casa-habituais', {}), xs, mais));
   const contaHab = (t, cat, mais = 1) => contaVarios([{ t, cat }], mais);
   const habHtml = (L) => { const xs = habituais(); const na = new Set(L.filter((x) => !x.ok).map((x) => simples(x.t)));
     return `<div class="cs-hab"><div class="cs-hab-h"><h4>Costumas comprar</h4><button class="btn ghost small" data-a="edithab">${st.editHab ? 'Feito' : 'Editar'}</button></div>
