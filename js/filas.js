@@ -19,8 +19,12 @@ export const fila = (id, caixas) => {
   return `<section class="in-fila" data-fila="${id}" aria-label="${nome}"><div class="fx-rolo">${caixas}</div>${seta('e')}${seta('d')}<div class="fx-pts">${cs.map(([c, , n]) => `<button type="button" data-fl="${c}">${typeof n === 'function' ? n() : n}</button>`).join('')}</div></section>`;
 };
 
+// A fila do corpo abre na caixa que faz falta àquela hora: o Sono até ao meio-dia, a Água até às 18 h, o Movimento ao fim do dia.
+const daHora = () => { const h = new Date().getHours(); return h < 12 ? 'sono' : h < 18 ? 'agua' : 'mov'; };
+
 export function montaFilas(main) {
   const onde = {}; // fila → caixa que está à vista; sobrevive a cada redesenho do Início
+  let hora = null;
   const caixas = (el) => FILAS.find((f) => f[0] === el.dataset.fila)[2].map(([id, s]) => ({ id, el: el.querySelector('.fx-rolo ' + s) })).filter((c) => c.el && c.el.getClientRects().length)
     .map((c) => ({ ...c, r: c.el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
   const meio = (r) => r.left + r.width / 2;
@@ -35,7 +39,8 @@ export function montaFilas(main) {
   function vai(el, id, suave = true) {
     const c = caixas(el).find((x) => x.id === id), R = el.querySelector('.fx-rolo'); if (!c) return;
     onde[el.dataset.fila] = id;
-    R.scrollTo({ left: R.scrollLeft + meio(c.r) - meio(R.getBoundingClientRect()), behavior: suave && !calmo() ? 'smooth' : 'instant' });
+    const d = meio(c.r) - meio(R.getBoundingClientRect()); if (Math.abs(d) < 1) return; // já lá está: mandar deslizar parava o deslizar da página
+    R.scrollTo({ left: R.scrollLeft + d, behavior: suave && !calmo() ? 'smooth' : 'instant' });
   }
   const passo = (el, d) => { const cs = caixas(el), c = cs[atual(el, cs) + d]; if (c) vai(el, c.id); };
   // Carregar numa caixa que só espreita ao lado trá-la para o meio, em vez de carregar num botão meio tapado.
@@ -59,6 +64,7 @@ export function montaFilas(main) {
   return {
     // depois de cada redesenho do Início
     poe() {
+      if (hora !== daHora()) onde.corpo = hora = daHora(); // ao abrir, ou quando muda a parte do dia; no resto do tempo manda quem usa
       tam.disconnect(); refeitas.disconnect();
       main.querySelectorAll('.in-fila').forEach((el) => {
         const R = el.querySelector('.fx-rolo'); let t = 0;
@@ -68,6 +74,8 @@ export function montaFilas(main) {
     },
     // depois de mudar a ordem ou de esconder caixas
     marca() { main.querySelectorAll('.in-fila').forEach(marca); },
+    // abre a fila nesta caixa
+    abre(id) { const el = main.querySelector(`[data-fila="${filaDe(id)}"]`); if (el) { vai(el, id, false); marca(el); } },
     fim() { tam.disconnect(); refeitas.disconnect(); main.removeEventListener('click', clique, true); main.removeEventListener('focusin', foco); }
   };
 }

@@ -43,7 +43,7 @@ const folga = () => { const f = document.querySelector('.in-faixa'), b = f.query
     await p.click('.cx-agua .btn >> nth=0'); await p.waitForTimeout(300); ok('mais um copo', /^1 L de 2 L/.test(await t('.cx-agua .cx-p')) && /4 de 8/.test(await t('.cx-agua .cx-n')));
     ok('o teclado continua no mesmo botão', await p.evaluate(() => document.activeElement.dataset.corpo === 'agua'));
     // arrastar a lua até ao topo do arco são 6 horas
-    await p.locator('.sono-arco').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
+    await p.click('[data-fl=sono]'); await p.locator('.sono-arco').scrollIntoViewIfNeeded(); await p.waitForTimeout(1000); // a fila acaba de deslizar antes de se agarrar a lua
     const pt = (x, y) => p.evaluate(([a, c]) => { const q = new DOMPoint(a, c).matrixTransform(document.querySelector('.sono-arco').getScreenCTM()); return [q.x, q.y]; }, [x, y]);
     await p.mouse.move(...await pt(190, 45)); await p.mouse.down(); await p.mouse.move(...await pt(120, 16), { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400);
     ok('a lua no topo do arco são 6 horas', await p.getAttribute('.sono-arco', 'aria-valuenow') === '6');

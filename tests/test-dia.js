@@ -11,6 +11,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.dia-agua, .cx-agua');
     console.log(name, 'theme', await p.evaluate(() => document.documentElement.dataset.theme));
     for (let i = 0; i < 3; i++) await p.click('[data-corpo=agua][data-d="1"]');
+    await p.waitForFunction(() => /^0,75 L/.test(document.querySelector('.cx-agua .cx-p').textContent)); // só escreve depois de os três copos estarem desenhados
     const bebe = async (v) => { await p.fill('[data-qt=agua] input', v); await p.press('[data-qt=agua] input', 'Enter'); await p.waitForTimeout(250); return (await p.textContent('.dia-agua')).replace(/\s+/g, ' '); };
     const dizer = (n, c) => { console.log(name, c ? 'ok' : 'FALHOU', n); if (!c) errs.push(name + ': ' + n); };
     dizer('330 ml somam-se aos três copos', /1,08 L de 2 L/.test(await bebe('330'))); dizer('meio litro também', /1,58 L de 2 L/.test(await bebe('500')));
@@ -32,6 +33,10 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.click('[data-a=passos-undo]'); await p.waitForTimeout(250); certo('passos: desfazer volta ao anterior', /3 200 de 8 000/.test((await p.textContent('.dia-mov')).replace(/\s+/g, ' ')));
     certo('passos: um número impossível não entra', /3 200 de 8 000/.test(await passos('999999')));
     await p.fill('[data-qt=passos] input', ''); await p.click('[data-a=passos-meta]'); certo('passos: a meta muda no mesmo campo', /3 200 de 10 000/.test(await passos('10000')) && await mov() === 20);
+    { // tocar enquanto os dados ainda estão a ser lidos não perde o copo
+      const copos = () => p.evaluate(() => document.querySelector('.cx-agua .cx-n').textContent), antes = await copos();
+      await p.evaluate(async () => { document.activeElement.blur(); const { db } = await import('./js/db.js'), all = db.all; db.all = async (...a) => { const r = await all.apply(db, a); await new Promise((f) => setTimeout(f, 500)); return r; }; window.dispatchEvent(new Event('fp-sync')); await new Promise((f) => setTimeout(f, 100)); document.querySelector('[data-corpo=agua][data-d="1"]').click(); await new Promise((f) => setTimeout(f, 50)); window.depois = document.querySelector('.cx-agua .cx-n').textContent; await new Promise((f) => setTimeout(f, 1800)); db.all = all; });
+      certo('um copo dado durante a leitura não se perde ' + antes + ' / ' + await copos(), await copos() !== antes && await copos() === await p.evaluate(() => window.depois)); }
     await p.click('[data-roda=eu]'); await p.waitForSelector('.in-roda-eu');
     await p.$eval('[data-rodaeu=dinheiro]', (el) => { el.value = 2; el.dispatchEvent(new Event('input', { bubbles: true })); });
     await p.waitForTimeout(700);

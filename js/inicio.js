@@ -162,7 +162,7 @@ export function renderInicio(main) {
   let palco = null; // só no tema «Nuvens»
   let faixa = null; // a faixa que passa para os lados
   const filas = montaFilas(main); // as caixas que passam para os lados
-  const bento = initBento(main, () => filas.marca());
+  const bento = initBento(main, () => filas.marca(), (id) => filas.abre(id));
   const toast = (msg) => { const t = $('#in-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
   const screen = () => document.body.classList.contains('screen-mode');
   const clockText = () => { const n = new Date(); return { time: pad(n.getHours()) + ':' + pad(n.getMinutes()), date: DIAS[n.getDay()] + ', ' + n.getDate() + ' de ' + MESES[n.getMonth()] }; };
