@@ -6,7 +6,7 @@ import { palavras } from './cofre.js';
 import { weatherSvg } from './icones.js';
 import { saudeAlerts } from './saude.js';
 import { holidays } from './feriados.js';
-import { eventosDoDia } from './eventos.js';
+import { avisaNoDia, eventosDoDia } from './eventos.js';
 import { getFoco, remaining, startFoco, pauseFoco } from './foco.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -100,7 +100,7 @@ async function gather() {
   const evAll = pick('evento:').filter((e) => e && e.date);
   const calNotes = eventosDoDia(evAll, today);
   const evProx = [];
-  for (let i = 1; i <= 14 && evProx.length < 4; i++) { const k = addDays(today, i); eventosDoDia(evAll, k).forEach((e) => evProx.push({ e, k })); }
+  for (let i = 1; i <= 14 && evProx.length < 4; i++) { const k = addDays(today, i); eventosDoDia(evAll, k).filter((e) => avisaNoDia(e, k)).forEach((e) => evProx.push({ e, k })); }
   const fer = holidays(Number(year), { carnaval: S.get('cal-carnaval') !== false, lisboa: S.get('cal-lisboa') !== false })[today] || null;
   let saude = { consultas: [], late: [] };
   try { saude = await saudeAlerts(); } catch (e) { /* sem saúde */ }

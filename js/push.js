@@ -5,7 +5,7 @@
 // a hora e um bloco cifrado: quem decifra é o próprio telemóvel (sw.js).
 import { db } from './db.js';
 import { pushReady, sealText, syncApi, onSyncState } from './sync.js';
-import { loadEventos, occursOn, keyOf } from './eventos.js';
+import { loadEventos, avisaNoDia, keyOf } from './eventos.js';
 
 export const VAPID_PUBLIC = 'BGRb3D2yaHndnDYje1Pg-2onZ_CjW-ehXVBXt84Lkub9hXsBYm6BiTubr2YuMfoj95DRgN5dFjO3wOLJgoVVahs';
 const LS = 'fp-push';
@@ -45,7 +45,7 @@ export async function buildAvisos(now = new Date()) {
     const r = Number(e.remind);
     if (!(r >= 0)) continue;
     for (const k of days.concat(keyOf(addDays(now, DAYS)), keyOf(addDays(now, DAYS + 7)))) {
-      if (!occursOn(e, k)) continue;
+      if (!avisaNoDia(e, k)) continue;
       const timed = !(e.allDay || !e.start);
       const fire = new Date(at(k, timed ? e.start : '09:00').getTime() - r * 60000);
       add(fire, 'fp-ev-' + e.id + '-' + k, e.title || 'Evento', diaTxt(k, fire) + (timed ? ' às ' + e.start : ''), e.url || './#/calendario');

@@ -6,7 +6,7 @@ import { callFunction } from './sync.js';
 import { holidays } from './feriados.js';
 import { startFoco, pauseFoco } from './foco.js';
 import { getAspeto, applyAspeto } from './aspeto.js';
-import { saveEvento, loadEventos, eventosDoDia, EV_COLORS, LEMBRETES, lembreteLabel, repeteLabel } from './eventos.js';
+import { saveEvento, loadEventos, eventosDoDia, EV_COLORS, LEMBRETES, lembreteLabel, repeteLabel, diasDito } from './eventos.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -68,6 +68,31 @@ function tiraData(original, base = new Date()) {
   ];
   for (const [r, f] of rx) { const m = t.match(r); if (m) { date = f(m); t = t.replace(r, ' '); break; } }
   return { date, rest: t.replace(/\s+,/g, ',').replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim() };
+}
+
+// Vários dias seguidos: «do dia 3 ao dia 10», «de 3 a 10 de janeiro», «de quinta a domingo», «de amanhã até sábado», «dia 3 durante 5 dias».
+// «de segunda a sexta» sozinho continua a querer dizer dias úteis (tiraOpcoes).
+const MESRX = 'janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro';
+const DIARX = `(hoje|depois de amanh[ãa]|amanh[ãa]|(?:segunda|terça|terca|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira|\\sfeira)?|(?:dias?\\s)?\\d{1,2}(?:\\s(?:de\\s)?(?:${MESRX}))?)`;
+const RXDIAS = [new RegExp(`\\s(?:(?:d[eoa]|desde(?:\\s[oa])?|n[oa]s?)\\s)?${DIARX}\\s(?:até\\s(?:ao\\s|à\\s|a\\s)?|ate\\s(?:ao\\s|a\\s)?|ao\\s|à\\s|a\\s)${DIARX}(?=[\\s,.;!?])`, 'i'), new RegExp(`\\sentre\\s(?:[oa]\\s)?${DIARX}\\se\\s(?:[oa]\\s)?${DIARX}(?=[\\s,.;!?])`, 'i')];
+const ate31 = (a, b) => +a > 0 && +a < 32 && +b > 0 && +b < 32;
+function tiraDias(original, base = new Date()) {
+  const t = ' ' + original + ' ', nada = { de: null, ate: null, rest: original }, arruma = (x) => x.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
+  for (const rx of RXDIAS) {
+    const m = t.match(rx); if (!m) continue; let [, a, b] = m; const num = (x) => /\d/.test(x), mes = (x) => new RegExp(MESRX, 'i').test(x), dito = (x) => /^\d+$/.test(x) ? 'dia ' + x : x.replace(/^dias\s/i, 'dia ');
+    if ((num(a) || num(b)) && !/dia/i.test(a + b) && !mes(a) && !mes(b) && !(/\bf[ée]rias(?=\s)/i.test(t) && /\sde\s/i.test(m[0]) && ate31(a, b))) continue; // «de 3 a 5 pessoas», «das 10 às 11»
+    let prox = null; if (!num(a) && !num(b)) prox = t.match(/\s(?:d[ao]|na|para a|esta|desta)?\s?(?:pr[óo]xima\s)?semana(?:\sque vem)?(?=[\s,.;!?])/i);
+    if (/^segunda/i.test(a) && /^sexta/i.test(b) && !prox && !/\bf[ée]rias|viagem|baixa\b/i.test(t)) continue;
+    let de, ate; const na = +(a.match(/\d+/) || [])[0], ini = prox && !/\s(esta|desta)\s/i.test(prox[0]) ? addDays(tiraData('semana que vem', base).date, -1) : base;
+    if (num(a) && !mes(a) && mes(b)) { ate = tiraData(dito(b), base).date; de = new Date(ate.getFullYear(), ate.getMonth() - (na > ate.getDate() ? 1 : 0), na); }
+    else { de = tiraData(dito(a), ini).date; ate = de && tiraData(dito(b), de).date; }
+    if (!de || !ate || ate <= de || (ate - de) / 864e5 > 370) continue;
+    let rest = t.replace(m[0], ' '); if (prox) rest = rest.replace(prox[0], ' ');
+    return { de, ate, rest: arruma(rest) };
+  }
+  const m = t.match(/\s(?:durante|por)\s(\d+|uma?|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|quinze)\s(dias|semanas?)(?=[\s,.;!?])/i), d = m && tiraData(arruma(t.replace(m[0], ' ').replace(/\sa partir (?=d)/i, ' ').replace(/\sdo (?=dia\s)/i, ' ')), base);
+  if (d && d.date) { const n = numero(m[1]) * (/semana/i.test(m[2]) ? 7 : 1); if (n > 1) return { de: d.date, ate: addDays(d.date, n - 1), rest: d.rest }; }
+  return nada;
 }
 
 // ---------- o que a app sabe responder ----------
@@ -145,6 +170,7 @@ function lerTarefa(original) {
 const faz = async (l) => (l.erro ? { text: l.erro } : l.faz());
 
 function lerPostit(original, dataDef = null) {
+  if (tiraDias(original).ate) return lerEvento(original, dataDef);
   const opc = tiraOpcoes(original);
   const { date, rest } = tiraData(opc.rest);
   const text = cap1(rest.replace(/^(de|que)\s/i, '').trim());
@@ -242,8 +268,8 @@ const VERBO_AGENDA = /^(?:marca(?:r|-me)?|agenda(?:r)?|regista(?:r)?|adiciona(?:
 const PALAVRA_AGENDA = /\b(agenda|calend[aá]rio|evento|compromisso|reuni[ãa]o|consulta|jantar|almo[cç]o|encontro|marca[cç][ãa]o|entrevista|anivers[aá]rio|festa|viagem|voo|dentista|m[ée]dico|cabeleireiro|ginásio|ginasio)\b/i;
 
 function lerEvento(original, dataDef = null) {
-  const opc = tiraOpcoes(original);
-  const d0 = tiraData(opc.rest);
+  const v = tiraDias(original), opc = tiraOpcoes(v.rest);
+  const d0 = v.ate ? { date: v.de, rest: opc.rest } : tiraData(opc.rest);
   const h0 = tiraIntervalo(d0.rest);
   let title = h0.rest
     .replace(VERBO_AGENDA, ' ')
@@ -260,10 +286,12 @@ function lerEvento(original, dataDef = null) {
   const semDia = !d && !dataDef; d = d || dataDef || new Date(); const k = keyOf(d);
   const timed = !!h0.start;
   const ev = { title: title.slice(0, 160), date: k, start: h0.start || '', end: h0.end || '', allDay: !timed, remind: opc.remind ?? (timed ? 60 : 0), sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' };
-  const quando = k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
-  const horas = timed ? (h0.end ? ` das ${h0.start} às ${h0.end}` : ` às ${h0.start}`) : ', o dia inteiro';
-  const lemb = ev.remind < 0 ? ' Sem lembrete.' : timed ? ` Lembrete ${lembreteLabel(ev.remind).toLowerCase()}, com som.` : ` Aviso-te às 9h${ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : ''}.`;
-  const rep = ev.repeat !== 'none' ? ` Repete: ${repeteLabel(ev.repeat).toLowerCase()}.` : '';
+  if (v.ate) { ev.until = keyOf(v.ate); ev.seguido = !timed && !opc.repeat; if (!opc.repeat) ev.repeat = 'daily'; }
+  const n = v.ate ? Math.round((v.ate - v.de) / 864e5) + 1 : 1;
+  const quando = v.ate ? diasDito(k, ev.until).replace('Do', 'do') : k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
+  const horas = timed ? (h0.end ? ` das ${h0.start} às ${h0.end}` : ` às ${h0.start}`) : v.ate ? `, ${n} dias` : ', o dia inteiro';
+  const lemb = ev.remind < 0 ? ' Sem lembrete.' : timed ? ` Lembrete ${lembreteLabel(ev.remind).toLowerCase()}, com som.` : ` Aviso-te às 9h${ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : ''}${ev.seguido ? ', só para o primeiro dia' : ''}.`;
+  const rep = ev.repeat !== 'none' && !ev.seguido ? ` Repete: ${repeteLabel(ev.repeat).toLowerCase()}.` : '';
   const hoje = semDia ? ' Como não disseste o dia, ' : '';
   return { resumo: `Agenda: ${title}, ${quando}${horas}.${lemb}${rep}`, date: d, ev, faz: async () => {
     await saveEvento(ev);
@@ -348,7 +376,7 @@ async function igInfo(n) {
   return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
 }
 
-const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «quem são os atores do Titanic»; «quando joga o Benfica»; «qual é a capital da Austrália»; «um restaurante no Chiado» ou «onde posso beber um copo»; «como correu a semana» ou o mês; «gostei do restaurante tal», para o sugerir primeiro; «põe leite e ovos nas compras»; ou várias coisas de uma vez, e eu mostro-te antes de fazer; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «quem são os atores do Titanic»; «quando joga o Benfica»; «qual é a capital da Austrália»; «um restaurante no Chiado» ou «onde posso beber um copo»; «como correu a semana» ou o mês; «gostei do restaurante tal», para o sugerir primeiro; «põe leite e ovos nas compras»; «muda o dentista para quinta às 10h»; «apaga a reunião de amanhã»; «marca férias do dia 3 ao dia 10»; «quando joga o Benfica em hóquei»; ou várias coisas de uma vez, e eu mostro-te antes de fazer; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
 // «Bom dia»: tempo, agenda, tarefas, aniversários, episódios e contactos, dito de seguida.
 export async function resumoManha(agora = new Date()) {
@@ -373,9 +401,10 @@ const eTarefa = (o) => o.match(/^(?:cria(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|n
 const eAgenda = (o) => (VERBO_AGENDA.test(o) && (PALAVRA_AGENDA.test(norm(o)) || !!tiraIntervalo(o).start || !!tiraData(o).date)) || /^(marca|marcar|agenda|agendar)\b/i.test(o);
 const eLembrete = (o) => o.match(/^(?:lembra-me|lembra me|lembrar-me|lembra|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
 // O que vg-varios.js precisa para ler uma frase com vários pedidos.
-const LER = { eTarefa, eAgenda, eLembrete, lerTarefa, lerEvento, lerPostit, lerMovimento, tiraData, tiraIntervalo, tiraOpcoes, norm, addDays, nice };
+export const LER = { eTarefa, eAgenda, eLembrete, lerTarefa, lerEvento, lerPostit, lerMovimento, tiraData, tiraDias, tiraIntervalo, tiraOpcoes, numero, norm, addDays, nice };
 
 const SABE = [
+  [/\b(basquetebol|basquete|basket|hoquei|andebol|voleibol|volei)\b/, './vg-modal.js', 'falaModal'],
   [/\b(joga|jogam|jogou|jogos?|selecao|classificacao|tabela|lugar|pontos|posicao|ficou|resultado|ganhou|perdeu|empatou|venceu|correu|acabou|lidera|frente|primeiro|como (esta|vai|foi)|quanto (esta|vai|foi))\b/, './vg-jogos.js', 'falaJogo'],
   [/\b(at(or|riz)(es)?|act(or|riz)(es)?|elenco|protagonistas?|realizou|dirigiu|realizador|realizadora|filme|serie|telenovela|novela|minisserie|documentario|que ano|quando|dura|demora|duracao|nota|trata|fala|historia|sobre o que)\b/, './vg-filmes.js', 'falaFilme'],
   [/\b(capita(l|is)|habitantes|populacao|pessoas|moeda|dinheiro|linguas?|idiomas?|fala|falam|area|superficie|quadrados|tamanho|fronteiras?|vizinhos|presidente|ministr[oa]|onde|continente|fala-me|conta-me|sabes|informac\w+)\b/, './vg-paises.js', 'falaPais'],
@@ -461,6 +490,7 @@ export async function responder(frase) {
   }
   // Uma frase com hora marcada é quase sempre um compromisso: "reunião com o Rui amanhã às 10".
   if (temHora) return faz(lerEvento(o));
+  if (/^(estou|vou|tenho|tiro)\b.*\bferias\b|^ferias\b/.test(n) && tiraDias(o).ate) return faz(lerEvento(o.replace(/^.*?f[ée]rias/i, 'Férias')));
   return perguntaIA(o);
 }
 

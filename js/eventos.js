@@ -33,6 +33,13 @@ export async function saveEvento(ev) {
 const avisaEv = () => window.dispatchEvent(new CustomEvent('fp-eventos'));
 export async function delEvento(id) { await db.del('settings', 'evento:' + id); window.dispatchEvent(new CustomEvent('fp-eventos')); }
 
+// Dias inteiros seguidos (férias, viagens): guardam-se como «todos os dias» com último dia e a marca `seguido`. São um só compromisso, ao contrário de «tomar o remédio todos os dias até dia 10».
+export const emBloco = (e) => !!e.seguido && e.repeat === 'daily' && !!e.until && e.until > e.date && (e.allDay || !e.start);
+// O aviso de um bloco toca só antes do primeiro dia.
+export const avisaNoDia = (e, k) => occursOn(e, k) && (!emBloco(e) || k === e.date);
+export function diasDito(a, b) { const x = fromKey(a), y = fromKey(b), m = (d) => ' de ' + MESES[d.getMonth()] + (y.getFullYear() !== x.getFullYear() ? ' de ' + d.getFullYear() : ''); return `Do dia ${x.getDate()}${a.slice(0, 7) === b.slice(0, 7) ? '' : m(x)} ao dia ${y.getDate()}${m(y)}`; }
+export const ritmo = (e) => (emBloco(e) ? diasDito(e.date, e.until) : !e.repeat || e.repeat === 'none' ? '' : repeteLabel(e.repeat) + (e.until ? ', até ' + fromKey(e.until).getDate() + ' de ' + MESES[fromKey(e.until).getMonth()] : ''));
+
 // O evento acontece no dia k?
 export function occursOn(e, k) {
   if (!e.date || k < e.date) return false;
@@ -77,14 +84,14 @@ function icsText(e) {
   const nextDay = (k) => { const d = fromKey(k); d.setDate(d.getDate() + 1); return keyOf(d); };
   const fold = (s) => String(s).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
   const rr = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY' }[e.repeat || 'none'];
-  const allDay = e.allDay || !e.start;
+  const allDay = e.allDay || !e.start, bloco = emBloco(e) && !(e.skip || []).length;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FortyPlanner//PT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
     'UID:fp-ev-' + e.id + '@fortyplanner', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''),
     allDay ? 'DTSTART;VALUE=DATE:' + dt(e.date) : 'DTSTART:' + dt(e.date, e.start),
-    allDay ? 'DTEND;VALUE=DATE:' + dt(nextDay(e.date)) : 'DTEND:' + dt(e.date, e.end && e.end > e.start ? e.end : e.start),
+    allDay ? 'DTEND;VALUE=DATE:' + dt(nextDay(bloco ? e.until : e.date)) : 'DTEND:' + dt(e.date, e.end && e.end > e.start ? e.end : e.start),
     'SUMMARY:' + fold(e.title)];
   if (e.notes) lines.push('DESCRIPTION:' + fold(e.notes));
-  if (rr) lines.push('RRULE:' + rr + (e.until ? ';UNTIL=' + dt(e.until) : ''));
+  if (rr && !bloco) lines.push('RRULE:' + rr + (e.until ? ';UNTIL=' + dt(e.until) : ''));
   if (Number(e.remind) >= 0) {
     const mins = Number(e.remind) + (allDay ? -9 * 60 : 0); // dia inteiro: conta a partir das 9h
     const trig = mins >= 0 ? '-PT' + mins + 'M' : 'PT' + (-mins) + 'M';
@@ -106,6 +113,7 @@ export function openEventoEditor(ev, opts = {}) {
   const isNew = !ev || !ev.id;
   const e = { title: '', date: opts.date || keyOf(new Date()), start: '', end: '', allDay: false, remind: 60, sound: true, repeat: 'none', color: EV_COLORS[0], notes: '', ...(ev || {}) };
   if (!e.id) e.id = uid();
+  if (emBloco(e)) e.repeat = 'none'; // mostra-se como «uma vez», com último dia
   if (isNew && !e.start && !ev?.allDay) { const n = new Date(); n.setMinutes(0); n.setHours(Math.min(22, n.getHours() + 1)); e.start = pad(n.getHours()) + ':00'; e.end = pad(Math.min(23, n.getHours() + 1)) + ':00'; }
   const dlg = document.createElement('dialog');
   dlg.className = 'ig-dialog card ev-dialog';
@@ -120,6 +128,7 @@ export function openEventoEditor(ev, opts = {}) {
     </div>
     <div class="ev-rows">
       <label class="ev-row"><span>Dia inteiro</span><input type="checkbox" name="allDay" class="ev-switch" ${e.allDay ? 'checked' : ''}></label>
+      <label class="ev-row"><span data-ev-ult>Último dia</span><input type="date" name="until" min="${esc(e.date)}" value="${esc(e.until || '')}"></label>
       <label class="ev-row"><span>Lembrete</span><select name="remind">${LEMBRETES.map(([v, l]) => `<option value="${v}"${String(v) === String(e.remind) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="ev-row"><span>Alerta de som</span><input type="checkbox" name="sound" class="ev-switch" ${e.sound !== false ? 'checked' : ''}></label>
       <label class="ev-row"><span>Repetições</span><select name="repeat">${REPETE.map(([v, l]) => `<option value="${v}"${v === e.repeat ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -138,10 +147,13 @@ export function openEventoEditor(ev, opts = {}) {
   document.body.appendChild(dlg);
   const f = dlg.querySelector('form');
   const syncAllDay = () => { const on = f.allDay.checked; f.start.disabled = on; f.end.disabled = on; dlg.querySelectorAll('.ev-t').forEach((x) => x.classList.toggle('off', on)); };
+  const syncUlt = () => { f.until.min = f.date.value; dlg.querySelector('[data-ev-ult]').textContent = f.repeat.value === 'none' ? 'Último dia, se durar vários' : 'Repete até'; };
+  syncUlt(); f.date.addEventListener('change', () => { if (f.until.value && f.until.value < f.date.value) f.until.value = ''; syncUlt(); }); f.repeat.addEventListener('change', syncUlt);
   syncAllDay();
   f.allDay.addEventListener('change', syncAllDay);
   f.start.addEventListener('change', () => { if (f.start.value && (!f.end.value || f.end.value <= f.start.value)) { const [h, m] = f.start.value.split(':').map(Number); f.end.value = pad(Math.min(23, h + 1)) + ':' + pad(m); } });
-  const read = () => ({ ...e, title: f.title.value.trim(), date: f.date.value, start: f.allDay.checked ? '' : f.start.value, end: f.allDay.checked ? '' : f.end.value, allDay: f.allDay.checked || !f.start.value, remind: Number(f.remind.value), sound: f.sound.checked, repeat: f.repeat.value, color: (f.querySelector('[name=color]:checked') || {}).value || EV_COLORS[0], notes: f.notes.value.trim() });
+  const vai = () => (f.until.value > f.date.value ? f.until.value : '');
+  const read = () => ({ ...e, title: f.title.value.trim(), date: f.date.value, start: f.allDay.checked ? '' : f.start.value, end: f.allDay.checked ? '' : f.end.value, allDay: f.allDay.checked || !f.start.value, remind: Number(f.remind.value), sound: f.sound.checked, repeat: f.repeat.value === 'none' && vai() ? 'daily' : f.repeat.value, until: vai(), seguido: f.repeat.value === 'none' && !!vai(), color: (f.querySelector('[name=color]:checked') || {}).value || EV_COLORS[0], notes: f.notes.value.trim() });
   const close = () => { dlg.close(); setTimeout(() => dlg.remove(), 300); };
   dlg.addEventListener('close', () => setTimeout(() => dlg.remove(), 300));
   dlg.addEventListener('click', async (ev2) => {
@@ -219,7 +231,7 @@ export async function checkLembretes(now = new Date()) {
   const days = [0, 1, 2, 7].map((n) => { const d = new Date(now); d.setDate(d.getDate() + n); return keyOf(d); });
   for (const e of list) {
     for (const k of days) {
-      if (!occursOn(e, k)) continue;
+      if (!avisaNoDia(e, k)) continue;
       const st = startOf(e, k); const at = new Date(st.getTime() - Number(e.remind) * 60000);
       const id = e.id + '@' + k;
       if (done[id]) continue;
