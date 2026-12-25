@@ -4,6 +4,7 @@ import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js
 import { lerNumero } from './tabela.js';
 import { imc, metaMinima, energia, marcos, ritmo, diaLeve, animoEmBaixo, proposta, reuniao, eCrise, eAlarme } from './gold-regras.js';
 import { EQUIPA, quem, FONTES, FOCOS, EMENTA, ATIVIDADES, EVITAR, ZONAS, PERGUNTAS, CONSULTAS } from './gold-equipa.js';
+import { confereExame, confereJunta, emTexto, semNomes, lerFicheiros } from './gold-leitura.js';
 import { MESES, nice, docRow, consultaRow, fichas, paraGuardar } from './saude-fichas.js';
 
 // Gold 80: peso, movimento, comida e ânimo, com uma equipa de especialistas virtuais. Não são médicos e a app diz isso.
@@ -23,7 +24,7 @@ const ALARME = 'Isto precisa de ser visto por um médico agora, e não por mim.\
 const novasPerguntas = () => PERGUNTAS.map((q) => ({ q, r: '' }));
 
 // Quando chega algo do outro aparelho, a app volta a desenhar a secção: o sítio onde se estava fica guardado aqui até trancar.
-const inicio = () => ({ tab: 'hoje', esp: '', plano: 'comer', dia: (new Date().getDay() + 6) % 7, pensa: '', editar: false, falhou: '', mes: hojeK().slice(0, 7), diaC: '' });
+const inicio = () => ({ tab: 'hoje', esp: '', plano: 'comer', dia: (new Date().getDay() + 6) % 7, pensa: '', editar: false, falhou: '', ler: null, abre: '', mes: hojeK().slice(0, 7), diaC: '' });
 let st = inicio();
 
 export function renderGold(main) {
@@ -46,7 +47,7 @@ export function renderGold(main) {
       let rows; try { rows = await db.all('saude'); } catch (e) { if (e.trancado) return; throw e; }
       if (disposed) return;
       const m = new Map(rows.filter(([k]) => String(k).startsWith('gold:'))), de = (p) => [...m].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]);
-      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
+      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), leituras: Object.fromEntries(de('gold:leitura:')), junta: m.get('gold:junta') || null, perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
         consultas: rows.map((r) => r[1]).filter((v) => v?.type === 'consulta').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), docs: rows.map((r) => r[1]).filter((v) => v?.type === 'doc').sort((a, b) => (b.date || '').localeCompare(a.date || '')) };
       paint();
     }
@@ -117,7 +118,7 @@ export function renderGold(main) {
     // ---------- equipa ----------
     function equipa() {
       if (st.esp) return conversa(quem(st.esp));
-      return `<section class="card sd-panel gd-reu"><h2 class="card-title">A reunião da tua equipa</h2><ul>${reuniao(S, hojeK()).map(([q, t]) => `<li>${cara(quem(q))}<p><b>${quem(q).nome}</b>${esc(t)}</p></li>`).join('')}</ul></section>
+      return `${cartaoExames()}<section class="card sd-panel gd-reu"><h2 class="card-title">A reunião da tua equipa</h2><ul>${reuniao(S, hojeK()).map(([q, t]) => `<li>${cara(quem(q))}<p><b>${quem(q).nome}</b>${esc(t)}</p></li>`).join('')}</ul></section>
         <div class="gd-eq">${EQUIPA.map((e) => `<button class="card gd-e" data-esp="${e.id}">${cara(e)}<b>${e.nome}</b><span>${e.faz}</span></button>`).join('')}</div>
         <p class="hint">São especialistas virtuais, e não pessoas. Servem para te orientar entre consultas. As decisões sobre a tua saúde são do teu médico contigo.</p>`;
     }
@@ -136,7 +137,7 @@ export function renderGold(main) {
     function contexto() {
       const p = S.perfil, u = atual(), d = registo(), at = Object.entries(p.ativ || {}), nome = (id) => (ATIVIDADES.find((a) => a[0] === id) || [])[1];
       return [p.nasc && `Idade: ${new Date().getFullYear() - p.nasc}`, `IMC: ${num(imc(u.kg, p.altura))}`, `Peso ${num(u.kg)} kg, meta ${num(p.meta)} kg`, p.limite && `O médico proibiu pegar em mais de ${num(p.limite)} kg`, p.zonas?.length && `Zonas operadas ou limitadas: ${p.zonas.join(', ')}`, p.estatina && 'Toma um medicamento para o colesterol', p.comida && 'Prefere não falar de calorias',
-        at.some((a) => a[1] === 'sim') && `O médico já disse sim a: ${at.filter((a) => a[1] === 'sim').map((a) => nome(a[0])).join('; ')}`, at.some((a) => a[1] === 'nao') && `O médico disse não a: ${at.filter((a) => a[1] === 'nao').map((a) => nome(a[0])).join('; ')}`, !at.some((a) => a[1] === 'sim') && 'Ainda sem autorização do médico para mais exercício', d.animo && `Ânimo hoje: ${d.animo} em 5`, d.dor != null && `Dor hoje: ${d.dor} em 10`].filter(Boolean).join('\n');
+        at.some((a) => a[1] === 'sim') && `O médico já disse sim a: ${at.filter((a) => a[1] === 'sim').map((a) => nome(a[0])).join('; ')}`, at.some((a) => a[1] === 'nao') && `O médico disse não a: ${at.filter((a) => a[1] === 'nao').map((a) => nome(a[0])).join('; ')}`, !at.some((a) => a[1] === 'sim') && 'Ainda sem autorização do médico para mais exercício', d.animo && `Ânimo hoje: ${d.animo} em 5`, d.dor != null && `Dor hoje: ${d.dor} em 10`, marcadas().length && `Consultas já marcadas: ${marcadas().map((c) => c.specialty).join(', ')}`, p.semConsulta?.length && `Especialidades que tirou do plano: ${p.semConsulta.join(', ')}`].filter(Boolean).join('\n');
     }
     async function pergunta(id, t, { aberto = false, repete = false } = {}) {
       if (st.pensa) return; const ms = S.conversas[id] = S.conversas[id] || [], junta = async (m) => { ms.push(m); while (ms.length > 60) ms.shift(); await guarda('conversa:' + id, { msgs: ms }); };
@@ -150,7 +151,7 @@ export function renderGold(main) {
       const acaba = () => { eu.pensa = ''; if (!disposed) paint(1); else if (eu === st && location.hash === '#/gold') window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['saude'] } })); };
       try {
         const antes = aberto ? [] : ms.slice(0, -1).filter((m) => !m.linhas).slice(-6).map((m) => ({ r: m.r, t: m.t.slice(0, 900) }));
-        const r = await sy.callFunction('planner-gold', { quem: id, pergunta: t, antes, contexto: aberto ? (S.perfil.limite ? `O médico proibiu pegar em mais de ${num(S.perfil.limite)} kg` : '') : contexto(), aberto });
+        const r = await sy.callFunction('planner-gold', { quem: id, pergunta: t, antes, contexto: aberto ? (S.perfil.limite ? `O médico proibiu pegar em mais de ${num(S.perfil.limite)} kg` : '') : (contexto() + (S.perfil.iaExames && lidos().length ? '\n\nO que dizem os exames:\n' + emTexto(lidos(), 4500) : '')).slice(0, 6000), aberto });
         if (!r || !r.texto) throw new Error('vazio'); await junta({ r: 'a', t: r.texto });
       } catch (e) {
         if ([409, 429, 502, 503, 504].includes(e.status)) eu.falhou = id; else if (!disposed) toast(e.status === 401 ? 'A sessão acabou. Entra outra vez na tua conta.' : 'Não consegui responder agora. Vê as respostas prontas, que funcionam sem internet.');
@@ -227,9 +228,99 @@ export function renderGold(main) {
       <section class="card sd-panel sd-wide gd-fim"><button class="btn ghost" data-g="editar">Mudar os meus dados</button></section></div>`;
 
     // ---------- exames ----------
-    const exames = () => `<section class="card sd-panel gd-ex"><div class="sd-panel-head"><h2 class="card-title">Os meus exames</h2><label class="btn gd-junta">Juntar PDF ou foto<input type="file" id="gd-fich" accept="application/pdf,image/*" multiple class="visually-hidden"></label></div>
+    // A equipa lê: 1) o texto sai dos ficheiros aqui no aparelho; 2) a pessoa vê o que vai ser enviado, já sem o nome;
+    // 3) cada exame é lido por si e no fim os cinco especialistas juntam tudo. Só por servidores que não guardam nada.
+    const marca = (d) => [d.title, d.date, d.kind, d.notes, ...(d.files || []).map((f) => f.name + f.size)].join('|');
+    const leitura = (d) => { const l = S.leituras[d.id]; return l?.r ? l : null; };
+    const lidos = () => S.docs.map((doc) => ({ doc, r: leitura(doc)?.r })).filter((x) => x.r);
+    const temFichs = (d) => (d.files || []).length || (d.notes || '').trim().length > 30;
+    const porLer = () => S.docs.filter((d) => temFichs(d) && S.leituras[d.id]?.marca !== marca(d));
+    const juntaVelha = () => S.junta && JSON.stringify(S.junta.docs) !== JSON.stringify(lidos().map((x) => x.doc.id + '|' + S.leituras[x.doc.id].em).sort());
+    const ESTADO = { normal: 'Dentro do esperado', atencao: 'Falar na próxima consulta', urgente: 'Não deixar passar' }, QUANDO = { ja: 'Vale a pena já', meses: 'Nos próximos meses', espera: 'Pode esperar' };
+    const ul = (t, xs, cl = '') => (xs.length ? `<div class="${cl}"><h3>${t}</h3><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
+    const urgentes = () => lidos().flatMap((x) => x.r.achados.filter((a) => a.estado === 'urgente').map((a) => ({ ...a, doc: x.doc })));
+
+    function leituraHtml(d) {
+      const l = leitura(d), r = l.r;
+      return `<div class="gd-lt"><p>${esc(r.resumo)}</p>${r.data && !d.date ? `<div class="gd-lin"><button class="btn ghost small" data-datar="${d.id}">Guardar a data do exame: ${dia(r.data)}</button></div>` : ''}
+        <ul class="gd-ach">${r.achados.map((a) => `<li class="${a.estado}"><em>${ESTADO[a.estado]}</em><b>${esc(a.titulo)}</b><span>${esc(a.explica)}</span>${a.certo ? `<q>${esc(a.frase)}</q>` : '<small>Não encontrei isto tal e qual no relatório. Confirma no original.</small>'}</li>`).join('')}</ul>
+        ${r.pede ? `<p><b>O relatório pede:</b> ${esc(r.pede)}</p>` : ''}
+        ${l.ocr ? '<p class="hint">Foi lido de uma imagem. Confirma os números no original.</p>' : ''}${l.cortado ? '<p class="hint">É muito comprido: só foi lida a primeira parte.</p>' : ''}${l.falta ? '<p class="hint">Um dos ficheiros deste exame não se conseguiu ler.</p>' : ''}</div>`;
+    }
+    function juntaHtml() {
+      const j = S.junta?.r; if (!j) return ''; const us = urgentes();
+      return `<section class="card sd-panel gd-jt"><h2 class="card-title">O que a equipa diz dos teus exames</h2>
+        ${us.length ? `<div class="gd-aviso alerta"><b>Isto não deve esperar pela próxima consulta</b>${us.map((a) => `<p>${esc(a.titulo)} (${esc(a.doc.title)}). ${esc(a.explica)}</p>`).join('')}<p>Fala hoje com o teu médico ou liga SNS 24. Podem dizer-te se é mesmo preciso ir a algum lado.</p>${linhas('808242424')}</div>` : ''}
+        ${juntaVelha() ? '<div class="gd-aviso"><b>Os teus exames mudaram desde esta reunião.</b><div class="gd-lin"><button class="btn small" data-g="ler">Reunir outra vez</button></div></div>' : ''}
+        <p class="gd-res">${esc(j.resumo)}</p><ul class="gd-esps">${j.especialistas.map((e) => `<li>${cara(quem(e.quem))}<p><b>${quem(e.quem).nome}</b>${esc(e.diz)}</p></li>`).join('')}</ul>
+        <div class="gd-sn">${ul('O que fazer', j.fazer, 'sim')}${ul('O que não fazer', j.evitar, 'nao')}</div>
+        ${j.consultas.length ? `<h3>Que consultas valem o dinheiro</h3><ul class="gd-vc">${j.consultas.map((c) => `<li><div><b>${esc(c.nome)}</b><span>${esc(c.porque)}</span></div><em class="${c.quando}">${QUANDO[c.quando]}</em></li>`).join('')}</ul>` : ''}
+        ${ul('Para perguntar ao médico', j.perguntar)}${j.perguntar.some((q) => !S.perguntas.some((x) => x.q === q)) ? '<div class="gd-lin"><button class="btn ghost small" data-g="leva">Juntar às minhas perguntas</button></div>' : ''}
+        ${ul('O que falta para aconselhar melhor', j.falta)}
+        <p class="hint">Reunião de ${dia(S.junta.em.slice(0, 10))}, sobre ${S.junta.docs.length === 1 ? '1 exame' : S.junta.docs.length + ' exames'}. São especialistas virtuais e podem enganar-se. Não mudes remédios nem comeces exercício só com isto.</p></section>`;
+    }
+    function lerHtml() {
+      const L = st.ler, n = porLer().length;
+      if (L?.fase === 'texto' || L?.fase === 'ia') return `<section class="card sd-panel gd-ler" role="status"><h2 class="card-title">${L.fase === 'texto' ? 'A tirar o texto, aqui no aparelho' : 'A equipa está a ler'}</h2><p>${esc(L.msg)}</p><progress max="${L.total}" value="${L.feitos}"></progress><p class="hint">Deixa esta página aberta. O que já estiver lido fica guardado.</p><div class="gd-lin"><button class="btn ghost small" data-g="para">Parar</button></div></section>`;
+      if (L?.fase === 'ver') return `<section class="card sd-panel gd-ler"><h2 class="card-title">Vê o que vai ser enviado</h2>
+          <p>Tirei o que te identifica. Só vai este texto, com a tua idade, o IMC, o que registaste aqui e as tuas consultas. Os ficheiros não saem do aparelho.</p>
+          <label class="gd-c"><span>O teu nome completo, para o tirar dos relatórios</span><input data-meunome maxlength="120" autocomplete="off" value="${esc(S.perfil.nome)}"></label>
+          ${L.lidos.map((x) => `<details><summary>${esc(x.doc.title)}${x.ocr ? ' <small>lido de uma imagem</small>' : ''}</summary><textarea data-texto="${x.doc.id}" rows="10" aria-label="Texto de ${esc(x.doc.title)}">${esc(x.limpo)}</textarea></details>`).join('')}
+          <details><summary>O que registaste na app</summary><p class="gd-ctx">${esc(contexto())}</p></details>
+          ${L.maus.length ? `<div class="gd-aviso"><b>Estes não consegui ler:</b><p>${L.maus.map((x) => esc(x.doc.title) + (x.porque === 'senha' ? ' (tem senha)' : '')).join('; ')}. Uma fotografia direita e com luz costuma resolver.</p></div>` : ''}
+          ${S.perfil.iaExames ? '' : '<label class="sd-check"><input type="checkbox" id="gd-aceito"> Aceito que este texto seja lido por uma IA gratuita, em servidores que não o guardam nem aprendem com ele</label>'}
+          <p class="gd-erro" role="alert"></p><div class="gd-lin"><button class="btn" data-g="envia">Enviar à equipa</button><button class="btn ghost" data-g="para">Agora não</button></div></section>`;
+      if (L?.fase === 'falhou') return `<section class="card sd-panel gd-ler"><div class="gd-aviso" role="alert"><b>${esc(L.msg)}</b><p>${L.sub || ''}</p><div class="gd-lin"><button class="btn small" data-g="continua">Tentar outra vez</button>${L.lidos.length ? '<button class="btn ghost small" data-g="claude">Copiar para o Claude</button>' : ''}<button class="btn ghost small" data-g="para">Fechar</button></div></div></section>`;
+      if (!n && !(juntaVelha() || lidos().length && !S.junta)) return '';
+      return `<section class="card sd-panel gd-ler"><h2 class="card-title">${lidos().length ? n ? (n === 1 ? 'Há 1 exame por ler' : `Há ${n} exames por ler`) : 'Falta juntar tudo' : 'A equipa lê os teus exames'}</h2><p>Explica cada um em palavras simples, junta tudo e diz-te o que fazer, o que evitar e que consultas valem o dinheiro.</p><div class="gd-lin"><button class="btn" data-g="ler">Ler ${n === 1 ? 'o exame' : n ? 'os exames' : 'e juntar tudo'}</button></div></section>`;
+    }
+    const cartaoExames = () => juntaHtml() || `<section class="card sd-panel gd-ler"><h2 class="card-title">Queres que a equipa veja os teus exames?</h2><p>${S.docs.length ? 'Os cinco especialistas leem tudo o que juntaste e aconselham-te em conjunto.' : 'Junta os relatórios em PDF ou em fotografia. Os cinco especialistas leem tudo e aconselham-te em conjunto.'}</p><div class="gd-lin"><button class="btn" data-tab="exames">Ir para os exames</button></div></section>`;
+
+    const vivo = (L) => st.ler === L; // parou, trancou ou recomeçou: o que ainda vinha a caminho não conta
+    const redesenha = () => { if (!disposed) { if (st.tab === 'exames') paint(); } else if (location.hash === '#/gold') window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['saude'] } })); };
+    async function tirarTexto() {
+      const alvo = porLer(), L = st.ler = { fase: 'texto', msg: 'A preparar…', total: alvo.length, feitos: 0, lidos: [], maus: [] };
+      if (!alvo.length) { L.fase = 'ver'; return S.perfil.iaExames ? enviar() : redesenha(); }
+      redesenha();
+      for (const d of alvo) {
+        const diz = (m) => { if (!vivo(L)) return; L.msg = `${d.title}: ${m}.`; const p = $('.gd-ler[role=status] p'); if (p) p.textContent = L.msg; };
+        try {
+          const inteiro = await db.get('saude', d.id); let x = { texto: '' };
+          if (inteiro?.files?.length) try { x = await lerFicheiros(inteiro.files, diz); } catch (e) { if (!e.vazio || !(d.notes || '').trim()) throw e; }
+          const bruto = [`${d.kind}: ${d.title}${d.date ? `, ${d.date}` : ''}`, x.texto, d.notes?.trim() && 'Notas da pessoa: ' + d.notes.trim()].filter(Boolean).join('\n');
+          L.lidos.push({ ...x, doc: d, bruto, limpo: semNomes(bruto, S.perfil.nome), marca: marca(d) });
+        } catch (e) { if (e.trancado) { st.ler = null; return; } L.maus.push({ doc: d, porque: e.porque || '' }); if (e.vazio) { const v = { falhou: true, marca: marca(d), em: new Date().toISOString() }; if (await guarda('leitura:' + d.id, v)) S.leituras[d.id] = v; } }
+        if (!vivo(L)) return; L.feitos++; redesenha();
+      }
+      if (L.lidos.length) L.fase = 'ver'; else Object.assign(L, { fase: 'falhou', msg: 'Não consegui ler nenhum destes ficheiros.', sub: 'Se for uma fotografia, tira-a direita, com luz e de perto. Se for um PDF com senha, guarda uma cópia sem ela.' });
+      redesenha();
+    }
+    async function enviar() {
+      const L = st.ler, sy = await import('./sync.js');
+      if (!sy.syncState().signedIn) { toast('Para a equipa ler, entra primeiro na tua conta.'); (await import('./sync-ui.js')).openSyncDialog(); return; }
+      const fila = L.lidos.filter((x) => !x.feito); Object.assign(L, { fase: 'ia', total: fila.length + 1, feitos: 0, msg: '' });
+      const chama = async (b) => { for (let i = 0; ; i++) try { return (await sy.callFunction('planner-gold', b)).leitura; } catch (e) { if (i > 4 || ![429, 502, 504].includes(e.status) || !vivo(L)) throw e; L.msg = `O servidor está cheio. Volto a tentar dentro de um minuto (${i + 1} de 5).`; redesenha(); await new Promise((ok) => setTimeout(ok, 60000)); if (!vivo(L)) throw e; } };
+      try {
+        for (const x of fila) {
+          L.msg = `Exame ${L.feitos + 1} de ${fila.length}: ${x.doc.title}`; redesenha();
+          const r = confereExame(await chama({ modo: 'exame', texto: x.limpo }), x.limpo); if (!vivo(L)) return; if (!r.resumo) throw new Error('vazio');
+          const v = { r, em: new Date().toISOString(), marca: x.marca, ocr: !!x.ocr, cortado: !!x.cortado, falta: !!x.falta };
+          if (!await guarda('leitura:' + x.doc.id, v)) throw new Error('guardar'); S.leituras[x.doc.id] = v; x.feito = true; L.feitos++;
+        }
+        L.msg = 'Os cinco especialistas estão a juntar tudo.'; redesenha();
+        const ls = lidos(), r = confereJunta(await chama({ modo: 'junta', contexto: contexto(), texto: emTexto(ls) }), EQUIPA.map((e) => e.id)); if (!vivo(L)) return; if (!r.resumo || !r.especialistas.length) throw new Error('vazio');
+        const v = { r, em: new Date().toISOString(), docs: ls.map((x) => x.doc.id + '|' + S.leituras[x.doc.id].em).sort() }; if (await guarda('junta', v)) S.junta = v;
+        st.ler = null; redesenha(); if (!disposed) toast('A equipa já leu tudo.');
+      } catch (e) {
+        if (!vivo(L)) return;
+        const cheio = [409, 429, 502, 503, 504].includes(e.status);
+        Object.assign(L, { fase: 'falhou', msg: cheio ? 'Agora não há nenhum servidor privado livre.' : e.status === 401 ? 'A sessão acabou. Entra outra vez na tua conta.' : 'Não consegui acabar a leitura.', sub: `${cheio ? 'Os teus exames não vão para servidores que guardem o texto, por isso é preciso esperar. Tenta mais tarde. ' : ''}${L.lidos.some((x) => x.feito) ? 'O que já foi lido ficou guardado. ' : ''}Podes também copiar tudo, já sem o teu nome, e colar numa conversa com o Claude. Nesse caso o texto fica guardado nessa conversa.` }); redesenha();
+      }
+    }
+    const docLinha = (d) => { const l = leitura(d); return `<div class="gd-dl">${docRow(d)}${l ? `<details${st.abre === d.id ? ' open' : ''} data-lt="${d.id}"><summary>${l.r.achados.some((a) => a.estado === 'urgente') ? 'Ver o que diz: há um ponto a não deixar passar' : 'Ver o que diz'}</summary>${leituraHtml(d)}</details>` : S.leituras[d.id]?.falhou ? `<p class="hint gd-nl">A equipa não conseguiu ler este. Junta uma fotografia direita e com luz, ou escreve o resultado nas notas.</p>` : ''}</div>`; };
+    const exames = () => `${lerHtml()}${juntaHtml()}<section class="card sd-panel gd-ex"><div class="sd-panel-head"><h2 class="card-title">Os meus exames</h2><label class="btn gd-junta">Juntar PDF ou foto<input type="file" id="gd-fich" accept="application/pdf,image/*" multiple class="visually-hidden"></label></div>
         <p>Podes escolher vários de uma vez. Cada PDF fica num relatório, e as fotos escolhidas juntas ficam no mesmo. Vai tudo cifrado e aparece também na Saúde.</p>
-        <div class="sd-list">${S.docs.map(docRow).join('') || '<p class="empty">Ainda não há exames. Começa pelos relatórios das operações e pelas últimas análises: são os que os médicos pedem primeiro.</p>'}</div></section>`;
+        <div class="sd-list">${S.docs.map(docLinha).join('') || '<p class="empty">Ainda não há exames. Começa pelos relatórios das operações e pelas últimas análises: são os que mais ajudam a equipa.</p>'}</div></section>`;
     function junta(list) {
       const fs = paraGuardar(list, toast), fotos = fs.filter((f) => f.mime.startsWith('image/')); if (!fs.length) return;
       fila = fs.filter((f) => !fotos.includes(f)).map((f) => [f]); if (fotos.length) fila.push(fotos); total = fila.length; proximo();
@@ -270,6 +361,21 @@ export function renderGold(main) {
       if (d.ativ) { await guardaPerfil({ ativ: { ...S.perfil.ativ, [d.ativ]: d.n }, ...(d.ativ === 'caminhar' && d.n === 'sim' ? { passeioEm: hojeK() } : {}) }); paint(); main.querySelector(`[data-ativ="${d.ativ}"][data-n="${d.n}"]`)?.focus({ preventScroll: true }); return; }
       if (d.apaga) { await comAnular('Pesagem apagada', () => db.del('saude', 'gold:peso:' + d.apaga)); load(); return; }
       if (d.tira) { const lista = S.perguntas.filter((_, i) => i !== Number(d.tira)); await comAnular('Pergunta tirada', () => guarda('perguntas', { lista })); S.perguntas = lista; paint(); return; }
+      if (d.datar) { const v = await db.get('saude', d.datar), l = S.leituras[d.datar]; if (v && l) { const n = { ...v, date: l.r.data, updated: new Date().toISOString() }; await db.set('saude', v.id, n); await guarda('leitura:' + v.id, { ...l, marca: marca(n) }); toast('Data guardada.'); load(); } return; }
+      if (d.g === 'ler') { st.tab = 'exames'; if (!st.ler || st.ler.fase === 'falhou') { paint(); tirarTexto(); } return; }
+      if (d.g === 'continua') { if (st.ler?.lidos.length) enviar(); else tirarTexto(); return; }
+      if (d.g === 'para') { st.ler = null; paint(); return; }
+      if (d.g === 'envia') {
+        const nome = $('[data-meunome]').value.trim(), er = body.querySelector('.gd-ler .gd-erro');
+        if (nome.length < 3) { er.textContent = 'Escreve o teu nome, para eu confirmar que não vai em nenhum relatório.'; $('[data-meunome]').focus(); return; }
+        if (!S.perfil.iaExames && !$('#gd-aceito').checked) { er.textContent = 'Falta aceitares o envio do texto.'; $('#gd-aceito').focus(); return; }
+        await guardaPerfil({ nome, iaExames: true }); st.ler.lidos.forEach((x) => { x.limpo = semNomes(x.limpo, nome); }); enviar(); return;
+      }
+      if (d.g === 'claude') {
+        const t = `Lê estes exames como uma equipa de especialistas (medicina geral, coluna, nutrição, psicologia e fisioterapia). Explica cada um em palavras simples e diz-me o que devo fazer, o que não devo fazer, que consultas valem mesmo a pena e o que perguntar. Apoia-te só no que está escrito, com a data de cada exame, e diz o que não souberes.\n\nO que registei na app:\n${contexto()}\n\n${st.ler.lidos.map((x, i) => `EXAME ${i + 1}\n${x.limpo}`).join('\n\n')}${lidos().length ? '\n\nEXAMES JÁ LIDOS\n' + emTexto(lidos()) : ''}`;
+        try { await navigator.clipboard.writeText(t); toast('Copiado. Abre o Claude e cola.'); } catch (er) { toast('Não consegui copiar.'); } return;
+      }
+      if (d.g === 'leva') { S.perguntas = [...S.perguntas, ...S.junta.r.perguntar.filter((q) => !S.perguntas.some((x) => x.q === q)).map((q) => ({ q, r: '' }))]; await guarda('perguntas', { lista: S.perguntas }); paint(); toast('Estão em Consultas, nas perguntas para levar.'); return; }
       if (d.g === 'fecha-form') { st.editar = false; paint(); } else if (d.g === 'editar') { st.editar = true; paint(); body.scrollIntoView({ block: 'nearest' }); }
       else if (d.g === 'aceita') { await guardaPerfil({ passeio: Number(d.n), passeioEm: hojeK() }); paint(); toast('Combinado.'); } else if (d.g === 'mantem') { await guardaPerfil({ passeioEm: hojeK() }); paint(); }
       else if (d.g === 'ia') { await guardaPerfil({ ia: 'sim' }); paint(1); }
@@ -281,6 +387,8 @@ export function renderGold(main) {
     on(main, 'change', async (e) => {
       const d = e.target.dataset; if (!S || fx.dlg.contains(e.target)) return;
       if (e.target.id === 'gd-fich') { const l = [...e.target.files]; e.target.value = ''; junta(l); return; }
+      if (d.meunome !== undefined) { const nome = e.target.value.trim(); await guardaPerfil({ nome }); st.ler?.lidos?.forEach((x) => { x.limpo = semNomes(x.limpo, nome); const a = body.querySelector(`[data-texto="${x.doc.id}"]`); if (a) a.value = x.limpo; }); return; }
+      if (d.texto) { const x = st.ler?.lidos?.find((y) => y.doc.id === d.texto); if (x) x.limpo = e.target.value; return; }
       if (d.sistema !== undefined) { await guardaPerfil({ sistema: e.target.value.trim() }); paint(); toast('Guardado.'); return; }
       if (d.feito) { const f = new Set(registo().feitos || []); if (e.target.checked) f.add(d.feito); else f.delete(d.feito); const v = { ...registo(), feitos: [...f] }; S.dias.set(hojeK(), v); await guarda('dia:' + hojeK(), v); if (e.target.checked && objetivos(v).every((o) => f.has(o[1]))) toast('Fizeste tudo por hoje. Orgulha-te.'); }
       if (d.resp !== undefined) { S.perguntas[Number(d.resp)].r = e.target.value.trim(); e.target.defaultValue = e.target.value; await guarda('perguntas', { lista: S.perguntas }); }
