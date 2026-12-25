@@ -291,7 +291,7 @@ export function renderFestivais(main) {
     if (b.dataset.delmala !== undefined) { f.mala.splice(Number(b.dataset.delmala), 1); await comAnular('Tirado da mala', () => guarda(f)); paint(); return; }
     if (b.dataset.rate) { const k = Number(b.dataset.rate); f.rating = f.rating === k ? 0 : k; await guarda(f); paint(); return; }
     if (b.dataset.agenda) {
-      await saveEvento({ title: f.nome, date: f.inicio, allDay: true, start: '', end: '', remind: 1440, sound: true, repeat: f.fim && f.fim !== f.inicio ? 'daily' : 'none', until: f.fim && f.fim !== f.inicio ? f.fim : '', skip: [], color: '#ff6b8b', notes: [f.local, 'Festival'].filter(Boolean).join(' · ') });
+      await saveEvento({ title: f.nome, date: f.inicio, allDay: true, start: '', end: '', remind: 1440, sound: true, repeat: f.fim && f.fim !== f.inicio ? 'daily' : 'none', until: f.fim && f.fim !== f.inicio ? f.fim : '', seguido: !!f.fim && f.fim !== f.inicio, skip: [], color: '#ff6b8b', notes: [f.local, 'Festival'].filter(Boolean).join(' · ') });
       vibra('feito'); toast('Está na agenda, com lembrete na véspera.');
     }
   };

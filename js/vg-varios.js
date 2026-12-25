@@ -4,6 +4,7 @@
 import { mostraAnular } from './anular.js';
 import { ingrediente, simples, somaHabituais } from './casa-receitas.js';
 import { db } from './db.js';
+import { lerMudar } from './vg-mudar.js';
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -78,10 +79,10 @@ async function comVolta(msg, fn) {
 }
 
 // ---------- vários pedidos ----------
-const IMP = String.raw`lembra[-\s]me|avisa[-\s]me|marca(?:-me)?|agenda|p[õo]e|mete|adiciona|acrescenta|junta|cria|anota|aponta|regista|coloca|compra|nova\s+tarefa|tarefa|tenho\s+de|gastei|paguei|recebi`;
+const IMP = String.raw`muda|apaga|cancela|desmarca|remarca|adia|antecipa|lembra[-\s]me|avisa[-\s]me|marca(?:-me)?|agenda|p[õo]e|mete|adiciona|acrescenta|junta|cria|anota|aponta|regista|coloca|compra|nova\s+tarefa|tarefa|tenho\s+de|gastei|paguei|recebi`;
 const INF = String.raw`lembrar-me|marcar|agendar|p[ôo]r|meter|adicionar|acrescentar|juntar|criar|anotar|apontar|registar|colocar|comprar`;
 // Outros pedidos que a Angel conhece, mas que não se fazem em conjunto.
-const FORA = String.raw`diz[-\s]me|abre|mostra(?:-me)?|bebi|pesei|dormi|caminhei|come[çc]a|liga|desliga|procura|pesquisa|terminei|acabei|conta[-\s]me|escreve|muda|sugere|recomenda|qual|quais|quem|quando|quantos?|quantas?|que\s+(?:tempo|horas)`;
+const FORA = String.raw`diz[-\s]me|abre|mostra(?:-me)?|bebi|pesei|dormi|caminhei|come[çc]a|liga|desliga|procura|pesquisa|terminei|acabei|conta[-\s]me|escreve|sugere|recomenda|qual|quais|quem|quando|quantos?|quantas?|que\s+(?:tempo|horas)`;
 const SEP = String.raw`(?:\s*[,;.]\s*(?:e\s+)?|\s+e\s+)(?:(?:depois|também|ainda)\s+)?`;
 const SOLTO = String.raw`lembra[-\s]me|avisa[-\s]me|marca|p[õo]e|adiciona|acrescenta|nova\s+tarefa|gastei`;
 const NOME = /(?:^|\s)(?:de|que|para|a|o|as|os|uma|um|não|nao|me|se|da|do|na|no|minha|e|cria|criar)$/i;
@@ -112,6 +113,7 @@ function reparte(t, L) {
 async function lePasso(t, L, data, primeiro) {
   if (/\b(di[aá]rio)\b/i.test(t) || /\bcomo feit[ao]\b/i.test(t)) return { fora: t };
   const c = lerCompras(t, L); if (c) return { resumo: `Compras: ${lista(c.map((x) => x.t))}`, faz: () => juntaCompras(c) };
+  const mu = await lerMudar(t, L); if (mu) return mu.passos?.length === 1 ? mu.passos[0] : { fora: t };
   let m = L.eTarefa(t); if (m) return L.lerTarefa(m[1]);
   m = t.match(/^(gastei|paguei|recebi)\s+(.+)$/i); if (m) return (await L.lerMovimento(m[1], m[2])) || { fora: t };
   m = L.eLembrete(t) || t.match(/^avisa[-\s]me\s+(?:de\s|que\s|para\s)?(.*)$/i); if (m) return L.tiraIntervalo(m[1]).start ? L.lerEvento(m[1], data) : L.lerPostit(m[1], data);
@@ -156,15 +158,36 @@ function mostra(ini = '') {
 }
 const ORD = [/\b(1|um|uma|primeir[oa])\b/, /\b(2|dois|duas|segund[oa])\b/, /\b(3|tres|terceir[oa])\b/, /\b(4|quatro|quart[oa])\b/, /\b(5|cinco|quint[oa])\b/, /\b(6|seis|sext[oa])\b/];
 
+const NAO = /^(nao|cancela|esquece|deixa|para|nada|nenhum|nenhuma)( (faz|facas|quero|isso|estar|la|nada|tudo|obrigad[oa]|angel))*$/;
+// «a primeira», «2», «só quinta», «a do Rui»: qual das opções mostradas.
+function qual(n, ts) {
+  const r = ts.map((t) => simples(t)), igual = r.indexOf(simples(n)); if (igual >= 0) return igual;
+  const s = r.findIndex((t) => t.endsWith('os seguintes')); if (s >= 0) { if (/\b(todos|todas|tudo|sempre|seguintes|diante|serie)\b/.test(n)) return s; if (/^(so|apenas)\b|\b(esse|este|desta|essa) (dia|vez)\b/.test(n)) return 1 - s; }
+  const w = n.replace(/^(?:e |quero )?(?:[oa]s? )?/, ''), so = w.split(' ').length <= 2;
+  if (so) { const i = ORD.findIndex((x) => x.test(w)); if (i >= 0 && !/\b(segunda|quarta|quinta|sexta) feira\b/.test(w)) return i < ts.length ? i : -1; }
+  const ps = w.split(' ').filter((x) => x.length > 2 || /^\d+$/.test(x)), c = r.map((t, i) => [ps.length && ps.every((x) => t.split(/[^a-z0-9]+/).some((y) => y === x || x.length > 3 && y.startsWith(x))), i]).filter((x) => x[0]); return c.length === 1 ? c[0][1] : -1;
+}
+/** O que vg-mudar.js percebeu: passos para confirmar, uma pergunta com opções, ou só uma resposta. */
+async function pergunta(r, ja) {
+  if (!r) return null;
+  if (r.passos) {
+    if (ja && r.passos.length === 1) { await comVolta('Feito', () => r.passos[0].faz()); return { text: `Está feito: ${r.passos[0].feito || r.passos[0].resumo} Se te enganaste, diz «anula».`, curto: 'Está feito. Se te enganaste, diz «anula».', go: null }; }
+    espera = { em: Date.now(), passos: r.passos, fora: [] }; return mostra(r.nota ? r.nota + ' ' : '');
+  }
+  if (r.escolha) { espera = { em: Date.now(), escolha: r.escolha }; return { text: `${r.text} ${r.escolha.map((x, i) => `${i + 1}: ${x.t}.`).join(' ')}`, curto: r.text, espera: true, go: null, links: [...r.escolha.map((x, i) => ({ t: x.t, q: 'a ' + (i + 1), forte: x.forte })), { t: r.nao || 'Nenhum', q: 'não' }] }; }
+  return { go: null, ...r };
+}
+
 /** Resposta da Angel, ou null se a frase tiver um só pedido (e não for para as Compras). */
 export async function falaVarios(o, L) {
   const n = L.norm(o), p = espera && Date.now() - espera.em < VALE ? espera : null; espera = null;
-  if (p) {
+  if (p && p.escolha && NAO.test(n)) return { text: 'Está bem, não fiz nada.', go: null };
+  if (p && p.passos) {
     if (/^(sim|faz|fazer|ser|avanca|avancar|ok|okay|pode ser|certo|confirmo|claro|esta (bem|certo)|forca|bora|isso|exato|perfeito|vai|podes)( (sim|faz|isso|tudo|angel|podes|fazer|avancar|avanca|por favor|mesmo|certo))*$/.test(n)) {
       const mal = []; await comVolta(p.passos.length === 1 ? 'Feito' : `${p.passos.length} coisas feitas`, async () => { for (const x of p.passos) try { await x.faz(); } catch (e) { mal.push(x.resumo); } });
       return { text: mal.length ? `Não consegui guardar: ${lista(mal)}. ${mal.length < p.passos.length ? 'O resto ficou feito.' : ''}` : `${p.passos.length === 1 ? 'Está feito.' : `Fiz as ${p.passos.length} coisas.`} Se te enganaste, diz «anula».`, go: null };
     }
-    if (/^(nao|cancela|esquece|deixa|para|nada)( (faz|facas|quero|isso|estar|la|nada|tudo|obrigad[oa]|angel))*$/.test(n)) return { text: 'Está bem, não fiz nada.', go: null };
+    if (NAO.test(n)) return { text: 'Está bem, não fiz nada.', go: null };
     const t = n.match(/^(?:tira|sem|menos|exceto|nao facas|retira|apaga)\s+(.+)$/);
     if (t) {
       let i = ORD.findIndex((r) => r.test(t[1])); if (/\bultim[oa]\b/.test(t[1])) i = p.passos.length - 1;
@@ -173,6 +196,9 @@ export async function falaVarios(o, L) {
       espera.passos = p.passos.filter((_, j) => j !== i); if (!espera.passos.length) { espera = null; return { text: 'Está bem, não fiz nada.', go: null }; } return mostra('Tirei. ');
     }
   }
+  if (p && p.escolha) {
+    const i = qual(n, p.escolha.map((x) => x.t)); if (i >= 0) return pergunta(await p.escolha[i].segue(), true);
+  }
   if (feito && Date.now() - feito.em < 6e5 && /^(anula|desfaz|enganei-me|engano)( (isso|isto|tudo|o ultimo|as compras))?$/.test(n)) { const { ultimoCorpo } = await import('./vg-corpo.js'); if (ultimoCorpo() < feito.em) return { text: await feito.desfaz(), go: null }; }
   if (new RegExp(`^${JUNTA}\\s.*\\bdi[aá]rio\\b`, 'i').test(o) && corta(o).length < 2) return { text: 'O Diário é só teu, e nele só escreves tu. Abre-o e escreve lá.', go: null };
   // «amanhã às 8, lembra-me de…»: o dia e a hora ditos antes do pedido passam para o fim.
@@ -180,5 +206,5 @@ export async function falaVarios(o, L) {
   if (d0 && !r0.replace(/[\s,.]|\be\b/g, '')) { o = c[1].t + ' ' + c[0].t + c.slice(2).map((x) => x.antes + x.t).join(''); if (corta(o).length < 2) { const x = await lePasso(o, L, null, true); if (x?.faz) return x.faz(); } }
   // Não acaba em pergunta e tem mais de um verbo de pedido: vale a pena ler tudo.
   if (corta(o).length > 1 || /\s(e|,)\s|,\s/.test(o) && (L.eAgenda(o) || L.eLembrete(o) || L.eTarefa(o) || /^(gastei|paguei|recebi)\s/i.test(o))) { const v = await lerVarios(o, L); if (v) { espera = { em: Date.now(), ...v }; return mostra(); } }
-  return falaCompras(o, L);
+  return (await falaCompras(o, L)) || pergunta(await lerMudar(o, L));
 }

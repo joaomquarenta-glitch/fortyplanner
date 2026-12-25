@@ -2,7 +2,7 @@
 // portugueses, Carnaval opcional, Santo António (Lisboa), post-its nos dias e a agenda do dia.
 import { db } from './db.js';
 import { holidays } from './feriados.js';
-import { loadEventos, eventosDoDia, openEventoEditor, horaTxt, lembreteLabel, repeteLabel, migratePostits } from './eventos.js';
+import { loadEventos, eventosDoDia, openEventoEditor, horaTxt, lembreteLabel, ritmo, migratePostits } from './eventos.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -155,7 +155,7 @@ export function renderCalendario(main) {
       <div class="cal-notes-head"><span class="eyebrow">Eventos</span><button class="btn small" id="cal-ev-new">Novo evento</button></div>
       ${evs.length ? `<ul class="ev-list">${evs.map((e) => `<li><button class="ev-item" data-ev-open="${esc(e.id)}" style="--c:${esc(e.color || '#3d8bff')}">
         <span class="ev-time">${e.allDay || !e.start ? '<b>Dia</b><small>inteiro</small>' : `<b>${esc(e.start)}</b>${e.end ? `<small>${esc(e.end)}</small>` : ''}`}</span>
-        <span class="ev-body"><b>${esc(e.title)}</b><small>${Number(e.remind) >= 0 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"></path></svg>' + esc(lembreteLabel(e.remind)) + (e.sound !== false ? ' · com som' : '') : 'Sem lembrete'}${e.repeat && e.repeat !== 'none' ? ' · ' + esc(repeteLabel(e.repeat)) : ''}</small></span>
+        <span class="ev-body"><b>${esc(e.title)}</b><small>${Number(e.remind) >= 0 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"></path></svg>' + esc(lembreteLabel(e.remind)) + (e.sound !== false ? ' · com som' : '') : 'Sem lembrete'}${ritmo(e) ? ' · ' + esc(ritmo(e)) : ''}</small></span>
       </button></li>`).join('')}</ul>` : '<p class="hint">Sem eventos. Toca em «Novo evento» ou diz à Angel: «marca dentista amanhã às 15h».</p>'}
       <span class="eyebrow">Marcado noutras secções</span>
       ${ag.length || (st.diario && st.diario.has(st.day)) ? `<ul class="cal-agenda">${ag.map((a) => `<li><a href="${a.href}"><i class="k-${a.kind}"></i><span><b>${esc(a.t)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ''}</span></a></li>`).join('')}${st.diario && st.diario.has(st.day) ? '<li><a href="#/diario"><i class="k-diario"></i><span><b>Escreveste no Diário</b></span></a></li>' : ''}</ul>` : '<p class="hint">Nada.</p>'}`;

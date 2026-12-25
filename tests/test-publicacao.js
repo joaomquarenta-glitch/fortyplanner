@@ -6,6 +6,8 @@ const sw = le('sw.js'); const versao = (t) => (t.match(/VERSION = '([^']+)'/) ||
 const lista = [...sw.match(/const FILES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 ok('ficheiros da lista do sw.js existem (sem um deles, a app não se atualiza)', lista.filter((f) => f !== './' && !fs.existsSync(path.join(RAIZ, f))));
 
+ok('nenhum ficheiro está repetido na lista do sw.js (repetido, a app não se atualiza)', lista.map((f) => path.posix.normalize(f)).filter((f, i, l) => l.indexOf(f) !== i));
+
 const js = fs.readdirSync(path.join(RAIZ, 'js')).filter((f) => f.endsWith('.js'));
 const faltam = [], foraDaLista = [];
 for (const f of js) for (const m of le('js/' + f).matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.{1,2}\/[^'"?]+\.js)/g)) {

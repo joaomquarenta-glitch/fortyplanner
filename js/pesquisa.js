@@ -27,7 +27,7 @@ async function indice() {
   trabalho.forEach(([, t]) => t && t.title && add('Trabalho', t.title, (ST[t.status] || 'Tarefa') + (t.due ? ' · prazo ' + dataTxt(t.due) : t.plan ? ' · ' + dataTxt(t.plan) : ''), [t.tag, t.notes].join(' '), '#/trabalho'));
   settings.forEach(([k, v]) => {
     const sk = String(k);
-    if (sk.startsWith('evento:') && v) add('Agenda', v.title, dataTxt(v.date) + (v.start ? ' às ' + v.start : '') + (v.repeat && v.repeat !== 'none' ? ' · repete' : ''), v.notes, { evento: v });
+    if (sk.startsWith('evento:') && v) add('Agenda', v.title, dataTxt(v.date) + (v.start ? ' às ' + v.start : '') + (v.seguido ? ' a ' + dataTxt(v.until) : v.repeat && v.repeat !== 'none' ? ' · repete' : ''), v.notes, { evento: v });
     else if (/^revisao(-sem)?:/.test(sk) && v) { const sem = sk.startsWith('revisao-sem:'); const t = [v.certo, v.travou, v.repetir, v.mudar].filter(Boolean).join(' '); if (t) add('Revisão', t.slice(0, 80), sem ? 'Semana de ' + dataTxt(sk.slice(12)) : 'Mês ' + sk.slice(13) + '/' + sk.slice(8, 12), t, '#/revisao/' + (sem ? 'semana' : 'mes')); }
     else if (sk.startsWith('objetivo:') && v && v.area === 'dinheiro') add('Dinheiro', v.title, 'Poupança', '', '#/dinheiro');
     else if (sk.startsWith('habito:') && v) add('Hábitos', (v.icon ? v.icon + ' ' : '') + v.name, 'Hábito', '', '#/inicio');

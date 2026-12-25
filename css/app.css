@@ -1509,6 +1509,7 @@ body.ec-open { overflow: hidden; }
 .ev-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface2); overflow: hidden; }
 .ig-dialog label.ev-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; min-height: 54px; font-size: 16.5px; font-weight: 500; color: var(--text); }
 .ev-row + .ev-row { border-top: 1px solid var(--line); }
+.ig-dialog .ev-row input[type=date] { flex: 0 0 auto; width: auto; min-height: 38px; padding: 4px 0; border: 0; background: transparent; font-size: 15.5px; color: var(--muted); }
 .ev-row select { min-height: 38px !important; max-width: 62%; border: 0 !important; background: transparent !important; text-align: right; color: var(--muted) !important; font-size: 15.5px !important; cursor: pointer; }
 .ig-dialog input.ev-switch { appearance: none; -webkit-appearance: none; width: 50px; min-height: 0; height: 30px; padding: 0; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--text) 22%, transparent); position: relative; cursor: pointer; transition: background .2s var(--ease, ease); flex: none; }
 .ev-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .2s var(--ease, ease); }

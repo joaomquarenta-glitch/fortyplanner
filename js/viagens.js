@@ -413,7 +413,7 @@ export function renderViagens(main) {
     if (b.dataset.copiar) { try { await navigator.clipboard.writeText(b.dataset.copiar); toast('Código copiado.'); } catch { toast(b.dataset.copiar); } return; }
     if (b.dataset.agenda) {
       const multi = v.fim && v.fim !== v.inicio;
-      await saveEvento({ title: 'Viagem: ' + v.destino, date: v.inicio, allDay: true, start: '', end: '', remind: 1440, sound: true, repeat: multi ? 'daily' : 'none', until: multi ? v.fim : '', skip: [], color: v.cor || '#0a84ff', notes: [v.pais, v.quem ? 'com ' + v.quem : ''].filter(Boolean).join(' · ') });
+      await saveEvento({ title: 'Viagem: ' + v.destino, date: v.inicio, allDay: true, start: '', end: '', remind: 1440, sound: true, repeat: multi ? 'daily' : 'none', until: multi ? v.fim : '', seguido: multi, skip: [], color: v.cor || '#0a84ff', notes: [v.pais, v.quem ? 'com ' + v.quem : ''].filter(Boolean).join(' · ') });
       let n = 0;
       for (const r of v.reservas || []) {
         if (!r.data || !r.hora) continue;

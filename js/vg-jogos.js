@@ -22,7 +22,7 @@ function pais(slug) {
   return porSlug.has(slug) ? nomeDe(porSlug.get(slug)) : '';
 }
 
-const CMD = /^(marca|agenda|lembra|nova|novo|cria|adiciona|acrescenta|nota|anota|poe|mete|regista|gastei|paguei|comprei|recebi|abre|tarefa|tenho de|terminei|procura|pesquisa)\b/;
+export const CMD = /^(marca|agenda|lembra|nova|novo|cria|adiciona|acrescenta|nota|anota|poe|mete|regista|gastei|paguei|comprei|recebi|abre|tarefa|tenho de|terminei|procura|pesquisa)\b/;
 /** { q: 'seguinte'|'ultimo'|'agora'|'tabela'|'lugar', eq: [slug, nome] | null, busca } ou null se não for futebol. */
 export function lerJogo(o) {
   const n = semAc(o).replace(/[^a-z0-9]+/g, ' ').trim(); if (!n || CMD.test(n)) return null;
@@ -58,15 +58,15 @@ async function equipa(p) {
   return f.sort((a, b) => dt(b).localeCompare(dt(a)))[0] || null;
 }
 const comArt = (n) => (/^(Países Baixos|Estados Unidos|Emirados|Camarões)/.test(n) ? 'os ' : /^(Brasil|Japão|México|Canadá|Chile|Uruguai|Paraguai|Equador|Peru|País|Luxemburgo|Egito|Irão|Iraque|Senegal|Gana|Kosovo|Catar|Azerbaijão|Cazaquistão|Líbano|Mali|Quénia|Panamá)/.test(n) ? 'o ' : /(a|ã)$/.test(n) && !/^(Angola|Cuba|Andorra|Malta|Costa Rica|Omã)/.test(n) ? 'a ' : '') + n;
-const nomeAdv = (m, casa) => { const s = casa ? m.away_slug : m.home_slug; return DITO.get(s) || comArt(pais(s)) || 'o ' + (casa ? m.away : m.home); };
+const nomeAdv = (m, casa) => { const dito = casa ? m.away_dito : m.home_dito; if (dito) return dito; const s = casa ? m.away_slug : m.home_slug; return DITO.get(s) || comArt(pais(s)) || 'o ' + (casa ? m.away : m.home); };
 const p2 = (x) => String(x).padStart(2, '0');
 export function diaDito(t, agora = new Date()) {
   const d = new Date(t), zero = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()), dif = Math.round((zero(d) - zero(agora)) / 864e5);
   return dif === 0 ? 'hoje' : dif === 1 ? 'amanhã' : dif === -1 ? 'ontem' : `${/^(s[áa]b|dom)/.test(d.toLocaleDateString('pt-PT', { weekday: 'long' })) ? 'no' : 'na'} ${d.toLocaleDateString('pt-PT', { weekday: 'long' }).replace('-feira', '')}, dia ${d.getDate()} de ${d.toLocaleDateString('pt-PT', { month: 'long' })}`;
 }
-const prova = (m) => COMP[m.competition] || (m.competition ? 'na prova ' + m.competition : '');
-const Cap = (s) => s[0].toUpperCase() + s.slice(1);
-const ORD = ['', 'primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'sétimo', 'oitavo', 'nono', 'décimo'];
+const prova = (m) => m.provaDita || COMP[m.competition] || (m.competition ? 'na prova ' + m.competition : '');
+export const Cap = (s) => s[0].toUpperCase() + s.slice(1);
+export const ORD = ['', 'primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'sétimo', 'oitavo', 'nono', 'décimo'];
 
 export function fraseJogo(q, e, agora = new Date()) {
   const vivo = e.jogos.find((m) => m.status === 'live' || m.status === 'inprogress'), em = (m) => (m.home_slug === e.slug);
@@ -75,7 +75,7 @@ export function fraseJogo(q, e, agora = new Date()) {
   if (vivo) { const c = em(vivo), a = c ? vivo.home_score : vivo.away_score, b = c ? vivo.away_score : vivo.home_score; return `${Cap(e.nome)} está a jogar agora contra ${nomeAdv(vivo, c)}${a != null && b != null ? `: ${a === b ? `há empate a ${a}` : `está a ${a > b ? 'ganhar' : 'perder'} por ${Math.max(a, b)} a ${Math.min(a, b)}`}` : ''}.`; }
   if (q === 'seguinte') {
     if (!seg) return `Não encontrei nenhum jogo marcado para ${e.nome}.`;
-    const d = new Date(seg.time), c = em(seg); return `${Cap(e.nome)} joga ${diaDito(seg.time, agora)}, às ${d.getHours()}:${p2(d.getMinutes())}, ${c ? 'em casa, ' : 'fora, '}contra ${nomeAdv(seg, c)}${prova(seg) ? ', ' + prova(seg) : ''}.`;
+    const d = new Date(seg.time), c = em(seg); return `${Cap(e.nome)} joga ${diaDito(seg.time, agora)}${seg.semHora ? ' (ainda sem hora)' : `, às ${d.getHours()}:${p2(d.getMinutes())}`}, ${c ? 'em casa, ' : 'fora, '}contra ${nomeAdv(seg, c)}${prova(seg) ? ', ' + prova(seg) : ''}.`;
   }
   if (!ult) return `Não encontrei o último resultado para ${e.nome}.`;
   const c = em(ult), a = c ? ult.home_score : ult.away_score, b = c ? ult.away_score : ult.home_score, pa = c ? ult.home_shootout_score : ult.away_shootout_score, pb = c ? ult.away_shootout_score : ult.home_shootout_score;

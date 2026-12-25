@@ -4,7 +4,7 @@
 // Só entram os eventos (e, se a pessoa quiser, os aniversários). Nunca o Diário nem a Saúde.
 import { db } from './db.js';
 import { icon } from './icones.js';
-import { loadEventos, occursOn, EV_COLORS, LEMBRETES } from './eventos.js';
+import { loadEventos, occursOn, emBloco, EV_COLORS, LEMBRETES } from './eventos.js';
 import { syncApi, syncState, URL_BASE } from './sync.js';
 import { abreZip, descodifica, semAcentos } from './tabela.js';
 
@@ -26,13 +26,14 @@ export function icsFeed(eventos, anos = []) {
     const dia = e.allDay || !e.start; const d8 = (k) => k.replace(/-/g, ''); const h = (t) => 'T' + t.replace(':', '') + '00';
     let ini = e.date; for (let i = 0; i < 400 && !occursOn(e, ini); i++) ini = mais(ini, 1);
     if (!occursOn(e, ini)) continue;
+    const bloco = emBloco(e) && !(e.skip || []).length; // férias: um só evento seguido, não um por dia
     const dt = (nome, k, t) => (dia ? `${nome};VALUE=DATE:${d8(k)}` : `${nome};TZID=Europe/Lisbon:${d8(k)}${h(t)}`);
-    L.push('BEGIN:VEVENT', 'UID:fp-ev-' + e.id + '@fortyplanner', 'DTSTAMP:' + carimbo(e.updated || e.created), dt('DTSTART', ini, e.start), dia ? dt('DTEND', mais(ini, 1)) : dt('DTEND', ini, e.end && e.end > e.start ? e.end : e.start), 'SUMMARY:' + txt(e.title || 'Evento'));
+    L.push('BEGIN:VEVENT', 'UID:fp-ev-' + e.id + '@fortyplanner', 'DTSTAMP:' + carimbo(e.updated || e.created), dt('DTSTART', ini, e.start), dia ? dt('DTEND', mais(bloco ? e.until : ini, 1)) : dt('DTEND', ini, e.end && e.end > e.start ? e.end : e.start), 'SUMMARY:' + txt(e.title || 'Evento'));
     if (e.notes) L.push('DESCRIPTION:' + txt(e.notes));
     const n = Number(e.date.slice(8));
     // Dia 29, 30 ou 31: nos meses mais curtos conta o último dia, como na app.
     const rr = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', yearly: 'FREQ=YEARLY', monthly: n > 28 ? `FREQ=MONTHLY;BYMONTHDAY=${[28, 29, 30, 31].filter((x) => x <= n).join(',')};BYSETPOS=-1` : 'FREQ=MONTHLY' }[e.repeat];
-    if (rr) { L.push('RRULE:' + rr + (e.until ? ';UNTIL=' + d8(e.until) + (dia ? '' : 'T235959Z') : '')); for (const k of (e.skip || []).filter((k) => k > ini)) L.push(dt('EXDATE', k, e.start)); }
+    if (rr && !bloco) { L.push('RRULE:' + rr + (e.until ? ';UNTIL=' + d8(e.until) + (dia ? '' : 'T235959Z') : '')); for (const k of (e.skip || []).filter((k) => k > ini)) L.push(dt('EXDATE', k, e.start)); }
     L.push('END:VEVENT');
   }
   for (const c of anos) { const y = c.bYear || 2000, k = `${y}-${pad(c.bMonth)}-${pad(c.bDay)}`; L.push('BEGIN:VEVENT', 'UID:fp-anos-' + c.id + '@fortyplanner', 'DTSTAMP:20260101T000000Z', 'DTSTART;VALUE=DATE:' + k.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + mais(k, 1).replace(/-/g, ''), 'SUMMARY:' + txt('Aniversário: ' + c.name), 'RRULE:FREQ=YEARLY', 'TRANSP:TRANSPARENT', 'END:VEVENT'); }
@@ -91,7 +92,7 @@ export function lerIcs(texto, hoje = keyOf(new Date())) {
     const poe = (extra, suf = '') => { const y = { ...base, ...extra }; y.id = proprio && !suf && !x.rec ? proprio[1] : 'ics-' + hash(uid + (x.rec || '') + suf); out.push(y); };
     if (!x.rr) {
       // Vários dias inteiros seguidos (férias): repete todos os dias até ao último.
-      const ult = dia && x.fim ? mais(x.fim.k, -1) : x.ini.k; poe(ult > x.ini.k ? { repeat: 'daily', until: ult } : {}); continue;
+      const ult = dia && x.fim ? mais(x.fim.k, -1) : x.ini.k; poe(ult > x.ini.k ? { repeat: 'daily', until: ult, seguido: true } : {}); continue;
     }
     const r = x.rr, cada = Number(r.INTERVAL) || 1; const by = (r.BYDAY || '').split(',').filter(Boolean);
     const rep = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly' }[r.FREQ]; let until = r.UNTIL ? quando(r.UNTIL)?.k || null : null;
