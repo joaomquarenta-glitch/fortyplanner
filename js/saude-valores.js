@@ -25,10 +25,10 @@ const FACE = { acima: '▲ Acima da referência', abaixo: '▼ Abaixo da referê
 const refTxt = (g) => (g.min == null && g.max == null ? '' : g.min == null ? `até ${num(g.max)}` : g.max == null ? `a partir de ${num(g.min)}` : `${num(g.min)} a ${num(g.max)}`);
 
 function passo(d) { const p = 10 ** Math.floor(Math.log10(d)); const f = d / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-function grafico(g, W) {
+export function grafico(g, W) {
   const H = 190, L = 44, R = 16, C = 14, B = 28; const vs = g.xs.map((x) => x.value).concat([g.min, g.max].filter((x) => x != null)); let lo = Math.min(...vs), hi = Math.max(...vs);
   const folga = (hi - lo || Math.abs(hi) || 1) * 0.15; const st = passo((hi - lo + 2 * folga) / 3); lo = Math.max(vs.every((v) => v >= 0) ? 0 : -Infinity, Math.floor((lo - folga) / st) * st); hi = Math.ceil((hi + folga) / st) * st;
-  let t0 = T(g.xs[0].date), t1 = T(g.u.date); if (t1 - t0 < 864e5 * 60) { const m = (t0 + t1) / 2; t0 = m - 864e5 * 120; t1 = m + 864e5 * 120; }
+  let t0 = T(g.xs[0].date), t1 = T(g.u.date); if (t1 - t0 < 864e5 * (g.janela ? 40 : 60)) { const m = (t0 + t1) / 2; const j = 864e5 * (g.janela || 120); t0 = m - j; t1 = m + j; }
   const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R - 10) + 5, Y = (v) => C + (hi - v) / (hi - lo) * (H - C - B); const pts = g.xs.map((x) => [X(T(x.date)), Y(x.value), x]);
   const ticks = []; for (let v = lo; v <= hi + st / 100; v += st) ticks.push(v);
   // Eixo do tempo: anos; se couber tudo num ano, os meses das pontas.

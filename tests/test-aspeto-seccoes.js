@@ -14,7 +14,7 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
 
     // Sem nada guardado
     const largo = [];
-    for (const s of ['trabalho', 'viagens', 'festivais', 'familia', 'reunioes', 'musica', 'fotografia', 'filmes', 'relaxar', 'casa', 'dinheiro', 'livros', 'saude', 'religiao', 'sonhos', 'herois', 'podcast', 'calendario', 'revisao', 'mente', 'instagram']) {
+    for (const s of ['trabalho', 'viagens', 'festivais', 'familia', 'reunioes', 'musica', 'fotografia', 'filmes', 'relaxar', 'casa', 'dinheiro', 'livros', 'saude', 'gold', 'religiao', 'sonhos', 'herois', 'podcast', 'calendario', 'revisao', 'mente', 'instagram']) {
       await ir(s); const m = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (m > 0) largo.push(s + ' ' + m);
       if (['viagens', 'festivais', 'familia'].includes(s)) {
         const t = await p.evaluate(() => { const h = document.querySelector('#main .page-head.vz'), r = h && h.getBoundingClientRect(); return h && { w: r.width, h: r.height, foto: !!h.querySelector('.re'), h1: document.querySelectorAll('#main h1').length, t: h.querySelector('h1').textContent, bt: [...h.querySelectorAll('.btn')].filter((x) => x.offsetParent).map((x) => x.offsetHeight) }; });

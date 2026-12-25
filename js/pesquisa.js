@@ -15,7 +15,7 @@ const ACOES = [
   ['Modo Ecrã', 'Painel para a TV', () => import('./ecra.js').then((m) => m.openEcra())],
   ['Personalizar', 'Cores, letras e estilo', () => { location.hash = '#/personalizar'; }]
 ];
-const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['livros', 'Livros'], ['religiao', 'Religião'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['revisao', 'Revisão'], ['herois', 'Heróis'], ['filmes', 'Filmes e séries']];
+const SECCOES = [['inicio', 'Início'], ['diario', 'Diário'], ['instagram', 'Instagram'], ['trabalho', 'Trabalho'], ['familia', 'Família'], ['saude', 'Saúde'], ['gold', 'Gold 80'], ['livros', 'Livros'], ['religiao', 'Religião'], ['dinheiro', 'Dinheiro'], ['calendario', 'Calendário'], ['revisao', 'Revisão'], ['herois', 'Heróis'], ['filmes', 'Filmes e séries']];
 
 // Junta tudo num índice simples: [{ grupo, titulo, sub, texto, ir }]
 async function indice() {

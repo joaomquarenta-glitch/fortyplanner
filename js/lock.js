@@ -11,7 +11,7 @@ import { contaSela, contaAbre, contaConfirma, temConta } from './sync.js';
 // - Esqueci-me do código: a palavra-passe da conta também abre o cofre e deixa escolher outro.
 // - Impressão digital / rosto (telemóvel) ou Windows Hello (PC) com a chave de acesso do próprio aparelho.
 const LOCK_AFTER_MS = 2 * 60 * 1000; // volta a trancar se a app ficar escondida mais de 2 minutos
-const LOCKED_SECTIONS = ['#/diario', '#/saude', '#/religiao/privado'];
+const LOCKED_SECTIONS = ['#/diario', '#/saude', '#/gold', '#/religiao/privado'];
 const ITER = 210000;
 const K_FALHAS = 'fp-pin-falhas';
 const K_BIO = 'fp-bio';

@@ -31,6 +31,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
 | familia | 197760141 |
 | fogo | 241256174 |
 | fotografia | 505416119 |
+| gold | 620151711 |
 | guitarra | 430758498 |
 | herois | 368233005 |
 | instagram | 264829361 |
