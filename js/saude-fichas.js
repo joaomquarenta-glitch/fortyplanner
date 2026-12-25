@@ -203,7 +203,7 @@ export function fichas({ main, on, toast, load, aoFechar }) {
     }
     if (t.id === 'sd-del' && editing.item) {
       if (!confirm('Apagar de vez?')) return;
-      await comAnular('Apagado', async () => { await db.del('saude', editing.item.id); if (editing.type === 'doc' && await db.get('saude', 'gold:leitura:' + editing.item.id)) await db.del('saude', 'gold:leitura:' + editing.item.id); });
+      await comAnular('Apagado', async () => { await db.del('saude', editing.item.id); if (editing.type === 'doc') for (const [k] of await db.resumos('saude')) if (/^gold:(?:leitura|dados|controlo):/.test(k) && k.endsWith(':' + editing.item.id)) await db.del('saude', k); });
       dlg.close(); load();
     }
   });

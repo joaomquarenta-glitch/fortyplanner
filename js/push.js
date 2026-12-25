@@ -117,6 +117,14 @@ export async function buildAvisos(now = new Date()) {
         (m.times || []).forEach((t) => { if (!tomas.has('toma:' + k + ':' + m.id + ':' + t)) add(at(k, t), 'fp-md-' + m.id + '-' + k + '-' + t, 'Hora da medicação', 'Toma das ' + t + '. Abre a Saúde para a marcar.', './#/saude'); });
       }
     });
+    // Gold 80: a pesagem da semana e os controlos pedidos nos exames. Só se usam as datas, e o aviso não diz do que se trata.
+    const ks = rows.map(([k]) => String(k)), ult = ks.filter((k) => k.startsWith('gold:peso:')).map((k) => k.slice(10)).sort().at(-1);
+    if (ult && ks.includes('gold:perfil') && !ks.includes('gold:semaviso')) for (let n = 1; n <= 8; n++) { const k = keyOf(addDays(fromKey(ult), 7 * n)); add(at(k, '09:00'), 'fp-gs-' + k, 'O teu momento da semana', 'Quando puderes, abre a app. Demora um minuto.', './#/gold'); }
+    ks.filter((k) => k.startsWith('gold:controlo:')).forEach((k) => {
+      const q = k.slice(14, 24), id = k.slice(25);
+      add(at(keyOf(addDays(fromKey(q), -30)), '10:00'), 'fp-gc30-' + id, 'Falta um mês para uma coisa tua', 'Abre a app para veres e marcares com calma.', './#/gold');
+      add(at(q, '10:00'), 'fp-gc-' + id, 'Tens uma coisa para tratar hoje', 'Abre a app para veres.', './#/gold');
+    });
   } catch (e) { /* sem dados */ }
 
   // Instagram: publicações marcadas, 30 minutos antes.
