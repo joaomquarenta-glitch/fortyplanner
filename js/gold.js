@@ -53,8 +53,10 @@ export function renderGold(main) {
       const m = new Map(rows.filter(([k]) => String(k).startsWith('gold:'))), de = (p) => [...m].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]);
       S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), leituras: Object.fromEntries(de('gold:leitura:')), junta: m.get('gold:junta') || null, dados: Object.fromEntries(de('gold:dados:')), ctrl: de('gold:controlo:').map(([k, v]) => ({ ...v, date: k.slice(0, 10), id: k.slice(11) })).sort((a, b) => a.date.localeCompare(b.date)), semAviso: m.has('gold:semaviso'), ementas: Object.fromEntries(de('gold:ementa:')), casa: Object.fromEntries(await Promise.all([0, 1].map(async (n) => { const w = semanaN(n).w; return [w, (await db.get('settings', 'casa-plano:' + w)) || {}]; }))), valores: rows.map((r) => r[1]).filter((v) => v?.type === 'valor'), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
         consultas: rows.map((r) => r[1]).filter((v) => v?.type === 'consulta').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), docs: rows.map((r) => r[1]).filter((v) => v?.type === 'doc').sort((a, b) => (b.date || '').localeCompare(a.date || '')) };
-      await acertaControlos(); if (disposed) return; paint(); if (st.tab === 'exames') procura();
+      await acertaControlos(); if (disposed) return; paint(); aEspera(); if (st.tab === 'exames') procura();
     }
+    // O peso que se disse à Angel com o Gold 80 trancado guarda-se agora.
+    const aEspera = async () => { const r = await (await import('./vg-corpo.js')).pesoEmEspera().catch(() => null); if (r && !disposed) { await load(); toast(r.text); } };
     const guarda = async (k, v) => { try { await db.set('saude', 'gold:' + k, { ...v, type: 'gold' }); return true; } catch (e) { toast(e.trancado ? 'Está trancado. Abre outra vez com o código.' : 'Não consegui guardar. O aparelho pode estar sem espaço.'); return false; } };
     const guardaPerfil = async (x) => { if (await guarda('perfil', { ...S.perfil, ...x })) S.perfil = { ...S.perfil, ...x }; };
     const registo = () => S.dias.get(hojeK()) || {}, atual = () => S.pesos.at(-1);

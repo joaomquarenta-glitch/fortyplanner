@@ -17,7 +17,7 @@ const SECCOES = {
   filmes: ['filmes', 'Filmes e séries'], series: ['filmes', 'Filmes e séries'], cinema: ['cinema', 'os filmes em cartaz'],
   personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
-const EXEMPLOS = ['O que tenho hoje?', 'Nova tarefa ligar ao contabilista amanhã, prioridade alta', 'Lembra-me de comprar flores na sexta', 'Começa foco de 25 minutos', 'Qual é o próximo feriado?', 'Abre o calendário'];
+const EXEMPLOS = ['O que tenho hoje?', 'Nova tarefa ligar ao contabilista amanhã, prioridade alta', 'Lembra-me de comprar flores na sexta', 'Bebi dois copos de água', 'Começa foco de 25 minutos', 'Qual é o próximo feriado?', 'Abre o calendário'];
 const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quinze: 15, dezasseis: 16, dezassete: 17, dezoito: 18, dezanove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -331,7 +331,7 @@ async function igInfo(n) {
   return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
 }
 
-const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
 // «Bom dia»: tempo, agenda, tarefas, aniversários, episódios e contactos, dito de seguida.
 export async function resumoManha(agora = new Date()) {
@@ -369,6 +369,8 @@ export async function responder(frase) {
   }
   if (/(como te chamas|quem es tu|qual e o teu nome)/.test(n)) return { text: 'Chamo-me Angel. Sou a tua assistente no FortyPlanner.' };
   if (/^(obrigad|valeu|fixe|perfeito|esta bem|ok obrigad)/.test(n)) return { text: 'De nada. Estou aqui quando precisares. É só dizeres «Olá Angel».' };
+  // Peso, água, sono e caminhada: percebe-se aqui, para nunca ir parar à IA de fora.
+  if (/\b(pesei|peso|balanca|agua|dormi|caminhei|andei|passeei|anula|desfaz|engano|enganei-me)\b/.test(n)) { const r = await (await import('./vg-corpo.js')).falaCorpo(o); if (r) return r; }
   if (/(que horas|horas sao)/.test(n)) { const d = new Date(); return { text: `São ${pad(d.getHours())}:${pad(d.getMinutes())}.` }; }
   if (/(que dia e hoje|que data|dia e hoje|em que dia estamos|que dia e amanha)/.test(n)) return { text: /amanha/.test(n) ? `Amanhã é ${nice(addDays(new Date(), 1))}.` : `Hoje é ${nice(new Date())} de ${new Date().getFullYear()}.` };
   if (/(modo ecra|ecra da tv|painel da tv|modo tv)/.test(n)) {
