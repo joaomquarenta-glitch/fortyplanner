@@ -1082,10 +1082,21 @@ body.screen-mode .voz-btn { display: none; }
 .voz-cfg label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .voz-cfg label[hidden] { display: none; }
 .voz-cfg select { min-height: 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: #0b1a33; color: #eef6ff; padding: 0 8px; font: inherit; }
-.voz-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px auto 0; padding: 0 16px; max-width: 640px; }
+.voz-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px auto 0; padding: 2px 16px; max-width: 640px; max-height: 44vh; overflow-y: auto; }
+/* O «Anular» em cima, para não tapar os botões da resposta. */
+.voz .an-barra { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 54px); }
 .voz-links[hidden] { display: none; }
 .voz-links a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid rgba(95, 224, 255, .4); border-radius: 20px; color: #d8f4ff; font-size: 14px; text-decoration: none; }
 .voz-links a.fonte { border-color: transparent; color: #9fbdd8; font-size: 13px; text-decoration: underline; }
+.voz-links button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 1px solid rgba(95, 224, 255, .4); border-radius: 22px; background: rgba(8, 24, 48, .6); color: #d8f4ff; font: inherit; font-size: 15px; cursor: pointer; }
+.voz-links button.forte { border-color: #1f8fff; background: #0b6fd6; color: #fff; font-weight: 700; }
+.voz-links .par, .voz-links .passo { display: flex; align-items: center; gap: 4px; }
+.voz-links .par { flex: 1 1 100%; max-width: 360px; } .voz-links .par a { flex: 1; justify-content: center; text-align: center; }
+.voz-links .passo { flex: 1 1 100%; justify-content: space-between; padding: 4px 4px 4px 16px; border-radius: 16px; background: rgba(8, 24, 48, .72); color: #e6f6ff; font-size: 15px; line-height: 1.35; text-align: left; }
+.voz-links button.ico { flex: none; width: 44px; padding: 0; border-color: transparent; background: none; }
+.voz-links button.ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.voz-links button.ico[aria-pressed="true"] { color: #5fe0ff; } .voz-links button.ico[aria-pressed="true"] path { fill: currentColor; }
+.voz-links button:focus-visible, .voz-links a:focus-visible { outline: 2px solid #5fe0ff; outline-offset: 2px; }
 .voz-tips { margin: 0; font-size: 12px; color: #7f9fbd; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .voz-rings circle, .voz-eq em, .voz-mini-orb::after { animation: none !important; } }
 

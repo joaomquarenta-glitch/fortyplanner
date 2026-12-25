@@ -59,6 +59,8 @@ export function lerCorpo(frase) {
 }
 
 let espera = null, ultimo = null, duvida = null; // espera = peso por guardar; ultimo = para «anula»; duvida = número que pareceu estranho
+/** Quando foi o último registo que se pode anular (0 se nenhum). */
+export const ultimoCorpo = () => ultimo?.em || 0;
 const avisa = (s) => window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: [s] } }));
 const horasTxt = (h) => { const m = Math.round(h * 60), a = Math.floor(m / 60), b = m % 60; return [a && `${a} ${a === 1 ? 'hora' : 'horas'}`, b && `${b} ${b === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' e '); };
 

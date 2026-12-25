@@ -17,7 +17,7 @@ const SECCOES = {
   filmes: ['filmes', 'Filmes e séries'], series: ['filmes', 'Filmes e séries'], cinema: ['cinema', 'os filmes em cartaz'],
   personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
-const EXEMPLOS = ['O que tenho hoje?', 'Nova tarefa ligar ao contabilista amanhã, prioridade alta', 'Lembra-me de comprar flores na sexta', 'Quem são os atores do Titanic?', 'Bebi dois copos de água', 'Começa foco de 25 minutos', 'Qual é o próximo feriado?', 'Abre o calendário'];
+const EXEMPLOS = ['O que tenho hoje?', 'Nova tarefa ligar ao contabilista amanhã, prioridade alta', 'Lembra-me de comprar flores na sexta', 'Marca dentista na terça às 15h, lembra-me na véspera e põe leite nas compras', 'Quem são os atores do Titanic?', 'Bebi dois copos de água', 'Começa foco de 25 minutos', 'Qual é o próximo feriado?', 'Abre o calendário'];
 const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quinze: 15, dezasseis: 16, dezassete: 17, dezoito: 18, dezanove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -123,7 +123,8 @@ async function aniversarios() {
   return 'Próximos aniversários: ' + lista(prox.map(({ c, d, n }) => `${c.name} ${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'a ' + d.getDate() + ' de ' + MESES[d.getMonth()]}`)) + '.';
 }
 
-async function novaTarefa(original) {
+// Cada «ler…» percebe a frase sem guardar nada: { resumo, faz } ou { erro }. Assim a mesma leitura serve para fazer logo ou para mostrar antes (vg-varios.js).
+function lerTarefa(original) {
   const ate = /\bat[ée]\s(?:ao\s|à\s)?(?:dia|amanh|hoje|segunda|ter|quarta|quinta|sexta|s[áa]bado|domingo|\d)/i.test(original);
   let { date, rest } = tiraData(original.replace(/\bat[ée]\s(?=(?:ao\s|à\s)?(?:dia|amanh|hoje|segunda|ter|quarta|quinta|sexta|s[áa]bado|domingo|\d))/i, ''));
   let priority = 'Média';
@@ -131,24 +132,32 @@ async function novaTarefa(original) {
   if (pm) { priority = { alta: 'Alta', media: 'Média', média: 'Média', baixa: 'Baixa' }[pm[1].toLowerCase()]; rest = rest.replace(pm[0], ' '); }
   if (/\burgente\b/i.test(rest)) { priority = 'Alta'; rest = rest.replace(/,?\s*(é\s)?urgente/i, ' '); }
   const title = cap1(rest.replace(/^[\s,:-]+|[\s,:-]+$/g, '').replace(/\s+/g, ' '));
-  if (!title) return { text: 'Qual é a tarefa? Diz, por exemplo: nova tarefa enviar o orçamento amanhã.' };
+  if (!title) return { erro: 'Qual é a tarefa? Diz, por exemplo: nova tarefa enviar o orçamento amanhã.' };
   const hoje = keyOf(new Date());
   const t = { id: uid(), created: new Date().toISOString(), updated: new Date().toISOString(), title, tag: '', priority, status: 'todo', assigned: hoje, plan: ate ? hoje : (date ? keyOf(date) : hoje), due: ate && date ? keyOf(date) : null, notes: 'Criada por voz.' };
-  await db.set('trabalho', t.id, t);
-  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['trabalho'] } }));
-  return { text: `Feito. Tarefa “${title}” ${ate && date ? 'com prazo até ' + nice(date) : 'para ' + (date ? (keyOf(date) === hoje ? 'hoje' : nice(date)) : 'hoje')}, prioridade ${priority.toLowerCase()}.`, go: null };
+  const resumo = `Tarefa “${title}” ${ate && date ? 'com prazo até ' + nice(date) : 'para ' + (date ? (keyOf(date) === hoje ? 'hoje' : nice(date)) : 'hoje')}, prioridade ${priority.toLowerCase()}`;
+  return { resumo, date, faz: async () => {
+    await db.set('trabalho', t.id, t);
+    window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['trabalho'] } }));
+    return { text: `Feito. ${resumo}.`, go: null };
+  } };
 }
+const faz = async (l) => (l.erro ? { text: l.erro } : l.faz());
 
-async function novoPostit(original) {
+function lerPostit(original, dataDef = null) {
   const opc = tiraOpcoes(original);
   const { date, rest } = tiraData(opc.rest);
   const text = cap1(rest.replace(/^(de|que)\s/i, '').trim());
-  if (!text) return { text: 'Do que queres que te lembre?' };
-  const d = date || new Date(); const k = keyOf(d);
-  const ev = await saveEvento({ title: text.slice(0, 160), date: k, start: '', end: '', allDay: true, remind: opc.remind ?? 0, sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' });
-  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
+  if (!text) return { erro: 'Do que queres que te lembre?' };
+  const d = date || dataDef || new Date(); const k = keyOf(d);
+  const ev = { title: text.slice(0, 160), date: k, start: '', end: '', allDay: true, remind: opc.remind ?? 0, sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' };
   const quando = k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
-  return { text: `Ficou na agenda para ${quando}, o dia inteiro: “${text}”.${ev.remind >= 0 ? ' Aviso-te às 9h' + (ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : '') + '.' : ''}${ev.repeat !== 'none' ? ' Repete: ' + repeteLabel(ev.repeat).toLowerCase() + '.' : ''}` };
+  const resto = `${ev.remind >= 0 ? ' Aviso-te às 9h' + (ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : '') + '.' : ''}${ev.repeat !== 'none' ? ' Repete: ' + repeteLabel(ev.repeat).toLowerCase() + '.' : ''}`;
+  return { resumo: `Lembrete “${text}”, ${quando}.${resto}`, date: d, faz: async () => {
+    await saveEvento(ev);
+    window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
+    return { text: `Ficou na agenda para ${quando}, o dia inteiro: “${text}”.${resto}` };
+  } };
 }
 
 // Repetição e lembrete ditos na frase: "todas as semanas", "lembra-me 1 hora antes", "com lembrete de 30 minutos", "sem lembrete".
@@ -156,6 +165,7 @@ const DSEM = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5,
 function tiraOpcoes(original) {
   let t = ' ' + original + ' ';
   let repeat = null, remind = null, weekday = null;
+  t = t.replace(/\s(?:n[ao]\s|de\s)(?:v[ée]spera|dia (?:antes|anterior))(?=[\s,.;!?])/i, ' 1 dia antes ');
   const sem = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   let m = t.match(/\s(todos os dias|diariamente|todos os dias [úu]teis|nos dias [úu]teis|dias [úu]teis|de segunda a sexta|todas as semanas|semanalmente|todos os meses|mensalmente|todos os anos|anualmente|todas as (segunda|ter[çc]a|quarta|quinta|sexta)s?(?:-feiras?)?|todos os (s[áa]bado|domingo)s?)(?=[\s,.;!?])/i);
   if (m) {
@@ -231,7 +241,7 @@ function limpa(o) {
 const VERBO_AGENDA = /^(?:marca(?:r|-me)?|agenda(?:r)?|regista(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|p[õo]e|p[õo]r|mete(?:r)?|cria(?:r)?|guarda(?:r)?|anota(?:r)?|aponta(?:r)?)\b/i;
 const PALAVRA_AGENDA = /\b(agenda|calend[aá]rio|evento|compromisso|reuni[ãa]o|consulta|jantar|almo[cç]o|encontro|marca[cç][ãa]o|entrevista|anivers[aá]rio|festa|viagem|voo|dentista|m[ée]dico|cabeleireiro|ginásio|ginasio)\b/i;
 
-async function novoEvento(original) {
+function lerEvento(original, dataDef = null) {
   const opc = tiraOpcoes(original);
   const d0 = tiraData(opc.rest);
   const h0 = tiraIntervalo(d0.rest);
@@ -243,25 +253,29 @@ async function novoEvento(original) {
     .replace(/\s+(?:e|,)\s*$/i, ' ')
     .replace(/\s+/g, ' ').replace(/^[\s,:-]+|[\s,:-]+$/g, '').trim();
   title = title.replace(/^(?:um|uma)\s+/i, '');
-  if (!title) return { text: 'O que queres que marque? Diz, por exemplo: marca dentista amanhã das 15h às 16h.' };
+  if (!title) return { erro: 'O que queres que marque? Diz, por exemplo: marca dentista amanhã das 15h às 16h.' };
   title = cap1(title);
   let d = d0.date;
   if (!d && opc.weekday != null) { d = new Date(); while (d.getDay() !== opc.weekday) d = addDays(d, 1); }
-  d = d || new Date(); const k = keyOf(d);
+  const semDia = !d && !dataDef; d = d || dataDef || new Date(); const k = keyOf(d);
   const timed = !!h0.start;
-  const ev = await saveEvento({ title: title.slice(0, 160), date: k, start: h0.start || '', end: h0.end || '', allDay: !timed, remind: opc.remind ?? (timed ? 60 : 0), sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' });
-  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
+  const ev = { title: title.slice(0, 160), date: k, start: h0.start || '', end: h0.end || '', allDay: !timed, remind: opc.remind ?? (timed ? 60 : 0), sound: true, repeat: opc.repeat || 'none', color: EV_COLORS[0], notes: 'Criado pela Angel.' };
   const quando = k === keyOf(new Date()) ? 'hoje' : k === keyOf(addDays(new Date(), 1)) ? 'amanhã' : nice(d);
   const horas = timed ? (h0.end ? ` das ${h0.start} às ${h0.end}` : ` às ${h0.start}`) : ', o dia inteiro';
   const lemb = ev.remind < 0 ? ' Sem lembrete.' : timed ? ` Lembrete ${lembreteLabel(ev.remind).toLowerCase()}, com som.` : ` Aviso-te às 9h${ev.remind ? ', ' + lembreteLabel(ev.remind).toLowerCase() : ''}.`;
   const rep = ev.repeat !== 'none' ? ` Repete: ${repeteLabel(ev.repeat).toLowerCase()}.` : '';
-  return { text: `Marquei na agenda: ${title}, ${quando}${horas}.${lemb}${rep}${d0.date || opc.weekday != null ? '' : ' Como não disseste o dia, ficou para hoje.'}` };
+  const hoje = semDia ? ' Como não disseste o dia, ' : '';
+  return { resumo: `Agenda: ${title}, ${quando}${horas}.${lemb}${rep}`, date: d, ev, faz: async () => {
+    await saveEvento(ev);
+    window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
+    return { text: `Marquei na agenda: ${title}, ${quando}${horas}.${lemb}${rep}${hoje && hoje + 'ficou para hoje.'}` };
+  } };
 }
 
-async function novoMovimento(verbo, resto) {
+async function lerMovimento(verbo, resto) {
   const { addMov, adivinhaCategoria, eur, DESPESAS, RECEITAS } = await import('./dinheiro.js');
   const kind = /^(recebi|ganhei|entrou|entraram)/i.test(verbo) ? 'receita' : 'despesa';
-  let t = ' ' + resto + ' ';
+  let t = (' ' + resto + ' ').replace(/(\d)\s?(?:€|euros?)\s(?:e|com)\s(\d\d)(?=\s(?!€|euros?))/i, '$1,$2 €'); // «12 euros e 50»
   let mm = t.match(/\s(\d+(?:[.,]\d{1,2})?)\s?(?:€|euros?)?(?:\s(?:e|com)\s(\d{1,2})\s?(?:c[eê]ntimos?|cent))?(?=[\s,.;!?])/i);
   let v = null;
   if (mm) { v = Number(mm[1].replace(',', '.')) + (mm[2] ? Number(mm[2]) / 100 : 0); t = t.replace(mm[0], ' '); }
@@ -273,10 +287,13 @@ async function novoMovimento(verbo, resto) {
   const desc = cap1(rest.replace(/\b(euros?|€)\b/gi, ' ').replace(/^\s*(?:n[oa]s?|em|de|d[oa]s?|com|para|pel[oa]s?|num|numa)\s+/i, '').replace(/^\s*(?:um|uma|o|a|os|as)\s+/i, '').replace(/\s+/g, ' ').trim());
   const cat = adivinhaCategoria(desc, kind);
   const cats = kind === 'receita' ? RECEITAS : DESPESAS;
-  await addMov({ kind, amount: v, desc, cat, date: date ? keyOf(date) : keyOf(new Date()) });
-  window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['dinheiro'] } }));
   const c = cats.find((x) => x[0] === cat);
-  return { text: `${kind === 'receita' ? 'Registei a receita' : 'Registei a despesa'} de ${eur(v)}${desc ? ' em «' + desc + '»' : ''}, na categoria ${c ? c[1] : 'Outros'}.` };
+  const oque = `de ${eur(v)}${desc ? ' em «' + desc + '»' : ''}, na categoria ${c ? c[1] : 'Outros'}`;
+  return { resumo: `${kind === 'receita' ? 'Receita' : 'Despesa'} ${oque}${date ? ', ' + nice(date) : ''}`, faz: async () => {
+    await addMov({ kind, amount: v, desc, cat, date: date ? keyOf(date) : keyOf(new Date()) });
+    window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['dinheiro'] } }));
+    return { text: `${kind === 'receita' ? 'Registei a receita' : 'Registei a despesa'} ${oque}.` };
+  } };
 }
 async function dinheiroInfo() {
   const { resumoMes, eur } = await import('./dinheiro.js');
@@ -331,7 +348,7 @@ async function igInfo(n) {
   return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
 }
 
-const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «quem são os atores do Titanic»; «quando joga o Benfica»; «qual é a capital da Austrália»; «um restaurante no Chiado» ou «onde posso beber um copo»; «como correu a semana» ou o mês; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «quem são os atores do Titanic»; «quando joga o Benfica»; «qual é a capital da Austrália»; «um restaurante no Chiado» ou «onde posso beber um copo»; «como correu a semana» ou o mês; «gostei do restaurante tal», para o sugerir primeiro; «põe leite e ovos nas compras»; ou várias coisas de uma vez, e eu mostro-te antes de fazer; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
 // «Bom dia»: tempo, agenda, tarefas, aniversários, episódios e contactos, dito de seguida.
 export async function resumoManha(agora = new Date()) {
@@ -352,6 +369,12 @@ export async function resumoManha(agora = new Date()) {
   return { text: p.join(' '), go: null };
 }
 
+const eTarefa = (o) => o.match(/^(?:cria(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|nova|novo|p[õo]e|mete|regista(?:r)?)\s(?:uma\s|a\s|um\s)?(?:nova\s)?tarefa\s*(?:para\s|de\s|:)?\s*(.*)$/i) || o.match(/^tarefa\s*:?\s*(.+)$/i) || o.match(/^tenho de\s(.+)$/i);
+const eAgenda = (o) => (VERBO_AGENDA.test(o) && (PALAVRA_AGENDA.test(norm(o)) || !!tiraIntervalo(o).start || !!tiraData(o).date)) || /^(marca|marcar|agenda|agendar)\b/i.test(o);
+const eLembrete = (o) => o.match(/^(?:lembra-me|lembra me|lembrar-me|lembra|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
+// O que vg-varios.js precisa para ler uma frase com vários pedidos.
+const LER = { eTarefa, eAgenda, eLembrete, lerTarefa, lerEvento, lerPostit, lerMovimento, tiraData, tiraIntervalo, tiraOpcoes, norm, addDays, nice };
+
 const SABE = [
   [/\b(joga|jogam|jogou|jogos?|selecao|classificacao|tabela|lugar|pontos|posicao|ficou|resultado|ganhou|perdeu|empatou|venceu|correu|acabou|lidera|frente|primeiro|como (esta|vai|foi)|quanto (esta|vai|foi))\b/, './vg-jogos.js', 'falaJogo'],
   [/\b(at(or|riz)(es)?|act(or|riz)(es)?|elenco|protagonistas?|realizou|dirigiu|realizador|realizadora|filme|serie|telenovela|novela|minisserie|documentario|que ano|quando|dura|demora|duracao|nota|trata|fala|historia|sobre o que)\b/, './vg-filmes.js', 'falaFilme'],
@@ -365,6 +388,8 @@ export async function responder(frase) {
   if (!n) return { text: 'Sim? Diz o que precisas. Por exemplo: o que tenho hoje.' };
   OPTS = await calOpts();
 
+  // Vários pedidos na mesma frase, o «sim» que os confirma e as Compras. Vem primeiro: um «sim» só vale para a pergunta que acabou de ser feita.
+  const vr = await (await import('./vg-varios.js')).falaVarios(o, LER); if (vr) return vr;
   const pq = o.match(/^(?:procura|pesquisa|encontra|procurar|pesquisar)(?:\s(?:por|o|a|os|as|pelo|pela))?\s+(.+)$/i);
   if (pq) { const q = pq[1].replace(/[.!?]+$/, ''); setTimeout(() => window.dispatchEvent(new CustomEvent('fp-pesquisa', { detail: q })), 900); return { text: 'A procurar «' + q + '».' }; }
   if (/(\bajuda\b|ajuda-me|o que (e que )?(sabes|consegues|podes) fazer|que (comandos|coisas) (sabes|conheces|percebes)|como (e que )?funcionas|o que fazes|comandos)/.test(n)) return { text: AJUDA };
@@ -378,6 +403,7 @@ export async function responder(frase) {
   if (/^(obrigad|valeu|fixe|perfeito|esta bem|ok obrigad)/.test(n)) return { text: 'De nada. Estou aqui quando precisares. É só dizeres «Olá Angel».' };
   // Peso, água, sono e caminhada: percebe-se aqui, para nunca ir parar à IA de fora.
   if (/\b(pesei|peso|balanca|agua|dormi|caminhei|andei|passeei|anula|desfaz|engano|enganei-me)\b/.test(n)) { const r = await (await import('./vg-corpo.js')).falaCorpo(o); if (r) return r; }
+  if (/\b(gostei|gosto|adorei|adoro|detestei|odiei|favorit[oa]s?|preferid[oa]s?|esquece|apaga|tira|remove|nunca mais|meus (restaurantes|bares|sitios)|nao (me )?(quero|sugiras|recomendes|voltes|digas))\b/.test(n)) { const r = await (await import('./vg-gosto.js')).falaGosto(o); if (r) return r; }
   // Perguntas do dia a dia com fontes certas (a IA às vezes inventa): futebol, filmes e séries, países, sítios para sair.
   for (const [re, f, nome] of SABE) if (re.test(n)) { const r = await (await import(f))[nome](o); if (r) { HIST.push({ r: 'u', t: o }, { r: 'a', t: r.text }); return r; } }
   if (/(que horas|horas sao)/.test(n)) { const d = new Date(); return { text: `São ${pad(d.getHours())}:${pad(d.getMinutes())}.` }; }
@@ -400,18 +426,18 @@ export async function responder(frase) {
   // Dinheiro: "gastei 12 euros no almoço", "paguei 45,30 de supermercado", "recebi 1200 do salário", "quanto gastei este mês"
   if (/(quanto (e que )?gastei|quanto gastei|gastos do mes|quanto me sobra|como estao as contas|quanto ganhei)/.test(n)) return dinheiroInfo();
   const mv = o.match(/^(gastei|paguei|comprei|recebi|ganhei|entrou|entraram)\b\s*(.*)$/i);
-  if (mv && /\d|\b(um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|vinte|trinta|cinquenta|cem)\b/i.test(mv[2])) { const r = await novoMovimento(mv[1], mv[2]); if (r) return r; }
+  if (mv && /\d|\b(um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|vinte|trinta|cinquenta|cem)\b/i.test(mv[2])) { const r = await lerMovimento(mv[1], mv[2]); if (r) return faz(r); }
 
   // Tarefas
   if (/^(terminei|acabei|conclui|ja fiz|fiz)\b|marca(r)? (a tarefa )?.*como feit[ao]|tarefa .*(feita|concluida)/.test(n)) return concluirTarefa(o);
-  let m = o.match(/^(?:cria(?:r)?|adiciona(?:r)?|acrescenta(?:r)?|nova|novo|p[õo]e|mete|regista(?:r)?)\s(?:uma\s|a\s|um\s)?(?:nova\s)?tarefa\s*(?:para\s|de\s|:)?\s*(.*)$/i) || o.match(/^tarefa\s*:?\s*(.+)$/i) || o.match(/^tenho de\s(.+)$/i);
-  if (m) return novaTarefa(m[1]);
+  let m = eTarefa(o);
+  if (m) return faz(lerTarefa(m[1]));
 
   // Agenda: "marca na minha agenda dentista amanhã às 15h", "agenda reunião com o Rui na sexta às 10"
   const temHora = !!tiraIntervalo(o).start;
-  if ((VERBO_AGENDA.test(o) && (PALAVRA_AGENDA.test(n) || temHora || tiraData(o).date)) || /^(marca|marcar|agenda|agendar)\b/i.test(o)) return novoEvento(o);
-  m = o.match(/^(?:lembra-me|lembra me|lembrar-me|lembra|lembrete|nota|anota(?:r)?|post-?it|cola(?:r)? um post-?it)\s*(?:de\s|que\s|:)?\s*(.*)$/i);
-  if (m) return tiraIntervalo(m[1]).start ? novoEvento(m[1]) : novoPostit(m[1]);
+  if (eAgenda(o)) return faz(lerEvento(o));
+  m = eLembrete(o);
+  if (m) return faz(tiraIntervalo(m[1]).start ? lerEvento(m[1]) : lerPostit(m[1]));
 
   if (/(foco|temporizador|pomodoro|concentra)/.test(n)) {
     if (/(pausa|para\b|parar|pare|desliga|stop|acaba)/.test(n)) return { text: pauseFoco() ? 'Foco em pausa. Diz «continua o foco» quando quiseres.' : 'O temporizador não estava a correr.' };
@@ -434,7 +460,7 @@ export async function responder(frase) {
     return { text: `A abrir ${label}.`, go: '#/' + r };
   }
   // Uma frase com hora marcada é quase sempre um compromisso: "reunião com o Rui amanhã às 10".
-  if (temHora) return novoEvento(o);
+  if (temHora) return faz(lerEvento(o));
   return perguntaIA(o);
 }
 
@@ -675,44 +701,60 @@ export function initVoz() {
   wakeBox.addEventListener('change', () => { wakeOn = wakeBox.checked; localStorage.setItem('fp-voz-wake', wakeOn ? '1' : '0'); if (!wakeOn) wakeStop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) wakeStop(); else wakeStart(); });
 
-  const falar = (txt) => new Promise((res) => {
-    const cap = legenda(txt);
+  // `curto`: o que se mostra, quando a lista completa já está escrita por baixo.
+  const falar = (txt, curto) => new Promise((res) => {
+    const cap = legenda(curto || txt);
     if (!speakBox.checked || !vozPT || !('speechSynthesis' in window)) {
       setState('speaking'); cap.auto(170);
-      return setTimeout(() => { cap.all(); res(); }, Math.min(6000, 170 * txt.split(/\s+/).length + 300));
+      return setTimeout(() => { cap.all(); res(); }, Math.min(6000, 170 * (curto || txt).split(/\s+/).length + 300));
     }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.voice = vozPT; u.lang = vozPT.lang; u.rate = 1.02; u.pitch = FEM.test(vozPT.name + ' ' + vozPT.voiceURI) ? 1 : 1.15;
     let gotBoundary = false;
-    u.onboundary = (e) => { if (e.name && e.name !== 'word') return; gotBoundary = true; cap.step(e.charIndex); };
+    u.onboundary = (e) => { if (curto || e.name && e.name !== 'word') return; gotBoundary = true; cap.step(e.charIndex); };
     u.onstart = () => { setTimeout(() => { if (!gotBoundary) cap.auto(330); }, 600); };
     u.onend = u.onerror = () => { cap.all(); res(); };
     setState('speaking');
     speechSynthesis.speak(u);
   });
 
+  let pedido = 0, aEspera = false; // aEspera: há uma pergunta por responder, com a lista à vista
   // Ligações da resposta (mapa, fonte dos dados). Com elas à vista, a janela não se fecha sozinha.
-  const poeLinks = (l) => { const e = $('#voz-links'); e.hidden = !l?.length; e.innerHTML = (l || []).filter((x) => /^https:\/\//.test(x.u)).map((x) => `<a href="${esc(x.u)}" target="_blank" rel="noopener"${x.fonte ? ' class="fonte"' : ''}>${esc(x.t)}</a>`).join(''); };
-  const tratar = async (frase) => {
+  const ICO = { gosto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>' };
+  // {t, u} ligação; {t, q} botão que diz a frase q; {passo} linha da lista; b: botões pequenos ao lado.
+  const umLink = (x) => {
+    const meio = x.passo ? `<span>${esc(x.passo)}</span>` : /^https:\/\//.test(x.u || '') ? `<a href="${esc(x.u)}" target="_blank" rel="noopener"${x.fonte ? ' class="fonte"' : ''}>${esc(x.t)}</a>` : x.q ? `<button type="button" data-q="${esc(x.q)}"${x.forte ? ' class="forte"' : ''}>${esc(x.t)}</button>` : '';
+    return x.b ? `<div class="${x.passo ? 'passo' : 'par'}">${meio}${x.b.map((y) => `<button type="button" class="ico" data-q="${esc(y.q)}" aria-label="${esc(y.l)}"${y.on === undefined ? '' : ` aria-pressed="${y.on}"`}>${ICO[y.i]}</button>`).join('')}</div>` : meio;
+  };
+  const poeLinks = (l) => { const e = $('#voz-links'); e.hidden = !l?.length; e.innerHTML = (l || []).map(umLink).join(''); };
+  $('#voz-links').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) tratar(b.dataset.q); });
+  const tratar = async (frase, falada) => {
+    if (listening && rec) { rec.onend = null; rec.abort(); listening = false; }
+    const vez = ++pedido;
     heard.textContent = frase; caption.textContent = ''; poeLinks();
     setState('thinking');
     let r;
     try { r = await responder(frase); } catch (e) { r = { text: 'Algo correu mal: ' + e.message }; }
-    poeLinks(r.links);
-    await falar(r.text);
+    if (vez !== pedido) return;
+    aEspera = !!r.espera; poeLinks(r.links);
+    await falar(r.text, r.curto);
+    if (vez !== pedido) return;
     setState('idle');
+    // Fez uma pergunta a quem lhe falou: fica a ouvir a resposta, com a lista à vista.
+    if (r.espera && falada && dlg.open) { ouvir(true); return; }
     if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 600); return; }
     if (byWake && !r.links) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); }
   };
 
-  const ouvir = () => {
+  const ouvir = (fica) => {
+    fica = fica === true || aEspera;
     if (!SR) { $('.voz-form').hidden = false; $('.voz-form input').focus(); return; }
     if (listening) { rec && rec.stop(); return; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     rec = new SR(); rec.lang = 'pt-PT'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
     let final = '';
-    rec.onstart = () => { listening = true; setState('listening'); heard.textContent = ''; caption.textContent = ''; poeLinks(); };
+    rec.onstart = () => { listening = true; setState('listening'); heard.textContent = ''; if (!fica) { caption.textContent = ''; poeLinks(); } };
     rec.onresult = (e) => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) final += r[0].transcript; else interim += r[0].transcript; }
@@ -721,9 +763,9 @@ export function initVoz() {
     rec.onerror = (e) => {
       listening = false;
       const msg = { 'not-allowed': 'Preciso de autorização para usar o microfone.', 'no-speech': 'Não ouvi nada. Toca na esfera e fala.', network: 'O reconhecimento de voz precisa de internet.', 'audio-capture': 'Não encontrei microfone.' }[e.error] || 'Não consegui ouvir.';
-      setState('idle'); caption.textContent = msg;
+      setState('idle'); if (fica && e.error === 'no-speech') heard.textContent = 'Toca num botão, ou na esfera para responder.'; else caption.textContent = msg;
     };
-    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim()); else { if (state === 'listening') setState('idle'); if (byWake) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); } } };
+    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim(), true); else { if (state === 'listening') setState('idle'); if (byWake && !aEspera) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); } } };
     try { rec.start(); } catch { /* já estava a ouvir */ }
   };
 
@@ -738,7 +780,7 @@ export function initVoz() {
     clearTimeout(autoClose); clearInterval(capTimer); byWake = false;
     if (rec && listening) rec.abort();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
-    animStop(); setState('idle'); $('.voz-cfg').hidden = true; $('.voz-form').hidden = true;
+    pedido++; aEspera = false; animStop(); setState('idle'); $('.voz-cfg').hidden = true; $('.voz-form').hidden = true;
     wakeTimer = setTimeout(wakeStart, 600);
   };
   dlg.addEventListener('pointerdown', () => clearTimeout(autoClose));
