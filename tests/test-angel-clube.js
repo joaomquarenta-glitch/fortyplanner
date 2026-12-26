@@ -17,7 +17,7 @@ const EQ = { 'sporting-cp': [J('Sporting CP', 'sporting-cp', 'FC Arouca', 'fc-ar
   const diz = (f) => p.evaluate(async (x) => (await import('./js/voz.js')).responder(x), f), sabe = async (f, re) => { const r = await diz(f); ok(f, re.test(r.text), r.text); return r; };
   const guardado = () => p.evaluate(async () => (await import('./js/db.js')).db.get('settings', 'angel:clube'));
 
-  await sabe('quando jogamos?', /^De que clube és\?/); await sabe('qual é a minha equipa', /Ainda não sei/);
+  await sabe('quando jogamos?', /^De que clube és\?/); await sabe('qual é a minha equipa', /Ainda não me disseste/);
   await sabe('Eu sou do Sporting', /a tua equipa é o Sporting\./); await sabe('quando jogamos?', /^O Sporting joga no domingo, dia 13 de dezembro, às 20:00, em casa, contra o Arouca/);
   await sabe('Sou do Sporting e do clube oriental de Lisboa', /as tuas equipas são o Sporting e o Oriental/); ok('guarda os dois', JSON.stringify(await guardado()) === '["o Sporting","o Oriental"]', await guardado());
   let r = await sabe('Ganhámos?', /^O Sporting ganhou por 4 a 1 contra o Rio Ave, na terça, dia 8 de dezembro, para o campeonato\.$/); ok('o Oriental fica só na ligação', r.links.some((x) => /oriental/.test(x.u)) && r.links.filter((x) => /sportscore/.test(x.u)).length === 1, r.links);
