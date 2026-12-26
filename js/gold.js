@@ -28,7 +28,7 @@ const ALARME = 'Isto precisa de ser visto por um médico agora, e não por mim.\
 const novasPerguntas = () => PERGUNTAS.map((q) => ({ q, r: '' }));
 
 // Quando chega algo do outro aparelho, a app volta a desenhar a secção: o sítio onde se estava fica guardado aqui até trancar.
-const inicio = () => ({ tab: 'hoje', esp: '', plano: 'comer', dia: (new Date().getDay() + 6) % 7, pensa: '', editar: false, falhou: '', ler: null, txt: new Map(), vez: null, procura: false, ctrlM: '', abre: '', rasc: '', sem: null, vistos: {}, mes: hojeK().slice(0, 7), diaC: '' });
+const inicio = () => ({ tab: 'hoje', esp: '', plano: 'comer', dia: (new Date().getDay() + 6) % 7, pensa: '', editar: false, falhou: '', ler: null, txt: new Map(), vez: null, procura: false, ctrlM: '', abre: '', rasc: '', resp: '', sem: null, vistos: {}, mes: hojeK().slice(0, 7), diaC: '' });
 let st = inicio();
 
 export function renderGold(main) {
@@ -38,23 +38,25 @@ export function renderGold(main) {
   const showLock = () => { st = inicio(); return lockScreen(main, on, () => disposed, 'Gold 80', () => { teardown(); showApp(); }); };
 
   function showApp() {
-    let S = null, ro = null, fila = [], total = 0;
+    let ped = null, LER = null, S = null, ro = null, fila = [], total = 0;
     // Vem do aviso da véspera: abre em Consultas, com o que é para levar em cima.
-    let mostraLevar = (location.hash.match(/^#\/?gold\/(levar|disse)\b/) || [''])[1]; if (mostraLevar) { st.tab = 'consulta'; st.esp = ''; st.editar = false; history.replaceState(null, '', '#/gold'); }
+    let mostraLevar = (location.hash.match(/^#\/?gold\/(levar|disse|pedidos)\b/) || [''])[1]; if (mostraLevar) { st.tab = 'consulta'; st.esp = ''; st.editar = false; history.replaceState(null, '', '#/gold'); }
+    if (/^#\/?gold\/progresso\b/.test(location.hash)) { mostraLevar = 'analises'; st.tab = 'progresso'; st.esp = ''; st.editar = false; history.replaceState(null, '', '#/gold'); }
     main.innerHTML = `<div class="gd"><div class="page-head"><div><div class="eyebrow">A tua equipa de saúde</div><h1 class="title">Gold 80</h1><div class="subtitle">Um passo de cada vez, com quem cuida de ti.</div></div>
       <div class="sd-head-actions"><div class="seg" role="tablist" aria-label="Partes do Gold 80" hidden>${[['hoje', 'Hoje'], ['equipa', 'Equipa'], ['plano', 'Plano'], ['progresso', 'Progresso'], ['consulta', 'Consultas'], ['exames', 'Exames']].map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
       <button class="icon-btn" id="gd-lock" aria-label="Trancar o Gold 80">${LOCK_SVG}</button></div></div><div id="gd-body"></div></div><div class="toast" id="gd-toast" role="status" aria-live="polite"></div>`;
     const $ = (s) => main.querySelector(s), body = $('#gd-body');
     const toast = (m) => { const t = $('#gd-toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); };
 
-    const fx = fichas({ main, on, toast, load: () => load(), aoFechar: (guardou) => { const c = st.ctrlM; st.ctrlM = ''; if (c && guardou) tratado(c); if (guardou && fila.length) proximo(); else fila = []; } });
+    const fx = fichas({ main, on, toast, load: () => load(), aoFechar: (guardou) => { const c = st.ctrlM; st.ctrlM = ''; if (c && guardou) c.startsWith('pedido:') ? db.del('saude', 'gold:' + c).then(() => load()) : tratado(c); if (guardou && fila.length) proximo(); else fila = []; } });
 
     async function load() {
       let rows; try { rows = await db.all('saude'); } catch (e) { if (e.trancado) return; throw e; }
       if (disposed) return;
       const m = new Map(rows.filter(([k]) => String(k).startsWith('gold:'))), de = (p) => [...m].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]);
-      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), leituras: Object.fromEntries(de('gold:leitura:')), junta: m.get('gold:junta') || null, dados: Object.fromEntries(de('gold:dados:')), ctrl: de('gold:controlo:').map(([k, v]) => ({ ...v, date: k.slice(0, 10), id: k.slice(11) })).sort((a, b) => a.date.localeCompare(b.date)), semAviso: m.has('gold:semaviso'), disse: de('gold:disse:').map(([k, v]) => ({ k, c: k.split(':').slice(0, -1).join(':'), ...v })).sort((a, b) => b.em - a.em), leva: Object.fromEntries(de('gold:leva:').map(([k, v]) => [k, v.ok || []])), ementas: Object.fromEntries(de('gold:ementa:')), casa: Object.fromEntries(await Promise.all([0, 1].map(async (n) => { const w = semanaN(n).w; return [w, (await db.get('settings', 'casa-plano:' + w)) || {}]; }))), valores: rows.map((r) => r[1]).filter((v) => v?.type === 'valor'), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
+      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), leituras: Object.fromEntries(de('gold:leitura:')), junta: m.get('gold:junta') || null, dados: Object.fromEntries(de('gold:dados:')), ctrl: de('gold:controlo:').map(([k, v]) => ({ ...v, date: k.slice(0, 10), id: k.slice(11) })).sort((a, b) => a.date.localeCompare(b.date)), semAviso: m.has('gold:semaviso'), pedidos: de('gold:pedido:').map(([k, v]) => ({ ...v, k, date: k.slice(0, 10) })).sort((a, b) => a.date.localeCompare(b.date)), disse: de('gold:disse:').map(([k, v]) => ({ k, c: k.split(':').slice(0, -1).join(':'), ...v })).sort((a, b) => b.em - a.em), leva: Object.fromEntries(de('gold:leva:').map(([k, v]) => [k, v.ok || []])), ementas: Object.fromEntries(de('gold:ementa:')), casa: Object.fromEntries(await Promise.all([0, 1].map(async (n) => { const w = semanaN(n).w; return [w, (await db.get('settings', 'casa-plano:' + w)) || {}]; }))), valores: rows.map((r) => r[1]).filter((v) => v?.type === 'valor'), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
         consultas: rows.map((r) => r[1]).filter((v) => v?.type === 'consulta').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), docs: rows.map((r) => r[1]).filter((v) => v?.type === 'doc').sort((a, b) => (b.date || '').localeCompare(a.date || '')) };
+      if (!ped) { [ped, { LER }] = await Promise.all([import('./vg-pedido.js'), import('./voz.js')]); if (disposed) return; }
       await acertaControlos(); await acertaDisse(); if (disposed) return; paint(); aEspera(); if (st.tab === 'exames') procura();
     }
     // Quem já contou o que o médico disse foi à consulta: fica como feita.
@@ -63,7 +65,8 @@ export function renderGold(main) {
     }
     const idC = (c) => (/^consulta:/.test(c.id) ? c.id : 'consulta:' + c.id);
     // O peso que se disse à Angel com o Gold 80 trancado guarda-se agora.
-    const aEspera = async () => { const r = await (await import('./vg-corpo.js')).pesoEmEspera().catch(() => null); if (r && !disposed) { await load(); toast(r.text); } };
+    const aEspera = async () => { const r = await (await import('./vg-corpo.js')).pesoEmEspera().catch(() => null); if (r && !disposed) { await load(); toast(r.text); }
+      const v = await (await import('./vg-valores.js')).valorEmEspera().catch(() => null); if (v && !disposed) { st.resp = v.curto || v.text; st.tab = 'progresso'; st.esp = ''; st.editar = false; paint(); } };
     const guarda = async (k, v) => { try { await db.set('saude', 'gold:' + k, { ...v, type: 'gold' }); return true; } catch (e) { toast(e.trancado ? 'Está trancado. Abre outra vez com o código.' : 'Não consegui guardar. O aparelho pode estar sem espaço.'); return false; } };
     const guardaPerfil = async (x) => { if (await guarda('perfil', { ...S.perfil, ...x })) S.perfil = { ...S.perfil, ...x }; };
     const registo = () => S.dias.get(hojeK()) || {}, atual = () => S.pesos.at(-1);
@@ -247,13 +250,13 @@ export function renderGold(main) {
     function progresso() {
       const p = S.perfil, u = atual(), rt = ritmo(S.pesos, hojeK()), cs = S.pesos.filter((x) => x.cintura), i = imc(u.kg, p.altura);
       const ms = marcos(p.inicio, p.meta, u.kg), dif = cs.length > 1 ? cs.at(-1).cintura - cs[0].cintura : null;
-      return `<div class="sd-kpis"><section class="card sd-kpi"><div class="sd-kpi-k">Desde o início</div><div class="sd-kpi-v">${u.kg === p.inicio ? '0' : (u.kg < p.inicio ? '−' : '+') + num(Math.abs(u.kg - p.inicio))} kg</div><div class="sd-kpi-s">Começaste com ${num(p.inicio)} kg</div></section>
+      return `${st.resp ? `<section class="card sd-panel gd-resp" id="gd-resp" tabindex="-1"><h2 class="card-title">Perguntaste à Angel</h2><p>${esc(st.resp)}</p></section>` : ''}<div class="sd-kpis"><section class="card sd-kpi"><div class="sd-kpi-k">Desde o início</div><div class="sd-kpi-v">${u.kg === p.inicio ? '0' : (u.kg < p.inicio ? '−' : '+') + num(Math.abs(u.kg - p.inicio))} kg</div><div class="sd-kpi-s">Começaste com ${num(p.inicio)} kg</div></section>
         <section class="card sd-kpi"><div class="sd-kpi-k">Ritmo</div><div class="sd-kpi-v">${rt == null ? 'Ainda cedo' : (rt < 0 ? '−' : rt > 0 ? '+' : '') + num(Math.abs(rt)) + ' kg'}</div><div class="sd-kpi-s">${rt == null ? 'Preciso de 3 pesagens em 2 semanas' : rt < -1 ? 'Por semana. É depressa de mais: fala com o médico.' : 'Por semana. O saudável é até 1 kg.'}</div></section>
         <section class="card sd-kpi"><div class="sd-kpi-k">Cintura</div><div class="sd-kpi-v">${cs.length ? num(cs.at(-1).cintura) + ' cm' : 'Por medir'}</div><div class="sd-kpi-s">${dif == null ? 'Às vezes muda antes do peso' : dif === 0 ? 'Igual à primeira medida' : `${dif < 0 ? 'Menos' : 'Mais'} ${num(Math.abs(dif))} cm desde a primeira`}</div></section></div>
         <div class="sd-grid"><section class="card sd-panel sd-wide"><div class="sd-panel-head"><h2 class="card-title">O meu peso</h2><span class="hint">IMC ${num(i)}. Uns quilos a mais ou a menos entre dias são só água.</span></div><div class="vl-g0" id="gd-graf"></div></section>
         <section class="card sd-panel"><h2 class="card-title">Marcos</h2><ol class="gd-ms">${ms.map((m) => `<li class="${m.feito ? 'ok' : ''}"><i aria-hidden="true">${m.feito ? '✓' : ''}</i><b>${num(m.kg)} kg</b><span>${m.feito ? 'Conseguido' : m === ms.find((x) => !x.feito) ? 'O próximo' : ''}</span></li>`).join('')}</ol></section>
         <section class="card sd-panel"><h2 class="card-title">Pesagens</h2><ul class="gd-ps">${[...S.pesos].reverse().slice(0, 30).map((x) => `<li><span>${dia(x.date)}</span><b>${num(x.kg)} kg${x.cintura ? ` · ${num(x.cintura)} cm` : ''}</b>${S.pesos.length > 1 ? `<button class="icon-btn sm" data-apaga="${x.date}" aria-label="Apagar a pesagem de ${dia(x.date)}">×</button>` : ''}</li>`).join('')}</ul></section></div>
-        <section class="gd-an"><h2 class="card-title">As minhas análises</h2><div id="gd-vals"></div></section>`;
+        <section class="gd-an" id="gd-analises" tabindex="-1"><h2 class="card-title">As minhas análises</h2><div id="gd-vals"></div></section>`;
     }
     async function grafico() {
       const el = $('#gd-graf'); if (!el) return; const m = await import('./saude-valores.js'); if (!el.isConnected) return; m.montaValores($('#gd-vals'), S.valores, { onChange: () => { if (!disposed) load(); } });
@@ -272,16 +275,23 @@ export function renderGold(main) {
       const [a, m] = st.mes.split('-').map(Number), vazios = (new Date(a, m - 1, 1).getDay() + 6) % 7, n = new Date(a, m, 0).getDate(), k = (d) => st.mes + '-' + p2(d);
       const doDia = st.diaC && S.consultas.filter((c) => c.date === st.diaC), prox = marcadas();
       return `<section class="card sd-panel"><div class="sd-panel-head gd-l1"><h2 class="card-title">${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} de ${a}</h2><button class="icon-btn" data-mes="-1" aria-label="Mês anterior">‹</button><button class="icon-btn" data-mes="1" aria-label="Mês seguinte">›</button></div>
-          <div class="gd-cal">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => `<span aria-hidden="true">${d}</span>`).join('')}${'<i></i>'.repeat(vazios)}${Array.from({ length: n }, (_, i) => i + 1).map((d) => { const q = S.consultas.filter((c) => c.date === k(d)).length, r = S.ctrl.some((c) => c.date === k(d)); return `<button data-diac="${k(d)}" class="${k(d) === hojeK() ? 'hoje' : ''}${q || r ? ' tem' : ''}${r ? ' ctrl' : ''}" aria-pressed="${st.diaC === k(d)}" aria-label="${nice(k(d))}${q ? `, ${q === 1 ? '1 consulta' : q + ' consultas'}` : ''}${r ? ', controlo pedido num exame' : ''}">${d}</button>`; }).join('')}</div></section>
+          <div class="gd-cal">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => `<span aria-hidden="true">${d}</span>`).join('')}${'<i></i>'.repeat(vazios)}${Array.from({ length: n }, (_, i) => i + 1).map((d) => { const q = S.consultas.filter((c) => c.date === k(d)).length, r = [...S.ctrl, ...S.pedidos].some((c) => c.date === k(d)); return `<button data-diac="${k(d)}" class="${k(d) === hojeK() ? 'hoje' : ''}${q || r ? ' tem' : ''}${r ? ' ctrl' : ''}" aria-pressed="${st.diaC === k(d)}" aria-label="${nice(k(d))}${q ? `, ${q === 1 ? '1 consulta' : q + ' consultas'}` : ''}${r ? ', controlo ou pedido do médico' : ''}">${d}</button>`; }).join('')}</div></section>
         <section class="card sd-panel"><div class="sd-panel-head${st.diaC ? '' : ' gd-l1'}"><h2 class="card-title">${st.diaC ? nice(st.diaC) : 'Próximas consultas'}</h2>${st.diaC ? '<button class="btn ghost small" data-diac="">Ver todas</button>' : ''}<button class="btn small" data-nova="">Marcar</button></div>
-          <div class="sd-list">${(st.diaC ? doDia : prox).map(consultaRow).join('') || (st.diaC && S.ctrl.some((c) => c.date === st.diaC)) ? (st.diaC ? doDia : prox).map(consultaRow).join('') : `<p class="empty small">${st.diaC ? 'Nada marcado neste dia.' : 'Ainda não tens consultas marcadas. Começa pela primeira do plano, aqui em baixo.'}</p>`}</div>
-          <p class="hint">Junta-as aqui depois de as marcares. São as mesmas da Saúde e avisam-te antes do dia.</p>${controlos()}</section>`;
+          <div class="sd-list">${(st.diaC ? doDia : prox).map(consultaRow).join('') || (st.diaC && [...S.ctrl, ...S.pedidos].some((c) => c.date === st.diaC)) ? (st.diaC ? doDia : prox).map(consultaRow).join('') : `<p class="empty small">${st.diaC ? 'Nada marcado neste dia.' : 'Ainda não tens consultas marcadas. Começa pela primeira do plano, aqui em baixo.'}</p>`}</div>
+          <p class="hint">Junta-as aqui depois de as marcares. São as mesmas da Saúde e avisam-te antes do dia.</p>${controlos()}${pedidos()}</section>`;
     }
     // Controlos pedidos nos relatórios: aparecem sozinhos no dia em que fazem falta, e saem quando se marca ou se trata.
     function controlos() {
       const xs = S.ctrl.filter((c) => !st.diaC || c.date === st.diaC); if (!xs.length) return '';
       return `<h3>Controlos pedidos nos exames</h3><ul class="gd-ct">${xs.map((c) => `<li><div><b>${esc(tituloDe(c.id))}</b><em class="${c.date < hojeK() ? 'atraso' : ''}">${c.date < hojeK() ? `Era até ${dia(c.date)}. Está em atraso.` : `Até ${dia(c.date)}`}</em><q>${esc(c.frase)}</q></div><div class="gd-lin"><button class="btn small" data-ctrlm="${c.id}">Marcar</button><button class="btn ghost small" data-ctrlok="${c.id}">Já tratei</button></div></li>`).join('')}</ul>`;
     }
+    // O que o médico pediu com prazo e a pessoa quis que se avisasse.
+    function pedidos() {
+      const xs = S.pedidos.filter((c) => !st.diaC || c.date === st.diaC); if (!xs.length) return '';
+      return `<div id="gd-pedidos" tabindex="-1"><h3>O que o médico pediu</h3><ul class="gd-ct">${xs.map((c) => `<li><div><em class="${c.date < hojeK() ? 'atraso' : ''}">${c.date < hojeK() ? `Era a ${dia(c.date)}. Está em atraso.` : c.date === hojeK() ? 'É hoje' : `A ${dia(c.date)}`}</em><q>${esc(c.t)}</q></div><div class="gd-lin"><button class="btn small" data-pedm="${esc(c.k)}">Marcar</button><button class="btn ghost small" data-pedok="${esc(c.k)}">Já tratei</button></div></li>`).join('')}</ul></div>`;
+    }
+    // Uma frase com prazo que ainda não tem aviso: um botão, à mão.
+    const porAvisar = (x) => { if (!ped || S.pedidos.some((p) => p.d === x.k.split(':').at(-1))) return null; const q = ped.pedidoDe(x.t, LER, new Date(x.em)); return q && q.k > hojeK() ? q : null; };
     function planoConsultas() {
       const z = S.perfil.zonas || [], sem = S.perfil.semConsulta || [], serve = ([nome, , , zs]) => !zs || zs.some((x) => z.includes(x)), linha = ([nome, para, re]) => {
         const cs = S.consultas.filter((c) => re.test(c.specialty || '')), prox = cs.find((c) => !c.done && c.date >= hojeK()), porVer = cs.find((c) => !c.done && c.date < hojeK()), feita = cs.filter((c) => c.done).at(-1);
@@ -314,7 +324,7 @@ export function renderGold(main) {
         <p>${c ? 'Escreve o que te disseram, enquanto te lembras. ' : ''}Também podes dizer à Angel: «o médico disse que…». Ela guarda aqui.</p>
         <form id="gd-df" class="gd-df"><textarea name="t" rows="2" maxlength="2000" required placeholder="O que me disseram" aria-label="O que me disseram">${esc(st.rasc)}</textarea><div class="gd-lin">${escolheC(c ? idC(c) : '-', 'name="c" aria-label="De que consulta"')}<button class="btn small" type="submit">Guardar</button></div></form>
         ${soPorContar ? '' : `${tem && S.perfil.ia && S.perfil.iaDisse === undefined ? '<div class="gd-aviso"><b>A equipa pode contar com isto?</b><p>O que o médico disse passa a ir com as tuas perguntas, para os mesmos servidores que não guardam o texto. Tiro o teu nome e o dos médicos.</p><div class="gd-lin"><button class="btn small" data-g="disse-sim">Sim, pode</button><button class="btn ghost small" data-g="disse-nao">Não</button></div></div>' : ''}
-        ${S.disse.length ? `<ul class="gd-dl">${S.disse.map((x) => `<li><div><p>${esc(x.t)}</p>${S.consultas.some((q) => q.date <= hojeK()) ? escolheC(x.c, `data-dc="${esc(x.k)}" aria-label="De que consulta"`) : `<small>${dia(keyOf(new Date(x.em)))}</small>`}</div><button class="icon-btn sm" data-tirad="${esc(x.k)}" aria-label="Apagar isto">×</button></li>`).join('')}</ul>` : ''}
+        ${S.disse.length ? `<ul class="gd-dl">${S.disse.map((x) => `<li><div><p>${esc(x.t)}</p>${((q) => (q ? `<button class="btn ghost small" data-pedir="${esc(x.k)}">Avisar-me ${ped.dizDia(q)}</button>` : ''))(porAvisar(x))}${S.consultas.some((q) => q.date <= hojeK()) ? escolheC(x.c, `data-dc="${esc(x.k)}" aria-label="De que consulta"`) : `<small>${dia(keyOf(new Date(x.em)))}</small>`}</div><button class="icon-btn sm" data-tirad="${esc(x.k)}" aria-label="Apagar isto">×</button></li>`).join('')}</ul>` : ''}
         ${tem && S.perfil.ia && S.perfil.iaDisse !== undefined ? `<label class="sd-check"><input type="checkbox" data-iad${S.perfil.iaDisse ? ' checked' : ''}> A equipa conta com isto quando me responde</label>` : ''}`}</section>`;
     }
     const consulta = () => `<div class="sd-grid">${levar(7)}${porContar() ? disse() : ''}${calendario()}${planoConsultas()}${porContar() ? '' : disse()}<section class="card sd-panel sd-wide"><div class="sd-panel-head"><h2 class="card-title">Perguntas para levar</h2><button class="btn small" data-g="copia">Copiar resumo</button><button class="btn ghost small" data-g="imprime">Imprimir</button></div><p>Este é o passo que abre todos os outros. Leva o resumo à consulta e escreve aqui o que ele te disser.</p>
@@ -490,7 +500,7 @@ export function renderGold(main) {
       const c = $('#gd-chat [name=t]'); if (c && rasc && !aoFundo) c.value = rasc;
       const ms = $('.im-msgs'); if (ms) ms.scrollTop = ms.scrollHeight; if (aoFundo && c && !st.pensa) c.focus({ preventScroll: true });
       body.querySelectorAll('.gd-pg textarea').forEach(cresce);
-      if (mostraLevar && st.tab === 'consulta') { const l = $('#gd-' + mostraLevar); mostraLevar = ''; if (l) { l.scrollIntoView({ block: 'start' }); l.focus({ preventScroll: true }); } }
+      if (mostraLevar && (st.tab === 'consulta' || mostraLevar === 'analises' && st.tab === 'progresso')) { const l = $('#gd-' + mostraLevar); mostraLevar = ''; if (l) { l.scrollIntoView({ block: 'start' }); l.focus({ preventScroll: true }); } }
     }
     const cresce = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
     async function mudaDia(x) { const v = { ...registo(), ...x }; S.dias.set(hojeK(), v); await guarda('dia:' + hojeK(), v); paint(); }
@@ -498,7 +508,7 @@ export function renderGold(main) {
     on(main, 'click', async (e) => {
       const t = e.target.closest('button'); if (!t || fx.dlg.contains(t) || !S && t.id !== 'gd-lock') return; const d = t.dataset;
       if (t.id === 'gd-lock') { lockNow(); teardown(); ro?.disconnect(); showLock(); return; }
-      if (d.tab) { st.tab = d.tab; st.esp = ''; st.editar = false; paint(); if (d.tab === 'exames') procura(); return; }
+      if (d.tab) { st.resp = ''; st.tab = d.tab; st.esp = ''; st.editar = false; paint(); if (d.tab === 'exames') procura(); return; }
       if (d.ctrlok) { await tratado(d.ctrlok); toast('Está tratado.'); return; }
       if (d.ctrlm) { const c = S.ctrl.find((x) => x.id === d.ctrlm); st.ctrlM = c.id; fx.openEditor('consulta', null, { date: c.date > hojeK() ? c.date : hojeK(), place: S.perfil.sistema, notes: `Controlo pedido em «${tituloDe(c.id)}»: ${c.frase}` }); return; }
       if (d.esp !== undefined) { st.esp = d.esp; paint(); body.scrollIntoView({ block: 'nearest' }); return; }
@@ -520,7 +530,10 @@ export function renderGold(main) {
       if (d.dia) { const n = Number(d.n); await mudaDia({ [d.dia]: registo()[d.dia] === n ? null : n }); main.querySelector(`[data-dia="${d.dia}"][data-n="${n}"]`)?.focus({ preventScroll: true }); return; }
       if (d.ativ) { await guardaPerfil({ ativ: { ...S.perfil.ativ, [d.ativ]: d.n }, ...(d.ativ === 'caminhar' && d.n === 'sim' ? { passeioEm: hojeK() } : {}) }); paint(); main.querySelector(`[data-ativ="${d.ativ}"][data-n="${d.n}"]`)?.focus({ preventScroll: true }); return; }
       if (d.apaga) { await comAnular('Pesagem apagada', () => db.del('saude', 'gold:peso:' + d.apaga)); load(); return; }
-      if (d.tirad) { await comAnular('Apagado', () => db.del('saude', 'gold:disse:' + d.tirad), { depois: () => { if (!disposed) load(); } }); load(); return; }
+      if (d.pedm) { const c = S.pedidos.find((x) => x.k === d.pedm); st.ctrlM = 'pedido:' + c.k; fx.openEditor('consulta', null, { date: c.date > hojeK() ? c.date : hojeK(), place: S.perfil.sistema, notes: `O médico pediu: ${c.t}` }); return; }
+      if (d.pedok) { await comAnular('Está tratado', () => db.del('saude', 'gold:pedido:' + d.pedok), { depois: () => { if (!disposed) load(); schedulePush(); } }); await load(); schedulePush(); return; }
+      if (d.pedir) { const x = S.disse.find((y) => y.k === d.pedir), q = x && porAvisar(x); if (!q) return; try { await ped.guardaPedido(q, x.t, x.k.split(':').at(-1)); } catch (er) { toast('Não consegui guardar. Tenta outra vez.'); return; } await load(); schedulePush(); toast(`Aviso-te ${ped.dizAviso(q)}.${pushOn() ? '' : ' Liga os avisos na Sincronização.'}`); return; }
+      if (d.tirad) { const id = d.tirad.split(':').at(-1); await comAnular('Apagado', async () => { await db.del('saude', 'gold:disse:' + d.tirad); for (const p of S.pedidos.filter((y) => y.d === id)) await db.del('saude', 'gold:pedido:' + p.k); }, { depois: () => { if (!disposed) load(); } }); load(); return; }
       if (d.g === 'disse-sim' || d.g === 'disse-nao') { await guardaPerfil({ iaDisse: d.g === 'disse-sim' }); paint(); toast(S.perfil.iaDisse ? 'A equipa passa a contar com isto.' : 'Fica só aqui.'); return; }
       if (d.tira) { const lista = S.perguntas.filter((_, i) => i !== Number(d.tira)); await comAnular('Pergunta tirada', () => guarda('perguntas', { lista })); S.perguntas = lista; paint(); return; }
       if (d.datar) { const l = S.leituras[d.datar]; if (l) { await poeData(d.datar, l.r.data); toast('Data guardada.'); load(); } return; }

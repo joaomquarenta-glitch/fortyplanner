@@ -3,6 +3,7 @@
 import { db } from './db.js';
 import { semAc } from './vg-filmes.js';
 import { comVolta } from './vg-varios.js';
+import { pedidoDe, antesDe, dizDia, dizAviso, guardaPedido } from './vg-pedido.js';
 
 const VALE = 5 * 60e3, RECENTE = 21, P = 'gold:disse:';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -22,7 +23,11 @@ const SALTA = /^(?:salta|passa|passa a frente|a seguir|proxima|seguinte|nao (?:p
 const SAI = /^(?:cancela|esquece|deixa|deixa estar|nao guardes|nao quero contar)$/;
 const OUTRAORDEM = /^(?:que horas|que dia e hoje|que tempo|abre |marca |agenda |nova tarefa|lembra |procura |poe |acende |apaga |anula|desfaz|gastei |bebi |pesei |ajuda$)/;
 
-let est = null; // {em, fase: 'ouve'|'quer'|'pergunta', c: id da consulta, falta: índices das perguntas}
+const QUERO = /^(?:sim|claro|ok|pode ser|podes|quero|queria|avisa(?: me)?|lembra(?: me)?|marca|por favor|isso|boa|certo|combinado|esta bem|bora|faz isso)(?: (?:sim|claro|quero|avisa|avisa me|lembra me|por favor|podes|angel|obrigad[oa]|que sim|isso|nessa altura|nesse dia))*$/, NAOQUERO = /^(?:nao|agora nao|deixa|deixa estar|esquece|cancela|dispenso|nao (?:quero|e preciso|precisas|preciso|vale a pena|obrigad[oa]|avises))(?: (?:aviso|avises|obrigad[oa]|angel|disso|isso|nao|estar|quero|e preciso|preciso))*$/;
+
+let lembrei = false; // já disse que os avisos estão desligados
+let L = null; // o que voz.js sabe ler (datas)
+let est = null; // {em, fase: 'ouve'|'aviso'|'quer'|'pergunta', c: id da consulta, falta: índices das perguntas}
 const fica = (x) => { est = { ...est, ...x, em: Date.now() }; };
 const LIGA = { t: 'Abrir o Gold 80', h: '#/gold/disse' };
 
@@ -35,8 +40,23 @@ export async function consultaDe(frase, agora = new Date()) {
   if (raiz && !/^(?:medic|doutor|dr|dra|especi)/.test(raiz) && l.some(([, v]) => v.specialty)) { const x = l.find(([, v]) => chave(v.specialty).split(' ').some((w) => w.startsWith(raiz))); return x ? { id: x[0], ...x[1] } : null; }
   return l[0] ? { id: l[0][0], ...l[0][1] } : null;
 }
-const guardaDisse = (c, t) => comVolta('Guardado no Gold 80', () => db.set('saude', P + (c?.id || '-') + ':' + uid(), { type: 'gold', t, em: Date.now() })).then(sinal);
+const guardaDisse = async (c, t) => { const id = uid(); await comVolta('Guardado no Gold 80', () => db.set('saude', P + (c?.id || '-') + ':' + id, { type: 'gold', t, em: Date.now() })); sinal(); return id; };
 async function porResponder() { try { const v = await db.get('saude', 'gold:perguntas'); return (v?.lista || []).map((x, i) => ({ ...x, i })).filter((x) => !x.r); } catch (e) { if (e.trancado) return null; throw e; } }
+
+// O médico pediu uma coisa com prazo: pergunta-se logo se quer aviso. Sem o «sim», não se marca nada.
+function propoe(antes, q, t, d, volta = '') {
+  fica({ fase: 'aviso', q2: q, t, d, volta }); return { text: `${antes}Queres que te avise ${dizDia(q)}?`, go: null, espera: true, links: [{ t: 'Não', q: 'não' }, { t: 'Sim, avisa-me', q: 'sim', forte: true }] };
+}
+const segueDe = (antes) => (est.volta === 'pergunta' ? seguinte(antes) : (fica({ fase: 'ouve' }), { text: `${antes}Mais alguma coisa?`, go: null, espera: true, links: [{ t: 'É tudo', q: 'é tudo' }] }));
+async function respondeAviso(n, t) {
+  const outra = n.split(' ').length <= 9 && !QUERO.test(n) && !NAOQUERO.test(n) && /^(?:sim|nao|avisa|lembra|so|antes|melhor|em|a|no|na|dia|para|daqui|um|uma|dois|duas|tres|\d)/.test(n) ? antesDe(t, est.q2) || pedidoDe(t, L, new Date(), true) : null;
+  if (outra || QUERO.test(n)) {
+    const q = outra || est.q2; await guardaPedido(q, est.t, est.d); sinal();
+    const fechada = localStorage.getItem('fp-push') === '1' || lembrei ? '' : ' Para o aviso chegar, liga os avisos na Sincronização.'; lembrei = true;
+    return segueDe(`Fica marcado: aviso-te ${dizAviso(q)}, sem dizer do que se trata.${fechada} `);
+  }
+  return NAOQUERO.test(n) ? segueDe('Está bem, sem aviso. ') : null;
+}
 
 async function seguinte(antes = '') {
   const qs = await porResponder(); if (!qs) { est = null; return { text: `${antes}Para continuar com as perguntas, abre o Gold 80 com o código.`, go: null, links: [LIGA] }; }
@@ -52,9 +72,11 @@ async function acaba() {
 }
 
 /** Resposta da Angel, ou null se não for sobre o que o médico disse. */
-export async function falaConsulta(o) {
+export async function falaConsulta(o, ler) {
+  if (ler) L = ler;
   const n = chave(o), t = String(o).trim(), e = est && Date.now() - est.em < VALE ? est : (est = null);
   if (e) {
+    if (e.fase === 'aviso') { const r = await respondeAviso(n, t); if (r) return r; }
     if (OUTRAORDEM.test(n)) { est = null; return null; }
     if (SAI.test(n)) { est = null; return { text: 'Está bem, fico por aqui. O que já contaste está guardado.', go: null }; }
     if (e.fase === 'quer') { if (SIM.test(n)) return seguinte(); est = null; if (FIM.test(n) || /^(?:agora nao|depois|mais tarde)$/.test(n)) return { text: 'Está bem. Ficam no Gold 80 para quando quiseres.', go: null, links: [LIGA] }; }
@@ -63,7 +85,8 @@ export async function falaConsulta(o) {
       if (FIM.test(n) && !/^(?:nao|ok|esta bem|nada)$/.test(n)) { est = null; return { text: 'Está bem. O resto fica no Gold 80, para quando quiseres.', go: null, links: [LIGA] }; }
       let v; try { v = await db.get('saude', 'gold:perguntas'); } catch (er) { if (!er.trancado) throw er; await guardaDisse({ id: e.c }, `${e.q} ${cap(t)}`); est = null; return { text: 'Guardei. O Gold 80 trancou-se: para continuar, abre-o com o código.', go: null, links: [LIGA] }; }
       const lista = (v?.lista || []).map((x) => (x.q === e.q && !x.r ? { ...x, r: cap(t).slice(0, 1000) } : x));
-      await comVolta('Resposta guardada', () => db.set('saude', 'gold:perguntas', { ...v, lista })); sinal(); fica({ falta: e.falta.filter((q) => q !== e.q) }); return seguinte('Guardei. ');
+      await comVolta('Resposta guardada', () => db.set('saude', 'gold:perguntas', { ...v, lista })); sinal(); fica({ falta: e.falta.filter((q) => q !== e.q) });
+      const q = pedidoDe(t, L); return q ? propoe('Guardei. ', q, cap(t).slice(0, 1000), '', 'pergunta') : seguinte('Guardei. ');
     } else { if (FIM.test(n)) { if (e.tem) return acaba(); est = null; return { text: 'Está bem. Quando quiseres contar, estou aqui.', go: null }; } return guarda(t, e.c); }
   }
   if (OUTRO.test(n) && (DISSE.test(n) || new RegExp(VERBO).test(n))) return { text: 'Isso é de outra pessoa, e não o junto à tua Saúde. Para eu o guardar na memória, diz «lembra-te que» e a frase.', go: null };
@@ -76,6 +99,7 @@ export async function falaConsulta(o) {
 }
 async function guarda(t, id, c) {
   if (/^agora nao$/.test(chave(t))) { est = null; return { text: 'Está bem. Quando quiseres contar, estou aqui.', go: null }; }
-  await guardaDisse({ id }, cap(t).slice(0, 2000)); fica({ tem: true });
-  return { text: `Guardei no Gold 80${c?.specialty ? `, na consulta de ${c.specialty}` : ''}. Mais alguma coisa?`, go: null, espera: true, links: [{ t: 'É tudo', q: 'é tudo' }] };
+  const f = cap(t).slice(0, 2000), d = await guardaDisse({ id }, f), onde = `Guardei no Gold 80${c?.specialty ? `, na consulta de ${c.specialty}` : ''}. `; fica({ tem: true, fase: 'ouve' });
+  const q = pedidoDe(t, L); if (q) return propoe(onde, q, f, d);
+  return { text: `${onde}Mais alguma coisa?`, go: null, espera: true, links: [{ t: 'É tudo', q: 'é tudo' }] };
 }
