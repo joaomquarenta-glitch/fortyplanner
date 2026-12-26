@@ -44,7 +44,8 @@ export async function falaClube(o) {
   if (ditos.length && (diz && !quer || pediu && n.split(' ').length <= 12)) {
     const l = [...new Set([...(/\btambem\b/.test(n) ? meus : []), ...ditos])].slice(0, 4);
     await comAnular(l.length > 1 ? 'Clubes guardados' : 'Clube guardado', () => db.set('settings', CHAVE, l)); window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores: ['settings'] } }));
-    return { text: `Fica guardado: ${l.length > 1 ? 'as tuas equipas são' : 'a tua equipa é'} ${lista(l)}. Agora basta perguntares «quando jogamos?» ou «ganhámos?».`, go: null };
+    import('./jogos-agenda.js').then((m) => m.atualizaJogos({ ja: true })).catch(() => {});
+    return { text: `Fica guardado: ${l.length > 1 ? 'as tuas equipas são' : 'a tua equipa é'} ${lista(l)}. Agora basta perguntares «quando jogamos?» ou «ganhámos?».${l.some((c) => c !== 'o Oriental') ? ' Os próximos jogos entram sozinhos no calendário.' : ''}`, go: null };
   }
   if (QUAIS.test(n)) { if (!meus.length) perguntou = Date.now(); return { text: meus.length ? `${meus.length > 1 ? 'As tuas equipas são' : 'A tua equipa é'} ${lista(meus)}.` : 'Ainda não me disseste. De que clubes és?', go: null, pergunta: !meus.length }; }
   if (!trocaClube(o, 'x')) return null;

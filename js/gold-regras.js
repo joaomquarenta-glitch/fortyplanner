@@ -85,3 +85,26 @@ export function reuniao(S, hoje) {
   out.push(['movimento', (p.ativ || {}).caminhar === 'sim' ? (m ? `Mexeste-te em ${m} dos últimos 7 dias. ` : 'Começa por um passeio curto. ') + 'A regularidade vale mais do que a distância.' : 'Antes de aumentarmos o movimento, preciso do sim do teu médico. As perguntas estão prontas em «Consulta».']);
   return out;
 }
+
+// ---------- o que levar a uma consulta ----------
+const LEVA = [
+  [/cardio/i, /cora[cç]|card[ií]|\becg\b|electro|eletro|\beco|holter|esfor[cç]o|press[aã]o|tens[aã]o|\bmapa\b|colest|carot|doppler/i],
+  [/neurocir|coluna|neurolog/i, /coluna|resson|\brmn?\b|\btac\b|tomograf|cervic|lomb|dorsal|medul|electromio|eletromio|\bemg\b|h[eé]rnia|disco/i],
+  [/endocrin|nutri|obesidade/i, /tir[oó]id|glic|hemoglobina|insulin|colest|hormon|vitamina|abdom/i],
+  [/ortop/i, /raio|\brx\b|radiog|resson|\btac\b|ecograf|joelho|ombro|anca|p[eé]\b|calcan|m[aã]o|punho/i],
+  [/pneumo|sono/i, /sono|polissono|apneia|t[oó]rax|espiro|respirat/i],
+  [/gastro/i, /endosc|colonosc|abdom|f[ií]gad|hep[aá]t/i],
+  [/urolog/i, /pr[oó]stat|\bpsa\b|renal|rins|bexiga|urina/i],
+  [/oftalm/i, /olho|vis[aã]o|retina|ocular/i],
+  [/dermat/i, /pele|bi[oó]psia/i]
+];
+const GERAL = /geral|fam[ií]lia|assistente|medicina interna/i;
+/** Os exames mais úteis para esta especialidade, e os outros. `docs` do mais recente para o mais antigo. */
+export function paraLevar(especialidade, docs) {
+  const e = String(especialidade || ''), re = LEVA.find(([x]) => x.test(e))?.[1], sai = new Set(); let analises = 0;
+  for (const d of docs) {
+    if (['Receita', 'Vacina'].includes(d.kind)) continue; const t = [d.title, d.notes, ...(d.files || []).map((f) => f.name)].join(' ');
+    if (d.kind === 'Análises' && !analises++ || re?.test(t) || GERAL.test(e) && d.kind !== 'Análises' && sai.size < 6) sai.add(d);
+  }
+  return { sim: docs.filter((d) => sai.has(d)), outros: docs.filter((d) => !sai.has(d)) };
+}

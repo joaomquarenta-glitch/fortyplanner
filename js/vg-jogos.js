@@ -69,6 +69,17 @@ async function equipa(p) {
 }
 const comArt = (n) => (/^(Países Baixos|Estados Unidos|Emirados|Camarões)/.test(n) ? 'os ' : /^(Brasil|Japão|México|Canadá|Chile|Uruguai|Paraguai|Equador|Peru|País|Luxemburgo|Egito|Irão|Iraque|Senegal|Gana|Kosovo|Catar|Azerbaijão|Cazaquistão|Líbano|Mali|Quénia|Panamá)/.test(n) ? 'o ' : /(a|ã)$/.test(n) && !/^(Angola|Cuba|Andorra|Malta|Costa Rica|Omã)/.test(n) ? 'a ' : '') + n;
 const nomeAdv = (m, casa) => { const dito = casa ? m.away_dito : m.home_dito; if (dito) return dito; const s = casa ? m.away_slug : m.home_slug; return DITO.get(s) || comArt(pais(s)) || 'o ' + (casa ? m.away : m.home); };
+/** Como a fonte chama a um clube guardado («o Sporting»), ou '' se não o segue. */
+export const slugDe = (nome) => { const eq = Object.values(EQ).find((x) => x[1] === nome); return eq && !VER[eq[0]] ? eq[0] : ''; };
+/** Os jogos marcados de um clube guardado («o Sporting»), para o calendário. null se a fonte não o segue. Sem rede, dá erro. */
+export async function jogosMarcados(nome, agora = new Date()) {
+  const s = slugDe(nome), eq = [s, nome]; if (!s) return null;
+  const e = await equipa({ eq }); if (!e) return null; const sem = (x) => x.replace(/^(?:os?|as?) /, '').replace(/^./, (c) => c.toUpperCase());
+  return { slug: eq[0], jogos: e.jogos.filter((m) => m.time && !Number.isNaN(+new Date(m.time))).map((m) => {
+    const casa = m.home_slug === eq[0], adv = sem(nomeAdv(m, casa)), meu = sem(nome), pr = prova(m);
+    return { id: String(m.url || '').replace(/\/+$/, '').split('/').pop().replace(/[^a-z0-9-]/gi, ''), time: m.time, marcado: m.status === 'upcoming' && new Date(m.time) > agora, desmarcado: /cancel|postpon|abandon/i.test(m.status || ''), titulo: casa ? `${meu} x ${adv}` : `${adv} x ${meu}`, nota: `${casa ? 'Em casa' : 'Fora'}${pr ? ', ' + pr : ''}.` };
+  }).filter((m) => m.id) };
+}
 const p2 = (x) => String(x).padStart(2, '0');
 export function diaDito(t, agora = new Date()) {
   const d = new Date(t), zero = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()), dif = Math.round((zero(d) - zero(agora)) / 864e5);

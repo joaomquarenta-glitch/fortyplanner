@@ -68,7 +68,7 @@ async function falaCompras(o, L) {
 
 // ---------- guardar com volta atrás ----------
 const sinal = (stores) => window.dispatchEvent(new CustomEvent('fp-sync', { detail: { stores } }));
-async function comVolta(msg, fn) {
+export async function comVolta(msg, fn) {
   const { notas, r } = await db.comNotas(fn); if (!notas.length) return r;
   const este = feito = { em: Date.now(), desfaz: async () => {
     if (feito === este) feito = null; let falta = 0; for (const x of [...notas].reverse()) if (!await db.repoe(x)) falta++;

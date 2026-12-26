@@ -103,11 +103,12 @@ export async function buildAvisos(now = new Date()) {
   try {
     const rows = await db.resumos('saude');
     const tomas = new Set(rows.filter(([k]) => k.startsWith('toma:')).map(([k]) => k));
+    const levar = rows.some(([k]) => k === 'gold:perfil'); // no Gold 80 há uma página com as perguntas e os exames para levar
     const vals = rows.filter(([k]) => !k.startsWith('toma:')).map(([, v]) => v).filter(Boolean);
     vals.filter((c) => c.type === 'consulta' && !c.done && c.notify !== 'off' && c.date && c.time).forEach((c) => {
       const st = at(c.date, c.time);
       add(new Date(st.getTime() - 2 * 3600000), 'fp-sc-' + c.id, 'Consulta hoje', 'Às ' + c.time + '. Abre a Saúde para veres os pormenores.', './#/saude');
-      if (c.notify !== '0') add(at(keyOf(addDays(fromKey(c.date), -1)), '20:00'), 'fp-sc1-' + c.id, 'Consulta amanhã', 'Às ' + c.time + '. Abre a Saúde para veres os pormenores.', './#/saude');
+      if (c.notify !== '0') add(at(keyOf(addDays(fromKey(c.date), -1)), '20:00'), 'fp-sc1-' + c.id, 'Consulta amanhã', 'Às ' + c.time + (levar ? '. As tuas perguntas e os papéis para levar estão prontos na app.' : '. Abre a Saúde para veres os pormenores.'), levar ? './#/gold/levar' : './#/saude');
       if (c.notify === '7') add(at(keyOf(addDays(fromKey(c.date), -7)), '10:00'), 'fp-sc7-' + c.id, 'Consulta daqui a uma semana', 'Abre a Saúde para veres os pormenores.', './#/saude');
     });
     const medOn = (m, k) => m.active !== false && (!m.start || m.start <= k) && (!m.end || m.end >= k);

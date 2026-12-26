@@ -339,6 +339,9 @@ const calFeed = (ms) => import('./cal-ligacao.js').then((m) => m.manterFeed(ms))
 setTimeout(() => calFeed(0), 15000);
 // Datas dos episódios novos (uma vez por dia) e tarefas repetidas do Trabalho.
 setTimeout(() => { import('./episodios.js').then((m) => m.atualizaEpisodios()).then((n) => { if (n) schedulePush(false, 1000); }).catch(() => {}); }, 20000);
+// Os jogos do clube da pessoa no Calendário (duas vezes por dia, no máximo).
+const jogos = () => import('./jogos-agenda.js').then((m) => m.atualizaJogos()).catch(() => {});
+setTimeout(jogos, 16000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(jogos, 4000); });
 const repetidas = () => import('./tarefas-modelo.js').then((m) => m.gerarTarefas()).catch(() => {});
 setTimeout(repetidas, 12000); document.addEventListener('visibilitychange', () => { if (!document.hidden) repetidas(); });
 window.addEventListener('fp-eventos', () => calFeed(4000));

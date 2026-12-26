@@ -41,15 +41,16 @@ export async function notifySaude() {
   try { a = await saudeAlerts(); } catch (e) { return; }
   const today = todayKey();
   const reg = await navigator.serviceWorker?.getRegistration();
-  const show = async (key, title, body) => {
+  const levar = (await db.chaves('saude').catch(() => [])).includes('gold:perfil');
+  const show = async (key, title, body, url = './#/saude') => {
     if (await db.get('settings', key)) return;
     try {
-      const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: key, data: { url: './#/saude' } };
+      const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: key, data: { url } };
       if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
       await db.set('settings', key, true);
     } catch (e) { /* sem notificações */ }
   };
-  for (const c of a.consultas) await show('saude-aviso:c:' + c.id + ':' + today, 'Consulta ' + whenLabel(c.date), 'Às ' + c.time + '. Abre a Saúde para veres os pormenores.');
+  for (const c of a.consultas) await show('saude-aviso:c:' + c.id + ':' + today, 'Consulta ' + whenLabel(c.date), 'Às ' + c.time + (levar ? '. As tuas perguntas e os papéis para levar estão prontos na app.' : '. Abre a Saúde para veres os pormenores.'), levar ? './#/gold/levar' : './#/saude');
   if (a.late.length) await show('saude-aviso:m:' + today + ':' + a.late.map((x) => x.t).join(','), 'Medicação por tomar', a.late.length === 1 ? 'Tens 1 toma por marcar.' : 'Tens ' + a.late.length + ' tomas por marcar.');
 }
 

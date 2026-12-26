@@ -377,7 +377,7 @@ async function igInfo(n) {
   return { text: `A próxima publicação é ${p.date === hoje ? 'hoje' : nice(d)}${p.time ? ' às ' + p.time : ''}: ${p.kind || 'publicação'}${p.caption ? ', «' + p.caption.slice(0, 80) + '»' : ''}. Está em ${String(p.status || '').toLowerCase()}.` };
 }
 
-const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «quem são os atores do Titanic»; «eu sou do Sporting», e depois «quando jogamos» ou «ganhámos»; «qual é a capital da Austrália»; «um restaurante no Chiado» ou «onde posso beber um copo»; «como correu a semana» ou o mês; «gostei do restaurante tal», para o sugerir primeiro; «põe leite e ovos nas compras»; «muda o dentista para quinta às 10h»; «apaga a reunião de amanhã»; «marca férias do dia 3 ao dia 10»; «quando jogamos em hóquei»; ou várias coisas de uma vez, e eu mostro-te antes de fazer; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
+const AJUDA = 'Sou a Angel. Diz-me «bom dia» e faço o resumo da manhã. Podes pedir-me: «o que tenho hoje» ou amanhã; «marca dentista amanhã às 15h» na agenda; «nova tarefa enviar faturas na sexta, urgente»; «terminei a tarefa enviar faturas»; «lembra-me de ligar à mãe no dia 20»; «lembra-te que a chave suplente está na gaveta», e mais tarde «onde está a chave suplente»; «hoje pesei 92 vírgula 5»; «bebi dois copos de água»; «dormi 7 horas e meia»; «caminhei 20 minutos», e «anula» se me enganar; «começa foco de 25 minutos»; «que tempo vai fazer amanhã»; «próximo feriado»; «próximos aniversários»; «próxima publicação»; «quantos seguidores tenho»; «quantos livros li»; «quem são os atores do Titanic»; «eu sou do Sporting», e depois «quando jogamos» ou «ganhámos»; «qual é a capital da Austrália»; «um restaurante no Chiado» ou «onde posso beber um copo»; «como correu a semana» ou o mês; «gostei do restaurante tal», para o sugerir primeiro; «põe leite e ovos nas compras»; «muda o dentista para quinta às 10h»; «apaga a reunião de amanhã»; «marca férias do dia 3 ao dia 10»; «quando jogamos em hóquei»; ou várias coisas de uma vez, e eu mostro-te antes de fazer; «abre o calendário»; «modo ecrã»; «modo escuro». Para me chamares sem tocar, diz «Olá Angel».';
 
 // «Bom dia»: tempo, agenda, tarefas, aniversários, episódios e contactos, dito de seguida.
 export async function resumoManha(agora = new Date()) {
@@ -418,11 +418,13 @@ export async function responder(frase) {
   m.lembra(f, r); return r;
 }
 async function responderUma(frase) {
-  const o = limpa(frase);
-  const n = norm(o);
+  let o = limpa(frase);
+  let n = norm(o);
   if (!n) return { text: 'Sim? Diz o que precisas. Por exemplo: o que tenho hoje.' };
   OPTS = await calOpts();
 
+  // «Lembra-te que…», «onde está…», «esquece…»: a memória da Angel vem antes de tudo, para isto nunca sair do aparelho.
+  const mem = await (await import('./vg-memoria.js')).falaMemoria(o, LER); if (mem?.text) return mem; if (mem) { o = mem.frase; n = norm(o); }
   // Vários pedidos na mesma frase, o «sim» que os confirma e as Compras. Vem primeiro: um «sim» só vale para a pergunta que acabou de ser feita.
   const vr = await (await import('./vg-varios.js')).falaVarios(o, LER); if (vr) return vr;
   const pq = o.match(/^(?:procura|pesquisa|encontra|procurar|pesquisar)(?:\s(?:por|o|a|os|as|pelo|pela))?\s+(.+)$/i);
@@ -452,6 +454,7 @@ async function responderUma(frase) {
     return { text: 'Modo Ecrã ligado. Os ecrãs vão rodando sozinhos.', go: null };
   }
   if (/(tempo|chover|chuva|chove|temperatura|calor|frio|graus|meteorologia)/.test(n) && !/(foco|temporizador|minutos de)/.test(n)) { const r = await tempo(n, tiraData(o).date); HIST.push({ r: 'u', t: o }, { r: 'a', t: r.text }); return r; }
+  if (/^(?:o )?que (?:e que )?(?:levo|devo levar|tenho de levar|preciso de levar|e preciso levar|hei de levar)\b.*\b(?:consulta|medic[oa]|doutora?)\b|\bperguntas (?:para|a fazer) (?:n?a |ao |n?o )?(?:consulta|medic[oa]|doutora?)\b/.test(n)) return { text: 'Está tudo no Gold 80: as perguntas por fazer e os exames para levar. Vou abrir.', go: '#/gold/levar' };
   if (/feriado/.test(n) && !/(tarefa|lembra|marca)/.test(n)) return { text: proximoFeriado(), go: null };
   if (/(aniversario|faz anos|fazem anos)/.test(n) && !/(tarefa|lembra|marca|agenda)/.test(n)) return { text: await aniversarios() };
   if (/(seguidor|proxima publicacao|proximo post|proxima foto|proximo reel|o que publico)/.test(n)) return igInfo(n);
@@ -581,6 +584,7 @@ export function initVoz() {
         <label><input type="checkbox" id="voz-speak"> Responder em voz alta <span id="voz-novoice"></span></label>
         <label><input type="checkbox" id="voz-wake"> Ativar com a voz: «Olá Angel» (com a app aberta e o ecrã ligado)</label>
         <label><input type="checkbox" id="voz-ia"> Quando não souber, perguntar à inteligência grátis</label>
+        <button type="button" class="voz-mem" id="voz-mem">Ver o que me pediste para guardar</button>
         <label id="voz-voice-row">Voz <select id="voz-voice"></select></label>
         <p class="voz-tips">Experimenta: ${EXEMPLOS.slice(0, 4).map((e) => '«' + esc(e) + '»').join(' · ')}</p>
       </div>
@@ -591,6 +595,7 @@ export function initVoz() {
   const hud = $('.voz-hud'); const status = $('#voz-st'); const heard = $('#voz-heard'); const caption = $('#voz-caption');
   const speakBox = $('#voz-speak');
   speakBox.checked = localStorage.getItem('fp-voz-falar') !== '0';
+  $('#voz-mem').addEventListener('click', () => { $('.voz-cfg').hidden = true; tratar('o que te pedi para guardar'); });
   speakBox.addEventListener('change', () => localStorage.setItem('fp-voz-falar', speakBox.checked ? '1' : '0'));
   let state = 'idle';
   const ST = { idle: 'PRONTA', listening: 'A OUVIR', thinking: 'A PENSAR', speaking: 'A FALAR' };

@@ -2,7 +2,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
 import { lerNumero, semAcentos } from './tabela.js';
-import { imc, metaMinima, energia, marcos, ritmo, diaLeve, animoEmBaixo, proposta, reuniao, eCrise, eAlarme } from './gold-regras.js';
+import { imc, metaMinima, energia, marcos, ritmo, diaLeve, animoEmBaixo, proposta, reuniao, paraLevar, eCrise, eAlarme } from './gold-regras.js';
 import { EQUIPA, quem, FONTES, FOCOS, MANHAS, LANCHES, ATIVIDADES, EVITAR, ZONAS, PERGUNTAS, CONSULTAS } from './gold-equipa.js';
 import { confereExame, confereJunta, emTexto, semNomes, lerFicheiros } from './gold-leitura.js';
 import { valoresDe, dataDe, controloDe, prazo } from './gold-valores.js';
@@ -39,6 +39,8 @@ export function renderGold(main) {
 
   function showApp() {
     let S = null, ro = null, fila = [], total = 0;
+    // Vem do aviso da véspera: abre em Consultas, com o que é para levar em cima.
+    let mostraLevar = /^#\/?gold\/levar\b/.test(location.hash); if (mostraLevar) { st.tab = 'consulta'; st.esp = ''; st.editar = false; history.replaceState(null, '', '#/gold'); }
     main.innerHTML = `<div class="gd"><div class="page-head"><div><div class="eyebrow">A tua equipa de saúde</div><h1 class="title">Gold 80</h1><div class="subtitle">Um passo de cada vez, com quem cuida de ti.</div></div>
       <div class="sd-head-actions"><div class="seg" role="tablist" aria-label="Partes do Gold 80" hidden>${[['hoje', 'Hoje'], ['equipa', 'Equipa'], ['plano', 'Plano'], ['progresso', 'Progresso'], ['consulta', 'Consultas'], ['exames', 'Exames']].map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
       <button class="icon-btn" id="gd-lock" aria-label="Trancar o Gold 80">${LOCK_SVG}</button></div></div><div id="gd-body"></div></div><div class="toast" id="gd-toast" role="status" aria-live="polite"></div>`;
@@ -51,7 +53,7 @@ export function renderGold(main) {
       let rows; try { rows = await db.all('saude'); } catch (e) { if (e.trancado) return; throw e; }
       if (disposed) return;
       const m = new Map(rows.filter(([k]) => String(k).startsWith('gold:'))), de = (p) => [...m].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]);
-      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), leituras: Object.fromEntries(de('gold:leitura:')), junta: m.get('gold:junta') || null, dados: Object.fromEntries(de('gold:dados:')), ctrl: de('gold:controlo:').map(([k, v]) => ({ ...v, date: k.slice(0, 10), id: k.slice(11) })).sort((a, b) => a.date.localeCompare(b.date)), semAviso: m.has('gold:semaviso'), ementas: Object.fromEntries(de('gold:ementa:')), casa: Object.fromEntries(await Promise.all([0, 1].map(async (n) => { const w = semanaN(n).w; return [w, (await db.get('settings', 'casa-plano:' + w)) || {}]; }))), valores: rows.map((r) => r[1]).filter((v) => v?.type === 'valor'), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
+      S = { perfil: m.get('gold:perfil') || null, pesos: de('gold:peso:').map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)), dias: new Map(de('gold:dia:')), conversas: Object.fromEntries(de('gold:conversa:').map(([k, v]) => [k, v.msgs || []])), leituras: Object.fromEntries(de('gold:leitura:')), junta: m.get('gold:junta') || null, dados: Object.fromEntries(de('gold:dados:')), ctrl: de('gold:controlo:').map(([k, v]) => ({ ...v, date: k.slice(0, 10), id: k.slice(11) })).sort((a, b) => a.date.localeCompare(b.date)), semAviso: m.has('gold:semaviso'), leva: Object.fromEntries(de('gold:leva:').map(([k, v]) => [k, v.ok || []])), ementas: Object.fromEntries(de('gold:ementa:')), casa: Object.fromEntries(await Promise.all([0, 1].map(async (n) => { const w = semanaN(n).w; return [w, (await db.get('settings', 'casa-plano:' + w)) || {}]; }))), valores: rows.map((r) => r[1]).filter((v) => v?.type === 'valor'), perguntas: (m.get('gold:perguntas') || {}).lista || novasPerguntas(),
         consultas: rows.map((r) => r[1]).filter((v) => v?.type === 'consulta').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), docs: rows.map((r) => r[1]).filter((v) => v?.type === 'doc').sort((a, b) => (b.date || '').localeCompare(a.date || '')) };
       await acertaControlos(); if (disposed) return; paint(); aEspera(); if (st.tab === 'exames') procura();
     }
@@ -110,7 +112,7 @@ export function renderGold(main) {
     const escolha = (campo, xs, v) => `<div class="gd-esc" role="group">${xs.map(([n, t]) => `<button type="button" class="chip${v === n ? ' on' : ''}" aria-pressed="${v === n}" data-dia="${campo}" data-n="${n}">${t}</button>`).join('')}</div>`;
     function hoje() {
       const d = registo(), leve = diaLeve(d), u = atual(), baixo = animoEmBaixo(S.dias, hojeK()), obj = objetivos(d), pr = proposta(S.perfil, S.dias, hojeK()), ult = Math.round((Date.parse(hojeK()) - Date.parse(u.date)) / 864e5);
-      return `${heroi()}<div class="sd-grid">
+      return `${heroi()}<div class="sd-grid">${levar(1)}
         <section class="card sd-panel gd-ci"><h2 class="card-title">Como estás hoje?</h2>
           <h3>Ânimo</h3>${escolha('animo', ANIMO, d.animo)}<h3>Dor</h3>${escolha('dor', DORES, d.dor)}<h3>Energia</h3>${escolha('energia', ENERGIA, d.energia)}
           ${d.animo <= 2 || baixo ? `<div class="gd-aviso cuida"><b>${baixo ? 'Tens tido muitos dias assim.' : 'Obrigado por dizeres a verdade.'}</b><p>${baixo ? 'Mereces ajuda a sério, de uma pessoa. Fala com o teu médico, ou liga 808 24 24 24 e pede o aconselhamento psicológico.' : 'Um dia em baixo não apaga nada do que já fizeste. Hoje a lista é curta de propósito.'} Se pensares em fazer mal a ti, liga 1411.</p>${linhas()}</div>` : ''}
@@ -282,7 +284,19 @@ export function renderGold(main) {
         <label class="gd-c gd-onde"><span>Onde tens as tuas consultas, se quiseres dizer</span><input data-sistema maxlength="80" autocomplete="off" value="${esc(S.perfil.sistema)}" placeholder="Ex.: centro de saúde, hospital, seguro"></label></section>`;
     }
     const noSns = () => !S.perfil.sistema || /\bsns\b|centro de sa[uú]de|\busf\b/i.test(S.perfil.sistema);
-    const consulta = () => `<div class="sd-grid">${calendario()}${planoConsultas()}<section class="card sd-panel sd-wide"><div class="sd-panel-head"><h2 class="card-title">Perguntas para levar</h2><button class="btn small" data-g="copia">Copiar resumo</button><button class="btn ghost small" data-g="imprime">Imprimir</button></div><p>Este é o passo que abre todos os outros. Leva o resumo à consulta e escreve aqui o que ele te disser.</p>
+    // A próxima consulta: as perguntas por responder e os exames que interessam a essa especialidade, para marcar o que já está na pasta.
+    const proxima = (dias) => marcadas().find((c) => (Date.parse(c.date) - Date.parse(hojeK())) / 864e5 <= dias);
+    function levar(dias) {
+      const c = proxima(dias); if (!c) return '';
+      const n = Math.round((Date.parse(c.date) - Date.parse(hojeK())) / 864e5), qs = S.perguntas.filter((x) => !x.r), { sim, outros } = paraLevar(c.specialty, S.docs), ok = new Set(S.leva[c.id] || []);
+      const item = (d) => `<label><input type="checkbox" data-leva="${esc(c.id)}" data-lid="${esc(d.id)}"${ok.has(d.id) ? ' checked' : ''}><span><b>${esc(d.title || 'Exame')}</b><small>${esc([d.kind, dataDoc(d) && dia(dataDoc(d))].filter(Boolean).join(' · '))}</small></span></label>`;
+      return `<section class="card sd-panel sd-wide gd-lv" id="gd-levar" tabindex="-1"><div class="sd-panel-head"><h2 class="card-title">${n === 0 ? 'Para levar hoje' : n === 1 ? 'Para levar amanhã' : 'Para a próxima consulta'}</h2><button class="btn ghost small" data-cons="${esc(c.id)}">Ver a consulta</button></div>
+        <p><b>${esc(c.specialty || 'Consulta')}</b>, ${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : dia(c.date)}${c.time ? ` às ${esc(c.time)}` : ''}${c.place ? `, ${esc(c.place)}` : ''}.</p>${c.notes ? `<p class="gd-lvn">${esc(c.notes)}</p>` : ''}
+        <h3>Exames</h3>${sim.length ? `<div class="gd-vx">${sim.map(item).join('')}</div>` : `<p class="hint">${S.docs.length ? 'Não vi nenhum que seja mesmo desta especialidade.' : 'Ainda não guardaste exames na app. Leva os que tiveres em papel.'}</p>`}${outros.length ? `<details${outros.some((d) => ok.has(d.id)) ? ' open' : ''}><summary>${outros.length === 1 ? 'O outro exame que tens' : `Os outros ${outros.length} que tens`}</summary><div class="gd-vx">${outros.map(item).join('')}</div></details>` : ''}
+        <h3>Perguntas por fazer</h3>${qs.length ? `<ol class="gd-lq">${qs.map((x) => `<li>${esc(x.q)}</li>`).join('')}</ol>` : '<p class="hint">Não tens perguntas por responder.</p>'}
+        <div class="gd-lin"><button class="btn small" data-g="copia">Copiar resumo</button><button class="btn ghost small" data-g="imprime">Imprimir</button></div></section>`;
+    }
+    const consulta = () => `<div class="sd-grid">${levar(7)}${calendario()}${planoConsultas()}<section class="card sd-panel sd-wide"><div class="sd-panel-head"><h2 class="card-title">Perguntas para levar</h2><button class="btn small" data-g="copia">Copiar resumo</button><button class="btn ghost small" data-g="imprime">Imprimir</button></div><p>Este é o passo que abre todos os outros. Leva o resumo à consulta e escreve aqui o que ele te disser.</p>
         <div class="gd-pg">${S.perguntas.map((x, i) => `<div><label><b>${esc(x.q)}</b><textarea rows="1" data-resp="${i}" placeholder="O que me disseram" maxlength="1000">${esc(x.r)}</textarea></label><button class="icon-btn sm" data-tira="${i}" aria-label="Tirar esta pergunta">×</button></div>`).join('')}</div>
         <form class="gd-nova" id="gd-nova"><input name="q" maxlength="300" placeholder="Juntar uma pergunta minha" aria-label="Pergunta nova" autocomplete="off"><button class="btn small" type="submit">Juntar</button></form></section>
       ${noSns() ? `<section class="card sd-panel"><h2 class="card-title">O caminho no SNS</h2><ol class="gd-pa"><li>Marca consulta com o teu médico de família.</li><li>Leva o resumo e pede referenciação para a equipa multidisciplinar da obesidade da tua zona.</li><li>Nessa equipa há médico, nutrição, saúde mental e movimento. Está a ser montada em cada região, por isso pergunta o que já existe na tua.</li></ol>${fontes(['sns'])}</section>` : `<section class="card sd-panel"><h2 class="card-title">Quando marcares</h2><ol class="gd-pa"><li>Pergunta se precisas de credencial do médico antes de ires a cada especialidade.</li><li>Pergunta se há consulta de obesidade, com médico e nutrição.</li><li>Leva o resumo e os exames. Se puderes, vê todos os especialistas no mesmo sítio, para lerem o que os outros escreveram.</li></ol></section>`}
@@ -455,6 +469,7 @@ export function renderGold(main) {
       const c = $('#gd-chat [name=t]'); if (c && rasc && !aoFundo) c.value = rasc;
       const ms = $('.im-msgs'); if (ms) ms.scrollTop = ms.scrollHeight; if (aoFundo && c && !st.pensa) c.focus({ preventScroll: true });
       body.querySelectorAll('.gd-pg textarea').forEach(cresce);
+      if (mostraLevar && st.tab === 'consulta') { mostraLevar = false; const l = $('#gd-levar'); if (l) { l.scrollIntoView({ block: 'start' }); l.focus({ preventScroll: true }); } }
     }
     const cresce = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
     async function mudaDia(x) { const v = { ...registo(), ...x }; S.dias.set(hojeK(), v); await guarda('dia:' + hojeK(), v); paint(); }
@@ -516,6 +531,7 @@ export function renderGold(main) {
       if (d.meunome !== undefined) { const nome = e.target.value.trim(); await guardaPerfil({ nome }); st.ler?.lidos?.forEach((x) => { x.limpo = semNomes(x.limpo, nome); const a = body.querySelector(`[data-texto="${x.doc.id}"]`); if (a) a.value = x.limpo; }); return; }
       if (d.texto) { const x = st.ler?.lidos?.find((y) => y.doc.id === d.texto); if (x) x.limpo = e.target.value; return; }
       if (d.avisa !== undefined) { S.semAviso = !e.target.checked; if (S.semAviso) await guarda('semaviso', {}); else await db.del('saude', 'gold:semaviso'); schedulePush(); paint(); return; }
+      if (d.leva) { const f = new Set(S.leva[d.leva] || []); if (e.target.checked) f.add(d.lid); else f.delete(d.lid); S.leva[d.leva] = [...f]; await guarda('leva:' + d.leva, { ok: [...f] }); return; }
       if (d.sistema !== undefined) { await guardaPerfil({ sistema: e.target.value.trim() }); paint(); toast('Guardado.'); return; }
       if (d.feito) { const f = new Set(registo().feitos || []); if (e.target.checked) f.add(d.feito); else f.delete(d.feito); const v = { ...registo(), feitos: [...f] }; S.dias.set(hojeK(), v); await guarda('dia:' + hojeK(), v); if (e.target.checked && objetivos(v).every((o) => f.has(o[1]))) toast('Fizeste tudo por hoje. Orgulha-te.'); }
       if (d.resp !== undefined) { S.perguntas[Number(d.resp)].r = e.target.value.trim(); e.target.defaultValue = e.target.value; await guarda('perguntas', { lista: S.perguntas }); }
