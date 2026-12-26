@@ -414,8 +414,12 @@ const SABE = [
 
 /** Responde a uma frase. Se for a continuação da anterior («e amanhã?»), completa-a primeiro. */
 export async function responder(frase) {
-  const m = await import('./vg-conversa.js'), o = limpa(frase), f = m.continua(o) || o, r = await responderUma(f);
-  m.lembra(f, r); return r;
+  const m = await import('./vg-conversa.js'), fl = await import('./vg-falhas.js'), o = limpa(frase);
+  const nao = await fl.falaFalhas(o); if (nao) { await (await import('./vg-varios.js')).falaVarios(o, LER); return nao; } // uma pergunta que estivesse por confirmar fica sem efeito
+  const f = m.continua(o) || o, r = await responderUma(f);
+  m.lembra(f, r); if (r?.privado) return r; fl.lembraFrase(o, r);
+  if (r?.unknown && await fl.juntaFalha(o).catch(() => false)) r.text += ' A frase ficou na lista do que não percebi.';
+  return r;
 }
 async function responderUma(frase) {
   let o = limpa(frase);
@@ -423,6 +427,10 @@ async function responderUma(frase) {
   if (!n) return { text: 'Sim? Diz o que precisas. Por exemplo: o que tenho hoje.' };
   OPTS = await calOpts();
 
+  // Um pedido de ajuda nunca vai à IA de fora nem fica escrito em lado nenhum.
+  if ((await import('./gold-regras.js')).eCrise(o)) return { text: 'Obrigado por me dizeres isto. O que sentes é importante. Liga agora 1411: é a linha de prevenção do suicídio, é gratuita e atende a qualquer hora. Se estás em perigo neste momento, liga 112.', go: null, privado: true, links: [{ t: 'Ligar 1411', h: 'tel:1411', forte: true }, { t: 'Ligar 112', h: 'tel:112' }] };
+  // «O médico disse que…»: vai para o Gold 80, cifrado. Enquanto a pessoa conta, tudo o que diz é para lá.
+  const cons = await (await import('./vg-consulta.js')).falaConsulta(o); if (cons) return { ...cons, privado: true };
   // «Lembra-te que…», «onde está…», «esquece…»: a memória da Angel vem antes de tudo, para isto nunca sair do aparelho.
   const mem = await (await import('./vg-memoria.js')).falaMemoria(o, LER); if (mem?.text) return mem; if (mem) { o = mem.frase; n = norm(o); }
   // Vários pedidos na mesma frase, o «sim» que os confirma e as Compras. Vem primeiro: um «sim» só vale para a pergunta que acabou de ser feita.
@@ -585,6 +593,7 @@ export function initVoz() {
         <label><input type="checkbox" id="voz-wake"> Ativar com a voz: «Olá Angel» (com a app aberta e o ecrã ligado)</label>
         <label><input type="checkbox" id="voz-ia"> Quando não souber, perguntar à inteligência grátis</label>
         <button type="button" class="voz-mem" id="voz-mem">Ver o que me pediste para guardar</button>
+        <button type="button" class="voz-mem" id="voz-falhas">Ver o que não percebi</button>
         <label id="voz-voice-row">Voz <select id="voz-voice"></select></label>
         <p class="voz-tips">Experimenta: ${EXEMPLOS.slice(0, 4).map((e) => '«' + esc(e) + '»').join(' · ')}</p>
       </div>
@@ -596,6 +605,7 @@ export function initVoz() {
   const speakBox = $('#voz-speak');
   speakBox.checked = localStorage.getItem('fp-voz-falar') !== '0';
   $('#voz-mem').addEventListener('click', () => { $('.voz-cfg').hidden = true; tratar('o que te pedi para guardar'); });
+  $('#voz-falhas').addEventListener('click', async () => { $('.voz-cfg').hidden = true; conversa = false; pedido++; if (listening && rec) { parei = true; rec.stop(); } (await import('./vg-falhas.js')).abreFalhas(); });
   speakBox.addEventListener('change', () => localStorage.setItem('fp-voz-falar', speakBox.checked ? '1' : '0'));
   let state = 'idle';
   const ST = { idle: 'PRONTA', listening: 'A OUVIR', thinking: 'A PENSAR', speaking: 'A FALAR' };
@@ -772,11 +782,11 @@ export function initVoz() {
   const ICO = { gosto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>' };
   // {t, u} ligação; {t, q} botão que diz a frase q; {passo} linha da lista; b: botões pequenos ao lado.
   const umLink = (x) => {
-    const meio = x.passo ? `<span>${esc(x.passo)}</span>` : /^https:\/\//.test(x.u || '') ? `<a href="${esc(x.u)}" target="_blank" rel="noopener"${x.fonte ? ' class="fonte"' : ''}>${esc(x.t)}</a>` : x.q ? `<button type="button" data-q="${esc(x.q)}"${x.forte ? ' class="forte"' : ''}>${esc(x.t)}</button>` : '';
+    const meio = x.h ? `<a href="${esc(x.h)}" data-h${x.forte ? ' class="forte"' : ''}>${esc(x.t)}</a>` : x.passo ? `<span>${esc(x.passo)}</span>` : /^https:\/\//.test(x.u || '') ? `<a href="${esc(x.u)}" target="_blank" rel="noopener"${x.fonte ? ' class="fonte"' : ''}>${esc(x.t)}</a>` : x.q ? `<button type="button" data-q="${esc(x.q)}"${x.forte ? ' class="forte"' : ''}>${esc(x.t)}</button>` : '';
     return x.b ? `<div class="${x.passo ? 'passo' : 'par'}">${meio}${x.b.map((y) => `<button type="button" class="ico" data-q="${esc(y.q)}" aria-label="${esc(y.l)}"${y.on === undefined ? '' : ` aria-pressed="${y.on}"`}>${ICO[y.i]}</button>`).join('')}</div>` : meio;
   };
   const poeLinks = (l) => { const e = $('#voz-links'); e.hidden = !l?.length; e.innerHTML = (l || []).map(umLink).join(''); };
-  $('#voz-links').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) tratar(b.dataset.q); });
+  $('#voz-links').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) tratar(b.dataset.q); else if (e.target.closest('[data-h]')) { conversa = false; setTimeout(() => dlg.close(), 0); } });
   // Só valem sozinhas: «não» e «para» no meio de uma frase querem dizer outra coisa.
   const FIM = /^(?:adeus|ate (?:logo|ja|amanha|a proxima)|xau|tchau|(?:e )?(?:so isso|so|tudo)|(?:e )?mais nada|nada(?: mais)?|(?:preciso|quero)(?: de)? mais nada|chega|ja chega|cala te|fecha|para|boa noite|podes (?:ir|descansar|fechar))$/;
   const acaba = (f) => { const n = norm(f), x = n.replace(/^(?:(?:angel|ok|pronto|esta bem|nao|muito|obrigad[oa]) ?)+/, '').replace(/(?:(?:^| )(?:angel|muito|obrigad[oa]|por (?:hoje|agora)))+$/, '').trim(); return n !== '' && (!x && !/^(?:angel|ok|esta bem)$/.test(n) || FIM.test(x)); };
@@ -795,6 +805,7 @@ export function initVoz() {
     await falar(r.text, r.curto);
     if (vez !== pedido) return;
     setState('idle');
+    if (r.painel) { conversa = false; r.painel(); return; }
     if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 600); return; }
     // Quem lhe falou pode continuar a falar, sem tocar em nada: a resposta e as ligações ficam à vista.
     if (conversa && dlg.open && !document.hidden) { setTimeout(() => { if (vez === pedido && dlg.open && !listening) ouvir(true); }, 250); return; }
