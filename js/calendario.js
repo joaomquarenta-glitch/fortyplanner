@@ -61,6 +61,7 @@ export function renderCalendario(main) {
         <div class="cal-head-actions">
           <label class="cal-opt"><input type="checkbox" id="cal-carnaval"> Carnaval</label>
           <label class="cal-opt"><input type="checkbox" id="cal-lisboa"> Santo António (Lisboa)</label>
+          <label class="cal-opt" id="cal-jogos-l" hidden><input type="checkbox" id="cal-jogos"> Jogos do meu clube</label>
           <button class="btn ghost" id="cal-ligar">Ligar ao telemóvel</button>
           <button class="btn ghost" id="cal-today">Hoje</button>
         </div>
@@ -80,7 +81,7 @@ export function renderCalendario(main) {
   async function load() {
     const [settings, tasks, posts, fam, saude, diario] = await Promise.all(['settings', 'trabalho', 'instagram', 'familia', 'saude', 'diario'].map((s) => (s === 'saude' || s === 'diario' ? db.resumos(s) : db.all(s)).catch(() => [])));
     const sget = (k) => (settings.find(([kk]) => kk === k) || [])[1];
-    st.opts = { carnaval: sget('cal-carnaval') !== false, lisboa: sget('cal-lisboa') !== false };
+    st.opts = { carnaval: sget('cal-carnaval') !== false, lisboa: sget('cal-lisboa') !== false, clube: !!sget('angel:clube')?.length, jogos: sget('cal-jogos') !== false };
     for (const y of Object.keys(hol)) delete hol[y];
     if (settings.some(([k]) => String(k).startsWith('cal:'))) { await migratePostits(); }
     eventos = await loadEventos();
@@ -157,6 +158,7 @@ export function renderCalendario(main) {
         <span class="ev-time">${e.allDay || !e.start ? '<b>Dia</b><small>inteiro</small>' : `<b>${esc(e.start)}</b>${e.end ? `<small>${esc(e.end)}</small>` : ''}`}</span>
         <span class="ev-body"><b>${esc(e.title)}</b><small>${Number(e.remind) >= 0 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"></path></svg>' + esc(lembreteLabel(e.remind)) + (e.sound !== false ? ' · com som' : '') : 'Sem lembrete'}${ritmo(e) ? ' · ' + esc(ritmo(e)) : ''}</small></span>
       </button></li>`).join('')}</ul>` : '<p class="hint">Sem eventos. Toca em «Novo evento» ou diz à Angel: «marca dentista amanhã às 15h».</p>'}
+      ${evs.some((e) => e.jogo) ? '<p class="cal-fonte"><a href="https://sportscore.com/" target="_blank" rel="noopener">Powered by SportScore</a></p>' : ''}
       <span class="eyebrow">Marcado noutras secções</span>
       ${ag.length || (st.diario && st.diario.has(st.day)) ? `<ul class="cal-agenda">${ag.map((a) => `<li><a href="${a.href}"><i class="k-${a.kind}"></i><span><b>${esc(a.t)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ''}</span></a></li>`).join('')}${st.diario && st.diario.has(st.day) ? '<li><a href="#/diario"><i class="k-diario"></i><span><b>Escreveste no Diário</b></span></a></li>' : ''}</ul>` : '<p class="hint">Nada.</p>'}`;
   }
@@ -164,6 +166,7 @@ export function renderCalendario(main) {
   function paint(tear) {
     $('#cal-carnaval').checked = st.opts.carnaval;
     $('#cal-lisboa').checked = st.opts.lisboa;
+    $('#cal-jogos-l').hidden = !st.opts.clube; $('#cal-jogos').checked = st.opts.jogos;
     paintPad(tear); paintMonth(); paintDay();
   }
 
@@ -189,6 +192,11 @@ export function renderCalendario(main) {
     if (e.target.id === 'cal-carnaval' || e.target.id === 'cal-lisboa') {
       await db.set('settings', e.target.id, e.target.checked);
       load();
+    }
+    if (e.target.id === 'cal-jogos') {
+      await db.set('settings', 'cal-jogos', e.target.checked);
+      await (await import('./jogos-agenda.js')).atualizaJogos({ ja: true }).catch(() => {}); // sem rede, entram quando houver
+      if (!disposed) load();
     }
   };
   const onKey = (e) => {

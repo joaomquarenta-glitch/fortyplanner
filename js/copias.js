@@ -10,6 +10,7 @@
 // Os vídeos das entrevistas não entram: são grandes demais.
 import { db, STORES, plain } from './db.js';
 import { protegido, selado, sela, escolhe } from './cofre.js';
+import { pessoal } from './segredo.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -39,7 +40,7 @@ async function separa(v, anexos) {
 // O que está no cofre vai tal como está, cifrado. As chaves de sessão («ligacao:») não vão em ficheiros.
 async function junta() {
   const data = { app: 'FortyPlanner', version: 4, created: new Date().toISOString(), stores: {} }; const anexos = new Map();
-  for (const store of [...STORES, 'audio']) data.stores[store] = await separa((await db.crus(store)).filter(([k]) => !String(k).startsWith('ligacao:')), anexos);
+  for (const store of [...STORES, 'audio']) data.stores[store] = await separa((await db.paraCopia(store)).filter(([k]) => !String(k).startsWith('ligacao:')), anexos);
   return { data, anexos };
 }
 const eAnexo = (v) => v && typeof v === 'object' && typeof v.anexo === 'string' && /^[0-9a-f]{64}$/.test(v.anexo) && Object.keys(v).length === 2 && typeof v.type === 'string';
@@ -214,6 +215,7 @@ export async function repor(data, anexo = doAparelho) {
     for (const [k, v] of rows) {
       // O código e os cofres deste aparelho mandam: os da cópia só entram se aqui não houver.
       if (store === 'settings' && (k === 'diarioPin' || String(k).startsWith('cofre:')) && (await db.cru(store, k)) !== undefined) continue;
+      if (pessoal(store, k) && (await db.cru(store, k)) !== undefined) continue; // o que se pediu à Angel: o daqui já está aberto, o da cópia pede o código
       let x; try { x = await revive(v, anexo); } catch (e) { repor.falhas++; continue; } // nunca se grava um registo sem o seu ficheiro
       await db.set(store, k, x); n++;
     }
