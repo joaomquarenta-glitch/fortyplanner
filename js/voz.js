@@ -345,15 +345,16 @@ async function concluirTarefa(txt) {
   return { text: `Boa! Marquei como feita: ${t.title}.` };
 }
 
-async function tempo(n) {
-  const amanha = /amanha/.test(n);
+async function tempo(n, dia) {
+  const falta = dia ? Math.round((addDays(dia, 0) - addDays(new Date(), 0)) / 864e5) : /amanha/.test(n) ? 1 : 0, amanha = falta === 1;
+  if (falta > 6) return { text: 'Só sei a previsão dos próximos 7 dias.' };
   try {
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=Europe%2FLisbon&forecast_days=2');
-    const j = await r.json(); const i = amanha ? 1 : 0;
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=Europe%2FLisbon&forecast_days=7');
+    const j = await r.json(); const i = falta;
     const TX = { 0: 'céu limpo', 1: 'pouco nublado', 2: 'parcialmente nublado', 3: 'nublado', 45: 'nevoeiro', 48: 'nevoeiro', 51: 'chuvisco', 53: 'chuvisco', 55: 'chuvisco', 61: 'chuva fraca', 63: 'chuva', 65: 'chuva forte', 80: 'aguaceiros', 81: 'aguaceiros', 82: 'aguaceiros fortes', 95: 'trovoada' };
     const c = TX[j.daily.weather_code[i]] || 'tempo variável';
     const chuva = j.daily.precipitation_probability_max[i];
-    return { text: `${amanha ? 'Amanhã' : 'Hoje'} em Lisboa: ${c}, entre ${Math.round(j.daily.temperature_2m_min[i])} e ${Math.round(j.daily.temperature_2m_max[i])} graus${chuva != null ? ', ' + chuva + '% de probabilidade de chuva' : ''}.${amanha ? '' : ' Agora estão ' + Math.round(j.current.temperature_2m) + ' graus.'}` };
+    return { text: `${amanha ? 'Amanhã' : i ? cap1(nice(dia)) : 'Hoje'} em Lisboa: ${c}, entre ${Math.round(j.daily.temperature_2m_min[i])} e ${Math.round(j.daily.temperature_2m_max[i])} graus${chuva != null ? ', ' + chuva + '% de probabilidade de chuva' : ''}.${i ? '' : ' Agora estão ' + Math.round(j.current.temperature_2m) + ' graus.'}` };
   } catch (e) { return { falhou: true, text: 'Não consegui ver o tempo agora. Precisa de internet.' }; }
 }
 
@@ -411,7 +412,12 @@ const SABE = [
   [/\b(restaurantes?|jantar|almocar|comer|marisqueira|pizzaria|hamburgueria|tascas?|bar|bares|copos?|cerveja|cocktails?|outr[oa]s?|mais)\b/, './vg-sair.js', 'falaSair']
 ];
 
+/** Responde a uma frase. Se for a continuação da anterior («e amanhã?»), completa-a primeiro. */
 export async function responder(frase) {
+  const m = await import('./vg-conversa.js'), o = limpa(frase), f = m.continua(o) || o, r = await responderUma(f);
+  m.lembra(f, r); return r;
+}
+async function responderUma(frase) {
   const o = limpa(frase);
   const n = norm(o);
   if (!n) return { text: 'Sim? Diz o que precisas. Por exemplo: o que tenho hoje.' };
@@ -435,7 +441,7 @@ export async function responder(frase) {
   if (/\b(gostei|gosto|adorei|adoro|detestei|odiei|favorit[oa]s?|preferid[oa]s?|esquece|apaga|tira|remove|nunca mais|meus (restaurantes|bares|sitios)|nao (me )?(quero|sugiras|recomendes|voltes|digas))\b/.test(n)) { const r = await (await import('./vg-gosto.js')).falaGosto(o); if (r) return r; }
   // «Eu sou do Sporting», «quando jogamos», «a minha equipa»: troca pelo nome do clube e segue.
   let pgs = [o], np = n;
-  if (/\b(sou|torco|equipas?|clubes?|jogamos|ganhamos|perdemos|empatamos|ficamos|estamos|vamos|(nosso|meu) proximo jogo)\b/.test(n)) { const r = await (await import('./vg-clube.js')).falaClube(o); if (r?.text) return r; if (r) { pgs = r.frases; np = norm(pgs[0]); } }
+  if (/\b(sou|torco|apoio|sporting|oriental|benfica|porto|braga|equipas?|clubes?|jogamos|ganhamos|perdemos|empatamos|ficamos|estamos|vamos|(nosso|meu) proximo jogo)\b/.test(n)) { const r = await (await import('./vg-clube.js')).falaClube(o); if (r?.text) return r; if (r) { pgs = r.frases; np = norm(pgs[0]); } }
   // Perguntas do dia a dia com fontes certas (a IA às vezes inventa): futebol, filmes e séries, países, sítios para sair.
   for (const [re, f, nome] of SABE) if (re.test(np)) { const fala = (await import(f))[nome], r = pgs.length > 1 ? (await import('./vg-clube.js')).juntaClubes(await Promise.all(pgs.map((x) => fala(x)))) : await fala(pgs[0]); if (r) { HIST.push({ r: 'u', t: o }, { r: 'a', t: r.text }); return r; } }
   if (/(que horas|horas sao)/.test(n)) { const d = new Date(); return { text: `São ${pad(d.getHours())}:${pad(d.getMinutes())}.` }; }
@@ -445,7 +451,7 @@ export async function responder(frase) {
     import('./ecra.js').then((m) => m.openEcra());
     return { text: 'Modo Ecrã ligado. Os ecrãs vão rodando sozinhos.', go: null };
   }
-  if (/(tempo|chover|chuva|chove|temperatura|calor|frio|graus|meteorologia)/.test(n) && !/(foco|temporizador|minutos de)/.test(n)) return tempo(n);
+  if (/(tempo|chover|chuva|chove|temperatura|calor|frio|graus|meteorologia)/.test(n) && !/(foco|temporizador|minutos de)/.test(n)) { const r = await tempo(n, tiraData(o).date); HIST.push({ r: 'u', t: o }, { r: 'a', t: r.text }); return r; }
   if (/feriado/.test(n) && !/(tarefa|lembra|marca)/.test(n)) return { text: proximoFeriado(), go: null };
   if (/(aniversario|faz anos|fazem anos)/.test(n) && !/(tarefa|lembra|marca|agenda)/.test(n)) return { text: await aniversarios() };
   if (/(seguidor|proxima publicacao|proximo post|proxima foto|proximo reel|o que publico)/.test(n)) return igInfo(n);
@@ -494,7 +500,7 @@ export async function responder(frase) {
   // Uma frase com hora marcada é quase sempre um compromisso: "reunião com o Rui amanhã às 10".
   if (temHora) return faz(lerEvento(o));
   if (/^(estou|vou|tenho|tiro)\b.*\bferias\b|^ferias\b/.test(n) && tiraDias(o).ate) return faz(lerEvento(o.replace(/^.*?f[ée]rias/i, 'Férias')));
-  return perguntaIA(o);
+  return perguntaIA(/\b(equipas?|clubes?)\b/.test(n) ? await (await import('./vg-clube.js')).nomeiaClube(o) : o);
 }
 
 // ---------- quando não sabe: pergunta a um modelo grátis, OpenRouter ou NVIDIA (função planner-angel no Supabase) ----------
@@ -696,18 +702,19 @@ export function initVoz() {
   // Ligado de origem (pedido do utilizador): só fica desligado se ele o desligar.
   let wakeOn = !!SR && localStorage.getItem('fp-voz-wake') !== '0';
   let wakeRec = null; let wakeTimer = 0;
+  let conversa = false; let silencios = 0; let dorme = false; let parei = false; // conversa: depois de responder, continua a ouvir; dorme: calou-se, à espera de «Olá Angel»
   const wakeStop = () => {
     clearTimeout(wakeTimer);
     if (wakeRec) { const r = wakeRec; wakeRec = null; r.onend = null; r.onerror = null; try { r.abort(); } catch { /* já parado */ } }
     btn.classList.remove('wake');
   };
   const wakeStart = () => {
-    if (!wakeOn || wakeRec || dlg.open || document.hidden) return;
+    if (!wakeOn || wakeRec || listening || (dlg.open && !dorme) || document.hidden) return;
     const r = new SR(); r.lang = 'pt-PT'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
     wakeRec = r;
     let pend = 0;
     r.onstart = () => btn.classList.add('wake');
-    const go = (resto) => { clearTimeout(pend); wakeStop(); byWake = true; abrir('wake'); if (resto) tratar(resto); else setTimeout(ouvir, 300); };
+    const go = (resto) => { clearTimeout(pend); wakeStop(); byWake = true; abrir('wake'); conversa = true; silencios = 0; if (resto) tratar(resto); else setTimeout(ouvir, 300); };
     r.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
@@ -747,9 +754,12 @@ export function initVoz() {
     let gotBoundary = false;
     u.onboundary = (e) => { if (curto || e.name && e.name !== 'word') return; gotBoundary = true; cap.step(e.charIndex); };
     u.onstart = () => { setTimeout(() => { if (!gotBoundary) cap.auto(330); }, 600); };
-    u.onend = u.onerror = () => { cap.all(); res(); };
+    // Alguns telemóveis nunca avisam que a voz acabou: sem esta vigia, a conversa ficava presa.
+    let vigia = 0, calada = 0; const acabou = () => { clearInterval(vigia); cap.all(); res(); };
+    u.onend = u.onerror = acabou;
     setState('speaking');
     speechSynthesis.speak(u);
+    vigia = setInterval(() => { calada = speechSynthesis.speaking || speechSynthesis.pending ? 0 : calada + 1; if (calada >= 3) acabou(); }, 500);
   });
 
   let pedido = 0, aEspera = false; // aEspera: há uma pergunta por responder, com a lista à vista
@@ -762,10 +772,16 @@ export function initVoz() {
   };
   const poeLinks = (l) => { const e = $('#voz-links'); e.hidden = !l?.length; e.innerHTML = (l || []).map(umLink).join(''); };
   $('#voz-links').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) tratar(b.dataset.q); });
-  const tratar = async (frase, falada) => {
-    if (listening && rec) { rec.onend = null; rec.abort(); listening = false; }
+  // Só valem sozinhas: «não» e «para» no meio de uma frase querem dizer outra coisa.
+  const FIM = /^(?:adeus|ate (?:logo|ja|amanha|a proxima)|xau|tchau|(?:e )?(?:so isso|so|tudo)|(?:e )?mais nada|nada(?: mais)?|(?:preciso|quero)(?: de)? mais nada|chega|ja chega|cala te|fecha|para|boa noite|podes (?:ir|descansar|fechar))$/;
+  const acaba = (f) => { const n = norm(f), x = n.replace(/^(?:(?:angel|ok|pronto|esta bem|nao|muito|obrigad[oa]) ?)+/, '').replace(/(?:(?:^| )(?:angel|muito|obrigad[oa]|por (?:hoje|agora)))+$/, '').trim(); return n !== '' && (!x && !/^(?:angel|ok|esta bem)$/.test(n) || FIM.test(x)); };
+  const adormece = () => { dorme = true; wakeTimer = setTimeout(wakeStart, 400); };
+  const tratar = async (frase) => {
+    wakeStop(); dorme = false; clearTimeout(autoClose);
+    if (listening && rec) { rec.onend = null; rec.onerror = null; rec.abort(); listening = false; }
     const vez = ++pedido;
     heard.textContent = frase; caption.textContent = ''; poeLinks();
+    if (conversa && !aEspera && acaba(frase)) { conversa = false; await falar(/obrigad/i.test(frase) ? 'De nada. Até já!' : 'Até já!'); if (vez === pedido) dlg.close(); return; }
     setState('thinking');
     let r;
     try { r = await responder(frase); } catch (e) { r = { text: 'Algo correu mal: ' + e.message }; }
@@ -774,31 +790,46 @@ export function initVoz() {
     await falar(r.text, r.curto);
     if (vez !== pedido) return;
     setState('idle');
-    // Fez uma pergunta a quem lhe falou: fica a ouvir a resposta, com a lista à vista.
-    if (r.espera && falada && dlg.open) { ouvir(true); return; }
     if (r.go) { setTimeout(() => { dlg.close(); location.hash = r.go; }, 600); return; }
+    // Quem lhe falou pode continuar a falar, sem tocar em nada: a resposta e as ligações ficam à vista.
+    if (conversa && dlg.open && !document.hidden) { setTimeout(() => { if (vez === pedido && dlg.open && !listening) ouvir(true); }, 250); return; }
     if (byWake && !r.links) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); }
   };
 
   const ouvir = (fica) => {
-    fica = fica === true || aEspera;
+    const seguida = fica === true; fica = seguida || aEspera; if (!seguida) silencios = 0;
     if (!SR) { $('.voz-form').hidden = false; $('.voz-form input').focus(); return; }
-    if (listening) { rec && rec.stop(); return; }
+    if (listening) { parei = true; rec && rec.stop(); return; }
+    if (!seguida) pedido++; // se ela estava a falar, essa resposta acaba aqui
+    parei = false; conversa = true; dorme = false; wakeStop(); clearTimeout(autoClose);
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     rec = new SR(); rec.lang = 'pt-PT'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    let final = '';
+    let final = '', parcial = '', mudo = true;
+    const este = rec;
     rec.onstart = () => { listening = true; setState('listening'); heard.textContent = ''; if (!fica) { caption.textContent = ''; poeLinks(); } };
     rec.onresult = (e) => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) final += r[0].transcript; else interim += r[0].transcript; }
-      heard.textContent = final || interim; bump();
+      parcial = interim; heard.textContent = final || interim; bump();
     };
     rec.onerror = (e) => {
-      listening = false;
+      listening = false; if (e.error === 'aborted') return;
+      if (e.error === 'no-speech' && seguida && !aEspera) return; // trata-se no fim
+      mudo = false; conversa = false;
       const msg = { 'not-allowed': 'Preciso de autorização para usar o microfone.', 'no-speech': 'Não ouvi nada. Toca na esfera e fala.', network: 'O reconhecimento de voz precisa de internet.', 'audio-capture': 'Não encontrei microfone.' }[e.error] || 'Não consegui ouvir.';
       setState('idle'); if (fica && e.error === 'no-speech') heard.textContent = 'Toca num botão, ou na esfera para responder.'; else caption.textContent = msg;
     };
-    rec.onend = () => { listening = false; if (final.trim()) tratar(final.trim(), true); else { if (state === 'listening') setState('idle'); if (byWake && !aEspera) { clearTimeout(autoClose); autoClose = setTimeout(() => dlg.open && dlg.close(), 8000); } } };
+    rec.onend = () => {
+      if (rec !== este) return; listening = false;
+      const dito = (final || parcial).trim(); if (dito) { silencios = 0; tratar(dito); return; }
+      if (state === 'listening') setState('idle');
+      // Silêncio a meio da conversa: ouve mais uma vez, e depois descansa.
+      if (mudo && seguida && !parei && !aEspera && conversa && dlg.open && !silencios++) { ouvir(true); return; }
+      conversa = false; if (!dlg.open) return;
+      if (seguida && !aEspera) { heard.textContent = ''; status.textContent = wakeOn ? 'DIZ «OLÁ ANGEL» OU TOCA NA ESFERA' : 'TOCA NA ESFERA PARA CONTINUAR'; }
+      if (byWake && !aEspera && $('#voz-links').hidden) autoClose = setTimeout(() => dlg.open && dlg.close(), 8000);
+      adormece();
+    };
     try { rec.start(); } catch { /* já estava a ouvir */ }
   };
 
@@ -810,8 +841,8 @@ export function initVoz() {
     if (listen && SR) ouvir();
   };
   const fechar = () => {
-    clearTimeout(autoClose); clearInterval(capTimer); byWake = false;
-    if (rec && listening) rec.abort();
+    clearTimeout(autoClose); clearInterval(capTimer); byWake = false; conversa = false; dorme = false;
+    if (rec && listening) { rec.onend = null; rec.abort(); listening = false; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     pedido++; aEspera = false; animStop(); setState('idle'); $('.voz-cfg').hidden = true; $('.voz-form').hidden = true;
     wakeTimer = setTimeout(wakeStart, 600);
@@ -831,7 +862,7 @@ export function initVoz() {
     if (t.dataset.t === 'cfg') { const c = $('.voz-cfg'); c.hidden = !c.hidden; $('.voz-form').hidden = true; }
     if (t.dataset.t === 'kbd') { const f = $('.voz-form'); f.hidden = !f.hidden; $('.voz-cfg').hidden = true; if (!f.hidden) f.q.focus(); }
   });
-  $('.voz-form').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) { e.target.q.value = ''; tratar(q); } });
+  $('.voz-form').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) { e.target.q.value = ''; conversa = false; tratar(q); } });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (dlg.open) dlg.close(); else abrir(true); }
   });

@@ -12,6 +12,12 @@ const ALIAS = { 'clube oriental de lisboa': 'oriental', 'oriental de lisboa': 'o
 // Equipas que o serviço deixa de seguir em certas épocas: a página onde se vê.
 const VER = { 'oriental-lisboa': { t: 'Ver o Oriental no zerozero', u: 'https://www.zerozero.pt/equipa/oriental/2176' } };
 const DITO = new Map(Object.values(EQ));
+/** Os clubes ditos numa frase, pela ordem em que aparecem: «sportinguista e do clube oriental» dá o Sporting e o Oriental. */
+export function clubesEm(n) {
+  let t = ' ' + n.replace(/\bsportinguistas?\b|\bleoes\b/g, 'sporting').replace(/\bbenfiquistas?\b/g, 'benfica').replace(/\bportistas?\b/g, 'porto') + ' '; const r = [];
+  for (const k of [...Object.keys(EQ), ...Object.keys(ALIAS)].sort((a, b) => b.length - a.length)) { const i = t.indexOf(' ' + k + ' '); if (i < 0) continue; r.push([i, EQ[ALIAS[k] || k][1]]); t = t.slice(0, i + 1) + '#'.repeat(k.length) + t.slice(i + 1 + k.length); }
+  return [...new Set(r.sort((a, b) => a[0] - b[0]).map((x) => x[1]))];
+}
 /** O clube com este nome exato («sporting», «vitoria de guimaraes»), ou null. */
 export const clubeDito = (n) => { const k = ALIAS[n] || n; return Object.hasOwn(EQ, k) ? EQ[k] : null; };
 const COMP = { 'Portuguese Primeria Liga': 'para o campeonato', 'Portuguese Primeira Liga': 'para o campeonato', 'Portuguese Cup': 'para a Taça de Portugal', 'Portuguese League Cup': 'para a Taça da Liga', 'Portuguese Super Cup': 'para a Supertaça', 'UEFA Champions League': 'para a Liga dos Campeões', 'UEFA Europa League': 'para a Liga Europa', 'UEFA Europa Conference League': 'para a Liga Conferência', 'UEFA Conference League': 'para a Liga Conferência', 'UEFA Nations League': 'para a Liga das Nações', 'FIFA World Cup': 'no Campeonato do Mundo', 'English Premier League': 'para a liga inglesa', 'Spanish La Liga': 'para a liga espanhola', Bundesliga: 'para a liga alemã', 'Italian Serie A': 'para a liga italiana', 'French Ligue 1': 'para a liga francesa', 'International Friendly': 'num jogo amigável', 'Club Friendly': 'num jogo amigável' };
