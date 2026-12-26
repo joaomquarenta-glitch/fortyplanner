@@ -130,6 +130,12 @@ export async function buildAvisos(now = new Date()) {
       add(at(keyOf(addDays(fromKey(q), -30)), '10:00'), 'fp-gc30-' + id, 'Falta um mês para uma coisa tua', 'Abre a app para veres e marcares com calma.', './#/gold');
       add(at(q, '10:00'), 'fp-gc-' + id, 'Tens uma coisa para tratar hoje', 'Abre a app para veres.', './#/gold');
     });
+    // O que o médico pediu com prazo, e a pessoa quis que se avisasse. Também só pela data que está na chave.
+    const { horasDe } = await import('./vg-pedido.js');
+    ks.filter((k) => k.startsWith('gold:pedido:')).forEach((k) => {
+      const q = k.slice(12, 22), id = k.slice(23);
+      horasDe(id[0]).forEach(([h, antes]) => add(at(keyOf(addDays(fromKey(q), -antes)), h), 'fp-gp' + antes + '-' + id, antes > 1 ? 'Falta um mês para uma coisa tua' : antes ? 'Amanhã tens uma coisa para tratar' : 'Tens uma coisa para tratar hoje', antes > 1 ? 'Abre a app para veres e marcares com calma.' : 'Abre a app para veres.', './#/gold/pedidos'));
+    });
   } catch (e) { /* sem dados */ }
 
   // Instagram: publicações marcadas, 30 minutos antes.

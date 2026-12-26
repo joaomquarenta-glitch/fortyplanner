@@ -5324,3 +5324,5 @@ button.rl-fila:hover { background: var(--soft); }
 .vf-b { position: sticky; bottom: -20px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 0 -20px; padding: 14px 20px; background: #071326; border-top: 1px solid rgba(110, 200, 255, .16); } .vf-b .btn { min-height: 44px; } .vf-b .btn:not(.ghost) { background: #0b6fd6; border-color: #1f8fff; color: #fff; } .vf-b .btn:disabled { opacity: .5; } .vf-b .btn.ghost { background: none; border-color: rgba(95, 224, 255, .4); color: #d8f4ff; }
 .vf-diz { min-height: 22px; margin: 6px 0 0; font-size: 15px; color: #7ff0d0; } .vf-0 { margin: 16px 0; font-size: 16px; }
 .voz-links a[data-h] { min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(8, 24, 48, .6); font-size: 15px; } .voz-links a[data-h].forte { border-color: #1f8fff; background: #0b6fd6; color: #fff; font-weight: 700; }
+
+.gd-resp { margin-bottom: 16px; } .gd-resp p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--ink); } #gd-pedidos:focus, #gd-resp:focus, #gd-analises:focus { outline: none; }
