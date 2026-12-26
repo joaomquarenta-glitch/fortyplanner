@@ -198,7 +198,7 @@ function chime() {
 }
 
 const startOf = (e, k) => { const [h, m] = (e.allDay || !e.start ? ALLDAY_AT : e.start).split(':').map(Number); const d = fromKey(k); d.setHours(h, m, 0, 0); return d; };
-const quando = (e, k) => { const t = keyOf(new Date()); const am = new Date(); am.setDate(am.getDate() + 1); const dia = k === t ? 'Hoje' : k === keyOf(am) ? 'Amanhã' : DIAS[fromKey(k).getDay()] + ', ' + fromKey(k).getDate() + ' de ' + MESES[fromKey(k).getMonth()]; return dia + (e.allDay || !e.start ? '' : ' às ' + e.start); };
+const quando = (e, k) => { if (e.corpo) return e.corpo; const t = keyOf(new Date()); const am = new Date(); am.setDate(am.getDate() + 1); const dia = k === t ? 'Hoje' : k === keyOf(am) ? 'Amanhã' : DIAS[fromKey(k).getDay()] + ', ' + fromKey(k).getDate() + ' de ' + MESES[fromKey(k).getMonth()]; return dia + (e.allDay || !e.start ? '' : ' às ' + e.start); };
 
 let toastEl = null;
 function showToast(e, k) {
@@ -207,7 +207,7 @@ function showToast(e, k) {
     document.body.appendChild(toastEl);
     toastEl.addEventListener('click', (x) => { if (x.target.closest('[data-evt="ok"]')) toastEl.classList.remove('on'); if (x.target.closest('[data-evt="ver"]')) { toastEl.classList.remove('on'); location.hash = '#/calendario'; } });
   }
-  toastEl.innerHTML = `<i style="--c:${esc(e.color || EV_COLORS[0])}"></i><div><b>${esc(e.title)}</b><span>${esc(quando(e, k))}</span></div><button class="btn small" data-evt="ver">Ver</button><button class="btn ghost small" data-evt="ok">OK</button>`;
+  toastEl.innerHTML = `<i style="--c:${esc(e.color || EV_COLORS[0])}"></i><div><b>${esc(e.title)}</b><span>${esc(quando(e, k))}</span></div>${e.corpo ? '' : '<button class="btn small" data-evt="ver">Ver</button>'}<button class="btn ghost small" data-evt="ok">OK</button>`;
   toastEl.classList.add('on');
 }
 
@@ -223,19 +223,21 @@ async function fire(e, k) {
 
 export async function checkLembretes(now = new Date()) {
   const rel = await import('./rel-lembretes.js').then((m) => m.eventosRel(now)).catch(() => []);
-  const list = (await loadEventos()).concat(rel).filter((e) => Number(e.remind) >= 0);
+  const mem = await import('./vg-memoria.js').then((m) => m.eventosMem()).catch(() => []); // o que se pediu à Angel para lembrar
+  const list = (await loadEventos()).concat(rel, mem).filter((e) => Number(e.remind) >= 0);
   if (!list.length) return [];
   let done = {};
   try { done = JSON.parse(localStorage.getItem('fp-lemb') || '{}'); } catch (e) { done = {}; }
   const fired = [];
   const days = [0, 1, 2, 7].map((n) => { const d = new Date(now); d.setDate(d.getDate() + n); return keyOf(d); });
   for (const e of list) {
-    for (const k of days) {
+    // `folga` (minutos): quem só abre a app mais tarde ainda vê o aviso.
+    for (const k of days.concat(Array.from({ length: Math.floor((e.folga || 0) / 1440) }, (_, i) => { const d = new Date(now); d.setDate(d.getDate() - i - 1); return keyOf(d); }))) {
       if (!avisaNoDia(e, k)) continue;
       const st = startOf(e, k); const at = new Date(st.getTime() - Number(e.remind) * 60000);
       const id = e.id + '@' + k;
       if (done[id]) continue;
-      if (now >= at && now < new Date(st.getTime() + 30 * 60000)) { done[id] = Date.now(); fired.push([e, k]); }
+      if (now >= at && now < new Date(e.janela ? at.getTime() + e.janela * 60000 : st.getTime() + (e.folga || 30) * 60000)) { done[id] = Date.now(); fired.push([e, k]); }
     }
   }
   const cut = Date.now() - 20 * 864e5; for (const x of Object.keys(done)) if (done[x] < cut) delete done[x];

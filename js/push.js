@@ -41,14 +41,14 @@ export async function buildAvisos(now = new Date()) {
 
   // Calendário: eventos com lembrete (a mesma etiqueta do aviso dentro da app, para não aparecer duas vezes).
   const rel = await import('./rel-lembretes.js').then((m) => m.eventosRel(now)).catch(() => []); // Angelus, oração da noite, terço e missa
-  for (const e of (await loadEventos()).concat(rel)) {
+  for (const e of (await loadEventos()).concat(rel, await import('./vg-memoria.js').then((m) => m.eventosMem()).catch(() => []))) {
     const r = Number(e.remind);
     if (!(r >= 0)) continue;
     for (const k of days.concat(keyOf(addDays(now, DAYS)), keyOf(addDays(now, DAYS + 7)))) {
       if (!avisaNoDia(e, k)) continue;
       const timed = !(e.allDay || !e.start);
       const fire = new Date(at(k, timed ? e.start : '09:00').getTime() - r * 60000);
-      add(fire, 'fp-ev-' + e.id + '-' + k, e.title || 'Evento', diaTxt(k, fire) + (timed ? ' às ' + e.start : ''), e.url || './#/calendario');
+      add(fire, 'fp-ev-' + e.id + '-' + k, e.title || 'Evento', e.corpo || diaTxt(k, fire) + (timed ? ' às ' + e.start : ''), e.url || './#/calendario');
     }
   }
 
@@ -110,6 +110,10 @@ export async function buildAvisos(now = new Date()) {
       add(new Date(st.getTime() - 2 * 3600000), 'fp-sc-' + c.id, 'Consulta hoje', 'Às ' + c.time + '. Abre a Saúde para veres os pormenores.', './#/saude');
       if (c.notify !== '0') add(at(keyOf(addDays(fromKey(c.date), -1)), '20:00'), 'fp-sc1-' + c.id, 'Consulta amanhã', 'Às ' + c.time + (levar ? '. As tuas perguntas e os papéis para levar estão prontos na app.' : '. Abre a Saúde para veres os pormenores.'), levar ? './#/gold/levar' : './#/saude');
       if (c.notify === '7') add(at(keyOf(addDays(fromKey(c.date), -7)), '10:00'), 'fp-sc7-' + c.id, 'Consulta daqui a uma semana', 'Abre a Saúde para veres os pormenores.', './#/saude');
+    });
+    // Depois da consulta: um convite para contar como foi, enquanto está fresco. Sai quando já contou.
+    if (levar) vals.filter((c) => c.type === 'consulta' && !c.done && c.notify !== 'off' && c.date && c.time && !rows.some(([k]) => String(k).startsWith('gold:disse:consulta:' + String(c.id).replace(/^consulta:/, '') + ':'))).forEach((c) => {
+      add(c.time <= '18:00' ? at(c.date, '20:00') : at(keyOf(addDays(fromKey(c.date), 1)), '10:00'), 'fp-sd-' + c.id, c.time <= '18:00' ? 'Como correu hoje?' : 'Como correu ontem?', 'Conta à Angel o que te disseram, enquanto te lembras.', './#/gold/disse');
     });
     const medOn = (m, k) => m.active !== false && (!m.start || m.start <= k) && (!m.end || m.end >= k);
     vals.filter((m) => m.type === 'med').forEach((m) => {
