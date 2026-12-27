@@ -73,7 +73,7 @@ const aVista = new IntersectionObserver((es) => es.forEach((e) => { e.target._vi
 // Com Wi-Fi e com dados móveis (cada vídeo fica guardado depois da primeira vez, em sw.js). Só a poupança de dados e o modo sem animações o impedem.
 const podeVideo = () => !calmo() && !navigator.connection?.saveData;
 
-// Mexe o que está no ecrã, a começar pelo que está mais ao centro, até ao que um telemóvel mostra sem esforço: 14 vídeos ou 12 milhões de pontos.
+// Mexe o que está no ecrã, a começar pelo que está mais ao centro, até ao que um telemóvel mostra sem esforço: 16 vídeos ou 12 milhões de pontos. Com uma janela aberta (o «Mais»), só o que está nela.
 let marcado = 0;
 const anda = (cx) => {
   clearInterval(cx._t); cx._t = 0;
@@ -81,23 +81,29 @@ const anda = (cx) => {
   if (!marcado) marcado = requestAnimationFrame(() => { marcado = 0; reparte(); });
 };
 const cxs = new Set();
+// Fora do ecrã para logo; passados uns segundos larga o vídeo, para o telemóvel não o ter na memória (volta da cópia guardada).
+function para(cx) {
+  const v = cx._v; if (!v) return;
+  v.pause(); clearTimeout(cx._l);
+  cx._l = setTimeout(() => { if (cx._v !== v || !v.paused || (cx._vis && cx.isConnected)) return; cx._v = null; v.removeAttribute('src'); v.load(); v.remove(); }, 6000);
+}
 function reparte() {
-  const pode = podeVideo() && !document.hidden, meio = innerHeight / 2; let n = 14, pontos = 12e6;
-  for (const cx of cxs) if (!cx.isConnected) { cx.querySelector('video.on')?.pause(); cxs.delete(cx); }
+  const pode = podeVideo() && !document.hidden, meio = innerHeight / 2, janela = [...document.querySelectorAll('dialog[open]')].pop(); let n = 16, pontos = 12e6;
+  for (const cx of cxs) if (!cx.isConnected) { para(cx); cxs.delete(cx); }
   const l = [...cxs].map((cx) => { const r = cx.getBoundingClientRect(); return [cx, Math.abs(r.top + r.height / 2 - meio)]; }).sort((a, b) => a[1] - b[1]);
   for (const [cx] of l) {
     const f = cx.querySelector('img.on'), src = f?._vid || '', custo = /-[mc]\.mp4$/.test(src) ? 45e4 : 2e6;
-    if (!src || !pode || !cx._vis || n < 1 || pontos < custo) { cx.querySelectorAll('video').forEach((v) => v.pause()); continue; }
+    if (!src || !pode || !cx._vis || (janela && !janela.contains(cx)) || n < 1 || pontos < custo) { para(cx); continue; }
     n--; pontos -= custo;
     let v = cx._v;
     if (v?.dataset.src !== src) {
       if (v) { const velho = v; velho.classList.remove('on'); setTimeout(() => { velho.pause(); velho.removeAttribute('src'); velho.remove(); }, 1200); }
       v = cx._v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.disablePictureInPicture = true; v.tabIndex = -1; v.dataset.src = src; v.style.objectPosition = f.style.objectPosition;
       v.addEventListener('playing', () => { if (cx._v === v) v.classList.add('on'); });
-      v.addEventListener('error', () => { v.remove(); f._vid = ''; if (cx._v === v) cx._v = null; }, { once: true });
+      v.addEventListener('error', () => { if (!v.getAttribute('src')) return; v.remove(); f._vid = ''; if (cx._v === v) cx._v = null; }, { once: true });
       [...cx.querySelectorAll('img, video')].pop().after(v); v.src = src;
     }
-    if (v.paused) v.play().catch(() => {});
+    clearTimeout(cx._l); if (v.paused) v.play().catch(() => {});
   }
 }
 function passa(cx) {
@@ -188,6 +194,7 @@ export function initReais(main, extras = []) {
   new ResizeObserver(mede).observe(main); mede();
   const o = new MutationObserver(olha); [main, ...extras].forEach((r) => o.observe(r, { childList: true, subtree: true }));
   addEventListener('hashchange', olha);
+  document.addEventListener('close', () => document.querySelectorAll('.re-cx').forEach(anda), true); // fechou-se uma janela
   document.addEventListener('visibilitychange', () => document.querySelectorAll('.re-cx').forEach(anda));
   navigator.connection?.addEventListener?.('change', () => document.querySelectorAll('.re-cx').forEach(anda));
   olha();
