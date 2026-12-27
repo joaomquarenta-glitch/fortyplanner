@@ -1,0 +1,88 @@
+package pt.fortyplanner.mare;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
+import android.os.Process;
+
+import java.text.Collator;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Que aplicações ficam em cada palavra. A primeira regra que servir decide; o que a pessoa mudar à mão fica acima de tudo. */
+final class Palavras {
+    static final String[] NOMES = {"Falar", "Ir", "Pagar", "Trabalhar", "Cuidar", "Ver", "Ouvir", "Fotografar", "Forty", "Tudo"};
+    static final int TUDO = 9;
+    static final Locale PT = new Locale("pt", "PT");
+
+    static final class App { String nome, limpo, id; LauncherActivityInfo info; int palavra = -1; int ordem = 999; }
+
+    // Cada linha: palavra e pedaços do nome ou do pacote, pela ordem em que aparecem na lista.
+    private static final Object[][] REGRAS = {
+        {8, "fortyplanner", "=forty", "forty"},
+        {6, "youtube.music", "spotify", "sonos", "shazam", "podcast", "soundcloud", "deezer", "tidal", "heytap.music", "music", "musica", "radio"},
+        {0, "whatsapp", "dialer", "=telefone", "apps.messaging", "=mensagens", ".mms", "facebook.orca", "instagram", "facebook.katana", "barcelona", "threads", "telegram", "signal", "tinder", "linkedin", "discord", "=contactos", "contacts", "messenger"},
+        {1, "waze", "apps.maps", "ubercab", "taxify", "bolt", "booking", "weather", "meteorologia", "compass", "bussola", "carris", "metrolisboa", "cp.pt", "ryanair", "tap.", "airbnb"},
+        {7, "camera", "camara", "gallery", "=fotografias", "apps.photos", "vsco", "snapseed", "niksoftware", "capcut", "lemon.", "lightroom", "photoshop"},
+        {5, "stremio", "youtube", "netflix", "meo", "nos.tv", "vlc", "primevideo", "amazonvideo", "disney", "hbo", "max.", "plex", "apps.tv", "googletv", "=videos", "uci", "tv"},
+        {4, "sns24", "sns 24", "sams", "mi fitness", "xiaomi.wearable", "withings", "oralb", "oral-b", "health", "saude", "fitness", "relax", "zepp", "medis", "farmacia"},
+        {2, "mbway", "mb way", "millennium", "wallet", "paypal", "pingodoce", "pingo doce", "lidl", "continente", "cartao", "oney", "corteingles", "corte ingles", "santander", "cgd", "caixa", "novobanco", "bpi", "revolut", "scml", "jogossantacasa", "shop", "temu", "amazon.mshop", "fever"},
+        {3, "outlook", "microsoft.teams", "=teams", "office.word", "=word", "office.excel", "=excel", "sharepoint", "pdf", "ponto", "calendar", "=calendario", "=gmail", "android.gm", "notebook", "=notas", ".note", "docs", "drive", "microsoft", "translate", "tradu", "recorder", "gravador", "claude", "chatgpt", "openai", "bard", "gemini", "copilot", "chrome", "authenticator", "bitwarden", "github", "wps", "files", "ficheiros"},
+    };
+
+    static String limpa(String s) { return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(PT).trim(); }
+
+    static List<App> todas(Context c) {
+        LauncherApps la = c.getSystemService(LauncherApps.class);
+        SharedPreferences p = c.getSharedPreferences("mare", 0);
+        List<App> r = new ArrayList<>();
+        for (LauncherActivityInfo i : la.getActivityList(null, Process.myUserHandle())) {
+            String pac = i.getComponentName().getPackageName();
+            if (pac.equals(c.getPackageName())) continue;
+            App a = new App(); a.info = i; a.nome = String.valueOf(i.getLabel()).trim(); a.limpo = limpa(a.nome); a.id = i.getComponentName().flattenToShortString();
+            arruma(a, pac.toLowerCase(Locale.ROOT), i.getApplicationInfo().category);
+            a.palavra = p.getInt("palavra:" + a.id, a.palavra);
+            if (p.contains("primeira:" + a.id)) a.ordem = -1;
+            r.add(a);
+        }
+        Collator k = Collator.getInstance(PT); k.setStrength(Collator.PRIMARY);
+        r.sort((x, y) -> k.compare(x.nome, y.nome));
+        return r;
+    }
+
+    /** O pedaço tem de começar uma palavra; se for curto, tem de ser a palavra toda («tv» não serve em «tvde»). */
+    static boolean tem(String onde, String s) {
+        for (int i = onde.indexOf(s); i >= 0; i = onde.indexOf(s, i + 1)) {
+            int f = i + s.length();
+            if ((i == 0 || !Character.isLetter(onde.charAt(i - 1)) || !Character.isLetter(s.charAt(0))) && (s.length() > 4 || f == onde.length() || !Character.isLetter(onde.charAt(f)) || !Character.isLetter(s.charAt(s.length() - 1)))) return true;
+        }
+        return false;
+    }
+
+    static void arruma(App a, String pac, int cat) {
+        for (Object[] g : REGRAS) for (int i = 1; i < g.length; i++) {
+            String s = (String) g[i];
+            if (s.startsWith("=") ? a.limpo.equals(s.substring(1)) : tem(pac, s) || tem(a.limpo, s)) { a.palavra = (Integer) g[0]; a.ordem = i; return; }
+        }
+        switch (cat) {
+            case ApplicationInfo.CATEGORY_AUDIO: a.palavra = 6; break;
+            case ApplicationInfo.CATEGORY_VIDEO: a.palavra = 5; break;
+            case ApplicationInfo.CATEGORY_IMAGE: a.palavra = 7; break;
+            case ApplicationInfo.CATEGORY_SOCIAL: a.palavra = 0; break;
+            case ApplicationInfo.CATEGORY_MAPS: a.palavra = 1; break;
+            case ApplicationInfo.CATEGORY_PRODUCTIVITY: a.palavra = 3; break;
+            default:
+        }
+    }
+
+    static List<App> de(List<App> t, int palavra) {
+        List<App> r = new ArrayList<>();
+        for (App a : t) if (palavra == TUDO || a.palavra == palavra) r.add(a);
+        if (palavra != TUDO) r.sort((x, y) -> Integer.compare(x.ordem, y.ordem));
+        return r;
+    }
+}

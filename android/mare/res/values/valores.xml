@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mar">#0B4F63</color>
+    <style name="Mare" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mar</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:colorAccent">#3A1D8A</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:alertDialogTheme">@style/Quadro</item>
+    </style>
+    <style name="Quadro" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/quadro</item>
+        <item name="android:fontFamily">@font/letra</item>
+        <item name="android:textColorPrimary">#281A60</item>
+        <item name="android:textColorAlertDialogListItem">#281A60</item>
+        <item name="android:colorAccent">#3A1D8A</item>
+        <item name="android:backgroundDimAmount">0.35</item>
+    </style>
+</resources>

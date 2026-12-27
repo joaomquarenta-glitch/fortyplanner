@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+android {
+    namespace 'pt.fortyplanner.mare'
+    compileSdk 36
+    defaultConfig { applicationId 'pt.fortyplanner.mare'; minSdk 31; targetSdk 36; versionCode 1; versionName '1.0' }
+    sourceSets { main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res']; assets.srcDirs = ['assets'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    androidResources { noCompress 'mp4', 'ogg' }
+    signingConfigs {
+        dono { storeFile file(System.getenv('CHAVE') ?: 'falta-a-chave'); storePassword System.getenv('CHAVE_SENHA'); keyPassword System.getenv('CHAVE_SENHA'); keyAlias System.getenv('CHAVE_NOME') }
+    }
+    buildTypes { release { signingConfig signingConfigs.dono; minifyEnabled true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+    lint { checkReleaseBuilds false }
+}

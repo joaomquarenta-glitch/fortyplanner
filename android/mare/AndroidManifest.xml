@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Ver as aplicações que se podem abrir. Não há permissão de internet: nada sai do telemóvel. -->
+    <queries>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+    </queries>
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <application android:label="Maré" android:icon="@mipmap/icone" android:theme="@style/Mare" android:allowBackup="true" android:enableOnBackInvokedCallback="true">
+        <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"
+            android:screenOrientation="portrait" android:resumeWhilePausing="true" android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|fontScale">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
+        <!-- Só conta mensagens e chamadas por ver. Não lê nem guarda o que dizem. Fica desligado até a pessoa autorizar. -->
+        <service android:name=".Avisos" android:exported="true" android:label="Maré: mensagens na areia" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+    </application>
+</manifest>
