@@ -3,7 +3,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const fs = require('fs'); let mau = 0; const ok = (t, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + t); if (!v) mau = 1; };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-  const img = fs.readFileSync(__dirname + '/../icons/icon-192.png'); let rede = false;
+  const img = fs.readFileSync(__dirname + '/../icons/forty-192.png'); let rede = false;
   await ctx.route(/openlibrary|googleapis|gstatic|open-meteo/, (r) => r.abort());
   await ctx.route('https://img.wook.pt/**', (r) => rede ? r.fulfill({ contentType: 'image/png', body: img }) : r.abort());
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
