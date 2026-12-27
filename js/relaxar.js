@@ -301,7 +301,7 @@ export function renderRelaxar(main) {
     const on = new Map(aTocar());
     return `<div class="rx-mix-h"><div class="rx-chips">${MISTURAS.map(([n], i) => `<button class="chip" data-mistura="${i}">${esc(n)}</button>`).join('')}</div>
       <div class="rx-mix-a"><label>Desligar em <select id="rx-desliga">${[[0, 'Nunca'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], [90, '1 h 30']].map(([v, l]) => `<option value="${v}"${st.desliga === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${on.size ? '<button class="btn ghost small" data-silencio="1">Parar tudo</button>' : ''}</div></div>
-      <div class="rx-sons">${SONS.map(([id, nome]) => `<div class="card rx-som${on.has(id) ? ' on' : ''}" data-som="${id}"><button class="rx-som-b" data-tsom="${id}" aria-pressed="${on.has(id)}"><span class="rx-som-ic rx-ic-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(nome)}</b></button><input type="range" min="0" max="1" step="0.01" value="${on.get(id) ?? 0.6}" data-vol="${id}" aria-label="Volume de ${esc(nome)}"></div>`).join('')}</div>
+      <div class="rx-sons">${SONS.map(([id, nome]) => `<div class="rx-som${on.has(id) ? ' on' : ''}" data-som="${id}"><button class="rx-som-b" data-tsom="${id}" aria-pressed="${on.has(id)}"><img class="rx-som-f" src="img/real/som-${id}.webp" alt="" decoding="async"><span class="rx-som-eq" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(nome)}</b></button><input type="range" min="0" max="1" step="0.01" value="${on.get(id) ?? 0.6}" style="--v:${on.get(id) ?? 0.6}" data-vol="${id}" aria-label="Volume de ${esc(nome)}"></div>`).join('')}</div>
       <p class="hint">A natureza são gravações reais, guardadas no aparelho para tocarem sem internet. Os sons continuam a tocar se mudares de secção.</p>`;
   }
   function vistaMeditar() {
@@ -342,6 +342,24 @@ export function renderRelaxar(main) {
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     const V = { respirar: vistaRespirar, sons: vistaSons, meditar: vistaMeditar, guiados: vistaGuiados, paisagens: vistaPaisagens, progresso: vistaProgresso };
     $('#rx-body').innerHTML = (V[st.tab] || vistaRespirar)();
+    if (st.tab === 'sons') mexeSons();
+  }
+
+  // O quadro de um som mexe enquanto o som toca (no PC, também com o rato por cima). O mesmo vídeo passa de um desenho para o outro, para não recomeçar.
+  const SO_FOTO = new Set(['tacas', 'trovoada']), filmes = new Map();
+  function mexe(cx) {
+    const id = cx.dataset.som; if (SO_FOTO.has(id) || reduzido() || navigator.connection?.saveData) return;
+    let v = filmes.get(id);
+    if (!v) { v = document.createElement('video'); v.muted = v.loop = v.playsInline = v.disablePictureInPicture = true; v.tabIndex = -1; v.className = 'rx-som-f'; v.addEventListener('playing', () => v.classList.add('ve')); v.src = `img/real/som-${id}.mp4`; filmes.set(id, v); }
+    if (v.parentNode !== cx.firstElementChild) cx.querySelector('img').after(v);
+    v.play().catch(() => {});
+  }
+  function mexeSons() {
+    main.querySelectorAll('.rx-som').forEach((cx) => {
+      if (cx.classList.contains('on')) mexe(cx);
+      cx.onpointerenter = (e) => { if (e.pointerType === 'mouse') mexe(cx); };
+      cx.onpointerleave = () => { if (!cx.classList.contains('on')) filmes.get(cx.dataset.som)?.pause(); };
+    });
   }
 
   let desligaT = null;
@@ -370,7 +388,7 @@ export function renderRelaxar(main) {
     if (b.dataset.fecharv) { videoAberto = null; paint(); return; }
     if (b.dataset.delv) { videos = videos.filter((v) => v.id !== b.dataset.delv); await comAnular('Vídeo tirado', () => db.set('settings', 'relax-videos', videos)); if (videoAberto === b.dataset.delv) videoAberto = null; paint(); }
   };
-  const onInput = (e) => { if (e.target.dataset.vol) volume(e.target.dataset.vol, Number(e.target.value)); };
+  const onInput = (e) => { if (e.target.dataset.vol) { e.target.style.setProperty('--v', e.target.value); volume(e.target.dataset.vol, Number(e.target.value)); } };
   const onChange = (e) => { if (e.target.id === 'rx-desliga') { st.desliga = Number(e.target.value); programaDesliga(); toast(st.desliga ? `Os sons desligam-se daqui a ${e.target.selectedOptions[0].textContent}.` : 'Os sons ficam a tocar.'); } };
   const onSubmit = async (e) => {
     if (e.target.id !== 'rx-vid') return; e.preventDefault();

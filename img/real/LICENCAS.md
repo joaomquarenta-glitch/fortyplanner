@@ -3,70 +3,83 @@
 Vêm da coleção gratuita do Adobe Stock, com licença normal, e servem só para este site.
 Estão cortados e comprimidos. A licença não deixa redistribuir os ficheiros em separado: não os uses noutro sítio.
 
-`nome.webp` tem 2000 px de largura, `nome-p.webp` 1000 e `nome-m.webp` 480. Os que têm `nome.mp4` são vídeos sem som.
-Se trocares uma imagem, muda o número de `REAIS` no `sw.js`.
+Vídeos, sem som e em círculo, feitos com `python3 tools/reais/videos.py` a partir dos originais 4K: `nome.mp4` (1920x1080, PC), `nome-t.mp4` (1272x1514, a largura do ecrã do telemóvel) e as cópias pequenas `nome-m.mp4` e `nome-c.mp4`, para botões e cartões.
+As imagens com o mesmo nome são a primeira imagem do vídeo: `nome.webp`, `-p` (1000 px), `-m` (480), `-t` e `-c` (ao alto).
+Os `som-*` são os quadros dos sons de Relaxar, feitos com `tools/reais/sons.sh`.
+Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um vídeo, o de `VIDEOS`.
 
 | Ficheiro | Número no Adobe Stock |
 |---|---|
-| acores | 795545062 |
+| acores | 442829243 |
 | agua | 120562306 |
-| algarve | 398033932 |
-| aurora | 357891480 |
-| aviao | 323800235 |
-| balanco | 532768787 |
-| barcelona | 521013170 |
+| algarve | 193246962 |
+| aurora | 206602642 |
+| aviao | 593582399 |
+| balanco | 2081889078 |
+| barcelona | 521101074 |
 | bolo | 487441413 |
-| calendario | 403197237 |
-| cama | 353148603 |
-| casa | 1246229897 |
+| calendario | 2081868390 |
+| cama | 494273763 |
+| casa | 590658946 |
 | cascata | 378056670 |
-| cinema | 258665030 |
-| comboio | 457486536 |
+| cinema | 318117840 |
+| comboio | 416026996 |
 | concerto | 420573467 |
 | corrida | 402402026 |
-| cozinha | 476590317 |
-| dinheiro | 357328821 |
-| equilibrio | 537768684 |
+| cozinha | 1229141980 |
+| dinheiro | 254713302 |
+| equilibrio | 500834805 |
 | escrever | 662965939 |
-| familia | 197760141 |
+| familia | 440207843 |
 | fogo | 241256174 |
-| fotografia | 505416119 |
-| gold | 620151711 |
-| guitarra | 430758498 |
-| herois | 368233005 |
-| instagram | 264829361 |
-| japao | 315259160 |
+| fotografia | 2068635021 |
+| gold | 351776235 |
+| guitarra | 480708556 |
+| herois | 276682495 |
+| instagram | 507024493 |
+| japao | 292795359 |
 | lisboa | 818245569 |
-| lisboa-dia | 307807569 |
-| lisboa-limpo | 511240097 |
-| lisboa-manha | 710456336 |
+| lisboa-dia | 535615442 |
+| lisboa-limpo | 2034298110 |
+| lisboa-manha | 710456336 (ao largo), 829105617 (ao alto) |
 | lisboa-nevoeiro | 528169628 |
-| lisboa-noite | 307822983 |
-| lisboa-nublado | 636721427 |
-| lisboa-poente | 351008153 |
-| lisboa-sol | 162069893 |
-| livros | 374539865 |
-| londres | 450544446 |
-| madeira-1 | 587327413 |
-| madeira-2 | 334528902 |
-| madeira-3 | 268206842 |
-| madeira-4 | 1861968455 |
-| mente | 602260106 |
-| novaiorque | 190249586 |
-| paraquedas | 368816128 |
-| paris | 473133461 |
-| planta | 317244726 |
-| podcast | 438349265 |
-| porto | 225177154 |
-| religiao | 423354921 |
-| reunioes | 482476001 |
-| revisao | 394315313 |
-| roma | 370616633 |
-| roupa | 281986213 |
-| santiago | 481014288 |
-| saude | 251586919 |
-| sonhos | 624683554 |
+| lisboa-noite | 307822983 (ao largo), 804521719 (ao alto) |
+| lisboa-nublado | 818245569 |
+| lisboa-poente | 810616668 (ao largo), 757346562 (ao alto) |
+| lisboa-sol | 592450354 |
+| livros | 588141657 |
+| londres | 473394558 |
+| madeira-1 | 481884718 |
+| madeira-2 | 810926258 |
+| madeira-3 | 1017069846 |
+| madeira-4 | 1536908497 (ao largo), 1739563161 (ao alto) |
+| mente | 404258266 |
+| novaiorque | 887226973 |
+| paraquedas | 320414281 |
+| paris | 194585192 |
+| planta | 525880349 |
+| podcast | 516307531 |
+| porto | 1828985029 |
+| religiao | 526567191 |
+| reunioes | 217450887 |
+| revisao | 660591621 |
+| roma | 185816313 |
+| roupa | 506438606 |
+| santiago | 1543982730 |
+| saude | 309139483 |
+| som-binaural | 206602642 |
+| som-chuva | 851597360 |
+| som-grave | 696330315 |
+| som-grilos | 446402484 |
+| som-lareira | 366569606 |
+| som-mar | 186295886 |
+| som-passaros | 246040525 |
+| som-rosa | 298047892 |
+| som-tacas | 289020324 |
+| som-trovoada | 254408400 |
+| som-vento | 574995479 |
+| sonhos | 1893462759 |
 | sono-dia | 356161287 |
-| trabalho | 335992848 |
-| varanda | 276163096 |
+| trabalho | 589711832 |
+| varanda | 755754705 |
 | vinil | 468016845 |
