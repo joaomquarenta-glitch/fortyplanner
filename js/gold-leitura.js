@@ -1,4 +1,4 @@
-// Gold 80 · ler os exames. O texto dos PDF e das fotografias tira-se aqui, no aparelho (lib/pdf e lib/ocr), e só depois
+// Goal 80 · ler os exames. O texto dos PDF e das fotografias tira-se aqui, no aparelho (lib/pdf e lib/ocr), e só depois
 // de tirar o nome e os números da pessoa é que segue para os especialistas virtuais. O ficheiro nunca sai do aparelho.
 import { semAcentos } from './tabela.js';
 

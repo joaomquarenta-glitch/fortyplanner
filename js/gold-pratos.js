@@ -1,4 +1,4 @@
-// Gold 80 · almoços e jantares da semana. Tudo no aparelho, sem IA nem internet.
+// Goal 80 · almoços e jantares da semana. Tudo no aparelho, sem IA nem internet.
 // Pratos do dia a dia, sem fritos nem enchidos: metade legumes, um quarto de proteína e um quarto de arroz, massa, batata ou pão.
 // A mesma semana dá sempre a mesma proposta, e cada troca escolhe o prato que melhor equilibra o resto.
 import { simples } from './casa-receitas.js';

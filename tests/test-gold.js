@@ -1,4 +1,4 @@
-// Gold 80: começar, tranca, registos cifrados, regras de segurança, conversa (com a IA simulada) e telemóvel. Dados inventados.
+// Goal 80: começar, tranca, registos cifrados, regras de segurança, conversa (com a IA simulada) e telemóvel. Dados inventados.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });

@@ -432,7 +432,7 @@ h1.title { margin: 0; font-family: var(--display); font-weight: var(--dw); font-
 #settings-mobile .update-btn { min-height: 44px; }
 #settings-mobile .link-btn { color: var(--muted); }
 #sheet-close { width: 100%; }
-.update-banner { position: fixed; z-index: 40; left: 50%; top: calc(env(safe-area-inset-top) + 14px); transform: translate(-50%, -140%); display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 999px; font-weight: 600; transition: transform .35s var(--ease); background: var(--bg); }
+.update-banner { position: fixed; z-index: 40; left: 50%; width: max-content; max-width: calc(100% - 24px); top: calc(env(safe-area-inset-top) + 14px); transform: translate(-50%, -140%); display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 999px; font-weight: 600; transition: transform .35s var(--ease); background: var(--bg); }
 .update-banner.on { transform: translate(-50%, 0); }
 
 /* ---------- Família ---------- */
@@ -5212,7 +5212,7 @@ button.rl-fila:hover { background: var(--soft); }
   .rl-grelha { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps-styles { grid-template-columns: 1fr 1fr; } .ps-palettes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* ---------- Gold 80 (js/gold.js) ---------- */
+/* ---------- Goal 80 (js/gold.js) ---------- */
 .gd { display: flex; flex-direction: column; gap: 20px; } #gd-body { display: grid; gap: 18px; min-width: 0; } #gd-body > * { min-width: 0; }
 .gd p { margin: 0; line-height: 1.55; } .gd h3 { margin: 8px 0 0; font-size: 15.5px; font-weight: 700; color: var(--ink); } .gd .sd-panel { padding: 22px; gap: 14px; } .gd .card-title { margin: 0; }
 .gd .hint { font-size: 15px; } .gd-lin { display: flex; flex-wrap: wrap; gap: 10px; } .gd-lin .btn { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
@@ -5269,7 +5269,7 @@ button.rl-fila:hover { background: var(--soft); }
 @media (max-width: 700px) { .gd-sn { grid-template-columns: 1fr; } .gd-vc li { flex-direction: column; align-items: start; } }
 @media (max-width: 480px) { .gd-em { grid-template-columns: 1fr; } .gd-md { grid-template-columns: minmax(0, 1fr); } .gd-md h3 small { display: inline; margin-left: 8px; } .gd-e { padding: 16px; } .gd .sd-panel-head:not(.gd-l1) .card-title { flex-basis: 100%; } .gd-prato { gap: 18px; } .gd-prato > i { width: 96px; height: 96px; } .gd-at .gd-esc { width: 100%; } .gd-at .chip { flex: 1; padding: 0 6px; font-size: 15px; } }
 
-/* ---------- O que o médico disse (Gold 80) ---------- */
+/* ---------- O que o médico disse (Goal 80) ---------- */
 .gd-ds { display: grid; gap: 14px; } .gd-ds > * { margin: 0; } .gd-df { display: grid; gap: 12px; }
 .gd-df textarea { width: 100%; min-height: 84px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 16.5px; line-height: 1.45; resize: vertical; }
 .gd-ds select { min-height: 44px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 15.5px; }

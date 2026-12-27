@@ -1,4 +1,4 @@
-// Gold 80 à mesa: a semana proposta, trocar, o que não se come, passar para as Refeições da Casa e para as Compras. Dados inventados.
+// Goal 80 à mesa: a semana proposta, trocar, o que não se come, passar para as Refeições da Casa e para as Compras. Dados inventados.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = []; let mal = 0; const ok = (n, c, x) => { console.log((c ? 'OK   ' : 'FALHA ') + n, c ? '' : JSON.stringify(x)); if (!c) mal++; };

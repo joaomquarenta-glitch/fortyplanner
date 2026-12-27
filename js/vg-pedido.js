@@ -39,7 +39,7 @@ export function antesDe(frase, q, agora = new Date()) {
 }
 export const dizDia = (q, agora = new Date()) => dizQuando({ k: q.k }, agora);
 export const dizAviso = (q, agora = new Date()) => (q.tipo === 'v' ? 'na véspera e ' : q.tipo === 'm' ? 'um mês antes e ' : '') + dizDia(q, agora);
-/** Guarda o aviso. `d` é o id do que o médico disse, para o Gold 80 não voltar a propor o mesmo. */
+/** Guarda o aviso. `d` é o id do que o médico disse, para o Goal 80 não voltar a propor o mesmo. */
 export const guardaPedido = (q, t, d = '') => comVolta('Aviso marcado', () => db.set('saude', P + q.k + ':' + q.tipo + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { type: 'gold', t, d, em: Date.now() }));
 /** As horas dos avisos, só a partir da chave: [[dia, hora, quantos dias antes]]. */
 export const horasDe = (tipo) => (tipo === 'v' ? [['20:00', 1], ['09:00', 0]] : tipo === 'm' ? [['10:00', 30], ['10:00', 0]] : [['10:00', 0]]);

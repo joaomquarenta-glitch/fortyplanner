@@ -1,4 +1,4 @@
-// Gold 80 · o que cada especialista virtual sabe. Texto fixo, escrito a partir das fontes em FONTES (lidas a 24 de dezembro de 2026):
+// Goal 80 · o que cada especialista virtual sabe. Texto fixo, escrito a partir das fontes em FONTES (lidas a 24 de dezembro de 2026):
 // funciona sem internet e não depende da IA. Nada aqui é sobre uma pessoa em particular: o repositório é público.
 export const FONTES = {
   sns: ['SNS, percurso da pessoa com obesidade', 'https://www.apn.org.pt/images/noticias/2025/i032396.pdf'],

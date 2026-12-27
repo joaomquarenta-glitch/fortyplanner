@@ -1,4 +1,4 @@
-// Véspera da consulta: o aviso não diz do que se trata, e no Gold 80 estão as perguntas por fazer e os exames para levar. Dados inventados.
+// Véspera da consulta: o aviso não diz do que se trata, e no Goal 80 estão as perguntas por fazer e os exames para levar. Dados inventados.
 const { chromium } = require('playwright');
 (async () => {
   let mal = 0; const ok = (n, c, x) => { console.log((c ? 'OK   ' : 'FALHA ') + n, c ? '' : JSON.stringify(x)); if (!c) mal++; };

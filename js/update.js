@@ -26,6 +26,16 @@ function entraJa(nova) {
   setTimeout(() => { quais.forEach((n) => removeEventListener(n, toque, { capture: true })); if (!tocou) nova.postMessage('ENTRA_SE_SOZINHA'); }, 1500);
 }
 
+// A versão nova chegou já com a app aberta: entra ao mudar de secção, que é quando o ecrã se desenha de novo.
+// Só nos dois minutos depois de abrir ou voltar à app, e nunca com texto escrito, código marcado, som, gravação, vídeo ou janela aberta: aí fica o aviso.
+const PERTO = 2 * 60 * 1000, A_MEIO = '.foco-pill:not([hidden]), dialog[open], .rx-ov, .ec, .sc, .an-barra, #main[data-ocupado]';
+let desde = Date.now(), mexeu = false;
+function entraAoMudar() {
+  if (!reg?.waiting || !navigator.serviceWorker.controller || mexeu || location.search || Date.now() - desde > PERTO) return;
+  // Um instante, para a secção antiga acabar de guardar e os avisos de som e gravação aparecerem.
+  setTimeout(() => { if (!mexeu && !document.querySelector(A_MEIO)) reg.waiting?.postMessage('ENTRA_SE_SOZINHA'); }, 200);
+}
+
 function watch(r) {
   if (r.waiting && navigator.serviceWorker.controller) {
     banner(true);
@@ -70,13 +80,16 @@ export function version() {
 
 export function initUpdates() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  addEventListener('input', () => { mexeu = true; }, { capture: true, passive: true });
+  addEventListener('click', (e) => { if (e.target.closest?.('.keypad')) mexeu = true; }, { capture: true, passive: true });
+  addEventListener('hashchange', entraAoMudar);
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then((r) => {
     reg = r; watch(r);
     if (navigator.serviceWorker.controller) setTimeout(() => navigator.serviceWorker.controller.postMessage('CONFERE'), 20000);
     // Procura versões novas ao abrir, ao voltar à app e de 30 em 30 minutos.
     setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { desde = Date.now(); r.update().catch(() => {}); } });
   });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reload(); });
 }

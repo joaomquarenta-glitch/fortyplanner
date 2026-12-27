@@ -11,7 +11,7 @@ import { abreIngredientes, ingrediente, isoSemana, segundaDe, simples, somaHabit
 import { pushOn, schedulePush } from './push.js';
 import { MESES, nice, docRow, consultaRow, fichas, paraGuardar } from './saude-fichas.js';
 
-// Gold 80: peso, movimento, comida e ânimo, com uma equipa de especialistas virtuais. Não são médicos e a app diz isso.
+// Goal 80: peso, movimento, comida e ânimo, com uma equipa de especialistas virtuais. Não são médicos e a app diz isso.
 // Os registos ficam na loja da Saúde (chaves «gold:…»), por isso estão cifrados no aparelho e atrás do mesmo código.
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], DIAS7 = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const p2 = (n) => String(n).padStart(2, '0'), keyOf = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), hojeK = () => keyOf(new Date());
@@ -35,16 +35,16 @@ export function renderGold(main) {
   let disposed = false; const offs = [];
   const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); offs.push(() => el.removeEventListener(ev, fn, opt)); };
   const teardown = () => offs.splice(0).forEach((f) => f());
-  const showLock = () => { st = inicio(); return lockScreen(main, on, () => disposed, 'Gold 80', () => { teardown(); showApp(); }); };
+  const showLock = () => { st = inicio(); return lockScreen(main, on, () => disposed, 'Goal 80', () => { teardown(); showApp(); }); };
 
   function showApp() {
     let ped = null, LER = null, S = null, ro = null, fila = [], total = 0;
     // Vem do aviso da véspera: abre em Consultas, com o que é para levar em cima.
     let mostraLevar = (location.hash.match(/^#\/?gold\/(levar|disse|pedidos)\b/) || [''])[1]; if (mostraLevar) { st.tab = 'consulta'; st.esp = ''; st.editar = false; history.replaceState(null, '', '#/gold'); }
     if (/^#\/?gold\/progresso\b/.test(location.hash)) { mostraLevar = 'analises'; st.tab = 'progresso'; st.esp = ''; st.editar = false; history.replaceState(null, '', '#/gold'); }
-    main.innerHTML = `<div class="gd"><div class="page-head"><div><div class="eyebrow">A tua equipa de saúde</div><h1 class="title">Gold 80</h1><div class="subtitle">Um passo de cada vez, com quem cuida de ti.</div></div>
-      <div class="sd-head-actions"><div class="seg" role="tablist" aria-label="Partes do Gold 80" hidden>${[['hoje', 'Hoje'], ['equipa', 'Equipa'], ['plano', 'Plano'], ['progresso', 'Progresso'], ['consulta', 'Consultas'], ['exames', 'Exames']].map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
-      <button class="icon-btn" id="gd-lock" aria-label="Trancar o Gold 80">${LOCK_SVG}</button></div></div><div id="gd-body"></div></div><div class="toast" id="gd-toast" role="status" aria-live="polite"></div>`;
+    main.innerHTML = `<div class="gd"><div class="page-head"><div><div class="eyebrow">A tua equipa de saúde</div><h1 class="title">Goal 80</h1><div class="subtitle">Um passo de cada vez, com quem cuida de ti.</div></div>
+      <div class="sd-head-actions"><div class="seg" role="tablist" aria-label="Partes do Goal 80" hidden>${[['hoje', 'Hoje'], ['equipa', 'Equipa'], ['plano', 'Plano'], ['progresso', 'Progresso'], ['consulta', 'Consultas'], ['exames', 'Exames']].map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
+      <button class="icon-btn" id="gd-lock" aria-label="Trancar o Goal 80">${LOCK_SVG}</button></div></div><div id="gd-body"></div></div><div class="toast" id="gd-toast" role="status" aria-live="polite"></div>`;
     const $ = (s) => main.querySelector(s), body = $('#gd-body');
     const toast = (m) => { const t = $('#gd-toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); };
 
@@ -64,7 +64,7 @@ export function renderGold(main) {
       const cs = new Set(S.disse.map((x) => x.c)); for (const c of S.consultas) if (!c.done && c.date <= hojeK() && cs.has(idC(c))) { try { await db.set('saude', c.id, { ...(await db.get('saude', c.id)), done: true }); c.done = true; } catch (e) { return; } }
     }
     const idC = (c) => (/^consulta:/.test(c.id) ? c.id : 'consulta:' + c.id);
-    // O peso que se disse à Angel com o Gold 80 trancado guarda-se agora.
+    // O peso que se disse à Angel com o Goal 80 trancado guarda-se agora.
     const aEspera = async () => { const r = await (await import('./vg-corpo.js')).pesoEmEspera().catch(() => null); if (r && !disposed) { await load(); toast(r.text); }
       const v = await (await import('./vg-valores.js')).valorEmEspera().catch(() => null); if (v && !disposed) { st.resp = v.curto || v.text; st.tab = 'progresso'; st.esp = ''; st.editar = false; paint(); } };
     const guarda = async (k, v) => { try { await db.set('saude', 'gold:' + k, { ...v, type: 'gold' }); return true; } catch (e) { toast(e.trancado ? 'Está trancado. Abre outra vez com o código.' : 'Não consegui guardar. O aparelho pode estar sem espaço.'); return false; } };

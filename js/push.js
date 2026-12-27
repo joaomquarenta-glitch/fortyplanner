@@ -103,7 +103,7 @@ export async function buildAvisos(now = new Date()) {
   try {
     const rows = await db.resumos('saude');
     const tomas = new Set(rows.filter(([k]) => k.startsWith('toma:')).map(([k]) => k));
-    const levar = rows.some(([k]) => k === 'gold:perfil'); // no Gold 80 há uma página com as perguntas e os exames para levar
+    const levar = rows.some(([k]) => k === 'gold:perfil'); // no Goal 80 há uma página com as perguntas e os exames para levar
     const vals = rows.filter(([k]) => !k.startsWith('toma:')).map(([, v]) => v).filter(Boolean);
     vals.filter((c) => c.type === 'consulta' && !c.done && c.notify !== 'off' && c.date && c.time).forEach((c) => {
       const st = at(c.date, c.time);
@@ -122,7 +122,7 @@ export async function buildAvisos(now = new Date()) {
         (m.times || []).forEach((t) => { if (!tomas.has('toma:' + k + ':' + m.id + ':' + t)) add(at(k, t), 'fp-md-' + m.id + '-' + k + '-' + t, 'Hora da medicação', 'Toma das ' + t + '. Abre a Saúde para a marcar.', './#/saude'); });
       }
     });
-    // Gold 80: a pesagem da semana e os controlos pedidos nos exames. Só se usam as datas, e o aviso não diz do que se trata.
+    // Goal 80: a pesagem da semana e os controlos pedidos nos exames. Só se usam as datas, e o aviso não diz do que se trata.
     const ks = rows.map(([k]) => String(k)), ult = ks.filter((k) => k.startsWith('gold:peso:')).map((k) => k.slice(10)).sort().at(-1);
     if (ult && ks.includes('gold:perfil') && !ks.includes('gold:semaviso')) for (let n = 1; n <= 8; n++) { const k = keyOf(addDays(fromKey(ult), 7 * n)); add(at(k, '09:00'), 'fp-gs-' + k, 'O teu momento da semana', 'Quando puderes, abre a app. Demora um minuto.', './#/gold'); }
     ks.filter((k) => k.startsWith('gold:controlo:')).forEach((k) => {

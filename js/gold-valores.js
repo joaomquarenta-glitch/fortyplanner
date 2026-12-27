@@ -1,4 +1,4 @@
-// Gold 80 · o que se tira do texto de um exame sem IA nenhuma: os valores das análises, com a referência do laboratório,
+// Goal 80 · o que se tira do texto de um exame sem IA nenhuma: os valores das análises, com a referência do laboratório,
 // e o prazo de um controlo pedido. Corre no aparelho. Na dúvida fica de fora: um número errado é pior do que um que falta.
 import { lerNumero, semAcentos } from './tabela.js';
 

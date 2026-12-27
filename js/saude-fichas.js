@@ -1,7 +1,7 @@
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 
-// Fichas da Saúde: relatórios (com PDF e fotos), consultas e medicamentos. A Saúde e o Gold 80 usam as mesmas,
+// Fichas da Saúde: relatórios (com PDF e fotos), consultas e medicamentos. A Saúde e o Goal 80 usam as mesmas,
 // por isso o que se guarda num lado aparece no outro.
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
