@@ -1,0 +1,27 @@
+<canvas id=c></canvas><script>
+const FS=`#version 300 es
+precision highp float; precision highp sampler3D;
+uniform sampler3D N; uniform vec2 R; uniform float seed,scale,topo,var_,solta; out vec4 o; uniform vec2 off;
+float fb(vec3 p){ return texture(N,p*.11).r*.56+texture(N,p*.27+.3).r*.27+texture(N,p*.63+.7).r*.12+texture(N,p*1.5+.1).r*.06; }
+float hgt(vec2 q){ return topo+var_*(texture(N,vec3(q*.045,seed)).g*2.-1.); }
+float den(vec3 p){ float h=hgt(p.xz); float d=(h-p.y)/1.6; if(solta>0.){ vec3 c=(p-vec3(R.x/R.y*3.5,solta,5.))/vec3(R.x/R.y*2.5,2.1,2.6); d=(1.-length(c))*1.25-max(0.,solta-1.1-p.y)*1.3; } if(d<-.9) return 0.; vec3 q=p*scale+seed*7.; float n=fb(q); return smoothstep(0.,.5,(n-.5)*4.6+min(d,.55)*1.25); }
+void main(){ vec2 f=gl_FragCoord.xy+off; vec2 uv=vec2(f.x/R.y,f.y/R.y);
+ vec3 ro=vec3(uv.x*7.,uv.y*7.+1.7,0.); vec3 rd=normalize(vec3(0.,-.24,1.)); vec3 L=normalize(vec3(-.62,.62,.30));
+ float T=1.,sun=0.,amb=0.; float jit=fract(sin(dot(f,vec2(12.9898,78.233)))*43758.5453); float st=.09; float t=jit*st;
+ for(int i=0;i<150;i++){ vec3 p=ro+rd*t; float d=den(p); if(d>.01){ float od=0.; float s=.14; vec3 q=p; for(int k=0;k<7;k++){ q+=L*s; od+=den(q)*s; s*=1.45; }
+   float a=1.-exp(-d*st*11.); float li=exp(-od*3.4)*.7+exp(-od*.9)*.3; float pw=1.-exp(-d*9.); li*=mix(.62,1.,pw);
+   float am=clamp(.5+(p.y-hgt(p.xz)+.6)*.42,0.,1.); sun+=T*a*li; amb+=T*a*am; T*=1.-a; if(T<.01) break; t+=st; } else t+=st*1.25; }
+ float A=1.-T; o=vec4(A>0.?sun/A:0.,A>0.?amb/A:0.,A,1.); }`;
+function noise(n){ // canal r: perlin-worley, g: suave
+ const rnd=(s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(11);
+ const wor=(c)=>{const P=[];for(let i=0;i<c*c*c;i++)P.push([rnd(),rnd(),rnd()]);return(x,y,z)=>{x*=c;y*=c;z*=c;const X=x|0,Y=y|0,Z=z|0;let m=9;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let d=-1;d<2;d++){const i=(X+a+c)%c,j=(Y+b+c)%c,k=(Z+d+c)%c,p=P[(i*c+j)*c+k];const u=X+a+p[0]-x,v=Y+b+p[1]-y,w=Z+d+p[2]-z;const q=u*u+v*v+w*w;if(q<m)m=q}return 1-Math.min(1,Math.sqrt(m))}};
+ const val=(c)=>{const P=Array.from({length:c*c*c},rnd),s=t=>t*t*t*(t*(t*6-15)+10);return(x,y,z)=>{x*=c;y*=c;z*=c;const X=x|0,Y=y|0,Z=z|0,u=s(x-X),v=s(y-Y),w=s(z-Z),g=(a,b,d)=>P[(((X+a)%c)*c+(Y+b)%c)*c+(Z+d)%c];const l=(a,b,t)=>a+(b-a)*t;return l(l(l(g(0,0,0),g(1,0,0),u),l(g(0,1,0),g(1,1,0),u),v),l(l(g(0,0,1),g(1,0,1),u),l(g(0,1,1),g(1,1,1),u),v),w)}};
+ const w1=wor(4),w2=wor(8),w3=wor(16),v1=val(4),v2=val(8),D=new Float32Array(n*n*n*2);let i=0;
+ for(let z=0;z<n;z++)for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=x/n,b=y/n,c=z/n;D[i++]=w1(a,b,c)*.62+w2(a,b,c)*.26+w3(a,b,c)*.12;D[i++]=v1(a,b,c)*.6+v2(a,b,c)*.4}return D}
+const c=document.getElementById('c'),g=c.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false});
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
+const P=g.createProgram();g.attachShader(P,sh(g.VERTEX_SHADER,`#version 300 es
+void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0,1);}`));g.attachShader(P,sh(g.FRAGMENT_SHADER,FS));g.linkProgram(P);g.useProgram(P);
+const n=64;const T=g.createTexture();g.bindTexture(g.TEXTURE_3D,T);g.texImage3D(g.TEXTURE_3D,0,g.RG16F,n,n,n,0,g.RG,g.FLOAT,noise(n));for(const [a,b] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.REPEAT],[g.TEXTURE_WRAP_T,g.REPEAT],[g.TEXTURE_WRAP_R,g.REPEAT]])g.texParameteri(g.TEXTURE_3D,a,b);
+function faz(W,H,o){c.width=W;c.height=H;g.viewport(0,0,W,H);const u=(k)=>g.getUniformLocation(P,k);g.uniform2f(u('R'),W,H);g.uniform2f(u('off'),0,0);g.uniform1f(u('seed'),o.seed);g.uniform1f(u('scale'),o.scale);g.uniform1f(u('solta'),o.solta||0);g.uniform1f(u('topo'),o.topo);g.uniform1f(u('var_'),o.var);g.drawArrays(g.TRIANGLES,0,3);return c.toDataURL('image/png')}
+</script>
