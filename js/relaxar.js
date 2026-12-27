@@ -1,4 +1,4 @@
-// Relaxar: respiração guiada, sons para acalmar (gerados no aparelho), meditação com sinos, relaxamentos guiados
+// Relaxar: respiração guiada, sons para acalmar (gravações da natureza e sons gerados), meditação com sinos, relaxamentos guiados
 // com voz em português de Portugal, paisagens animadas, vídeos guardados por link e registo do progresso.
 // Registo em settings 'relax:YYYY-MM-DD' {min, s:[{tipo,nome,min,antes,depois,h}]}; vídeos em settings 'relax-videos'.
 import { re } from './reais.js';
@@ -6,7 +6,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
-import { SONS, tocar, parar, pararTudo, volume, aTocar, sino, tom } from './sons.js';
+import { SONS, tocar, parar, pararTudo, volume, aTocar, sino, tom, guardaSons } from './sons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -58,7 +58,7 @@ const CENAS = [
   { id: 'chuva', nome: 'Chuva na janela', som: ['chuva', 0.65], txt: 'Luzes da cidade desfocadas pela chuva.' }
 ];
 const MISTURAS = [
-  ['Dia de chuva', [['chuva', 0.6], ['lareira', 0.45]]], ['Praia', [['mar', 0.7], ['vento', 0.25]]], ['Concentração', [['rosa', 0.35]]], ['Dormir', [['grave', 0.5], ['chuva', 0.3]]], ['Meditar', [['tacas', 0.6], ['vento', 0.2]]]
+  ['Dia de chuva', [['chuva', 0.6], ['lareira', 0.45]]], ['Praia', [['mar', 0.7], ['vento', 0.15]]], ['Manhã no campo', [['passaros', 0.5], ['vento', 0.12]]], ['Noite de verão', [['grilos', 0.45]]], ['Trovoada à lareira', [['trovoada', 0.6], ['lareira', 0.5]]], ['Concentração', [['rosa', 0.35]]], ['Dormir', [['grave', 0.5], ['chuva', 0.3]]], ['Meditar', [['tacas', 0.6], ['vento', 0.2]]]
 ];
 
 // ---------- voz (só pt-PT, nunca pt-BR) ----------
@@ -88,6 +88,7 @@ function pillSons() {
   p.hidden = !aTocar().length || location.hash.startsWith('#/relaxar');
 }
 window.addEventListener('hashchange', pillSons);
+window.addEventListener('fp-som-falhou', pillSons);
 
 // ---------- cenas desenhadas em canvas ----------
 function cena(id) {
@@ -301,13 +302,13 @@ export function renderRelaxar(main) {
     return `<div class="rx-mix-h"><div class="rx-chips">${MISTURAS.map(([n], i) => `<button class="chip" data-mistura="${i}">${esc(n)}</button>`).join('')}</div>
       <div class="rx-mix-a"><label>Desligar em <select id="rx-desliga">${[[0, 'Nunca'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], [90, '1 h 30']].map(([v, l]) => `<option value="${v}"${st.desliga === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${on.size ? '<button class="btn ghost small" data-silencio="1">Parar tudo</button>' : ''}</div></div>
       <div class="rx-sons">${SONS.map(([id, nome]) => `<div class="card rx-som${on.has(id) ? ' on' : ''}" data-som="${id}"><button class="rx-som-b" data-tsom="${id}" aria-pressed="${on.has(id)}"><span class="rx-som-ic rx-ic-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(nome)}</b></button><input type="range" min="0" max="1" step="0.01" value="${on.get(id) ?? 0.6}" data-vol="${id}" aria-label="Volume de ${esc(nome)}"></div>`).join('')}</div>
-      <p class="hint">Os sons são criados aqui mesmo, sem internet, e continuam a tocar se mudares de secção.</p>`;
+      <p class="hint">A natureza são gravações reais, guardadas no aparelho para tocarem sem internet. Os sons continuam a tocar se mudares de secção.</p>`;
   }
   function vistaMeditar() {
     return `<section class="card rx-med"><div class="rx-med-t"><h2>Meditação com sinos</h2><p class="hint">Um sino a abrir, outro a fechar, e silêncio ou som de fundo pelo meio.</p></div>
       <div class="rx-med-g"><span class="lbl">Duração</span><div class="seg seg-mini" role="radiogroup">${[3, 5, 10, 15, 20, 30].map((m) => `<button role="radio" data-medmin="${m}" aria-checked="${st.medMin === m}">${m}</button>`).join('')}</div>
       <span class="lbl">Sino a meio</span><div class="seg seg-mini" role="radiogroup">${[[0, 'Não'], [1, 'Cada min'], [5, 'Cada 5 min']].map(([v, l]) => `<button role="radio" data-medint="${v}" aria-checked="${st.medInt === v}">${l}</button>`).join('')}</div>
-      <span class="lbl">Fundo</span><div class="seg seg-mini" role="radiogroup">${[['', 'Silêncio'], ['tacas', 'Taças'], ['chuva', 'Chuva'], ['mar', 'Mar'], ['vento', 'Vento']].map(([v, l]) => `<button role="radio" data-medsom="${v}" aria-checked="${st.medSom === v}">${l}</button>`).join('')}</div>
+      <span class="lbl">Fundo</span><div class="seg seg-mini" role="radiogroup">${[['', 'Silêncio'], ['tacas', 'Taças'], ['chuva', 'Chuva'], ['mar', 'Mar'], ['vento', 'Vento'], ['passaros', 'Pássaros'], ['grilos', 'Grilos']].map(([v, l]) => `<button role="radio" data-medsom="${v}" aria-checked="${st.medSom === v}">${l}</button>`).join('')}</div>
       <span class="lbl">Imagem</span><div class="seg seg-mini" role="radiogroup">${[['orb', 'Luz'], ...CENAS.map((c) => [c.id, c.nome])].map(([v, l]) => `<button role="radio" data-medcena="${v}" aria-checked="${st.medCena === v}">${l}</button>`).join('')}</div></div>
       <button class="btn rx-big" data-meditar="1">Começar ${st.medMin} min</button></section>`;
   }
@@ -381,7 +382,8 @@ export function renderRelaxar(main) {
   };
   const onRelax = () => load();
   main.addEventListener('click', onClick); main.addEventListener('input', onInput); main.addEventListener('change', onChange); main.addEventListener('submit', onSubmit);
-  window.addEventListener('fp-relax', onRelax);
-  pillSons(); load();
-  return () => { disposed = true; main.removeEventListener('click', onClick); main.removeEventListener('input', onInput); main.removeEventListener('change', onChange); main.removeEventListener('submit', onSubmit); window.removeEventListener('fp-relax', onRelax); pillSons(); };
+  const onFalhou = () => { toast('Este som ainda não está no aparelho. Liga a internet e tenta outra vez.'); if (st.tab === 'sons') paint(); };
+  window.addEventListener('fp-relax', onRelax); window.addEventListener('fp-som-falhou', onFalhou);
+  pillSons(); load(); guardaSons();
+  return () => { disposed = true; main.removeEventListener('click', onClick); main.removeEventListener('input', onInput); main.removeEventListener('change', onChange); main.removeEventListener('submit', onSubmit); window.removeEventListener('fp-relax', onRelax); window.removeEventListener('fp-som-falhou', onFalhou); pillSons(); };
 }
