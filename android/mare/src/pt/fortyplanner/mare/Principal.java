@@ -65,10 +65,16 @@ public class Principal extends Activity {
     private SharedPreferences p;
     private Typeface normal, media, forte;
 
+    /** O Maré escolhe a grossura das letras: a opção de texto a negrito do telemóvel fazia-as tocar umas nas outras. */
+    @Override protected void attachBaseContext(Context c) {
+        super.attachBaseContext(c);
+        android.content.res.Configuration k = new android.content.res.Configuration(); k.fontScale = 0; k.fontWeightAdjustment = 0; applyOverrideConfiguration(k);
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = getSharedPreferences("mare", 0);
-        normal = letra(400); media = letra(500); forte = letra(650);
+        normal = letra(400); media = letra(500); forte = letra(560);
         getWindow().setDecorFitsSystemWindows(false);
         tudo = new FrameLayout(this); mar = new Mar(this); mar.querForte(brilho()); folha = new FrameLayout(this);
         tudo.addView(mar); tudo.addView(folha); setContentView(tudo);
@@ -121,7 +127,7 @@ public class Principal extends Activity {
 
     // ---------- Texto ----------
     private TextView texto(String s, float tam, Typeface t) {
-        TextView v = new TextView(this); v.setText(s); v.setTypeface(t); v.setTextSize(0, tam * u); v.setIncludeFontPadding(false); v.setGravity(Gravity.CENTER_VERTICAL); v.setSingleLine(true);
+        TextView v = new TextView(this); v.setText(s); v.setTypeface(t); v.setTextSize(0, tam * u); v.setIncludeFontPadding(false); v.setGravity(Gravity.CENTER_VERTICAL); v.setSingleLine(true); v.setLetterSpacing(.008f);
         v.setEllipsize(android.text.TextUtils.TruncateAt.END); return v;
     }
     private TextView botao(String s, float tam, Typeface t, Runnable toque) {
@@ -171,12 +177,12 @@ public class Principal extends Activity {
         if (!som) data.setText(new SimpleDateFormat("EEEE, d 'de' MMMM", Palavras.PT).format(c.getTime()));
         for (TextView v : tintas) v.setTextColor(luz.tinta);
         if (procura != null) pintaProcura();
-        barras();
+        pintaHora();
     }
     /** Ícones do sistema escuros sobre a areia de dia, claros sobre o mar e à noite. */
     private void barras() {
         int a = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, b = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(luz.escuro ? 0 : a | (aberta >= 0 && topoLista < 660 ? b : 0), a | b);
+        getWindow().getInsetsController().setSystemBarsAppearance(luz.escuro ? 0 : a | (naAreia ? b : 0), a | b);
     }
 
     // ---------- O que fica na areia ----------
@@ -191,13 +197,23 @@ public class Principal extends Activity {
     private void recado(String s, Runnable r) { recados.addView(botao(s, 56, media, r), new LinearLayout.LayoutParams(-2, e(118))); }
 
     // ---------- A maré ----------
+    private static final float VAZIA = .36f;
+    private boolean naAreia;
+    /** Quando a água desce muito, a hora fica sobre a areia e passa à cor das palavras. */
+    private void pintaHora() {
+        if (hora == null || luz == null) return;
+        boolean t = naAreia && !luz.escuro; int c = t ? luz.tinta : -1;
+        hora.setTextColor(c); data.setTextColor(c); int s = t ? 0xFFE6DACA : SOMBRA; hora.setShadowLayer(e(34), 0, 0, s); data.setShadowLayer(e(20), 0, 0, s); barras();
+    }
     private float linha() { return tudo.getHeight() / u; }
     private float agua() { return (1700 - sobe * Mar.ECRA) * u; }
-    /** A água desce com a bateria e recua mais quando é preciso areia para as palavras. */
+    /** Com a bateria cheia a água chega às palavras; vazia, fica só um fio de espuma em cima. Recua mais quando a lista precisa de areia. */
     private void vaiPara(boolean devagar) {
         if (grelha == null || tudo.getHeight() == 0) return;
         float topo = aberta >= 0 ? topoLista : linha() - (fundoBarra / u + 80 + 750 + (recados.getChildCount() > 0 ? 24 + 118 * recados.getChildCount() : 0));
-        float novo = Math.max(.28f * (1 - carga), Math.min(.62f, (Mar.ESPUMA + 30 - topo) / Mar.ECRA)); novo = Math.max(0, novo);
+        float cheia = Math.max(0, (Mar.ESPUMA + 30 - (linha() - (fundoBarra / u + 80 + 750))) / Mar.ECRA), bateria = cheia + (VAZIA - cheia) * (1 - carga);
+        float novo = Math.max(bateria, Math.min(.62f, (Mar.ESPUMA + 30 - topo) / Mar.ECRA));
+        naAreia = novo > .27f; pintaHora();
         if (Math.abs(novo - alvo) < .002f && !devagar) return;
         alvo = novo; if (mare != null) mare.cancel();
         mare = ValueAnimator.ofFloat(sobe, novo); mare.setDuration(devagar ? 1500 : 650); mare.setInterpolator(new DecelerateInterpolator(devagar ? 2.2f : 1.6f));
@@ -213,10 +229,10 @@ public class Principal extends Activity {
         aberta = qual; FrameLayout f = new FrameLayout(this); folhaLista = f;
         lista = new LinearLayout(this); lista.setOrientation(LinearLayout.VERTICAL);
         ScrollView r = new ScrollView(this); r.setVerticalScrollBarEnabled(false); r.setOverScrollMode(View.OVER_SCROLL_NEVER); r.setVerticalFadingEdgeEnabled(true); r.setFadingEdgeLength(e(90)); r.addView(lista); depressa(r); depressa(lista);
-        boolean t = qual == Palavras.TUDO; int n = Palavras.de(apps, qual).size(); float cabe = linha() - fundoBarra / u - 80 - 620;
-        float alto = t ? cabe : Math.min(cabe, Math.max(150, n * 150));
-        topoLista = t ? 330 + topoBarra / u : linha() - fundoBarra / u - 80 - alto - 250;
-        TextView titulo = botao(Palavras.NOMES[qual], 190, forte, this::fecha); titulo.setContentDescription("Fechar " + Palavras.NOMES[qual]);
+        boolean t = qual == Palavras.TUDO; float cabe = linha() - fundoBarra / u - 80 - 620;
+        float alto = t ? cabe : Math.min(cabe, Math.max(150, linhas(Palavras.de(apps, qual), null)));
+        topoLista = t ? 330 + topoBarra / u : linha() - fundoBarra / u - 80 - alto - 220;
+        TextView titulo = botao(Palavras.NOMES[qual], 164, forte, this::fecha); titulo.setContentDescription("Fechar " + Palavras.NOMES[qual]);
         f.addView(titulo, em(-2, e(230), Gravity.TOP, e(94), e(topoLista), 0));
         if (t) {
             TextView v = botao("Voltar ao ecrã da OPPO", 50, media, this::escolheInicial); v.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
@@ -227,10 +243,10 @@ public class Principal extends Activity {
             int fundo = Math.max(teclado, fundoBarra) + e(24);
             f.addView(procura, em(w() - e(160), e(140), Gravity.BOTTOM, e(80), 0, fundo));
             f.addView(r, em(-1, -1, Gravity.TOP, 0, e(topoLista + 240), fundo + e(170)));
-        } else f.addView(r, em(-1, e(alto), Gravity.TOP, 0, e(topoLista + 250), 0));
-        lista.setPadding(e(98), 0, e(60), e(20)); folha.addView(f); depressa(f); enche();
+        } else f.addView(r, em(-1, e(alto), Gravity.TOP, 0, e(topoLista + 220), 0));
+        lista.setPadding(e(98), 0, 0, e(20)); folha.addView(f); depressa(f); enche();
         f.setAlpha(0); f.setTranslationY(e(90)); f.animate().alpha(1).translationY(0).setDuration(320).setInterpolator(new DecelerateInterpolator(1.8f));
-        some(grelha, true); some(recados, true); boolean tapa = topoLista < 660; some(hora, tapa); some(data, tapa); barras();
+        some(grelha, true); some(recados, true); boolean tapa = topoLista < 1400; some(hora, tapa); some(data, tapa); barras();
         vaiPara(false);
     }
     /** Pede ao ecrã a fluidez máxima enquanto esta vista se move. */
@@ -262,14 +278,31 @@ public class Principal extends Activity {
     private void enche() {
         if (lista == null) return;
         limpaTintas(lista); lista.removeAllViews(); List<Palavras.App> d = achadas();
-        for (Palavras.App a : d) {
-            TextView v = botao(a.nome, 92, normal, () -> { }); v.setOnClickListener(x -> lanca(a, x)); v.setOnLongClickListener(x -> { opcoes(a); return true; });
-            lista.addView(v, new LinearLayout.LayoutParams(-1, e(150)));
-        }
+        if (aberta != Palavras.TUDO) linhas(d, lista);
+        else for (Palavras.App a : d) lista.addView(nome(a, 88), new LinearLayout.LayoutParams(-1, e(146)));
         if (d.isEmpty()) lista.addView(botao(aberta == Palavras.TUDO ? "Não encontro essa aplicação" : "Ainda não há nada aqui. Em Tudo, segura numa aplicação para a trazeres.", 56, media, () -> { }), new LinearLayout.LayoutParams(-1, e(150)));
         for (int i = 0; i < lista.getChildCount() && d.isEmpty(); i++) { ((TextView) lista.getChildAt(i)).setSingleLine(false); }
     }
+    private TextView nome(Palavras.App a, float tam) {
+        TextView v = botao(a.nome, tam, normal, () -> { }); v.setOnClickListener(x -> lanca(a, x)); v.setOnLongClickListener(x -> { opcoes(a); return true; }); return v;
+    }
+    /** Nomes lado a lado, como escritos na areia: as linhas de cima, com os que mais usas, são maiores. Devolve a altura; sem «onde», só mede. */
+    private float linhas(List<Palavras.App> d, LinearLayout onde) {
+        android.text.TextPaint t = new android.text.TextPaint(); t.setTypeface(normal); t.setLetterSpacing(.008f);
+        float[] tam = {116, 98, 84}, alt = {176, 156, 146}; float x = 0, total = 0, cabe = 1272 - 98 - 82; int l = -1; LinearLayout fila = null;
+        for (Palavras.App a : d) {
+            int k = Math.min(2, Math.max(0, l)); t.setTextSize(tam[k]); float larg = t.measureText(a.nome);
+            if (l < 0 || x + larg > cabe) {
+                l++; k = Math.min(2, l); x = 0; total += alt[k]; t.setTextSize(tam[k]); larg = t.measureText(a.nome);
+                if (onde != null) { fila = new LinearLayout(this); onde.addView(fila, new LinearLayout.LayoutParams(-1, e(alt[k]))); }
+            }
+            if (onde != null) { TextView v = nome(a, tam[k]); v.setPadding(0, 0, e(70), 0); fila.addView(v, new LinearLayout.LayoutParams(-2, -1)); }
+            x += larg + 70;
+        }
+        return total + 20;
+    }
     private void lanca(Palavras.App a, View v) {
+        Palavras.usou(p, a);
         Rect r = new Rect(); v.getGlobalVisibleRect(r);
         try { getSystemService(LauncherApps.class).startMainActivity(a.info.getComponentName(), Process.myUserHandle(), r, android.app.ActivityOptions.makeScaleUpAnimation(v, 0, 0, v.getWidth(), v.getHeight()).toBundle()); }
         catch (RuntimeException x) { carrega(); aviso("Não consegui abrir " + a.nome + "."); }

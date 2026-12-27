@@ -19,7 +19,7 @@ final class Palavras {
     static final int TUDO = 9;
     static final Locale PT = new Locale("pt", "PT");
 
-    static final class App { String nome, limpo, id; LauncherActivityInfo info; int palavra = -1; int ordem = 999; }
+    static final class App { String nome, limpo, id; LauncherActivityInfo info; int palavra = -1; int ordem = 999; float uso; }
 
     // Cada linha: palavra e pedaços do nome ou do pacote, pela ordem em que aparecem na lista.
     private static final Object[][] REGRAS = {
@@ -47,11 +47,35 @@ final class Palavras {
             arruma(a, pac.toLowerCase(Locale.ROOT), i.getApplicationInfo().category);
             a.palavra = p.getInt("palavra:" + a.id, a.palavra);
             if (p.contains("primeira:" + a.id)) a.ordem = -1;
+            a.uso = uso(p, a.id);
             r.add(a);
         }
+        distingue(r);
         Collator k = Collator.getInstance(PT); k.setStrength(Collator.PRIMARY);
         r.sort((x, y) -> k.compare(x.nome, y.nome));
         return r;
+    }
+
+    // ---------- As que mais usas ----------
+    private static final double METADE = 14 * 86400000.0; // passados 14 dias, uma abertura vale metade
+    static float uso(SharedPreferences p, String id) {
+        float n = p.getFloat("uso:" + id, 0);
+        return n == 0 ? 0 : (float) (n * Math.pow(.5, Math.max(0, System.currentTimeMillis() - p.getLong("quando:" + id, 0)) / METADE));
+    }
+    static void usou(SharedPreferences p, App a) {
+        a.uso = uso(p, a.id) + 1;
+        p.edit().putFloat("uso:" + a.id, a.uso).putLong("quando:" + a.id, System.currentTimeMillis()).apply();
+    }
+
+    /** Duas aplicações com o mesmo nome passam a dizer de quem são. */
+    private static void distingue(List<App> t) {
+        String[][] donos = {{"com.google.", "Google"}, {"com.android.", "Android"}, {"com.coloros.", "OPPO"}, {"com.oppo.", "OPPO"}, {"com.oplus.", "OPPO"}, {"com.heytap.", "OPPO"}, {"com.oneplus.", "OPPO"}, {"com.microsoft.", "Microsoft"}, {"com.samsung.", "Samsung"}};
+        java.util.Map<String, Integer> n = new java.util.HashMap<>();
+        for (App a : t) n.merge(a.limpo, 1, Integer::sum);
+        for (App a : t) if (n.get(a.limpo) > 1) for (String[] d : donos) if (a.info.getComponentName().getPackageName().startsWith(d[0])) {
+            if (!a.limpo.contains(limpa(d[1]))) { a.nome += " " + d[1]; a.limpo = limpa(a.nome); }
+            break;
+        }
     }
 
     /** O pedaço tem de começar uma palavra; se for curto, tem de ser a palavra toda («tv» não serve em «tvde»). */
@@ -82,7 +106,7 @@ final class Palavras {
     static List<App> de(List<App> t, int palavra) {
         List<App> r = new ArrayList<>();
         for (App a : t) if (palavra == TUDO || a.palavra == palavra) r.add(a);
-        if (palavra != TUDO) r.sort((x, y) -> Integer.compare(x.ordem, y.ordem));
+        if (palavra != TUDO) r.sort((x, y) -> x.ordem < 0 != y.ordem < 0 ? Integer.compare(x.ordem, y.ordem) : x.uso != y.uso ? Float.compare(y.uso, x.uso) : Integer.compare(x.ordem, y.ordem));
         return r;
     }
 }

@@ -45,7 +45,7 @@ final class Mar extends GLSurfaceView implements GLSurfaceView.Renderer {
             + "float L=(c.r+c.g+c.b)/3., a=clamp((c.r-c.b-.055)/.243,0.,1.);"
             + "vec3 chao=clamp(L*.62+.361,0.,.973)*ca, agua=(c*.88+L*.12)*cm; float b=pow(clamp((L-.588)/.353,0.,1.),1.15)*.92;"
             + "agua=mix(vec3(dot(agua,vec3(.2126,.7152,.0722))),agua,1.+.14*vivo); agua=mix(agua,cf*L,b); vec3 o=mix(agua,chao,a)*k;"
-            + "o*=1.+(forte-1.)*(1.-a)*smoothstep(.74,1.02,dot(o,vec3(.2126,.7152,.0722))); o*=1.-.3*pow(clamp(1.-Y/942.,0.,1.),1.3);"
+            + "o*=1.+(forte-1.)*(1.-a)*smoothstep(.74,1.02,dot(o,vec3(.2126,.7152,.0722))); o*=1.-(.3-.25*a)*pow(clamp(1.-Y/942.,0.,1.),1.3);"
             + "o+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.; gl_FragColor=vec4(o,1.); }";
 
     private final FloatBuffer quadro = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
