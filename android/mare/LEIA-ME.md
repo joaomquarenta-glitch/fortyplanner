@@ -10,9 +10,10 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Nã
 
 ## Cenários
 
-`Cena.java` tem o que é comum (superfície, HDR, fluidez); `Mar.java` e `Lua.java` dizem onde assentam conforme a bateria. Para juntar um: nova classe, mais `NOMES`, `SONS` e `GRAVACOES` em `Cena`.
+`Cena.java` tem o que é comum (superfície, HDR, fluidez); `Filme.java` toca as filmagens; `Mar.java`, `Lua.java` e `Sol.java` dizem onde assentam conforme a bateria. Para juntar um: nova classe, mais `NOMES`, `CORES`, `SONS` e `GRAVACOES` (0 é sem som) em `Cena`.
 
 - **Lua**: `lua_baixa.py` (só a face visível) e `lua.py` fazem as texturas a partir do relevo LOLA/LRO, da cor Clementine e do mosaico WAC/LRO (NASA/USGS, domínio público). A fração acesa é igual à carga.
+- **Sol**: mar filmado, Adobe Stock gratuito 784507420, cortado do horizonte para baixo, a 60 imagens por segundo e com 2 segundos cruzados para repetir sem corte. O céu e o sol são desenhados em `res/raw/sol_luz.glsl` com as cores e as medidas da mesma filmagem, para o sol poder descer com a carga.
 - **Estrelas**: `ceu.py`, catálogo Hipparcos do pacote d3-celestial (BSD-3).
 - **Som** (`Som.java`): serviço em primeiro plano, continua com o ecrã bloqueado. **Ecrã bloqueado** (`Fundo.java`): o mesmo cenário como fundo animado.
 - Nunca pedir acesso às notificações, SMS ou acessibilidade: o Play Protect bloqueia a instalação.

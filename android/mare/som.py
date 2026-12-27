@@ -1,4 +1,4 @@
-"""Faz res/raw/ondas.ogg (mar) e res/raw/noite.ogg (grilos): gravações inteiras, sem cortar os agudos, em estéreo e com o laço sem corte.
+"""Faz res/raw/ondas.ogg (mar): a gravação inteira, sem cortar os agudos, em estéreo e com o laço sem corte.
 Uso: python3 som.py <pasta package/audio do pacote npm sounds-for-focus 0.1.0>. Direitos: sons/CREDITOS.md."""
 import pathlib, subprocess, sys
 import numpy as np
@@ -17,4 +17,3 @@ def laca(de, para, dur, nivel):
     s = laco.mean(1); d = (laco[:, 0] - laco[:, 1]) / 2
     print(para, len(x) / SR, 'pico', round(float(np.abs(laco).max()), 2), 'largura estéreo dB', round(20 * np.log10(d.std() / s.std()), 1), 'salto no laço', round(float(np.abs(laco[0] - laco[-1]).max()), 4))
 laca('nature/waves.mp3', 'ondas.ogg', 90, -20)
-laca('animals/crickets.mp3', 'noite.ogg', 45, -27)

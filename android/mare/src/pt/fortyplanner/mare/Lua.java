@@ -8,20 +8,18 @@ import android.hardware.SensorManager;
 import android.opengl.GLES20;
 import android.os.SystemClock;
 
-import java.util.Calendar;
-
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /** A Lua verdadeira, com o relevo medido pela NASA. A parte acesa é igual à carga: cheia a 100%, um fio de luz no fim. */
 final class Lua extends Cena implements SensorEventListener {
     private static final String PONTO = "precision highp float; varying vec2 q; uniform sampler2D cor, relevo, ceu;"
-            + "uniform float alto, largo_, forte, tempo, tem; uniform vec4 lugar; uniform vec2 vira;"
+            + "uniform float alto, palavras, largo_, forte, tempo, tem; uniform vec4 lugar; uniform vec2 vira;"
             // lugar: x e y do centro, raio, parte acesa
             + "void main(){ vec2 e=vec2(q.x*1272.,q.y*alto), d=(e-lugar.xy)/lugar.z; d.y=-d.y; float r=length(d), k=lugar.w, a=acos(clamp(2.*k-1.,-1.,1.)); vec3 L=vec3(-sin(a),0.,cos(a)), o=vec3(0.);"
-            // estrelas: só se veem bem quando a Lua ilumina pouco
+            // estrelas: só as mais brilhantes, melhores de ver com pouca Lua, e nunca atrás das palavras
             + "vec2 c=vec2((e.x+vira.x*160.)/1272.,(e.y+vira.y*160.)/2772.); vec3 s=texture2D(ceu,c*.94+.03).rgb; float t=.8+.2*sin(tempo*(1.3+2.*fract(floor(c.x*50.)*.37+floor(c.y*90.)*.61))+floor(c.x*50.)*1.7+floor(c.y*90.)*2.3);"
-            + "o+=s*t*2.1*(1.-.7*k)*smoothstep(1.,1.25,r)*mix(1.,.45,smoothstep(1500.,1900.,e.y));"
+            + "s=max(s-.10,0.)*1.25; o+=s*t*2.1*(1.-.7*k)*smoothstep(1.,1.25,r)*(1.-smoothstep(palavras-300.,palavras-60.,e.y));"
             // clarão no ar à volta da Lua, do lado aceso
             + "float g=k*(.12+.88*smoothstep(-1.2,1.2,-d.x*sin(a)+cos(a))); o+=vec3(.42,.55,.9)*g*(.16*exp(-max(r-1.,0.)*7.)+.075*exp(-max(r-1.,0.)*1.7))*step(1.,r);"
             + "float borda=1.5*1272./(lugar.z*largo_); float dentro=1.-smoothstep(1.-borda,1.,r);"
@@ -40,7 +38,7 @@ final class Lua extends Cena implements SensorEventListener {
     private final SensorManager sensores;
     private final Sensor inclina;
     private final int[] tex = new int[3];
-    private volatile float[] lugar = {636, 1060, 520, 1};
+    private volatile float[] lugar = {636, 1060, 520, 1, 9999}; // x, y, raio, carga e onde começam as palavras
     private volatile float vx, vy; private float qx, qy, x0, y0; private boolean tenho;
     private long nasceu;
 
@@ -50,18 +48,17 @@ final class Lua extends Cena implements SensorEventListener {
 
     @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) {
         float k = Math.max(.012f, Math.min(1, carga));
-        if (!aberta) { float fim = Math.min(repouso, topo), r = Math.min(556, (fim - 190) / 2 - 40); return new float[]{636, 190 + (fim - 190) / 2, r, k}; }
+        if (!aberta) { float fim = Math.min(repouso, topo), r = Math.min(556, (fim - 190) / 2 - 40); return new float[]{636, 190 + (fim - 190) / 2, r, k, fim}; }
         // Com uma lista aberta, a Lua sobe para o espaço livre; se não houver, sai por cima e fica só a parte de baixo.
         float livre = topo - 150, r = Math.max(330, Math.min(520, livre / 2 - 40));
-        return new float[]{636, Math.min(150 + livre / 2, topo - 60 - r), r, k};
+        return new float[]{636, Math.min(150 + livre / 2, topo - 60 - r), r, k, topo};
     }
-    @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .56f, 540, Math.max(.012f, Math.min(1, carga))}; }
+    @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .56f, 540, Math.max(.012f, Math.min(1, carga)), 9999}; }
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender, a luz avança sobre a Lua até à carga que há. */
-    @Override float[] chega(float[] a) { return new float[]{a[0], a[1] + 26, a[2] * .97f, a[3] * .72f}; }
+    @Override float[] chega(float[] a) { return new float[]{a[0], a[1] + 26, a[2] * .97f, a[3] * .72f, a[4]}; }
     @Override float fundo() { return lugar[1] + lugar[2]; }
-    @Override Luz luz(Calendar c) { return Luz.noite(); }
-    @Override String[] frases() { return new String[]{"Ouvir a noite", "Calar a noite", "Toca na Lua para ouvires a noite", "da Lua"}; }
+    @Override String[] frases() { return new String[]{"da Lua"}; }
 
     // ---------- A Lua vira-se com o telemóvel ----------
     private final Runnable pulsa = new Runnable() { @Override public void run() {
@@ -94,7 +91,7 @@ final class Lua extends Cena implements SensorEventListener {
         float[] l = lugar; long t = SystemClock.uptimeMillis();
         GLES20.glUniform1f(u("alto"), LARGO * altura / largura); GLES20.glUniform1f(u("largo_"), largura); GLES20.glUniform1f(u("forte"), forte);
         GLES20.glUniform1f(u("tempo"), (t % 600000) / 1000f); GLES20.glUniform1f(u("tem"), Math.min(1, (t - nasceu) / 400f));
-        GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform2f(u("vira"), vx, vy);
+        GLES20.glUniform1f(u("palavras"), l[4]); GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform2f(u("vira"), vx, vy);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 }

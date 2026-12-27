@@ -31,10 +31,12 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
-    static final String[] NOMES = {"Mar", "Lua"};
-    static final String[] SONS = {"O mar", "A noite"};
-    static final int[] GRAVACOES = {R.raw.ondas, R.raw.noite};
-    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : new Mar(c); }
+    static final String[] NOMES = {"Mar", "Lua", "Sol"};
+    /** Só o mar tem som; 0 é um cenário em silêncio. */
+    static final String[] SONS = {"O mar", "", ""};
+    static final int[] GRAVACOES = {R.raw.ondas, 0, 0};
+    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C};
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;
     static final String VERTICE = "attribute vec2 p; varying vec2 q; void main(){ q=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }";
@@ -58,10 +60,11 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     abstract float[] chega(float[] alvo);
     /** Até onde se pode tocar para ouvir. */
     abstract float fundo();
-    abstract Luz luz(Calendar c);
+    /** A luz da hora, para os cenários que mudam com ela. */
+    void luz(Calendar c) { }
     /** Os ícones do sistema, em cima, ficam sobre um fundo claro. */
     boolean claro(float[] alvo) { return false; }
-    /** ouvir, calar, o convite, o nome do brilho */
+    /** o nome do brilho e, nos cenários com som, ouvir, calar e o convite */
     abstract String[] frases();
     void solta() { }
     void garante() { }
@@ -160,6 +163,11 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false;
         Bitmap b = BitmapFactory.decodeResource(getResources(), imagem, o);
         GLUtils.texImage2D(tipo, 0, b, 0); b.recycle();
+    }
+    /** Lê um programa de luz guardado em res/raw. */
+    protected String programa(int qual) {
+        try (java.io.InputStream f = getResources().openRawResource(qual)) { return new String(f.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
     protected int u(String n) { return GLES20.glGetUniformLocation(prog, n); }
     @Override public void onSurfaceChanged(GL10 g, int w, int h) { largura = w; altura = h; GLES20.glViewport(0, 0, w, h); }

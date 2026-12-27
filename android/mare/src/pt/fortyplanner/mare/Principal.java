@@ -53,10 +53,8 @@ public class Principal extends Activity {
     private int aberta = -1, topoBarra, fundoBarra, teclado;
     private float u = 1, carga = 1;
     private float[] agora, alvo;
-    private Luz luz;
     private List<Palavras.App> apps = new ArrayList<>();
     private ValueAnimator mare;
-    private final List<TextView> tintas = new ArrayList<>();
     private final Handler h = new Handler(Looper.getMainLooper());
     private SharedPreferences p;
     private Typeface normal, media, forte;
@@ -72,7 +70,7 @@ public class Principal extends Activity {
         p = getSharedPreferences("mare", 0);
         normal = letra(400); media = letra(500); forte = letra(560);
         getWindow().setDecorFitsSystemWindows(false);
-        tudo = new FrameLayout(this); cena = Cena.nova(this, p.getInt("cena", 0)); cena.querForte(brilho()); folha = new FrameLayout(this);
+        tudo = new FrameLayout(this); cena = Cena.nova(this, p.getInt("cena", 0)); janela(); cena.querForte(brilho()); folha = new Folha(this);
         tudo.addView(cena); tudo.addView(folha); setContentView(tudo);
         tudo.setOnApplyWindowInsetsListener((v, i) -> {
             topoBarra = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).top;
@@ -90,7 +88,7 @@ public class Principal extends Activity {
                         h.removeCallbacks(segura); if (longo) return true;
                         if (y0 - e.getY() > 160 * u) { if (aberta < 0) abre(Palavras.TUDO); return true; }
                         if (Math.hypot(e.getX() - x0, e.getY() - y0) > 40 * u) return true;
-                        if (aberta >= 0) fecha(); else if (e.getY() < cena.fundo() * u) ouve(!Som.ligado());
+                        if (aberta >= 0) fecha(); else if (temSom() && e.getY() < cena.fundo() * u) ouve(!Som.ligado());
                         return true;
                     default: return true;
                 }
@@ -124,10 +122,11 @@ public class Principal extends Activity {
     // ---------- Texto ----------
     private TextView texto(String s, float tam, Typeface t) {
         TextView v = new TextView(this); v.setText(s); v.setTypeface(t); v.setTextSize(0, tam * u); v.setIncludeFontPadding(false); v.setGravity(Gravity.CENTER_VERTICAL); v.setSingleLine(true); v.setLetterSpacing(.008f);
+        v.setTextColor(Luz.TINTA); v.setShadowLayer(16 * u, 0, 2 * u, 0x80100B20); // sombra leve, para as letras se destacarem da areia
         v.setEllipsize(android.text.TextUtils.TruncateAt.END); return v;
     }
     private TextView botao(String s, float tam, Typeface t, Runnable toque) {
-        TextView v = texto(s, tam, t); tintas.add(v); if (luz != null) v.setTextColor(luz.tinta);
+        TextView v = texto(s, tam, t);
         v.setOnClickListener(x -> toque.run()); v.setDefaultFocusHighlightEnabled(false);
         v.setOnTouchListener((x, e) -> { int a = e.getActionMasked(); if (a == MotionEvent.ACTION_DOWN) { x.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); x.animate().alpha(.45f).setDuration(60); } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) x.animate().alpha(1).setDuration(160); return false; });
         return v;
@@ -141,8 +140,8 @@ public class Principal extends Activity {
         int w = tudo.getWidth(); if (w == 0) return;
         if (w != larguraAnt || topoBarra != topoAnt || fundoBarra != fundoAnt || grelha == null) {
             larguraAnt = w; topoAnt = topoBarra; fundoAnt = fundoBarra; u = w / 1272f;
-            folha.removeAllViews(); tintas.clear(); lista = null; procura = null;
-            data = texto("", 54, media); data.setGravity(Gravity.CENTER); tintas.add(data);
+            folha.removeAllViews(); lista = null; procura = null;
+            data = texto("", 54, media); data.setGravity(Gravity.CENTER);
             folha.addView(data, em(-1, e(90), Gravity.BOTTOM, 0, 0, fundoBarra + e(44)));
             grelha = new LinearLayout(this);
             for (int c = 0; c < 2; c++) {
@@ -166,26 +165,23 @@ public class Principal extends Activity {
 
     private void relogio() {
         if (data == null) return;
-        Calendar c = Calendar.getInstance(); luz = cena.luz(c);
+        Calendar c = Calendar.getInstance(); cena.luz(c);
         data.setText(new SimpleDateFormat("EEEE, d 'de' MMMM", Palavras.PT).format(c.getTime()));
-        for (TextView v : tintas) v.setTextColor(luz.tinta);
         if (procura != null) pintaProcura();
         barras();
     }
-    /** Ícones do sistema escuros sobre a areia de dia, claros sobre o mar e à noite. */
+    /** Ícones do sistema: em cima, escuros só quando o fundo é claro; em baixo, brancos como as palavras. */
     private void barras() {
         int a = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, b = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        if (luz == null) return;
-        getWindow().getInsetsController().setSystemBarsAppearance(luz.escuro ? 0 : a | (naAreia ? b : 0), a | b);
+        getWindow().getInsetsController().setSystemBarsAppearance(naAreia ? b : 0, a | b);
     }
 
     // ---------- O que fica na areia ----------
     private void poeRecados() {
         if (recados == null) return;
-        for (int i = 0; i < recados.getChildCount(); i++) tintas.remove(recados.getChildAt(i));
         recados.removeAllViews();
         if (!eInicial()) recado("Usar como ecrã inicial", this::pedeInicial);
-        else if (!p.getBoolean("ouviu", false)) recado(cena.frases()[2], () -> ouve(true));
+        else if (temSom() && !p.getBoolean("ouviu", false)) recado(cena.frases()[3], () -> ouve(true));
         vaiPara(false);
     }
     private void recado(String s, Runnable r) { recados.addView(botao(s, 56, media, r), new LinearLayout.LayoutParams(-2, e(118))); }
@@ -198,10 +194,12 @@ public class Principal extends Activity {
     /** Troca o cenário e guarda a escolha. */
     private void muda(int qual) {
         if (qual == p.getInt("cena", 0)) return;
-        p.edit().putInt("cena", qual).apply(); if (Som.ligado()) Som.liga(this, qual); if (mare != null) mare.cancel();
-        cena.esconde(); cena.solta(); tudo.removeView(cena); cena = Cena.nova(this, qual); cena.querForte(brilho()); tudo.addView(cena, 0); cena.mostra();
+        p.edit().putInt("cena", qual).apply(); if (Som.ligado()) { if (temSom()) Som.liga(this, qual); else Som.desliga(this); } if (mare != null) mare.cancel();
+        cena.esconde(); cena.solta(); tudo.removeView(cena); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); tudo.addView(cena, 0); cena.mostra();
         agora = alvo = null; relogio(); poeRecados(); vaiPara(true);
     }
+    /** A cor que se vê durante o instante em que o cenário ainda não desenhou. */
+    private void janela() { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Cena.CORES[p.getInt("cena", 0)])); }
     private float linha() { return tudo.getHeight() / u; }
     private void vaiPara(boolean devagar) {
         if (grelha == null || tudo.getHeight() == 0) return;
@@ -244,6 +242,11 @@ public class Principal extends Activity {
         some(grelha, true); some(recados, true); some(data, true); barras();
         vaiPara(false);
     }
+    /** O sistema só mostra a parte da janela que as vistas ocupavam quando mediu, e cortava o que se move depois; assim mostra-a sempre toda. */
+    private static final class Folha extends FrameLayout {
+        Folha(Context c) { super(c); }
+        @Override public boolean gatherTransparentRegion(android.graphics.Region r) { if (r != null) r.setEmpty(); return true; }
+    }
     /** Pede ao ecrã a fluidez máxima enquanto esta vista se move. */
     private static void depressa(View v) { if (android.os.Build.VERSION.SDK_INT >= 35) v.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH); }
     private int w() { return tudo.getWidth(); }
@@ -255,17 +258,16 @@ public class Principal extends Activity {
         if (aberta < 0) return;
         aberta = -1; mais = false; View f = folhaLista; folhaLista = null;
         if (procura != null) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(procura.getWindowToken(), 0);
-        procura = null; lista = null; limpaTintas((ViewGroup) f);
+        procura = null; lista = null;
         f.animate().alpha(0).translationY(e(60)).setDuration(150).withEndAction(() -> folha.removeView(f));
         for (View v : new View[]{grelha, recados, data}) some(v, false);
         barras(); vaiPara(false);
     }
     /** Tira a lista sem animação, para logo abrir a completa. */
-    private void fechaJa() { limpaTintas((ViewGroup) folhaLista); folha.removeView(folhaLista); folhaLista = null; lista = null; aberta = -1; }
-    private void limpaTintas(ViewGroup g) { for (int i = 0; i < g.getChildCount(); i++) { View v = g.getChildAt(i); if (v instanceof ViewGroup) limpaTintas((ViewGroup) v); else tintas.remove(v); } }
+    private void fechaJa() { folha.removeView(folhaLista); folhaLista = null; lista = null; aberta = -1; }
     private void pintaProcura() {
-        procura.setTextColor(luz.tinta); procura.setHintTextColor((luz.tinta & 0xFFFFFF) | 0xB0000000);
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setCornerRadius(e(70)); d.setColor((luz.tinta & 0xFFFFFF) | 0x1C000000); procura.setBackground(d);
+        procura.setTextColor(Luz.TINTA); procura.setHintTextColor((Luz.TINTA & 0xFFFFFF) | 0xB0000000);
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setCornerRadius(e(70)); d.setColor((Luz.TINTA & 0xFFFFFF) | 0x1C000000); procura.setBackground(d);
     }
     private List<Palavras.App> achadas() {
         String q = procura == null ? "" : Palavras.limpa(procura.getText().toString()); List<Palavras.App> comeca = new ArrayList<>(), tem = new ArrayList<>();
@@ -274,7 +276,7 @@ public class Principal extends Activity {
     }
     private void enche() {
         if (lista == null) return;
-        limpaTintas(lista); lista.removeAllViews(); List<Palavras.App> d = achadas();
+        lista.removeAllViews(); List<Palavras.App> d = achadas();
         if (aberta != Palavras.TUDO) poeNomes(d);
         else for (Palavras.App a : d) lista.addView(nome(a, 88), new LinearLayout.LayoutParams(-1, e(146)));
         if (d.isEmpty()) lista.addView(botao(aberta == Palavras.TUDO ? "Não encontro essa aplicação" : "Ainda não há nada aqui. Em Tudo, segura numa aplicação para a trazeres.", 56, media, () -> { }), new LinearLayout.LayoutParams(-1, e(150)));
@@ -323,16 +325,20 @@ public class Principal extends Activity {
         for (String s : new String[]{Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) try { startActivity(new Intent(s).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (RuntimeException e) { /* tenta a seguinte */ }
     }
     private void menu() {
-        List<String> linhas = new ArrayList<>(java.util.Arrays.asList(cena.frases()[Som.ligado() ? 1 : 0], "Mudar de cenário", "Pôr no ecrã bloqueado", "Voltar ao ecrã da OPPO", "Definições do telemóvel"));
-        if (cena.temForte()) linhas.add(brilho() ? "Desligar o brilho forte " + cena.frases()[3] : "Ligar o brilho forte " + cena.frases()[3]);
-        new AlertDialog.Builder(this).setTitle("Maré").setItems(linhas.toArray(new String[0]), (d, i) -> {
-            if (i == 0) ouve(!Som.ligado()); else if (i == 1) new AlertDialog.Builder(this).setTitle("Cenário").setItems(Cena.NOMES, (d2, k) -> muda(k)).show(); else if (i == 2) noBloqueado(); else if (i == 3) escolheInicial(); else if (i == 5) { p.edit().putBoolean("brilho", !brilho()).apply(); cena.querForte(brilho()); } else startActivity(new Intent(Settings.ACTION_SETTINGS));
-        }).show();
+        List<String> linhas = new ArrayList<>(); List<Runnable> faz = new ArrayList<>();
+        if (temSom()) { linhas.add(cena.frases()[Som.ligado() ? 2 : 1]); faz.add(() -> ouve(!Som.ligado())); }
+        linhas.add("Mudar de cenário"); faz.add(() -> new AlertDialog.Builder(this).setTitle("Cenário").setItems(Cena.NOMES, (d, k) -> muda(k)).show());
+        linhas.add("Pôr no ecrã bloqueado"); faz.add(this::noBloqueado);
+        linhas.add("Voltar ao ecrã da OPPO"); faz.add(this::escolheInicial);
+        linhas.add("Definições do telemóvel"); faz.add(() -> startActivity(new Intent(Settings.ACTION_SETTINGS)));
+        if (cena.temForte()) { linhas.add((brilho() ? "Desligar" : "Ligar") + " o brilho forte " + cena.frases()[0]); faz.add(() -> { p.edit().putBoolean("brilho", !brilho()).apply(); cena.querForte(brilho()); }); }
+        new AlertDialog.Builder(this).setTitle("Maré").setItems(linhas.toArray(new String[0]), (d, i) -> faz.get(i).run()).show();
     }
     private boolean brilho() { return p.getBoolean("brilho", true); }
     private void aviso(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     // ---------- Som do cenário ----------
+    private boolean temSom() { return Cena.GRAVACOES[p.getInt("cena", 0)] != 0; }
     private void ouve(boolean liga) {
         if (liga == Som.ligado()) return;
         folha.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);

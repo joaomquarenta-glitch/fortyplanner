@@ -4,15 +4,14 @@ import java.util.Calendar;
 
 /** A luz de cada hora, a partir do nascer e do pôr do sol verdadeiros em Lisboa. */
 final class Luz {
-    // areia, mar, espuma (r, g, b), brilho, tinta das palavras
+    // areia, mar, espuma (r, g, b), brilho
     static final float[] DIA = {1.00f, .93f, .84f, 1, 1, 1, 1, 1, 1, 1.04f};
     static final float[] POENTE = {1.03f, .80f, .82f, .98f, .70f, 1.02f, 1.04f, .90f, .88f, 1f};
     static final float[] NOITE = {.20f, .24f, .46f, .16f, .36f, .66f, .74f, .86f, 1.08f, .95f};
-    static final int TINTA_DIA = 0xFF281A60, TINTA_POENTE = 0xFF421462, TINTA_NOITE = 0xFFECEFFF;
+    /** As palavras são brancas como a espuma, em todos os cenários e a qualquer hora. */
+    static final int TINTA = 0xFFFFFFFF;
 
     final float[] v = new float[10];
-    int tinta;
-    boolean escuro;
 
     static Luz agora(Calendar c) {
         double[] s = sol(c);
@@ -25,9 +24,6 @@ final class Luz {
         return mistura(POENTE, NOITE, passo(poe + 15, poe + 70, t));
     }
 
-    /** A noite de sempre, para os cenários escuros. */
-    static Luz noite() { return mistura(NOITE, NOITE, 0); }
-
     static float passo(double a, double b, double x) {
         double p = Math.max(0, Math.min(1, (x - a) / (b - a)));
         return (float) (p * p * (3 - 2 * p));
@@ -36,9 +32,6 @@ final class Luz {
     private static Luz mistura(float[] a, float[] b, float p) {
         Luz l = new Luz();
         for (int i = 0; i < 10; i++) l.v[i] = a[i] + (b[i] - a[i]) * p;
-        float noite = a == NOITE ? 1 - p : b == NOITE ? p : 0;
-        l.escuro = noite >= .38f;
-        l.tinta = l.escuro ? TINTA_NOITE : (a == DIA && p < .5f) || (b == DIA && p >= .5f) ? TINTA_DIA : TINTA_POENTE;
         return l;
     }
 
