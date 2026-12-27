@@ -26,6 +26,14 @@ const U = 'http://localhost:8765/', ASP = JSON.stringify({ estilo: 'nuvens', mod
   // o céu acompanha a hora
   for (const [h, nome] of [['08:00', 'madrugada'], ['13:00', 'dia'], ['17:10', 'poente'], ['23:00', 'noite']]) { const q = await nova(); await q.clock.setFixedTime(new Date(`2026-12-20T${h}:00Z`)); await q.goto(U); await q.waitForSelector('#in-time'); const x = await q.evaluate(() => document.documentElement.dataset.hora); ok('céu às ' + h, x === nome, x); await q.context().close(); }
 
+  // o topo com um nome comprido e o tempo mais comprido: nada passa por baixo dos botões
+  for (const w of [412, 360]) {
+    const q = await nova({ viewport: { width: w, height: 915 } }); await q.route('**/api.open-meteo.com/**', (r) => r.fulfill({ json: { current: { temperature_2m: 12, weather_code: 2 }, daily: { temperature_2m_max: [17], temperature_2m_min: [11] } } }));
+    await q.goto(U); await q.waitForSelector('#in-time'); await q.evaluate(async () => { const { db } = await import('/js/db.js'); await db.set('settings', 'nome', 'Joana Quaresma'); }); await q.reload(); await q.waitForSelector('#in-weather small'); await q.waitForSelector('.ola-n'); await q.waitForTimeout(1200);
+    const r = await q.evaluate(() => { const c = (s) => document.querySelector(s).getBoundingClientRect(), t = c('#in-weather small'), b = c('.in-btns'), n = c('.ola-n'), h = c('.com-cena h1'), x = document.querySelector('.ola-n'), g = document.createRange(); g.selectNodeContents(x); const l = g.getBoundingClientRect(); return { tempo: Math.round(b.left - t.right), nome: [Math.round(l.left), Math.round(innerWidth - l.right)], linhas: Math.round(h.height / parseFloat(getComputedStyle(document.querySelector('.com-cena h1')).fontSize)), txt: document.querySelector('#in-weather').innerText.replace(/\s+/g, ' ') }; });
+    ok(`${w} px: o tempo não toca nos botões e o nome cabe numa linha`, r.tempo >= 8 && r.nome.every((v) => v >= 12) && r.linhas <= 2 && /11°\/17°/.test(r.txt) && /Parcialmente nublado/.test(r.txt), JSON.stringify(r)); await q.screenshot({ path: `/tmp/topo-${w}.png` }); await q.context().close();
+  }
+
   // gráficos
   await p.evaluate(async () => { const { db } = await import('/js/db.js'), y = new Date().getFullYear(); for (let m = 1; m <= 12; m++) { await db.set('dinheiro', 'mov:e' + m, { id: 'e' + m, kind: 'despesa', amount: 100 * m, cat: 'casa', date: `${y}-${String(m).padStart(2, '0')}-01` }); await db.set('dinheiro', 'mov:r' + m, { id: 'r' + m, kind: 'receita', amount: 1500, cat: 'ordenado', date: `${y}-${String(m).padStart(2, '0')}-01` }); } });
   await p.goto(U + '?2#/dinheiro'); await p.waitForSelector('forty-grafico .gx-l', { state: 'attached' }); ok('a linha do mês', await p.evaluate(() => !/NaN|Infinity/.test(document.querySelector('forty-grafico').innerHTML)));

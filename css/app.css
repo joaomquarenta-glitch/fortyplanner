@@ -5507,3 +5507,9 @@ forty-grafico svg { display: block; } forty-grafico text { font-family: var(--fo
 [data-theme="nuvens-escuro"] #main :is(.in-hero, .cx, .fx-sl) .btn.ghost { color: #fff; background: rgba(28,18,78,.62); }
 /* no telemóvel, de manhã, há mais uma linha de botões: a fotografia acaba antes, por baixo das nuvens */
 @media (max-width: 860px) { [data-theme^="nuvens"] .com-cena:has(.in-manha) > .in-cena { -webkit-mask-image: linear-gradient(#000 48%, transparent 74%); mask-image: linear-gradient(#000 48%, transparent 74%); } }
+/* o tempo em duas linhas, para nunca passar por baixo dos botões; o nome inteiro numa linha */
+.in-weather small i { font-style: normal; }
+@media (max-width: 860px) {
+  [data-theme^="nuvens"] .com-cena .in-weather { max-width: calc(100% - 148px); } [data-theme^="nuvens"] .com-cena .in-weather small { display: grid; line-height: 1.3; min-width: 0; } [data-theme^="nuvens"] .com-cena .in-weather small i { display: none; }
+  [data-theme^="nuvens"] .com-cena h1.title:has(.ola-n) { font-size: 52px !important; } [data-theme^="nuvens"] .com-cena .ola-n { display: block; white-space: nowrap; font-size: min(1em, calc((100vw - 40px) / (var(--n) * .58))); }
+}
