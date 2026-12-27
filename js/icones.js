@@ -39,6 +39,7 @@ export const PATHS = {
   mealheiro: 'M4 12a7 6 0 0 1 12-4h3l-1 3 2 1v4h-2l-2 3h-2v-2H9v2H7l-1.5-3A6 6 0 0 1 4 12z M14 10h.01 M9 7.5h3',
   ponto: 'M12 11.9a.1.1 0 1 0 0 .2.1.1 0 1 0 0-.2',
   grelha: 'M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z',
+  inteiro: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
   ecra: 'M3 5h18v11H3z M8 20h8 M12 16v4',
   etiqueta: 'M3 12V4h8l10 10-8 8z M7.5 8h.01',
   pasta: 'M4 8h16v11H4z M9 8V5h6v3 M4 13h16',

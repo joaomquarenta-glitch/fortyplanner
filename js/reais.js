@@ -88,7 +88,7 @@ function para(cx) {
   cx._l = setTimeout(() => { if (cx._v !== v || !v.paused || (cx._vis && cx.isConnected)) return; cx._v = null; v.removeAttribute('src'); v.load(); v.remove(); }, 6000);
 }
 function reparte() {
-  const pode = podeVideo() && !document.hidden, meio = innerHeight / 2, janela = [...document.querySelectorAll('dialog[open]')].pop(); let n = 16, pontos = 12e6;
+  const pode = podeVideo() && !document.hidden, meio = innerHeight / 2, janela = [...document.querySelectorAll('dialog[open], .rx-ov:not(.sai)')].pop(); let n = 16, pontos = 12e6;
   for (const cx of cxs) if (!cx.isConnected) { para(cx); cxs.delete(cx); }
   const l = [...cxs].map((cx) => { const r = cx.getBoundingClientRect(); return [cx, Math.abs(r.top + r.height / 2 - meio)]; }).sort((a, b) => a[1] - b[1]);
   for (const [cx] of l) {
@@ -194,6 +194,7 @@ export function initReais(main, extras = []) {
   new ResizeObserver(mede).observe(main); mede();
   const o = new MutationObserver(olha); [main, ...extras].forEach((r) => o.observe(r, { childList: true, subtree: true }));
   addEventListener('hashchange', olha);
+  document.addEventListener('fp-janela', () => document.querySelectorAll('.re-cx').forEach(anda));
   document.addEventListener('close', () => document.querySelectorAll('.re-cx').forEach(anda), true); // fechou-se uma janela
   document.addEventListener('visibilitychange', () => document.querySelectorAll('.re-cx').forEach(anda));
   navigator.connection?.addEventListener?.('change', () => document.querySelectorAll('.re-cx').forEach(anda));
