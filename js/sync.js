@@ -498,9 +498,9 @@ export async function sealText(str) { return b64(await seal(enc.encode(str))); }
 export const syncApi = (path, opts) => api(path, opts);
 
 // Chama uma função do servidor (Supabase Edge Function) com a sessão da conta.
-export async function callFunction(name, body) {
+export async function callFunction(name, body, op = {}) {
   if (!state.session) throw Object.assign(new Error('Primeiro entra na sincronização.'), { status: 401 });
-  try { return await api('/functions/v1/' + name, { method: 'POST', body }); } catch (e) {
+  try { return await api('/functions/v1/' + name, { method: 'POST', body, ...op }); } catch (e) {
     if (e instanceof TypeError) throw new Error('Sem ligação à internet.');
     throw e;
   }
