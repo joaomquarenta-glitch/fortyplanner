@@ -43,6 +43,7 @@ function normaliza(v) {
 const lido = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
 
 export const ordem = () => L.order.filter((id) => id !== TITULO);
+export const nomeDe = (id) => nomes[id] || id;
 export const visiveis = () => L.order.filter((id) => !L.hidden.includes(id));
 
 function guarda() {

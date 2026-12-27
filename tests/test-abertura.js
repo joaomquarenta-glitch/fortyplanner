@@ -29,9 +29,19 @@ const U = 'http://localhost:8765/', ASP = JSON.stringify({ estilo: 'nuvens', mod
   // o topo com um nome comprido e o tempo mais comprido: nada passa por baixo dos botões
   for (const w of [412, 360]) {
     const q = await nova({ viewport: { width: w, height: 915 } }); await q.route('**/api.open-meteo.com/**', (r) => r.fulfill({ json: { current: { temperature_2m: 12, weather_code: 2 }, daily: { temperature_2m_max: [17], temperature_2m_min: [11] } } }));
-    await q.goto(U); await q.waitForSelector('#in-time'); await q.evaluate(async () => { const { db } = await import('/js/db.js'); await db.set('settings', 'nome', 'Joana Quaresma'); }); await q.reload(); await q.waitForSelector('#in-weather small'); await q.waitForSelector('.ola-n'); await q.waitForTimeout(1200);
+    await q.goto(U); await q.waitForSelector('#in-time'); await q.evaluate(async () => { const { db } = await import('/js/db.js'); await db.set('settings', 'nome', 'João Quarenta'); }); await q.reload(); await q.waitForSelector('#in-weather small'); await q.waitForSelector('.ola-n'); await q.waitForTimeout(1200);
     const r = await q.evaluate(() => { const c = (s) => document.querySelector(s).getBoundingClientRect(), t = c('#in-weather small'), b = c('.in-btns'), n = c('.ola-n'), h = c('.com-cena h1'), x = document.querySelector('.ola-n'), g = document.createRange(); g.selectNodeContents(x); const l = g.getBoundingClientRect(); return { tempo: Math.round(b.left - t.right), nome: [Math.round(l.left), Math.round(innerWidth - l.right)], linhas: Math.round(h.height / parseFloat(getComputedStyle(document.querySelector('.com-cena h1')).fontSize)), txt: document.querySelector('#in-weather').innerText.replace(/\s+/g, ' ') }; });
     ok(`${w} px: o tempo não toca nos botões e o nome cabe numa linha`, r.tempo >= 8 && r.nome.every((v) => v >= 12) && r.linhas <= 2 && /11°\/17°/.test(r.txt) && /Parcialmente nublado/.test(r.txt), JSON.stringify(r)); await q.screenshot({ path: `/tmp/topo-${w}.png` }); await q.context().close();
+  }
+
+  // a segunda fila no telemóvel: enche o espaço entre os cartões e «O meu dia», sem repetir secções; no computador não existe
+  for (const w of [412, 360, 1440]) {
+    const q = await nova({ viewport: { width: w, height: 915 } }); await q.goto(U); await q.waitForSelector(w > 860 ? '.nv-foto' : '.nv-mais .nv-foto'); await q.waitForTimeout(600);
+    if (w > 860) { ok('no computador fica uma fila só', await q.locator('.nv-fila').count() === 1); await q.setViewportSize({ width: 412, height: 915 }); await q.waitForSelector('.nv-mais .nv-foto'); ok('e a segunda aparece se a janela estreitar', true); await q.context().close(); continue; }
+    const r = await q.evaluate(() => { const c = (x) => x.getBoundingClientRect(), [a, m] = document.querySelectorAll('.nv-fila'), h = (n) => [...n.querySelectorAll('a')].map((x) => x.getAttribute('href')), barra = [...document.querySelectorAll('#tabbar a')].map((x) => x.getAttribute('href')), f = m.querySelector('a'), g = a.querySelector('a');
+      return { ve: !!m.offsetHeight, entre: c(f).top - c(g).bottom, baixo: c(document.querySelector('.in-hero')).top - c(f).bottom, igual: Math.abs(c(f).width - c(g).width) + Math.abs(c(f).height - c(g).height), n: h(m).length, rep: h(m).filter((x) => h(a).includes(x) || barra.includes(x)), diario: h(m).includes('#/diario'), corta: [...m.querySelectorAll('small, b')].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent), larg: document.documentElement.scrollWidth <= innerWidth }; });
+    ok(`${w} px: segunda fila igual à primeira, sem espaço vazio nem repetições`, r.ve && r.entre >= 8 && r.entre <= 20 && r.baixo >= 16 && r.baixo <= 40 && r.igual < 1 && r.n >= 6 && !r.rep.length && !r.diario && !r.corta.length && r.larg, JSON.stringify(r));
+    await q.context().close();
   }
 
   // gráficos

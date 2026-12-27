@@ -5513,3 +5513,11 @@ forty-grafico svg { display: block; } forty-grafico text { font-family: var(--fo
   [data-theme^="nuvens"] .com-cena .in-weather { max-width: calc(100% - 148px); } [data-theme^="nuvens"] .com-cena .in-weather small { display: grid; line-height: 1.3; min-width: 0; } [data-theme^="nuvens"] .com-cena .in-weather small i { display: none; }
   [data-theme^="nuvens"] .com-cena h1.title:has(.ola-n) { font-size: 52px !important; } [data-theme^="nuvens"] .com-cena .ola-n { display: block; white-space: nowrap; font-size: min(1em, calc((100vw - 40px) / (var(--n) * .58))); }
 }
+
+/* Início no telemóvel: uma segunda fila de secções, no lugar do céu vazio */
+[data-theme^="nuvens"] .in-g .com-cena .nv-mais { display: none; }
+@media (max-width: 860px) {
+  [data-theme^="nuvens"] .in-g .com-cena .nv-mais:not([hidden]) { display: flex; padding-top: 12px; margin-bottom: -124px; }
+  [data-theme^="nuvens"] .com-cena .nv-mais .nv-foto-i::after { background: linear-gradient(transparent 42%, rgba(34,16,84,.3) 56%, rgba(30,14,78,.84)); }
+  [data-theme^="nuvens"] .in-g .com-cena .nv-fila:has(+ .nv-mais:not([hidden])) { margin-bottom: -80px; }
+}

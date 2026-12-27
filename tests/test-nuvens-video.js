@@ -18,14 +18,14 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
       await db.set('livros', 'b1', { id: 'b1', title: '<b>Pensa</b>', author: 'John Verdon', status: 'a-ler' });
     });
     await vai('inicio'); ok(q + 'a saudação chega palavra a palavra', await ha('fp-palavra')); await p.waitForTimeout(2500);
-    const i1 = await p.evaluate(() => ({ n: document.querySelectorAll('.nv-foto').length, img: document.querySelectorAll('.nv-foto-i > img').length, reais: document.querySelectorAll('.nv-foto-i > :is(img, .re)').length, topo: document.querySelector('.nv-fila').getBoundingClientRect().top >= document.querySelector('.in-head-main').getBoundingClientRect().bottom, alt: new Set([...document.querySelectorAll('.nv-foto')].map((x) => Math.round(x.getBoundingClientRect().top))).size, livro: document.querySelectorAll('.nv-foto b')[1].textContent, fora: document.querySelectorAll('.nv-semana, .nv-t, .nv-base, .nv-passo, .nv-linha, .dia-cabeca, .in-lema').length, larg: document.documentElement.scrollWidth <= innerWidth }));
+    const i1 = await p.evaluate(() => ({ n: document.querySelectorAll('.nv-fila:not(.nv-mais) .nv-foto').length, img: document.querySelectorAll('.nv-fila:not(.nv-mais) .nv-foto-i > img').length, reais: document.querySelectorAll('.nv-fila:not(.nv-mais) .nv-foto-i > :is(img, .re)').length, topo: document.querySelector('.nv-fila').getBoundingClientRect().top >= document.querySelector('.in-head-main').getBoundingClientRect().bottom, alt: new Set([...document.querySelectorAll('.nv-fila:not(.nv-mais) .nv-foto')].map((x) => Math.round(x.getBoundingClientRect().top))).size, livro: document.querySelectorAll('.nv-foto b')[1].textContent, fora: document.querySelectorAll('.nv-semana, .nv-t, .nv-base, .nv-passo, .nv-linha, .dia-cabeca, .in-lema').length, larg: document.documentElement.scrollWidth <= innerWidth }));
     ok(q + 'fila nivelada, sem a faixa de imagens, sem lema, sem campo de ideias e sem passos', i1.n === 6 && i1.img === 1 && i1.reais === 6 && i1.topo && i1.alt === 1 && i1.livro === '<b>Pensa</b>' && !i1.fora && i1.larg, JSON.stringify(i1));
     await p.evaluate(() => window.dispatchEvent(new CustomEvent('fp-sync'))); await p.waitForTimeout(400);
-    ok(q + 'atualizar os dados não repete a entrada nem duplica', await p.evaluate(() => document.querySelectorAll('.nv-fila').length === 1 && !document.getAnimations().some((a) => a.id === 'fp-palavra')));
+    ok(q + 'atualizar os dados não repete a entrada nem duplica', await p.evaluate(() => document.querySelectorAll('.nv-fila').length === (innerWidth > 860 ? 1 : 2) && !document.getAnimations().some((a) => a.id === 'fp-palavra')));
     // mudar de tema com o Início aberto
     const tema = (e) => p.evaluate(async (x) => { (await import('./js/aspeto.js')).applyAspeto({ estilo: x, modo: 'claro' }); }, e);
     await tema('vidro'); await p.waitForTimeout(400); ok(q + 'noutro tema a fila sai', await p.evaluate(() => !document.querySelector('.nv-fila')));
-    await tema('nuvens'); await p.waitForTimeout(1200); ok(q + 'e volta com o Nuvens', await p.evaluate(() => document.querySelectorAll('.nv-foto').length === 6));
+    await tema('nuvens'); await p.waitForTimeout(1200); ok(q + 'e volta com o Nuvens', await p.evaluate(() => document.querySelectorAll('.nv-fila:not(.nv-mais) .nv-foto').length === 6));
     // pastas
     await vai('fotografia'); await p.waitForTimeout(1500); await p.click('#main [data-tab="albuns"]');
     ok(q + 'as fotografias voam para as pastas', await ha('fp-voo')); await p.waitForTimeout(3600);
