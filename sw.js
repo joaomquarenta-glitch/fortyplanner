@@ -1,10 +1,11 @@
 // Funciona sem internet: guarda a app no aparelho.
 // Muda VERSION a cada publicação: a app avisa que há uma versão nova.
-const VERSION = '2026.12.27-171';
+const VERSION = '2026.12.27-172';
 const CACHE = 'fortyplanner-' + VERSION;
 const BIBLIA = 'fortyplanner-biblia-1'; // os livros da Bíblia não mudam: ficam guardados entre versões (muda o número se o texto mudar)
 const VE = 'fortyplanner-ve-1'; // o modelo que vê as fotografias (js/gal-ve.js): 100 MB, não se descarregam outra vez a cada versão
-const REAIS = 'fortyplanner-reais-1'; // as fotografias de img/real e as nuvens que já se viram: ficam entre versões (muda o número se uma fotografia mudar)
+const REAIS = 'fortyplanner-reais-2'; // as fotografias de img/real e as nuvens que já se viram: ficam entre versões (muda o número se uma fotografia mudar)
+const VIDEOS = 'fortyplanner-videos-1'; // os vídeos de img/real que já se viram: também ficam entre versões (muda o número se um vídeo mudar)
 const SONS = 'fortyplanner-sons-1'; // as gravações do Relaxar: ficam entre versões (muda o número se um som mudar)
 const FILES = ['./', 'index.html', 'css/app.min.css', 'js/app.js', 'js/topo.js', 'js/ceu.js', 'fonts/forty-display.woff2', 'js/inicio-pc.js', 'js/passos.js', 'js/db.js', 'js/cofre.js', 'js/cofre-caixa.js', 'js/segredo.js', 'js/jogos-agenda.js', 'js/vg-memoria.js', 'js/vg-quando.js', 'js/vg-falhas.js', 'js/vg-consulta.js', 'js/vg-pedido.js', 'js/vg-valores.js', 'js/cofre-passagem.js', 'js/diario.js', 'js/instagram.js', 'js/trabalho.js', 'js/xlsx.js', 'js/familia.js', 'js/fam-importar.js', 'js/saude.js', 'js/saude-fichas.js', 'js/tabela.js', 'js/din-extrato.js', 'js/livros-importar.js', 'js/cal-ligacao.js', 'js/episodios.js', 'js/tarefas-modelo.js', 'js/gold.js', 'js/gold-regras.js', 'js/gold-equipa.js', 'js/gold-leitura.js', 'js/gold-valores.js', 'js/gold-pratos.js', 'js/vg-corpo.js', 'js/vg-filmes.js', 'js/vg-paises.js', 'js/vg-jogos.js', 'js/vg-sair.js', 'js/vg-gosto.js', 'js/vg-varios.js', 'js/vg-mudar.js', 'js/vg-modal.js', 'js/vg-clube.js', 'js/vg-conversa.js', 'js/saude-valores.js', 'js/lock.js', 'js/inicio.js', 'js/update.js', 'js/sync.js', 'js/ig-extra.js', 'js/ig-meta.js', 'js/ig-mentor.js', 'js/ig-projeto.js', 'js/ig-publicar.js', 'js/ig-editar.js', 'js/ig-estudio.js', 'js/ig-quadro.js', 'js/ig-semana.js', 'js/aspeto.js', 'js/calendario.js', 'js/foco.js', 'js/voz.js', 'js/livros.js', 'js/capas-pt.js', 'js/livros-extra.js', 'js/livros-ordem.js', 'js/dinheiro.js', 'js/ecra.js', 'js/scan.js', 'js/eventos.js', 'js/sync-ui.js', 'js/push.js', 'js/feriados.js', 'js/dia.js', 'js/metas.js', 'js/revisao.js', 'js/rev-dados.js', 'js/atalhos.js', 'js/pesquisa.js', 'js/estado.js', 'js/vazio.js', 'js/erros.js', 'js/copias.js', 'js/icones.js', 'js/toque.js', 'js/nuvens.js', 'js/fluidez.js', 'js/abas.js', 'js/nv-palco.js', 'js/mente.js', 'js/bento.js', 'js/filas.js', 'js/menu.js', 'js/ilustra.js', 'js/podcast.js', 'js/herois.js', 'js/her-dados.js', 'js/her-som.js', 'js/her-som-w.js', 'js/midia.js', 'js/anular.js', 'js/her-escrita.js', 'js/her-livro.js', 'js/qr.js', 'js/fotografia.js', 'js/galeria.js', 'js/gal-nuvem.js', 'js/gal-arruma.js', 'js/gal-ve.js', 'js/gal-ve-w.js', 've/categorias.json', 've/ort.wasm.min.mjs', 've/ort-wasm-simd-threaded.mjs', 'js/cinema.js', 'js/filmes.js', 'js/stremio.js', 'js/sv-sugere.js', 'js/sv-generos.js', 'js/sv-pessoa.js', 'js/musica.js', 'js/reunioes.js', 'js/sons.js', 'js/relaxar.js', 'js/rel-biblia.js', 'js/rel-calendario.js', 'js/rel-comum.js', 'js/rel-explica.js', 'js/rel-hoje.js', 'js/rel-lembretes.js', 'js/rel-missa.js', 'js/rel-play.js', 'js/rel-oracoes-txt.js', 'js/rel-oracoes.js', 'js/rel-privado.js', 'js/rel-santos.js', 'js/rel-terco.js', 'js/religiao.js', 'data/leituras.json', 'js/festivais.js', 'js/viagens.js', 'js/vg-plano.js', 'js/vg-assist.js', 'js/fs-net.js', 'js/paisagem.js', 'js/reais.js', 'js/sonhos.js', 'js/livros-painel.js', 'js/casa.js', 'js/casa-receitas.js', 'data/festivais.json', 'icons/sc-evento.png', 'icons/sc-despesa.png', 'icons/sc-angel.png', 'manifest.webmanifest', 'icons/fav-64.png', 'icons/badge-96.png', 'js/grafico.js', 'icons/forty-192.png', 'icons/forty-512.png'];
 
@@ -34,7 +35,7 @@ async function confere(espera) {
   await c.delete(GUARDADA);
 }
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== BIBLIA && k !== VE && k !== REAIS && k !== SONS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== BIBLIA && k !== VE && k !== REAIS && k !== SONS && k !== VIDEOS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', (e) => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
@@ -43,6 +44,21 @@ self.addEventListener('message', (e) => {
   if (e.data === 'CONFERE') e.waitUntil(confere(15 * 60 * 1000).catch(() => {})); // sem rede fica para a próxima abertura
   if (e.data === 'VERSION' && e.source) e.source.postMessage({ version: VERSION });
 });
+// O leitor pede os vídeos aos bocados. Da primeira vez vem o ficheiro inteiro, que começa logo a tocar e fica guardado; depois cada bocado sai da cópia.
+async function video(e) {
+  const url = e.request.url.split('#')[0], pede = /^bytes=(\d+)-(\d*)$/.exec(e.request.headers.get('range') || '');
+  const c = await caches.open(VIDEOS), g = await c.match(url).catch(() => null);
+  if (g) {
+    const b = await g.blob(), de = pede ? +pede[1] : 0, ate = pede && pede[2] ? Math.min(+pede[2], b.size - 1) : b.size - 1, t = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes' };
+    if (!pede) return new Response(b, { headers: { ...t, 'Content-Length': b.size } });
+    if (de > ate) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${b.size}` } });
+    return new Response(b.slice(de, ate + 1), { status: 206, headers: { ...t, 'Content-Range': `bytes ${de}-${ate}/${b.size}`, 'Content-Length': ate - de + 1 } });
+  }
+  if (pede && +pede[1] > 0) return fetch(e.request);
+  const r = await fetch(url);
+  if (r.status === 200) e.waitUntil(c.put(url, r.clone()).catch(() => {})); // sem espaço: vê-se na mesma
+  return r;
+}
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const same = new URL(e.request.url).origin === location.origin;
@@ -51,8 +67,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(BIBLIA).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
     return;
   }
-  // Os vídeos vão diretos à rede (pedem-se aos bocados e não cabem na cópia); as fotografias guardam-se à medida que se veem.
-  if (/\/img\/real\/[^/]+\.mp4$/.test(new URL(e.request.url).pathname)) return;
+  // Os vídeos e as fotografias guardam-se à medida que se veem: cada um gasta dados uma só vez.
+  if (/\/img\/real\/[^/]+\.mp4$/.test(new URL(e.request.url).pathname)) { e.respondWith(video(e)); return; }
   if (/\/img\/(real\/|ceu-)[^/]+\.webp$/.test(new URL(e.request.url).pathname)) {
     e.respondWith(caches.open(REAIS).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
     return;

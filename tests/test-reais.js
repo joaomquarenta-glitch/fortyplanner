@@ -7,9 +7,12 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
 (async () => {
   // Cada nome usado no código tem os três tamanhos (e o vídeo, se o prometer).
   const cod = fs.readFileSync(D + '/js/reais.js', 'utf8'), nomes = new Set([...cod.matchAll(/'([a-z0-9|-]+)'/g)].flatMap((m) => m[1].split('|')).filter((n) => fs.existsSync(`${D}/img/real/${n}.webp`)));
+  const conj = (k) => [...cod.match(new RegExp(k + ' = new Set\\(\\[([^\\]]*)'))[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const semVideo = ['lisboa-nevoeiro'], ha = new Set([...conj('VIDEOS'), ...conj('SO_ALTO'), ...semVideo]);
   const usados = new Set([...cod.match(/SECCAO = \{([^}]*)\}/)[1].matchAll(/: '([^']+)'/g)].flatMap((m) => m[1].split('|')).concat([...cod.match(/SITIOS = \[([\s\S]*?)\n\];/)[1].matchAll(/, '([a-z0-9|-]+)'\]/g)].flatMap((m) => m[1].split('|'))));
-  const faltam = [...usados, ...nomes].flatMap((n) => ['', '-p', '-m'].map((s) => n + s + '.webp')).concat([...cod.match(/VIDEOS = new Set\(\[([^\]]*)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1] + '.mp4')).filter((f) => !fs.existsSync(D + '/img/real/' + f));
+  const faltam = [...usados, ...nomes].flatMap((n) => ['', '-p', '-m', '-t', '-c'].map((s) => n + s + '.webp')).concat(conj('VIDEOS').flatMap((n) => ['', '-m', '-t', '-c'].map((s) => n + s + '.mp4')), conj('SO_ALTO').flatMap((n) => [n + '-t.mp4', n + '-c.mp4'])).filter((f) => !fs.existsSync(D + '/img/real/' + f));
   ok('todas as imagens e vídeos existem', usados.size > 30 && !faltam.length, faltam.join(' '));
+  ok('todas as secções e destinos têm vídeo', [...usados].every((n) => ha.has(n)), [...usados].filter((n) => !ha.has(n)).join(' '));
 
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const abre = async (w, h) => {
@@ -71,11 +74,32 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
       ok('Menu de cima: o painel tem a fotografia da secção', (await p.evaluate(() => document.querySelector('.tp-foto .re img')?.src || '')).includes('/casa'));
     } else {
       ok('Telemóvel: todas as caixas do Início têm imagem real', await p.$$eval('.in-g .in-dash .card:not(.in-faixa)', (l) => l.length === 12 && l.every((e) => e.querySelector(':scope > .re img'))));
-      ok('Telemóvel: sem vídeos fora do Wi-Fi', (await p.locator('video[src]').count()) === 0);
+      // Com dados móveis também mexe; só a poupança de dados o impede.
+      const rede = (x) => p.evaluate((y) => { Object.defineProperty(navigator, 'connection', { configurable: true, value: y }); dispatchEvent(new Event('hashchange')); }, x), tocam = () => p.evaluate(() => [...document.querySelectorAll('.re-cx video')].filter((v) => !v.paused && v.currentTime > 0).length);
+      await p.evaluate(async () => (await import('./js/aspeto.js')).applyAspeto({ estilo: 'nuvens', modo: 'claro' })); await rede({ type: 'cellular', saveData: false }); await vai(p, 'trabalho');
+      ok('Telemóvel: o vídeo do topo toca com dados móveis', await p.waitForFunction(() => { const v = document.querySelector('.re-topo .re-cx video.on'); return v && !v.paused && v.currentTime > 0; }, null, { timeout: 8000 }).then(() => true, () => false));
+      const corte = await p.evaluate(() => document.querySelector('.re-topo .re-cx video')?.currentSrc || ''); ok('Telemóvel: e é o corte ao alto', /trabalho-[tc]\.mp4/.test(corte), corte);
+      await rede({ type: 'cellular', saveData: true }); await vai(p, 'familia'); await p.waitForTimeout(900);
+      ok('Telemóvel: com a poupança de dados ficam as fotografias', (await tocam()) === 0);
+      await rede({ type: 'wifi', saveData: false }); await vai(p, 'inicio'); await p.waitForTimeout(1500);
+      ok('Telemóvel: só mexe o que está no ecrã', await p.evaluate(() => [...document.querySelectorAll('.re-cx video')].every((v) => { const r = v.getBoundingClientRect(); return v.paused || (r.bottom > -5 && r.top < innerHeight + 5 && r.right > -5 && r.left < innerWidth + 5); })));
       await p.click('#tab-more'); await p.waitForTimeout(300);
       ok('Telemóvel: menu «Mais» com fotografias', await p.$$eval('#more-sections a', (l) => l.length > 10 && l.every((e) => e.querySelector('.re img') && e.textContent.trim())));
     }
     await p.context().close();
   }));
+  // Cada vídeo descarrega-se uma só vez: a cópia guardada responde aos bocados que o leitor pede.
+  {
+    const c = await b.newContext(), p = await c.newPage(); await p.goto('http://localhost:8765/');
+    await p.evaluate(() => navigator.serviceWorker.ready); if (!(await p.evaluate(() => !!navigator.serviceWorker.controller))) await p.reload();
+    await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
+    const r = await p.evaluate(async () => {
+      const u = 'img/real/casa-c.mp4', pede = (x) => fetch(u, { headers: { range: x } });
+      const a = await (await pede('bytes=0-')).arrayBuffer(); await new Promise((f) => setTimeout(f, 600));
+      const g = !!(await (await caches.open('fortyplanner-videos-1')).match(u)), b = await pede('bytes=100-199'), t = new Uint8Array(await b.arrayBuffer());
+      return { g, s: b.status, cr: b.headers.get('content-range') === `bytes 100-199/${a.byteLength}`, igual: t.length === 100 && t.every((x, i) => x === new Uint8Array(a)[100 + i]) };
+    });
+    ok('o vídeo visto fica guardado e sai da cópia aos bocados', r.g && r.s === 206 && r.cr && r.igual, JSON.stringify(r)); await c.close();
+  }
   await b.close(); process.exit(mal);
 })().catch((e) => { console.log('✗ FALHOU', e.message); process.exit(1); });

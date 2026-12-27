@@ -522,8 +522,10 @@ export function renderHerois(main) {
     if (e.target.name === 'txt' && e.target.form?.id === 'he-nova' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); }
   };
   const onFocus = (e) => { if (e.target.id === 'he-texto') e.target.dataset.tocado = '1'; };
-  const onPlay = () => { main.dataset.ocupado = '1'; };
-  const onPause = () => { if (!transc) delete main.dataset.ocupado; };
+  // Só a entrevista conta; os vídeos de fundo estão sempre a tocar.
+  const daEntrevista = (e) => !!e.target.closest?.('#he-video');
+  const onPlay = (e) => { if (daEntrevista(e)) main.dataset.ocupado = '1'; };
+  const onPause = (e) => { if (daEntrevista(e) && !transc) delete main.dataset.ocupado; };
   // Chegaram dados de outro aparelho sem a página ser redesenhada: atualiza o que não está a ser mexido.
   const onSync = async (e) => {
     if (e.detail?.stores && !e.detail.stores.includes('herois')) return;

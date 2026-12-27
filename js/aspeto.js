@@ -15,7 +15,7 @@ export const ESTILOS = [
 ];
 const THEME_OF = { vidro: ['vidro-claro', 'vidro-escuro'], nuvens: ['nuvens-claro', 'nuvens-escuro'], atelier: ['atelier-claro', 'atelier-escuro'], prata: ['prata-claro', 'prata-escuro'], nexus: ['nexus', 'nexus'], brasa: ['brasa', 'brasa'] };
 const SO_ESCURO = ['nexus', 'brasa'];
-const BG_OF = { 'vidro-claro': '#eef0f6', 'vidro-escuro': '#050507', 'nuvens-claro': '#c3b1ec', 'nuvens-escuro': '#17143f', 'atelier-claro': '#f3eee5', 'atelier-escuro': '#121317', nexus: '#03050b', brasa: '#070708', 'prata-claro': '#e7e7ea', 'prata-escuro': '#0c0c0e' };
+export const BG_OF = { 'vidro-claro': '#eef0f6', 'vidro-escuro': '#050507', 'nuvens-claro': '#c3b1ec', 'nuvens-escuro': '#17143f', 'atelier-claro': '#f3eee5', 'atelier-escuro': '#121317', nexus: '#03050b', brasa: '#070708', 'prata-claro': '#e7e7ea', 'prata-escuro': '#0c0c0e' };
 
 // [id, nome, cor principal, três cores de fundo]
 export const PALETAS = [

@@ -56,7 +56,7 @@ export function renderCalendario(main) {
 
   main.innerHTML = `
     <div class="cal">
-      <div class="page-head">
+      <div class="page-head cal-topo">
         <div><h1 class="title">Calendário</h1><div class="subtitle">Feriados de Portugal e de Lisboa, eventos e tudo o que tens marcado.</div></div>
         <div class="cal-head-actions">
           <label class="cal-opt"><input type="checkbox" id="cal-carnaval"> Carnaval</label>

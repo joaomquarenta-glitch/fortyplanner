@@ -2,14 +2,45 @@
 // que começa por cima da fotografia e ganha fundo quando se desce. O resto é CSS e imagens (img/ceu-*.webp, tools/ceu/).
 import { fase } from './paisagem.js';
 import { podeAnimar } from './toque.js';
+import { BG_OF } from './aspeto.js';
 
 const POENTE = new Set(['viagens', 'familia', 'instagram', 'fotografia', 'religiao', 'herois', 'calendario']);
 const NOITE = new Set(['musica', 'filmes', 'festivais', 'sonhos', 'podcast', 'reunioes', 'trabalho', 'revisao']);
 const TOPO = '.re-topo, .com-cena, .sv-hero, .rx-hero, .bt-faixa';
 
+// A barra do Android continua a fotografia: fica com a cor média da faixa de cima (o CSS derrete a mesma cor nos primeiros pontos da imagem).
+const cores = new Map();
+function corDeCima(img) {
+  if (cores.has(img.currentSrc)) return cores.get(img.currentSrc);
+  let cor = '';
+  try {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 1; const x = c.getContext('2d', { willReadFrequently: true });
+    // só a parte que se vê: a imagem enche a caixa, por isso pode haver cortes em cima e aos lados
+    const w = img.clientWidth, h = img.clientHeight, k = Math.max(w / img.naturalWidth, h / img.naturalHeight), [fx, fy] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
+    x.drawImage(img, (img.naturalWidth - w / k) * fx, (img.naturalHeight - h / k) * fy, w / k, h / k * .08, 0, 0, 16, 1);
+    const d = x.getImageData(0, 0, 16, 1).data, m = [0, 1, 2].map((i) => { let s = 0; for (let j = i; j < 64; j += 4) s += d[j]; return Math.round(s / 16); });
+    // um pouco de violeta, como o resto do céu
+    cor = '#' + m.map((v, i) => Math.round(v * .72 + [38, 24, 92][i] * .28).toString(16).padStart(2, '0')).join('');
+  } catch (e) { return ''; } // imagem de outro sítio: fica a cor do tema
+  cores.set(img.currentSrc, cor); return cor;
+}
+
 export function initCeu(main) {
+  const barra = document.querySelector('meta[name="theme-color"]');
+  const pinta = () => {
+    const tema = document.documentElement.dataset.theme || '', topo = 'ceu' in document.body.dataset && main.querySelector(TOPO);
+    let cor = '';
+    if (topo) {
+      const img = topo.querySelector(':scope > .re img.on, :scope > .in-cena img.on');
+      if (img && img.complete && img.naturalWidth && img.clientWidth) { cor = corDeCima(img); if (cor) topo.style.setProperty('--barra', cor); }
+      if (topo.getBoundingClientRect().bottom < 90) cor = '';
+    }
+    cor ||= BG_OF[tema]; if (barra && cor && barra.content !== cor) barra.content = cor;
+  };
   const corpo = document.body;
-  const desce = () => corpo.classList.toggle('no-topo', scrollY < 40);
+  let quadro = 0;
+  const pedePinta = () => { quadro ||= requestAnimationFrame(() => { quadro = 0; pinta(); }); };
+  const desce = () => { corpo.classList.toggle('no-topo', scrollY < 40); pedePinta(); };
   // o céu por trás de tudo segue o dia lá fora: manhã, dia, pôr do sol, noite
   const hora = () => { document.documentElement.dataset.hora = fase().nome; };
   hora(); setInterval(hora, 5 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) hora(); });
@@ -26,6 +57,8 @@ export function initCeu(main) {
   new MutationObserver(pede).observe(main, { childList: true, subtree: true });
   ['fp-tema', 'hashchange'].forEach((e) => addEventListener(e, pede));
   addEventListener('scroll', desce, { passive: true });
+  main.addEventListener('load', pedePinta, true); // cada fotografia do topo que chega
+  main.addEventListener('transitionend', (e) => { if (e.target.closest?.('.re-cx')) pedePinta(); }); // e cada troca
   olha();
   main.addEventListener('click', entraPelaFoto);
 }
