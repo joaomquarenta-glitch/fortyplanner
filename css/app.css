@@ -5481,7 +5481,7 @@ body.screen-mode .in-g .in-head.com-cena { margin-top: 0 !important; }
     [data-theme^="nuvens"]:not(.sem-anim) :is(.re-topo, .rx-hero, .bt-faixa)::after { animation: mar 38s ease-in-out infinite alternate, sobe linear both; animation-timeline: auto, scroll(root block); animation-range: normal, 0px 600px; --sobe: -40px; }
   }
 }
-@keyframes fundo { to { translate: 0 var(--fundo, 74px); } } @keyframes relogio { to { translate: 0 96px; } } @keyframes sobe { to { translate: 0 var(--sobe); } }
+@keyframes fundo { to { translate: 0 var(--fundo, 74px); } } @keyframes relogio { to { translate: 0 18px; } } @keyframes sobe { to { translate: 0 var(--sobe); } }
 
 /* ---------- Gráficos grandes, com luz própria ---------- */
 forty-grafico, .gx-ceu { --gx: var(--accent); --gx-t: var(--muted); --gx-g: color-mix(in srgb, var(--text) 13%, transparent); --gx-f: var(--ink); --gx-s: var(--surface); }
@@ -5514,10 +5514,10 @@ forty-grafico svg { display: block; } forty-grafico text { font-family: var(--fo
   [data-theme^="nuvens"] .com-cena h1.title:has(.ola-n) { font-size: 52px !important; } [data-theme^="nuvens"] .com-cena .ola-n { display: block; white-space: nowrap; font-size: min(1em, calc((100vw - 40px) / (var(--n) * .58))); }
 }
 
-/* Início no telemóvel: uma segunda fila de secções, no lugar do céu vazio */
-[data-theme^="nuvens"] .in-g .com-cena .nv-mais { display: none; }
+/* Início: duas filas com o mesmo número de cartões, no lugar do céu vazio; no telemóvel deslizam juntas, sempre alinhadas */
+[data-theme^="nuvens"] .com-cena .nv-foto.nv-segunda .nv-foto-i::after { background: linear-gradient(transparent 42%, rgba(34,16,84,.3) 56%, rgba(30,14,78,.84)); }
 @media (max-width: 860px) {
-  [data-theme^="nuvens"] .in-g .com-cena .nv-mais:not([hidden]) { display: flex; padding-top: 12px; margin-bottom: -124px; }
-  [data-theme^="nuvens"] .com-cena .nv-mais .nv-foto-i::after { background: linear-gradient(transparent 42%, rgba(34,16,84,.3) 56%, rgba(30,14,78,.84)); }
-  [data-theme^="nuvens"] .in-g .com-cena .nv-fila:has(+ .nv-mais:not([hidden])) { margin-bottom: -80px; }
+  [data-theme^="nuvens"] .in-g .com-cena .nv-fila { display: grid; grid-template-columns: none; grid-auto-columns: 164px; grid-auto-flow: column dense; margin-bottom: -124px; }
+  .com-cena .nv-foto { grid-row: 1; } .com-cena .nv-foto.nv-segunda { grid-row: 2; }
 }
+@media (min-width: 861px) { [data-theme^="nuvens"] .in-g .com-cena .nv-fila { margin-bottom: -50px; } }

@@ -34,13 +34,15 @@ const U = 'http://localhost:8765/', ASP = JSON.stringify({ estilo: 'nuvens', mod
     ok(`${w} px: o tempo não toca nos botões e o nome cabe numa linha`, r.tempo >= 8 && r.nome.every((v) => v >= 12) && r.linhas <= 2 && /11°\/17°/.test(r.txt) && /Parcialmente nublado/.test(r.txt), JSON.stringify(r)); await q.screenshot({ path: `/tmp/topo-${w}.png` }); await q.context().close();
   }
 
-  // a segunda fila no telemóvel: enche o espaço entre os cartões e «O meu dia», sem repetir secções; no computador não existe
+  // duas filas com o mesmo número de cartões, alinhadas e juntas ao deslizar, sem espaço vazio até «O meu dia»
   for (const w of [412, 360, 1440]) {
-    const q = await nova({ viewport: { width: w, height: 915 } }); await q.goto(U); await q.waitForSelector(w > 860 ? '.nv-foto' : '.nv-mais .nv-foto'); await q.waitForTimeout(600);
-    if (w > 860) { ok('no computador fica uma fila só', await q.locator('.nv-fila').count() === 1); await q.setViewportSize({ width: 412, height: 915 }); await q.waitForSelector('.nv-mais .nv-foto'); ok('e a segunda aparece se a janela estreitar', true); await q.context().close(); continue; }
-    const r = await q.evaluate(() => { const c = (x) => x.getBoundingClientRect(), [a, m] = document.querySelectorAll('.nv-fila'), h = (n) => [...n.querySelectorAll('a')].map((x) => x.getAttribute('href')), barra = [...document.querySelectorAll('#tabbar a')].map((x) => x.getAttribute('href')), f = m.querySelector('a'), g = a.querySelector('a');
-      return { ve: !!m.offsetHeight, entre: c(f).top - c(g).bottom, baixo: c(document.querySelector('.in-hero')).top - c(f).bottom, igual: Math.abs(c(f).width - c(g).width) + Math.abs(c(f).height - c(g).height), n: h(m).length, rep: h(m).filter((x) => h(a).includes(x) || barra.includes(x)), diario: h(m).includes('#/diario'), corta: [...m.querySelectorAll('small, b')].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent), larg: document.documentElement.scrollWidth <= innerWidth }; });
-    ok(`${w} px: segunda fila igual à primeira, sem espaço vazio nem repetições`, r.ve && r.entre >= 8 && r.entre <= 20 && r.baixo >= 16 && r.baixo <= 40 && r.igual < 1 && r.n >= 6 && !r.rep.length && !r.diario && !r.corta.length && r.larg, JSON.stringify(r));
+    const q = await nova({ viewport: { width: w, height: 915 } }); await q.goto(U); await q.waitForSelector('.nv-segunda'); await q.waitForTimeout(600);
+    const r = await q.evaluate(() => { const c = (x) => x.getBoundingClientRect(), n = document.querySelector('.nv-fila'); n.scrollLeft = 9999; const a = [...n.querySelectorAll('.nv-foto:not(.nv-segunda)')], b = [...n.querySelectorAll('.nv-segunda')], h = [...a, ...b].map((x) => x.getAttribute('href'));
+      return { a: a.length, b: b.length, desvio: Math.max(...a.map((x, i) => Math.abs(c(x).left - c(b[i]).left) + Math.abs(c(x).width - c(b[i]).width) + Math.abs(c(x).height - c(b[i]).height))), entre: c(b[0]).top - c(a[0]).bottom, baixo: c(document.querySelector('.in-hero')).top - c(b[0]).bottom, rep: h.length - new Set(h).size, diario: h.includes('#/diario'), corta: b.flatMap((x) => [...x.querySelectorAll('small, b')]).filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent), larg: document.documentElement.scrollWidth <= innerWidth }; });
+    ok(`${w} px: duas filas iguais e alinhadas, sem espaço vazio nem repetições`, r.a === 6 && r.b === 6 && r.desvio < 1 && r.entre >= 8 && r.entre <= 20 && r.baixo >= 16 && r.baixo <= 60 && !r.rep && !r.diario && !r.corta.length && r.larg, JSON.stringify(r));
+    // ao descer a página o relógio não vai para trás dos botões
+    await q.evaluate(() => { const y = document.querySelector('.cx-b').getBoundingClientRect().top; scrollTo(0, y - 200); }); await q.waitForTimeout(500);
+    const k = await q.evaluate(() => { const t = document.querySelector('#in-time').getBoundingClientRect(), b = document.querySelector('.cx-b .btn').getBoundingClientRect(); return b.top - t.bottom; }); ok(`${w} px: o relógio não toca nos botões ao descer`, k >= 0, k);
     await q.context().close();
   }
 

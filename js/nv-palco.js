@@ -76,15 +76,16 @@ async function reune(urls) {
 
 const fila = (cartoes) => cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.img ? '' : ' sem'}" href="#/${c.h}"><span class="nv-foto-i">${c.img ? `<img src="${esc(c.img)}" alt="" decoding="async" referrerpolicy="no-referrer">` : reSeccao(c.h.split('/')[0])}<em>${esc(c.et)}</em></span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></a>`).join('');
 
-// No telemóvel há uma segunda fila: as secções que ainda não estão na primeira nem na barra de baixo, pela ordem do menu.
+// Por baixo vai outra fila com o mesmo número de cartões: as secções que ainda não estão na primeira nem na barra do telemóvel, pela ordem do menu.
 const FRASE = {
   instagram: 'Publicações', trabalho: 'As tuas tarefas', reunioes: 'Grava e resume', casa: 'Compras e mesa', saude: 'Consultas e tomas', gold: 'A tua equipa', relaxar: 'Pára um bocadinho',
   religiao: 'Orações e Bíblia', dinheiro: 'Entradas e saídas', mente: 'Tudo o que és', sonhos: 'O que vais viver', herois: 'Os teus pais', podcast: 'O teu programa', calendario: 'Os teus dias',
   revisao: 'Como correu o mês', musica: 'O que ouvir agora', festivais: 'Os concertos'
 };
 function filaMais(cartoes) {
-  const ids = visiveis().filter((id) => id !== TITULO), fora = new Set(['inicio', 'diario', ...ids.slice(0, NA_BARRA), ...cartoes.map((c) => c.h)]);
-  return ids.filter((id) => FRASE[id] && !fora.has(id)).map((id) => `<a class="nv-foto" href="#/${id}"><span class="nv-foto-i">${reSeccao(id)}</span><b>${esc(nomeDe(id))}</b><small>${esc(FRASE[id])}</small></a>`).join('');
+  const ids = visiveis().filter((id) => FRASE[id] && !cartoes.some((c) => c.h === id)), barra = visiveis().filter((id) => id !== TITULO).slice(0, NA_BARRA);
+  const escolhidas = [...ids.filter((id) => !barra.includes(id)), ...ids.filter((id) => barra.includes(id))].slice(0, cartoes.length);
+  return escolhidas.map((id) => `<a class="nv-foto nv-segunda" href="#/${id}"><span class="nv-foto-i">${reSeccao(id)}</span><b>${esc(nomeDe(id))}</b><small>${esc(FRASE[id])}</small></a>`).join('');
 }
 
 // Fica montado enquanto o Início está aberto; volta ao sítio a cada redesenho, sem repetir a entrada.
@@ -92,17 +93,12 @@ export function montaPalco(main) {
   const urls = [];
   const topo = document.createElement('nav');
   topo.className = 'nv-fila'; topo.setAttribute('aria-label', 'Do que tens na app');
-  const mais = document.createElement('nav'), estreito = matchMedia('(max-width: 860px)');
-  mais.className = 'nv-fila nv-mais'; mais.setAttribute('aria-label', 'Mais secções');
-  let dados = null, vA = '', vM = '', primeira = true, fora = false;
+  let dados = null, vA = '', primeira = true, fora = false;
   const desenha = () => {
     if (!dados) return;
-    const a = fila(dados); if (vA !== a) { topo.innerHTML = a; vA = a; }
-    const m = filaMais(dados); if (vM !== m) { mais.innerHTML = m; vM = m; } mais.hidden = !m;
-    if (estreito.matches && topo.parentNode && topo.closest('.com-cena')) topo.after(mais); else mais.remove(); // no computador nem chega a existir
+    const a = fila(dados) + filaMais(dados); if (vA !== a) { topo.innerHTML = a; vA = a; }
   };
   topo.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && !e.target.closest('.re')) { const c = e.target.closest('.nv-foto'); e.target.remove(); c.classList.add('sem'); if (!c.querySelector('.re')) c.querySelector('.nv-foto-i')?.insertAdjacentHTML('afterbegin', reSeccao(c.getAttribute('href').slice(2).split('/')[0])); } }, true);
-  const mudou = () => desenha(); estreito.addEventListener('change', mudou);
   const pronto = reune(urls).then((d) => { dados = d; if (!fora) desenha(); }).catch(() => {});
   return {
     pronto,
@@ -112,8 +108,8 @@ export function montaPalco(main) {
       desenha();
       if (cab.classList.contains('com-cena')) cab.append(topo); else cab.before(topo); // com a fotografia de Lisboa, o texto fica no céu e a fila em baixo
       if (primeira && fluido()) { const n = palavras(cab.querySelector('.in-name'), 260); palavras(cab.querySelector('.subtitle'), 260 + n * 95); }
-      primeira = false; desenha();
+      primeira = false;
     },
-    fim() { fora = true; topo.remove(); mais.remove(); estreito.removeEventListener('change', mudou); setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 1500); }
+    fim() { fora = true; topo.remove(); setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 1500); }
   };
 }
