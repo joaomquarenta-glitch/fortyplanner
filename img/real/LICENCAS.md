@@ -5,7 +5,7 @@ Estão cortados e comprimidos. A licença não deixa redistribuir os ficheiros e
 
 Vídeos, sem som e em círculo, feitos com `python3 tools/reais/videos.py` a partir dos originais 4K: `nome.mp4` (1920x1080, PC), `nome-t.mp4` (1272x1514, a largura do ecrã do telemóvel) e as cópias pequenas `nome-m.mp4` e `nome-c.mp4`, para botões e cartões.
 As imagens com o mesmo nome são a primeira imagem do vídeo: `nome.webp`, `-p` (1000 px), `-m` (480), `-t` e `-c` (ao alto).
-Os `som-*` são os quadros dos sons de Relaxar, feitos com `tools/reais/sons.sh`.
+Os `som-*` são os quadros dos sons de Relaxar, feitos com `tools/reais/sons.sh`. Os `som-*-t` (ao alto) e `som-*-l` (ao largo) são os mesmos em ecrã inteiro, feitos com `tools/reais/sons-ecra.sh`.
 Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um vídeo, o de `VIDEOS`.
 
 | Ficheiro | Número no Adobe Stock |
@@ -74,6 +74,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um ví
 | som-lareira | 366569606 |
 | som-mar | 186295886 |
 | som-passaros | 246040525 |
+| som-passaros-t e -l | 1359223075 |
 | som-rosa | 298047892 |
 | som-tacas | 289020324 |
 | som-trovoada | 254408400 |

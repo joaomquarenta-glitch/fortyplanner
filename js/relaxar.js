@@ -6,6 +6,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { vibra } from './toque.js';
 import { icon } from './icones.js';
+import { ecraSom, fechaEcraSom } from './som-ecra.js';
 import { SONS, tocar, parar, pararTudo, volume, aTocar, sino, tom, guardaSons } from './sons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -301,7 +302,7 @@ export function renderRelaxar(main) {
     const on = new Map(aTocar());
     return `<div class="rx-mix-h"><div class="rx-chips">${MISTURAS.map(([n], i) => `<button class="chip" data-mistura="${i}">${esc(n)}</button>`).join('')}</div>
       <div class="rx-mix-a"><label>Desligar em <select id="rx-desliga">${[[0, 'Nunca'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], [90, '1 h 30']].map(([v, l]) => `<option value="${v}"${st.desliga === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${on.size ? '<button class="btn ghost small" data-silencio="1">Parar tudo</button>' : ''}</div></div>
-      <div class="rx-sons">${SONS.map(([id, nome]) => `<div class="rx-som${on.has(id) ? ' on' : ''}" data-som="${id}"><button class="rx-som-b" data-tsom="${id}" aria-pressed="${on.has(id)}"><img class="rx-som-f" src="img/real/som-${id}.webp" alt="" decoding="async"><span class="rx-som-eq" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(nome)}</b></button><input type="range" min="0" max="1" step="0.01" value="${on.get(id) ?? 0.6}" style="--v:${on.get(id) ?? 0.6}" data-vol="${id}" aria-label="Volume de ${esc(nome)}"></div>`).join('')}</div>
+      <div class="rx-sons">${SONS.map(([id, nome]) => `<div class="rx-som${on.has(id) ? ' on' : ''}" data-som="${id}"><button class="rx-som-b" data-tsom="${id}" aria-pressed="${on.has(id)}"><img class="rx-som-f" src="img/real/som-${id}.webp" alt="" decoding="async"><span class="rx-som-eq" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(nome)}</b></button><button class="rx-som-x" data-ecra="${id}" aria-label="${esc(nome)} em ecrã inteiro">${icon('inteiro')}Ecrã inteiro</button><input type="range" min="0" max="1" step="0.01" value="${on.get(id) ?? 0.6}" style="--v:${on.get(id) ?? 0.6}" data-vol="${id}" aria-label="Volume de ${esc(nome)}"></div>`).join('')}</div>
       <p class="hint">A natureza são gravações reais, guardadas no aparelho para tocarem sem internet. Os sons continuam a tocar se mudares de secção.</p>`;
   }
   function vistaMeditar() {
@@ -358,8 +359,11 @@ export function renderRelaxar(main) {
   const soVista = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.target.isConnected) mexe(e.target); else filmes.get(e.target.dataset.som)?.pause(); }), { threshold: .15 });
   const mexeSons = () => { soVista.disconnect(); main.querySelectorAll('.rx-som').forEach((cx) => soVista.observe(cx)); };
 
+  // Em ecrã inteiro, os quadros por trás param; ao sair, o som continua e tudo volta a mexer.
+  const abreEcra = (id) => { soVista.disconnect(); filmes.forEach((v) => v.pause()); ecraSom(id, SONS.find(([x]) => x === id)[1], () => { if (disposed) return; paint(); $(`[data-ecra="${id}"]`)?.focus({ preventScroll: true }); }); };
+
   let desligaT = null;
-  const programaDesliga = () => { clearTimeout(desligaT); if (st.desliga && aTocar().length) desligaT = setTimeout(() => { pararTudo(8); pillSons(); }, st.desliga * 60000); };
+  const programaDesliga = () => { clearTimeout(desligaT); if (st.desliga && aTocar().length) desligaT = setTimeout(() => { pararTudo(8); fechaEcraSom(); pillSons(); if (!disposed && st.tab === 'sons') paint(); }, st.desliga * 60000); };
   const respirar = (id, min = st.min) => { const p = PADROES.find((x) => x.id === id); imersivo({ tipo: 'respirar', tipoNome: 'Respiração · ' + min + ' min', nome: p.nome, txt: p.txt, cena: 'orb', padrao: p, seg: Math.round(min * 60 / p.fases.reduce((a, [, s]) => a + s, 0)) * p.fases.reduce((a, [, s]) => a + s, 0), voz: st.voz, tons: st.tons, vib: st.vib }); };
   const guiado = (id) => { const x = GUIADOS.find((y) => y.id === id); imersivo({ tipo: 'guiado', tipoNome: 'Guiado · ' + x.min + ' min', nome: x.nome, txt: x.txt, cena: id === 'dormir' ? 'estrelas' : id === 'ansiedade' ? 'oceano' : 'aurora', passos: x.passos, som: id === 'dormir' ? ['chuva', 0.3] : ['vento', 0.2], voz: true }); };
 
@@ -370,6 +374,7 @@ export function renderRelaxar(main) {
     if (b.dataset.min) { st.min = Number(b.dataset.min); localStorage.setItem('fp-rx-min', st.min); paint(); return; }
     if (b.dataset.op) { st[b.dataset.op] = !st[b.dataset.op]; localStorage.setItem('fp-rx-' + b.dataset.op, st[b.dataset.op] ? '1' : '0'); b.setAttribute('aria-pressed', String(st[b.dataset.op])); if (b.dataset.op === 'voz' && st.voz && !vozPT()) toast('Não há voz em português de Portugal neste aparelho.'); return; }
     if (b.dataset.resp) { respirar(b.dataset.resp); return; }
+    if (b.dataset.ecra) { abreEcra(b.dataset.ecra); return; }
     if (b.dataset.tsom) { const id = b.dataset.tsom; if (aTocar().some(([x]) => x === id)) parar(id); else tocar(id, Number($(`[data-vol="${id}"]`)?.value || 0.6)); vibra('leve'); programaDesliga(); paint(); pillSons(); return; }
     if (b.dataset.mistura !== undefined) { pararTudo(1); setTimeout(() => { MISTURAS[Number(b.dataset.mistura)][1].forEach(([id, v]) => tocar(id, v)); programaDesliga(); paint(); }, 300); return; }
     if (b.dataset.silencio) { pararTudo(1.5); clearTimeout(desligaT); setTimeout(paint, 100); return; }
