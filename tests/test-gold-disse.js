@@ -1,4 +1,4 @@
-// O que o médico disse: conta-se à Angel ou escreve-se no Gold 80, ao lado das perguntas. A IA de fora nunca o vê; a equipa só com um sim. Dados inventados.
+// O que o médico disse: conta-se à Angel ou escreve-se no Goal 80, ao lado das perguntas. A IA de fora nunca o vê; a equipa só com um sim. Dados inventados.
 const { chromium } = require('playwright');
 (async () => {
   let mal = 0; const ok = (n, c, x) => { console.log((c ? 'OK   ' : 'FALHA ') + n, c ? '' : JSON.stringify(x)); if (!c) mal++; };
@@ -19,15 +19,15 @@ const { chromium } = require('playwright');
   const av = () => p.evaluate(async () => (await (await import('./js/push.js')).buildAvisos()).filter((a) => /^fp-sd/.test(a.tag)).map((a) => [a.fire.toISOString(), a.t + ' ' + a.b, a.u]));
   let a = await av(); ok('às 20h do dia convida a contar, sem dizer nada de saúde', a.some((x) => x[0] === '2026-12-26T20:00:00.000Z' && x[2] === './#/gold/disse') && !/cardio|consulta/i.test(JSON.stringify(a.map((x) => x[1]))), a);
 
-  // Conversa com o Gold 80 aberto
-  let r = await sabe('o cardiologista disse que o coração está bom', /Guardei no Gold 80, na consulta de Cardiologia\. Mais alguma coisa\?/); ok('fica à espera', r.espera); await sabe('e para repetir a análise daqui a seis meses', /Guardei/);
+  // Conversa com o Goal 80 aberto
+  let r = await sabe('o cardiologista disse que o coração está bom', /Guardei no Goal 80, na consulta de Cardiologia\. Mais alguma coisa\?/); ok('fica à espera', r.espera); await sabe('e para repetir a análise daqui a seis meses', /Guardei/);
   let t = await tudo(); ok('as duas frases na consulta certa', t.d.length === 2 && t.d.every(([k]) => k.startsWith('gold:disse:consulta:a:')) && t.d.some(([, v]) => v === 'O cardiologista disse que o coração está bom'), t.d);
   await sabe('é tudo', /2 perguntas por responder/); await sabe('sim', /^Posso caminhar\? O que te disse\?/); await sabe('sim, meia hora por dia em piso plano', /^Guardei\. Que exames faltam\?/); await sabe('não perguntei', /Não há mais perguntas/);
   t = await tudo(); ok('a resposta fica ao lado da pergunta', t.q[0].r === 'Sim, meia hora por dia em piso plano' && t.q[1].r === 'Sim' && t.q[2].r === '', t.q); await sabe('que horas são', /São/); ok('o que vem a seguir já não é para lá', (await tudo()).d.length === 2);
   await sabe('a nutricionista mandou-me beber mais água', /na consulta de Nutrição/); await sabe('anula', /anulado/i); ok('anula-se', (await tudo()).d.length === 2);
   await sabe('já fui à consulta', /O que te disseram/); await sabe('marca jantar amanhã às 20h', /Marquei/); ok('uma ordem sai da conversa', (await tudo()).d.length === 2);
   await sabe('quero contar-te o que o médico disse', /O que te disseram/); await sabe('não', /Quando quiseres/); await sabe('o médico da minha mãe disse que ela está melhor', /outra pessoa/); r = await sabe('o que disse o cardiologista', /Vou abrir/); ok('abre no sítio', r.go === '#/gold/disse');
-  await sabe('marca consulta no cardiologista na sexta às 10h', /Marquei/); await sabe('lembra-te que o médico da Rita é o doutor Silva', /Fica guardado/); await sabe('o que levo à consulta?', /Gold 80/); ok('nada disto foi parar à Saúde', (await tudo()).d.length === 2);
+  await sabe('marca consulta no cardiologista na sexta às 10h', /Marquei/); await sabe('lembra-te que o médico da Rita é o doutor Silva', /Fica guardado/); await sabe('o que levo à consulta?', /Goal 80/); ok('nada disto foi parar à Saúde', (await tudo()).d.length === 2);
 
   // No ecrã
   await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(500); await p.evaluate(() => { location.hash = '#/gold/disse'; }); await p.waitForSelector('.keypad, #gd-disse'); if (await p.$('.keypad')) await pin(); await p.waitForSelector('#gd-disse');
@@ -42,7 +42,7 @@ const { chromium } = require('playwright');
   await p.click('.gd-dl li:has-text("legumes") [data-tirad]'); await p.waitForFunction(() => document.querySelectorAll('.gd-dl li').length === 2); await p.click('.an-barra button'); await p.waitForFunction(() => document.querySelectorAll('.gd-dl li').length === 3); ok('apaga-se e anula-se', true);
 
   // Trancado: guarda à mesma, sem mostrar nada
-  await p.click('#gd-lock'); await p.waitForSelector('.keypad'); r = await sabe('a doutora disse que a tensão está ótima', /^Guardei no Gold 80\. Mais alguma coisa/); r = await sabe('é tudo', /Quando abrires o Gold 80 com o código/); ok('trancado, não lê perguntas', !/caminhar|exames/.test(JSON.stringify(r)));
+  await p.click('#gd-lock'); await p.waitForSelector('.keypad'); r = await sabe('a doutora disse que a tensão está ótima', /^Guardei no Goal 80\. Mais alguma coisa/); r = await sabe('é tudo', /Quando abrires o Goal 80 com o código/); ok('trancado, não lê perguntas', !/caminhar|exames/.test(JSON.stringify(r)));
   const cru = await p.evaluate(async () => JSON.stringify((await (await import('./js/db.js')).db.crus('saude')).filter(([k]) => /^gold:disse/.test(k)))); ok('fica cifrado', !/tensão|coração|legumes/.test(cru)); await pin(); await p.waitForSelector('#gd-disse, [data-tab=consulta]'); await p.click('[data-tab=consulta]'); ok('ao abrir, está lá', /tensão está ótima/.test(await p.innerText('.gd-dl')));
   await sabe('não era isso', /./); ok('não fica na lista do que não percebeu', !(await p.evaluate(async () => JSON.stringify(await (await import('./js/vg-falhas.js')).falhas()))).match(/tensão|coração/));
   ok('nada foi à rede', !fora.some((u) => /cora|tens|legumes|cardio|nutri|m%C3%A9dico|médico/i.test(u)), fora); ok('sem erros', !errs.length, errs);

@@ -1,4 +1,4 @@
-// Gold 80 · contas e regras, sem ecrã. Nada aqui é um diagnóstico: são limites prudentes para a app nunca
+// Goal 80 · contas e regras, sem ecrã. Nada aqui é um diagnóstico: são limites prudentes para a app nunca
 // propor mais do que as fontes aconselham (ver FONTES em gold-equipa.js). Os dados da pessoa vêm sempre de fora.
 import { semAcentos } from './tabela.js';
 

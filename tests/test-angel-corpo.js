@@ -1,4 +1,4 @@
-// Angel: peso, água, sono e caminhada por voz. O peso nunca sai do aparelho e, com o Gold 80 trancado, espera pelo código. Dados inventados.
+// Angel: peso, água, sono e caminhada por voz. O peso nunca sai do aparelho e, com o Goal 80 trancado, espera pelo código. Dados inventados.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = []; let mal = 0; const ok = (n, c, x) => { console.log((c ? 'OK   ' : 'FALHA ') + n, c ? '' : JSON.stringify(x)); if (!c) mal++; };
@@ -12,9 +12,10 @@ const { chromium } = require('playwright');
   const r = await p.evaluate(async (C) => { const { lerCorpo } = await import('./js/vg-corpo.js'); return C.map(([f, q, v]) => { const x = lerCorpo(f); return (q ? x?.q === q && (v === null ? !!x.falta : x.v === v) : x === null) ? null : [f, x]; }).filter(Boolean); }, C); ok('percebe as frases', !r.length, r);
 
   const diz = (f) => p.evaluate(async (x) => (await import('./js/voz.js')).responder(x), f), corpo = (n = 0) => p.evaluate(async (n) => { const d = new Date(); d.setDate(d.getDate() - n); const k = 'corpo:' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return (await import('./js/db.js')).db.get('settings', k); }, n);
+  for (const f of ['abre o Goal 80', 'abre o gol 80', 'abre o Gold 80']) { const x = await diz(f); ok(f, x.go === '#/gold' && /Goal 80/.test(x.text), x); }
   let a = await diz('Angel, bebi dois copos de água'); ok('água', /500 mililitros/.test(a.text) && (await corpo()).agua === 2, a); a = await diz('bebi um litro de água'); ok('soma', /1,5 litro/.test(a.text) && (await corpo()).agua === 6, a); a = await diz('anula'); ok('anula o último', (await corpo()).agua === 2 && /Anulado/.test(a.text), a); a = await diz('anula'); ok('só anula uma vez', /nada para anular/.test(a.text), a);
   a = await diz('dormi 7 horas e meia'); ok('sono', /7 horas e 30 minutos/.test(a.text) && (await corpo()).sono === 7.5 && (await corpo()).agua === 2, a); a = await diz('ontem caminhei 20 minutos'); ok('movimento de ontem', (await corpo(1)).mov === 20 && !(await corpo()).mov, a);
-  a = await diz('hoje pesei 98,4'); ok('trancado: não guarda nem diz que guardou, e abre o Gold 80', /com o código/.test(a.text) && a.go === '#/gold', a);
+  a = await diz('hoje pesei 98,4'); ok('trancado: não guarda nem diz que guardou, e abre o Goal 80', /com o código/.test(a.text) && a.go === '#/gold', a);
   ok('o peso não fica à vista', !await p.evaluate(async () => JSON.stringify([(await (await import('./js/db.js')).db.all('settings')), { ...localStorage }, { ...sessionStorage }]).includes('98.4')));
   await p.goto('http://localhost:8765/#/gold'); await p.waitForSelector('.keypad'); const pin = async () => { for (const k of '123456') await p.click(`[data-k="${k}"]`); await p.waitForTimeout(400); }; await pin(); await pin(); await p.waitForSelector('#gd-form'); ok('sem perfil manda preencher', /Primeiro diz-me quem és/.test(await p.innerText('#gd-toast')));
   for (const [k, v] of Object.entries({ kg: '99', altura: '176', meta: '78' })) await p.fill(`#gd-form [name=${k}]`, v); await p.click('#gd-form [type=submit]'); await p.waitForSelector('.gd-heroi');

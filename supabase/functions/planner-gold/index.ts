@@ -1,4 +1,4 @@
-// planner-gold: conversa com os especialistas virtuais do Gold 80.
+// planner-gold: conversa com os especialistas virtuais do Goal 80.
 // O texto fala de saúde. Por isso usam-se só modelos grátis em servidores com retenção zero («zdr» no OpenRouter):
 // não guardam o que recebem nem treinam com ele. Se não houver nenhum livre, não se envia a mais ninguém e a app diz isso.
 // Só com «aberto: true» (a pessoa aceitou na app, para aquela pergunta) é que se usam os outros modelos grátis.

@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
   const avisos = (em) => p.evaluate(async (d) => (await (await import('./js/push.js')).buildAvisos(new Date(d))).filter((a) => /^fp-gp/.test(a.tag)).map((a) => [a.fire.toISOString().slice(0, 16), a.t + ' ' + a.b, a.u]), em);
 
   // Conversa: propõe, e só marca com um sim
-  let r = await sabe('o médico disse para repetir a análise daqui a seis meses', /^Guardei no Gold 80, na consulta de Cardiologia\. Queres que te avise a 26 de junho\?$/); ok('espera pela resposta', r.espera && !(await peds()).length);
+  let r = await sabe('o médico disse para repetir a análise daqui a seis meses', /^Guardei no Goal 80, na consulta de Cardiologia\. Queres que te avise a 26 de junho\?$/); ok('espera pela resposta', r.espera && !(await peds()).length);
   await sabe('sim', /^Fica marcado: aviso-te um mês antes e a 26 de junho, .*Mais alguma coisa\?$/); ok('marcado', (await peds()).join() === '2027-06-26:m', await peds());
   await sabe('e mandou-me voltar em março', /avise a 1 de março\?/); await sabe('não', /^Está bem, sem aviso\. Mais alguma coisa\?/); ok('sem o sim não marca', (await peds()).length === 1);
   await sabe('marcou-me um exame para 12 de fevereiro', /avise a 12 de fevereiro\?/); await sabe('uma semana antes', /aviso-te a 5 de fevereiro/); await sabe('posso nadar', /^Guardei.*Mais alguma coisa/);
@@ -35,11 +35,11 @@ const { chromium } = require('playwright');
   await sabe('o cardiologista disse que o coração está bom', /Mais alguma coisa/); await sabe('é tudo', /uma pergunta por responder/); await sabe('sim', /Quando repito/); await sabe('repetir daqui a um ano', /^Guardei\. Queres que te avise a 26 de dezembro/); await sabe('sim', /Fica marcado.*Não há mais perguntas/); ok('três avisos', (await peds()).length === 3, await peds());
   let a = await avisos('2027-06-20T10:00:00Z'); ok('avisa no dia, sem dizer nada de saúde', a.length === 1 && a[0][0] === '2027-06-26T09:00' && !/análise|médico|exame|saúde/i.test(a[0][1]) && a[0][2] === './#/gold/pedidos', a); a = await avisos('2027-05-20T10:00:00Z'); ok('e um mês antes', a.length === 1 && a[0][0].startsWith('2027-05-27'), a);
 
-  // Os valores, com o Gold 80 aberto
+  // Os valores, com o Goal 80 aberto
   r = await sabe('quanto tinha de colesterol na última análise?', /^A 12 de novembro de 2026, o colesterol total estava em 212 mg\/dL\. Desceu 18 desde 10 de março de 2025, quando era 230\. Fica acima da referência do laboratório, que é até 190\. Na mesma análise: o colesterol LDL 110 mg\/dL\.$/); ok('em voz alta, a unidade por extenso', /212 miligramas por decilitro/.test(r.text), r.text);
   await sabe('e o LDL?', /colesterol LDL estava em 110.*primeiro valor/); await sabe('como está a minha glicose', /92 mg\/dL.*dentro da referência/); await sabe('e o colesterol total?', /212/); await sabe('e antes?', /10 de março de 2025.*230/);
   await sabe('como estava o meu colesterol em 2025', /10 de março de 2025.*230/); await sabe('o meu colesterol subiu?', /Desceu 18/); await sabe('qual foi a última hemoglobina', /hemoglobina estava em 14,2 g\/dL/); await sabe('quanto tenho de ferritina', /Não tenho nenhum valor guardado para a ferritina/); await sabe('como estão as minhas análises', /12 de novembro de 2026, com 4 valores\. Fora da referência do laboratório: o colesterol total 212/); await sabe('como está o colesterol da minha mãe', /Só guardo as tuas/);
-  await sabe('tenho o colesterol alto, o que devo comer?', /equipa do Gold 80/); await sabe('o meu colesterol está a 240, é mau?', /212 mg/);
+  await sabe('tenho o colesterol alto, o que devo comer?', /equipa do Goal 80/); await sabe('o meu colesterol está a 240, é mau?', /212 mg/);
   await sabe('lembra-me de tomar a vitamina D amanhã às 9h', /agenda|Marquei/); const g = await p.evaluate(async () => { const { falaValores: f } = await import('./js/vg-valores.js'); return Promise.all(['o que é a ferritina', 'como baixar o colesterol', 'marca análises amanhã às 9h', 'qual é o valor normal da glicose', 'quando joga o Sporting', 'o que tenho hoje', 'tenho de comprar vitamina D'].map((x) => f(x))); }); ok('o resto segue o caminho de sempre', g.every((x) => x === null), g);
 
   // No ecrã

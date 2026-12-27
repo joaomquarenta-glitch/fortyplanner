@@ -1,4 +1,4 @@
-// Angel: «quanto tinha de colesterol na última análise?». Responde com os valores guardados no Gold 80, no aparelho: o valor, a data,
+// Angel: «quanto tinha de colesterol na última análise?». Responde com os valores guardados no Goal 80, no aparelho: o valor, a data,
 // se subiu ou desceu e como fica face à referência do próprio laboratório. Nada disto vai à IA, à rede nem à lista do que não percebeu.
 import { db } from './db.js';
 import { semAc } from './vg-filmes.js';
@@ -27,7 +27,7 @@ const ANALISES = /^(?:e )?(?:(?:como|quais|qual|que|diz me|mostra me|mostra|le m
 const ANTES = /^(?:e )?(?:(?:qual|quanto) (?:era|foi|tinha|estava) )?(?:o |a |na |no )?(?:antes|anterior|penultim[oa]|vez anterior|analise anterior|antes disso)$/, MUDOU = /^(?:e )?(?:ja )?(?:subiu|desceu|baixou|aumentou|melhorou|piorou|mudou)(?: ou (?:subiu|desceu|baixou|aumentou|melhorou|piorou))?(?: muito)?$/, CURTA = /^(?:e )?(?:o|a|os|as|do|da|no|na|de)? ?/;
 
 let est = null; // {em, xs: nomes de que se falou}
-let espera = null; // pergunta feita com o Gold 80 trancado
+let espera = null; // pergunta feita com o Goal 80 trancado
 
 /** O período de que se fala: «em 2024», «em março», «no ano passado». */
 function periodo(n, agora) {
@@ -56,25 +56,25 @@ export async function falaValores(o, agora = new Date()) {
     const so = n.replace(CURTA, ''), curta = est && /^(?:e )/.test(n) && n.split(' ').length <= 5 || quais.some(([re]) => so.replace(re, '').trim() === '') && n.split(' ').length <= 4;
     const pessoal = MEU.test(n), geral = GERAL.test(n);
     // «Tenho o colesterol alto, o que devo comer?» fala da pessoa: fica cá, com a equipa.
-    if (geral && /\b(?:meus?|minhas?|tenho|estou|devo|posso)\b/.test(n) && !OUTRO.test(n)) return { text: 'Isso é para a equipa do Gold 80, que conhece o teu caso. Abre a Equipa e pergunta lá.', go: null, privado: true, links: [{ t: 'Abrir o Gold 80', h: '#/gold' }] };
+    if (geral && /\b(?:meus?|minhas?|tenho|estou|devo|posso)\b/.test(n) && !OUTRO.test(n)) return { text: 'Isso é para a equipa do Goal 80, que conhece o teu caso. Abre a Equipa e pergunta lá.', go: null, privado: true, links: [{ t: 'Abrir o Goal 80', h: '#/gold' }] };
     if (geral || !(pessoal || curta || PERG.test(n) && /\b(?:esta|estao|estava|estavam|anda|era|foi)\b/.test(n))) return null;
     if (OUTRO.test(n)) return { text: 'Só guardo as tuas análises, não as de outras pessoas.', go: null, privado: true };
   } else if (!todas && !segue) return null;
   let rows; try { rows = await db.all('saude'); } catch (e) {
     if (!e.trancado) throw e; espera = { em: Date.now(), o };
-    return { text: 'As tuas análises estão no Gold 80. Abre-o com o código, e a resposta aparece lá.', go: '#/gold', privado: true };
+    return { text: 'As tuas análises estão no Goal 80. Abre-o com o código, e a resposta aparece lá.', go: '#/gold', privado: true };
   }
   const gs = grupos(rows.map((r) => r[1]).filter((v) => v?.type === 'valor' && v.date && Number.isFinite(v.value)));
-  if (!gs.length) return { text: 'Ainda não tenho valores das tuas análises. Junta um relatório em Exames, no Gold 80, e confirma os números que a app encontrar.', go: null, privado: true, links: [{ t: 'Abrir o Gold 80', h: '#/gold' }] };
+  if (!gs.length) return { text: 'Ainda não tenho valores das tuas análises. Junta um relatório em Exames, no Goal 80, e confirma os números que a app encontrar.', go: null, privado: true, links: [{ t: 'Abrir o Goal 80', h: '#/gold' }] };
   const per = periodo(n, agora), ate = (g) => (per ? g.xs.filter((x) => per.ok(x.date)).at(-1) : g.u);
   if (todas) {
     const com = gs.filter(ate); if (!com.length) return { text: `Não tenho análises ${per.diz}.`, go: null, privado: true };
     const ult = com.map((g) => ate(g).date).sort().at(-1), dela = com.filter((g) => ate(g).date === ult), fora = dela.filter((g) => { const x = ate(g), max = x.max ?? g.max, min = x.min ?? g.min; return max != null && x.value > max || min != null && x.value < min; }), semRef = dela.filter((g) => (ate(g).max ?? g.max) == null && (ate(g).min ?? g.min) == null).length;
     est = { em: Date.now(), xs: dela.slice(0, 1).map((g) => g.name) };
-    return { ...fecha(`As últimas são de ${dia(ult)}, com ${dela.length === 1 ? 'um valor' : `${dela.length} valores`}. ${fora.length ? `Fora da referência do laboratório: ${lista(fora.slice(0, 5).map((g) => conta(g, ate(g))))}${fora.length > 5 ? `, e mais ${fora.length - 5}` : ''}.` : semRef === dela.length ? 'Não têm referência do laboratório guardada.' : 'Nenhum está fora da referência do laboratório.'} Pergunta-me por qualquer uma.`), links: [{ t: 'Ver no Gold 80', h: '#/gold/progresso' }] };
+    return { ...fecha(`As últimas são de ${dia(ult)}, com ${dela.length === 1 ? 'um valor' : `${dela.length} valores`}. ${fora.length ? `Fora da referência do laboratório: ${lista(fora.slice(0, 5).map((g) => conta(g, ate(g))))}${fora.length > 5 ? `, e mais ${fora.length - 5}` : ''}.` : semRef === dela.length ? 'Não têm referência do laboratório guardada.' : 'Nenhum está fora da referência do laboratório.'} Pergunta-me por qualquer uma.`), links: [{ t: 'Ver no Goal 80', h: '#/gold/progresso' }] };
   }
   const nomes = segue ? est.xs : [...new Set(quais.flatMap((q) => q[1]))], meus = nomes.map((x) => gs.find((g) => g.name === x || chave(g.name) === chave(x))).filter(Boolean);
-  if (!meus.length) return { text: `Não tenho nenhum valor guardado para ${lista(quais.map((q) => q[2]))}. Se estiver num relatório, junta-o em Exames, no Gold 80.`, go: null, privado: true, links: [{ t: 'Abrir o Gold 80', h: '#/gold' }] };
+  if (!meus.length) return { text: `Não tenho nenhum valor guardado para ${lista(quais.map((q) => q[2]))}. Se estiver num relatório, junta-o em Exames, no Goal 80.`, go: null, privado: true, links: [{ t: 'Abrir o Goal 80', h: '#/gold' }] };
   const L = [{ t: 'Ver o gráfico', h: '#/gold/progresso' }]; est = { em: Date.now(), xs: meus.map((g) => g.name) };
   if (segue === 'antes') { const g = meus[0], x = g.xs.at(-2); return x ? { ...fecha(conta(g, x, true)), links: L } : { text: 'Só tenho um valor, por isso não há nada antes desse.', go: null, privado: true }; }
   const com = meus.filter(ate); if (!com.length) return { ...fecha(`Não tenho esse valor ${per.diz}. ${conta(meus[0], meus[0].u, true)}`), links: L };
@@ -82,5 +82,5 @@ export async function falaValores(o, agora = new Date()) {
   if (juntos.length) { const mesmo = juntos.every((x) => ate(x).date === ate(g).date); t += ` ${mesmo ? 'Na mesma análise' : 'E também'}: ${lista(juntos.map((x) => conta(x, ate(x)) + (mesmo ? '' : `, a ${dia(ate(x).date)}`)))}.`; }
   return { ...fecha(t), links: L };
 }
-/** O Gold 80 chama isto ao abrir com o código: a resposta à pergunta que ficou à espera (até 10 minutos). */
+/** O Goal 80 chama isto ao abrir com o código: a resposta à pergunta que ficou à espera (até 10 minutos). */
 export async function valorEmEspera() { const x = espera; espera = null; return x && Date.now() - x.em < ESPERA ? falaValores(x.o) : null; }

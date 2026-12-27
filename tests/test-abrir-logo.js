@@ -50,6 +50,14 @@ const srv = http.createServer((q, r) => {
   publica('t2b'); await instala(p); await p.reload(); await pronta(p); await p.evaluate(() => { window.__marca = 5; }); await p.keyboard.press('Shift'); await p.waitForTimeout(3000);
   ok('se já se mexeu na app, só avisa', await p.evaluate(() => window.__marca === 5 && !!document.querySelector('#update-banner.on')));
 
+  // 2c. a nova chega com a app aberta: entra ao mudar de secção, mas não com texto escrito nem com um som a tocar
+  const entrou = async () => { for (let i = 0; i < 24 && await p.evaluate(() => window.__marca === 6).catch(() => true); i++) await p.waitForTimeout(250); return !(await p.evaluate(() => window.__marca === 6).catch(() => true)); };
+  const abreCom = async (v, antes) => { await p.goto('about:blank'); await p.goto(URLB); await pronta(p); await p.waitForTimeout(3500); await pronta(p); publica(v); await instala(p); await p.evaluate(() => { window.__marca = 6; }); await antes(); await p.evaluate(() => { location.hash = '#/musica'; }); };
+  await abreCom('t2c', async () => {}); ok('ao mudar de secção, a nova entra', await entrou()); await pronta(p); await p.waitForTimeout(800);
+  ok('e fica na secção para onde se ia', await versao(p) === 't2c' && await p.evaluate(() => location.hash === '#/musica' && /M.sica/.test(document.querySelector('#main h1').textContent)));
+  await abreCom('t2d', () => p.evaluate(() => { const i = document.createElement('input'); document.body.append(i); i.dispatchEvent(new Event('input', { bubbles: true })); i.remove(); })); ok('com texto escrito, só avisa', !(await entrou()) && await p.evaluate(() => !!document.querySelector('#update-banner.on')));
+  await abreCom('t2e', () => p.evaluate(() => { const a = document.createElement('a'); a.className = 'foco-pill'; document.body.append(a); })); ok('com um som ou gravação, só avisa', !(await entrou()));
+
   // 3. duas janelas: não recarrega a outra, onde se pode estar a escrever
   await p.evaluate(() => { window.__marca = 2; });
   publica('t3'); await instala(p);

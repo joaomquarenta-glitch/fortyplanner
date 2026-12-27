@@ -1,5 +1,5 @@
 // Angel: «hoje pesei 104», «bebi dois copos de água», «dormi 7 horas e meia», «caminhei 20 minutos». Percebe-se tudo no aparelho.
-// O peso vai para o Gold 80 (loja da Saúde, cifrada). Com ela trancada fica só na memória até a pessoa abrir com o código.
+// O peso vai para o Goal 80 (loja da Saúde, cifrada). Com ela trancada fica só na memória até a pessoa abrir com o código.
 // Água, sono e movimento vão para 'corpo:AAAA-MM-DD', o mesmo registo dos cartões do Início (água em copos de 250 ml).
 import { db } from './db.js';
 
@@ -66,7 +66,7 @@ const horasTxt = (h) => { const m = Math.round(h * 60), a = Math.floor(m / 60), 
 
 async function guardaPeso({ v, date }) {
   const rows = (await db.all('saude')).filter(([k]) => String(k).startsWith('gold:')), k = 'gold:peso:' + date;
-  if (!rows.some(([x]) => x === 'gold:perfil')) return { text: 'Primeiro diz-me quem és no Gold 80. Leva um minuto, e o peso de hoje fica logo lá.', go: '#/gold' };
+  if (!rows.some(([x]) => x === 'gold:perfil')) return { text: 'Primeiro diz-me quem és no Goal 80. Leva um minuto, e o peso de hoje fica logo lá.', go: '#/gold' };
   const antes = rows.filter(([x]) => x.startsWith('gold:peso:') && x < k).sort((a, b) => a[0].localeCompare(b[0])).at(-1)?.[1]?.kg, ja = rows.find(([x]) => x === k)?.[1] ?? null, ref = antes ?? ja?.kg;
   // «104» e «140» soam parecidos: uma diferença grande só entra se for repetida.
   if (ref && Math.abs(v - ref) > Math.max(5, ref * 0.06) && !(duvida?.v === v && Date.now() - duvida.em < 180000)) { duvida = { v, em: Date.now() }; return { text: `Ouvi ${pt(v)} quilos, e da última vez eram ${pt(ref)}. Se está certo, repete a frase.` }; }
@@ -74,7 +74,7 @@ async function guardaPeso({ v, date }) {
   const d = antes ? Math.round((antes - v) * 10) / 10 : 0;
   return { text: `Guardei ${pt(v)} quilos${date === diaK() ? '' : ', de ontem'}. ${d > 0 ? `São menos ${pt(d)} do que da última vez. ` : d < 0 ? 'Uns quilos a mais ou a menos entre dias são só água. ' : ''}Obrigado por apareceres.` };
 }
-/** O Gold 80 chama isto ao abrir com o código: guarda o peso que ficou à espera (até 10 minutos). */
+/** O Goal 80 chama isto ao abrir com o código: guarda o peso que ficou à espera (até 10 minutos). */
 export async function pesoEmEspera() { const x = espera; espera = null; return x && Date.now() - x.em < 600000 ? guardaPeso(x) : null; }
 
 export async function falaCorpo(frase) {
@@ -82,16 +82,16 @@ export async function falaCorpo(frase) {
   if (/^(?:anula|desfaz|enganei-me|engano)(?: (?:isso|isto|o ultimo|o peso|a agua|o sono))?$/.test(n)) {
     if (espera) { espera = null; return { text: 'Está bem, não guardo.' }; }
     if (!ultimo || Date.now() - ultimo.em > 600000) return { text: 'Não tenho nada para anular.' };
-    const u = ultimo; try { if (u.antes) await db.set(u.s, u.k, u.antes); else await db.del(u.s, u.k); } catch (e) { return { text: 'O Gold 80 já está trancado. Abre-o e apaga a pesagem em Progresso.', go: '#/gold' }; }
+    const u = ultimo; try { if (u.antes) await db.set(u.s, u.k, u.antes); else await db.del(u.s, u.k); } catch (e) { return { text: 'O Goal 80 já está trancado. Abre-o e apaga a pesagem em Progresso.', go: '#/gold' }; }
     ultimo = null; avisa(u.s); return { text: 'Anulado. Ficou como estava.' };
   }
   const x = lerCorpo(frase); if (!x) return null; if (x.falta) return { text: x.falta };
   if (x.q === 'peso') {
     const { isUnlocked } = await import('./lock.js');
-    if (x.ver) return { text: 'O teu peso está no Gold 80, em Progresso.', go: '#/gold' };
+    if (x.ver) return { text: 'O teu peso está no Goal 80, em Progresso.', go: '#/gold' };
     const p = { v: x.v, date: diaK(x.menos), em: Date.now() };
     if (isUnlocked()) { try { const r = await guardaPeso(p); avisa('saude'); return r; } catch (e) { if (!e.trancado) throw e; } }
-    espera = p; return { text: `Ouvi ${pt(x.v)} quilos. Abre o Gold 80 com o código e eu guardo.`, go: '#/gold' };
+    espera = p; return { text: `Ouvi ${pt(x.v)} quilos. Abre o Goal 80 com o código e eu guardo.`, go: '#/gold' };
   }
   const k = 'corpo:' + diaK(x.menos), ja = (await db.get('settings', k)) || null, c = { agua: 0, sono: 0, mov: 0, passos: 0, ...ja }, quando = x.menos ? ' ontem' : ' hoje';
   if (x.q === 'sono') c.sono = x.v; else c[x.q] = Math.round((c[x.q] + x.v) * 1000) / 1000;

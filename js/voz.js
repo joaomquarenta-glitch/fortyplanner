@@ -13,7 +13,7 @@ const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const SECCOES = {
   inicio: ['inicio', 'Início'], painel: ['inicio', 'Início'], diario: ['diario', 'Diário'], instagram: ['instagram', 'Instagram'],
   trabalho: ['trabalho', 'Trabalho'], tarefas: ['trabalho', 'Trabalho'], familia: ['familia', 'Família'], contactos: ['familia', 'Família'],
-  saude: ['saude', 'Saúde'], gold: ['gold', 'Gold 80'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'], revisao: ['revisao', 'Revisão'],
+  saude: ['saude', 'Saúde'], gold: ['gold', 'Goal 80'], goal: ['gold', 'Goal 80'], 'gol 80': ['gold', 'Goal 80'], 'golo 80': ['gold', 'Goal 80'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'], revisao: ['revisao', 'Revisão'],
   filmes: ['filmes', 'Filmes e séries'], series: ['filmes', 'Filmes e séries'], cinema: ['cinema', 'os filmes em cartaz'],
   personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
@@ -429,7 +429,7 @@ async function responderUma(frase) {
 
   // Um pedido de ajuda nunca vai à IA de fora nem fica escrito em lado nenhum.
   if ((await import('./gold-regras.js')).eCrise(o)) return { text: 'Obrigado por me dizeres isto. O que sentes é importante. Liga agora 1411: é a linha de prevenção do suicídio, é gratuita e atende a qualquer hora. Se estás em perigo neste momento, liga 112.', go: null, privado: true, links: [{ t: 'Ligar 1411', h: 'tel:1411', forte: true }, { t: 'Ligar 112', h: 'tel:112' }] };
-  // «O médico disse que…»: vai para o Gold 80, cifrado. Enquanto a pessoa conta, tudo o que diz é para lá.
+  // «O médico disse que…»: vai para o Goal 80, cifrado. Enquanto a pessoa conta, tudo o que diz é para lá.
   const cons = await (await import('./vg-consulta.js')).falaConsulta(o, LER); if (cons) return { ...cons, privado: true };
   // «Quanto tinha de colesterol?»: os valores das análises nunca saem do aparelho.
   const vl = await (await import('./vg-valores.js')).falaValores(o); if (vl) return vl;
@@ -464,7 +464,7 @@ async function responderUma(frase) {
     return { text: 'Modo Ecrã ligado. Os ecrãs vão rodando sozinhos.', go: null };
   }
   if (/(tempo|chover|chuva|chove|temperatura|calor|frio|graus|meteorologia)/.test(n) && !/(foco|temporizador|minutos de)/.test(n)) { const r = await tempo(n, tiraData(o).date); HIST.push({ r: 'u', t: o }, { r: 'a', t: r.text }); return r; }
-  if (/^(?:o )?que (?:e que )?(?:levo|devo levar|tenho de levar|preciso de levar|e preciso levar|hei de levar)\b.*\b(?:consulta|medic[oa]|doutora?)\b|\bperguntas (?:para|a fazer) (?:n?a |ao |n?o )?(?:consulta|medic[oa]|doutora?)\b/.test(n)) return { text: 'Está tudo no Gold 80: as perguntas por fazer e os exames para levar. Vou abrir.', go: '#/gold/levar' };
+  if (/^(?:o )?que (?:e que )?(?:levo|devo levar|tenho de levar|preciso de levar|e preciso levar|hei de levar)\b.*\b(?:consulta|medic[oa]|doutora?)\b|\bperguntas (?:para|a fazer) (?:n?a |ao |n?o )?(?:consulta|medic[oa]|doutora?)\b/.test(n)) return { text: 'Está tudo no Goal 80: as perguntas por fazer e os exames para levar. Vou abrir.', go: '#/gold/levar' };
   if (/feriado/.test(n) && !/(tarefa|lembra|marca)/.test(n)) return { text: proximoFeriado(), go: null };
   if (/(aniversario|faz anos|fazem anos)/.test(n) && !/(tarefa|lembra|marca|agenda)/.test(n)) return { text: await aniversarios() };
   if (/(seguidor|proxima publicacao|proximo post|proxima foto|proximo reel|o que publico)/.test(n)) return igInfo(n);
@@ -505,7 +505,7 @@ async function responderUma(frase) {
     const d = dd || (/depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date());
     return resumoDia(d);
   }
-  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|gold|herois|podcast|calendario|revisao|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
+  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|gold|goal|golo? 80|herois|podcast|calendario|revisao|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
   if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver|ver)/.test(n) || n.split(' ').length <= 2)) {
     const [r, label] = SECCOES[sec[1]];
     return { text: `A abrir ${label}.`, go: '#/' + r };

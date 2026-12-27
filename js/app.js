@@ -96,7 +96,7 @@ const SECTIONS = [
   ['familia', 'Família'],
   ['casa', 'Casa'],
   ['saude', 'Saúde'],
-  ['gold', 'Gold 80'],
+  ['gold', 'Goal 80'],
   ['relaxar', 'Relaxar'],
   ['religiao', 'Religião'],
   ['livros', 'Livros'],
