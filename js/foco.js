@@ -57,7 +57,7 @@ async function finish(s) {
   if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 600]);
   const msg = was === 'foco' ? `Terminaste ${mins} ${mins === 1 ? "minuto" : "minutos"} de foco${s.task ? ' em “' + s.task + '”' : ''}. Faz uma pausa.` : 'A pausa acabou. Vamos a mais uma?';
   if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    try { new Notification('FortyPlanner', { body: msg, icon: 'icons/icon-192.png', tag: 'fp-foco' }); } catch { /* alguns telemóveis só aceitam via service worker */ }
+    try { new Notification('FortyPlanner', { body: msg, icon: 'icons/forty-192.png', tag: 'fp-foco' }); } catch { /* alguns telemóveis só aceitam via service worker */ }
   }
   // Prepara a fase seguinte, sem a arrancar sozinha.
   const next = was === 'foco' ? setMinutes(s, 5, 'pausa') : setMinutes(s, s.lastFoco || 25, 'foco');

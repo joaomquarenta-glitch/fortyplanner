@@ -216,7 +216,7 @@ async function fire(e, k) {
   if (e.sound !== false) chime();
   if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
   if ('Notification' in window && Notification.permission === 'granted') {
-    const opts = { body: quando(e, k), icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'fp-ev-' + e.id + '-' + k, silent: e.sound === false, data: { url: e.url || './#/calendario' } };
+    const opts = { body: quando(e, k), icon: 'icons/forty-192.png', badge: 'icons/badge-96.png', tag: 'fp-ev-' + e.id + '-' + k, silent: e.sound === false, data: { url: e.url || './#/calendario' } };
     try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.showNotification(e.title, opts); else new Notification(e.title, opts); } catch (err) { /* sem notificações */ }
   }
 }
