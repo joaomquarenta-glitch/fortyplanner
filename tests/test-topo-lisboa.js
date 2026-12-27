@@ -29,7 +29,7 @@ const NUVENS = JSON.stringify({ estilo: 'nuvens', modo: 'claro', paleta: null, l
   const tempo = async ([code, hora, nome]) => {
     const p = await abre({ code, hora }); await p.waitForSelector(`#in-cena .re[data-re="${nome}"] img.on`, { timeout: 8000 }).catch(() => {});
     const v = await p.evaluate(() => ({ n: document.querySelector('#in-cena .re').dataset.re, chuva: !!document.querySelector('#in-cena .pz-chuva'), carregou: document.querySelector('#in-cena img').naturalWidth > 0, larga: document.documentElement.scrollWidth > innerWidth, fila: document.querySelectorAll('.in-head .nv-fila a').length, lua: !!document.querySelector('.in-wx path.sun') }));
-    ok(`tempo ${code} às ${hora}: ${nome}`, v.n === nome && v.chuva === (code === 61) && v.carregou && !v.larga && v.fila === 6 && v.lua === (hora === '22:00' && code === 0), v);
+    ok(`tempo ${code} às ${hora}: ${nome}`, v.n === nome && v.chuva === (code === 61) && v.carregou && !v.larga && v.fila === 12 && v.lua === (hora === '22:00' && code === 0), v);
     await p.waitForTimeout(2600); const c = await contraste(p, '.in-head', 'svg, .nv-fila, .btn:not(.ghost)');
     ok(`lê-se (${code}, ${hora})`, c.n >= 6 && c.brancas && !c.mal.length, c); await p.context().close();
   };
