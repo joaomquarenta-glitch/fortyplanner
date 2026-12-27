@@ -50,7 +50,7 @@ const CLASSICO = epub([], 'Texto trazido');
 
     // livros antigos: parágrafos só com <br><br>, versos, e folhas de rosto no índice
     const velho = await p.evaluate(async (b64) => { const { abreLivro } = await import('./js/leitor-livro.js'), L = await abreLivro(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))])); return { b: L.B.map((x) => x.c + ':' + L.W[x.a]).join(' '), t: L.toc.map((x) => x.t).join('|') }; }, VELHO.toString('base64'));
-    ok(nome + ': parágrafos e versos dos livros antigos', velho.b.startsWith('h:ROSTO h:VOLUME h:I p:Um p:Dois l:verso l:outro p:Tres'), velho.b.slice(0, 120)); ok(nome + ': o índice só mostra capítulos e volumes', velho.t === 'VOLUME I|I|II|III', velho.t);
+    ok(nome + ': parágrafos e versos dos livros antigos', velho.b.startsWith('h:ROSTO h:VOLUME h:I p:Um p:Dois l:verso l:outro p:Tres'), velho.b.slice(0, 120)); ok(nome + ': o índice só mostra capítulos e volumes', velho.t === 'VOLUME I|Capítulo I|Capítulo II|Capítulo III', velho.t);
 
     // recusas claras
     await mete('a.epub', epub([['META-INF/rights.xml', '<x/>']])); await p.waitForFunction(() => /proteção da loja/.test(document.querySelector('#lv-toast').textContent)); ok(nome + ': EPUB protegido é recusado com a razão', true);

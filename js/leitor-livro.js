@@ -160,6 +160,7 @@ export async function abreLivro(blob) {
   // Folhas de rosto e títulos repetidos não são capítulos: sai o que tem menos de 40 palavras, menos «Volume I», «Parte 2» e parecidos.
   const t0 = L.toc, cheio = (x, k) => (t0[k + 1]?.i ?? L.W.length) - x.i >= 40; let vol = '';
   if (tipo !== 'pdf' && t0.filter(cheio).length > 2) { L.toc = t0.filter((x, k) => { if (/^((obras )?do mesmo auc?tor|(books |works )?by the same author|du m[êe]me auteur|[íi]ndice|(table of )?contents|table des mati[èe]res)\.?$/i.test(x.t)) return false; if (cheio(x, k)) return true; if (!/^(volume|vol\.|tomo|parte|livro|part|book|tome|partie|livre|libro)\s+\S{1,12}$/i.test(x.t) || x.t === vol) return false; vol = x.t; return true; }); const m = Math.min(...L.toc.map((x) => x.n)); L.toc = L.toc.map((x) => ({ ...x, n: x.n - m })); }
+  L.toc = L.toc.map((x) => (/^([IVXLC]+|\d{1,3})\.?$/.test(x.t) ? { ...x, t: (/^en/i.test(L.lingua) ? 'Chapter ' : /^fr/i.test(L.lingua) ? 'Chapitre ' : 'Capítulo ') + x.t.replace('.', '') } : x)); // «I» sozinho não diz nada
   const corte = new Set([...L.S, ...L.toc.map((x) => x.i)]); L.P = []; let p = null;
   L.B.forEach((b, k) => {
     // Uma parte nova por capítulo. Títulos seguidos ficam juntos, e um capítulo enorme divide-se entre parágrafos.
