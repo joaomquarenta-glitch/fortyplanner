@@ -4,6 +4,10 @@
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
+    <!-- Só para o som continuar com o ecrã bloqueado; o sistema dá-as sem perguntar. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <application android:label="Maré" android:icon="@mipmap/icone" android:theme="@style/Mare" android:allowBackup="true" android:enableOnBackInvokedCallback="true">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"
@@ -12,5 +16,10 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
         </activity>
+        <service android:name=".Som" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".Fundo" android:exported="true" android:label="Maré" android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/fundo" />
+        </service>
     </application>
 </manifest>

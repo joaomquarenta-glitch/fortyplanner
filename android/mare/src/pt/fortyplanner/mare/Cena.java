@@ -1,0 +1,166 @@
+package pt.fortyplanner.mare;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.PixelFormat;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.GLUtils;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.view.Display;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceControl;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.Calendar;
+import java.util.function.Consumer;
+
+import javax.microedition.khronos.egl.EGL10;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGLContext;
+import javax.microedition.khronos.egl.EGLDisplay;
+import javax.microedition.khronos.egl.EGLSurface;
+import javax.microedition.khronos.opengles.GL10;
+
+/** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
+abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
+    static final String[] NOMES = {"Mar", "Lua"};
+    static final String[] SONS = {"O mar", "A noite"};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.noite};
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : new Mar(c); }
+
+    static final float LARGO = 1272, ECRA = 2772;
+    static final String VERTICE = "attribute vec2 p; varying vec2 q; void main(){ q=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }";
+    /** Um cenário que desenha noutra superfície, a do fundo animado. */
+    static Cena fora(Context c, int qual, SurfaceHolder s) { emprestada = s; try { return nova(c, qual); } finally { emprestada = null; } }
+    private static SurfaceHolder emprestada; // só durante a construção, que já pede a superfície
+    private final SurfaceHolder outra;
+    @Override public SurfaceHolder getHolder() { return outra != null ? outra : emprestada != null ? emprestada : super.getHolder(); }
+    void acaba() { solta(); onDetachedFromWindow(); }
+    protected final Handler mao = new Handler(Looper.getMainLooper());
+    private final FloatBuffer quadro = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    protected int prog, largura = 1, altura = 1;
+    protected boolean visivel;
+
+    /** Onde o cenário assenta: «topo» é o que fica livre por cima das palavras; «carga» vai de 0 a 1. */
+    abstract float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta);
+    /** Onde assenta no ecrã bloqueado, sem palavras e com a hora do sistema em cima. */
+    abstract float[] fechadura(float alto, float carga);
+    abstract void estado(float[] e);
+    /** De onde parte a animação quando o ecrã acende. */
+    abstract float[] chega(float[] alvo);
+    /** Até onde se pode tocar para ouvir. */
+    abstract float fundo();
+    abstract Luz luz(Calendar c);
+    /** Os ícones do sistema, em cima, ficam sobre um fundo claro. */
+    boolean claro(float[] alvo) { return false; }
+    /** ouvir, calar, o convite, o nome do brilho */
+    abstract String[] frases();
+    void solta() { }
+    void garante() { }
+    protected void toca() { }
+    protected void pausa() { }
+
+    // ---------- Brilho e cor do ecrã ----------
+    /** Quanto a espuma pode passar do branco normal, em ecrãs HDR. */
+    private static final float BRILHO = 2f;
+    protected volatile boolean hdr;   // o ecrã aceita cores e brilho acima do normal
+    protected volatile float forte = 1;
+    private boolean querForte = true;
+    private Consumer<Display> ouvinte;
+
+
+    Cena(Context c) {
+        super(c); outra = emprestada;
+        quadro.put(new float[]{-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
+        hdr = Build.VERSION.SDK_INT >= 34 && outra == null && c.getDisplay() != null && c.getDisplay().isHdrSdrRatioAvailable() && aceita("EGL_EXT_pixel_format_float", "EGL_EXT_gl_colorspace_scrgb");
+        setEGLContextClientVersion(3);
+        if (hdr) {
+            getHolder().setFormat(PixelFormat.RGBA_F16);
+            setEGLConfigChooser((e, d) -> {
+                EGLConfig[] r = new EGLConfig[1]; int[] n = new int[1];
+                // 16 bits por cor, em vírgula flutuante; se não houver, a cor normal de 8 bits.
+                if (e.eglChooseConfig(d, new int[]{0x3024, 16, 0x3023, 16, 0x3022, 16, 0x3021, 16, 0x3339, 0x333B, 0x3040, 0x40, 0x3038}, r, 1, n) && n[0] > 0) return r[0];
+                hdr = false; e.eglChooseConfig(d, new int[]{0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3040, 0x40, 0x3038}, r, 1, n); return r[0];
+            });
+            setEGLWindowSurfaceFactory(new EGLWindowSurfaceFactory() {
+                @Override public EGLSurface createWindowSurface(EGL10 e, EGLDisplay d, EGLConfig k, Object janela) {
+                    EGLSurface s = null;
+                    if (hdr) try { s = e.eglCreateWindowSurface(d, k, janela, new int[]{0x309D, 0x3351, 0x3038}); } catch (IllegalArgumentException x) { /* segue para a cor normal */ }
+                    if (s == null || s == EGL10.EGL_NO_SURFACE) { hdr = false; s = e.eglCreateWindowSurface(d, k, janela, null); }
+                    return s;
+                }
+                @Override public void destroySurface(EGL10 e, EGLDisplay d, EGLSurface s) { e.eglDestroySurface(d, s); }
+            });
+        }
+        setPreserveEGLContextOnPause(true);
+        setRenderer(this);
+        setRenderMode(RENDERMODE_WHEN_DIRTY);
+    }
+
+    private static boolean aceita(String... quais) {
+        EGL10 e = (EGL10) EGLContext.getEGL(); EGLDisplay d = e.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY);
+        if (!e.eglInitialize(d, new int[2])) return false;
+        String t = " " + e.eglQueryString(d, EGL10.EGL_EXTENSIONS) + " ";
+        for (String q : quais) if (!t.contains(" " + q + " ")) return false;
+        return true;
+    }
+    boolean temForte() { return hdr; }
+    void querForte(boolean q) { querForte = q; mede(); }
+    /** O sistema diz a cada momento quanto brilho extra há; sem folga, a espuma fica no branco normal. */
+    private void mede() {
+        if (!hdr || Build.VERSION.SDK_INT < 34 || getDisplay() == null) { forte = 1; return; }
+        boolean sim = querForte && !getContext().getSystemService(PowerManager.class).isPowerSaveMode();
+        forte = sim ? (float) Math.pow(Math.max(1, Math.min(BRILHO, getDisplay().getHdrSdrRatio())), 1 / 2.2) : 1;
+        SurfaceControl sc = getSurfaceControl(); float pede = sim ? BRILHO : 1;
+        if (sc != null && sc.isValid()) new SurfaceControl.Transaction().setExtendedRangeBrightness(sc, pede, pede).apply();
+        requestRender();
+    }
+    private void escuta(boolean liga) {
+        if (Build.VERSION.SDK_INT < 34 || !hdr || getDisplay() == null) return;
+        if (ouvinte != null) { getDisplay().unregisterHdrSdrRatioChangedListener(ouvinte); ouvinte = null; }
+        if (liga) { ouvinte = d -> mede(); getDisplay().registerHdrSdrRatioChangedListener(getContext().getMainExecutor(), ouvinte); mede(); }
+    }
+    /** 120 imagens por segundo enquanto a água se move com o dedo ou com a maré; 60, as do filme, em repouso. */
+    void ritmo(boolean depressa) {
+        Surface s = getHolder().getSurface();
+        if (s != null && s.isValid()) try { s.setFrameRate(depressa ? 120 : 60, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { /* fica ao critério do sistema */ }
+    }
+    @Override public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int a) { super.surfaceChanged(h, f, w, a); mao.post(() -> { if (visivel) { escuta(true); ritmo(false); } }); }
+
+    void mostra() { visivel = true; onResume(); toca(); requestRender(); }
+    void esconde() { visivel = false; escuta(false); pausa(); onPause(); }
+
+    protected void compila(String ponto) {
+        prog = GLES20.glCreateProgram();
+        for (int i = 0; i < 2; i++) {
+            int s = GLES20.glCreateShader(i == 0 ? GLES20.GL_VERTEX_SHADER : GLES20.GL_FRAGMENT_SHADER);
+            GLES20.glShaderSource(s, i == 0 ? VERTICE : ponto); GLES20.glCompileShader(s);
+            int[] ok = new int[1]; GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0);
+            if (ok[0] == 0) android.util.Log.e("Mare", GLES20.glGetShaderInfoLog(s));
+            GLES20.glAttachShader(prog, s);
+        }
+        GLES20.glLinkProgram(prog); GLES20.glUseProgram(prog);
+        int p = GLES20.glGetAttribLocation(prog, "p");
+        GLES20.glEnableVertexAttribArray(p); GLES20.glVertexAttribPointer(p, 2, GLES20.GL_FLOAT, false, 0, quadro);
+    }
+    /** Prepara a textura na unidade i; com «imagem» a 0 fica vazia. */
+    protected void textura(int i, int tipo, int id, int imagem) {
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + i); GLES20.glBindTexture(tipo, id);
+        GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR); GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        if (imagem == 0) return;
+        BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false;
+        Bitmap b = BitmapFactory.decodeResource(getResources(), imagem, o);
+        GLUtils.texImage2D(tipo, 0, b, 0); b.recycle();
+    }
+    protected int u(String n) { return GLES20.glGetUniformLocation(prog, n); }
+    @Override public void onSurfaceChanged(GL10 g, int w, int h) { largura = w; altura = h; GLES20.glViewport(0, 0, w, h); }
+}

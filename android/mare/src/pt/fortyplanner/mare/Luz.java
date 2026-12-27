@@ -25,6 +25,9 @@ final class Luz {
         return mistura(POENTE, NOITE, passo(poe + 15, poe + 70, t));
     }
 
+    /** A noite de sempre, para os cenários escuros. */
+    static Luz noite() { return mistura(NOITE, NOITE, 0); }
+
     static float passo(double a, double b, double x) {
         double p = Math.max(0, Math.min(1, (x - a) / (b - a)));
         return (float) (p * p * (3 - 2 * p));
