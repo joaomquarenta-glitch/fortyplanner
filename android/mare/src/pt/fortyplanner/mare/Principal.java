@@ -47,7 +47,8 @@ import java.util.List;
 public class Principal extends Activity {
     private Cena cena;
     private FrameLayout tudo, folha;
-    private TextView data;
+    private LinearLayout pe; // atualizar, data e passos
+    private TextView data, dia, versao, versaoNota, passos, passosNota;
     private LinearLayout grelha, recados, lista;
     private EditText procura;
     private int aberta = -1, topoBarra, fundoBarra, teclado;
@@ -141,8 +142,9 @@ public class Principal extends Activity {
         if (w != larguraAnt || topoBarra != topoAnt || fundoBarra != fundoAnt || grelha == null) {
             larguraAnt = w; topoAnt = topoBarra; fundoAnt = fundoBarra; u = w / 1272f;
             folha.removeAllViews(); lista = null; procura = null;
-            data = texto("", 54, media); data.setGravity(Gravity.CENTER);
-            folha.addView(data, em(-1, e(90), Gravity.BOTTOM, 0, 0, fundoBarra + e(44)));
+            pe = new LinearLayout(this); versao = texto("", 52, media); versaoNota = texto("", 42, normal); dia = texto("", 52, media); data = texto("", 42, normal); passos = texto("", 52, media); passosNota = texto("", 42, normal);
+            coluna(Gravity.START, versao, versaoNota, this::atualiza); coluna(Gravity.CENTER_HORIZONTAL, dia, data, null); coluna(Gravity.END, passos, passosNota, this::tocaPassos);
+            folha.addView(pe, em(w - e(192), e(132), Gravity.BOTTOM, e(96), 0, fundoBarra + e(36))); poeVersao(); poePassos(Passos.ultimos(p));
             grelha = new LinearLayout(this);
             for (int c = 0; c < 2; c++) {
                 LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
@@ -156,7 +158,7 @@ public class Principal extends Activity {
             folha.addView(grelha, em(-2, -2, Gravity.BOTTOM, e(96), 0, fundoBarra + e(PALAVRAS)));
             recados = new LinearLayout(this); recados.setOrientation(LinearLayout.VERTICAL);
             folha.addView(recados, em(-2, -2, Gravity.BOTTOM, e(100), 0, fundoBarra + e(PALAVRAS + 750 + 24)));
-            relogio(); poeRecados(); for (View v : new View[]{grelha, recados, data}) depressa(v);
+            relogio(); poeRecados(); for (View v : new View[]{grelha, recados, pe}) depressa(v);
             if (aberta >= 0) { int a = aberta; aberta = -1; abre(a); }
         }
         if (procura != null) { FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) procura.getLayoutParams(); l.bottomMargin = Math.max(teclado, fundoBarra) + e(24); procura.setLayoutParams(l); View r = (View) lista.getParent(); FrameLayout.LayoutParams k = (FrameLayout.LayoutParams) r.getLayoutParams(); k.bottomMargin = l.bottomMargin + e(170); r.setLayoutParams(k); }
@@ -166,7 +168,7 @@ public class Principal extends Activity {
     private void relogio() {
         if (data == null) return;
         Calendar c = Calendar.getInstance(); cena.luz(c);
-        data.setText(new SimpleDateFormat("EEEE, d 'de' MMMM", Palavras.PT).format(c.getTime()));
+        dia.setText(new SimpleDateFormat("EEEE", Palavras.PT).format(c.getTime())); data.setText(new SimpleDateFormat("d 'de' MMMM", Palavras.PT).format(c.getTime()));
         if (procura != null) pintaProcura();
         barras();
     }
@@ -174,6 +176,60 @@ public class Principal extends Activity {
     private void barras() {
         int a = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, b = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
         getWindow().getInsetsController().setSystemBarsAppearance(naAreia ? b : 0, a | b);
+    }
+
+    // ---------- Em baixo: atualizar, data e passos ----------
+    /** Uma das três colunas de baixo: uma linha maior e outra mais pequena. */
+    private void coluna(int lado, TextView cima, TextView baixo, Runnable toque) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setGravity(lado | Gravity.CENTER_VERTICAL);
+        for (TextView v : new TextView[]{cima, baixo}) { v.setGravity(lado | Gravity.CENTER_VERTICAL); c.addView(v, new LinearLayout.LayoutParams(-2, e(v == cima ? 70 : 58))); }
+        if (toque != null) { c.setOnClickListener(x -> { x.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); toque.run(); }); c.setDefaultFocusHighlightEnabled(false); }
+        pe.addView(c, new LinearLayout.LayoutParams(0, -1, 1));
+    }
+    private void poeVersao() {
+        if (versao == null) return;
+        String esta = "versão " + Versao.esta(this).versionName;
+        switch (Versao.passo) {
+            case A_VER: versao.setText("A ver…"); versaoNota.setText(esta); break;
+            case A_DESCARREGAR: versao.setText(Versao.parte + "%"); versaoNota.setText("a descarregar"); break;
+            case A_INSTALAR: versao.setText("A instalar"); versaoNota.setText("um instante"); break;
+            case EM_DIA: versao.setText("Em dia"); versaoNota.setText(esta); break;
+            default: versao.setText("Atualizar"); versaoNota.setText(Versao.nova == null ? esta : "há a " + Versao.nova.optString("nome"));
+        }
+    }
+    private final Versao.Ecra ecra = new Versao.Ecra() {
+        @Override public void mudou() { poeVersao(); }
+        @Override public void diz(String s) { aviso(s); }
+        @Override public void confirma() {
+            Intent i = Versao.pergunta; if (i == null) return;
+            Versao.pergunta = null; try { startActivity(i); } catch (RuntimeException e) { Versao.passo = Versao.Passo.PARADO; poeVersao(); aviso("O telemóvel não abriu a instalação. Toca outra vez em «Atualizar»."); }
+        }
+    };
+    private boolean aAutorizar;
+    /** Da primeira vez, o Android quer que se autorize o Maré a instalar; depois de autorizado, segue sozinho. */
+    private void atualiza() {
+        if (Versao.ocupado()) return;
+        if (getPackageManager().canRequestPackageInstalls()) { Versao.atualiza(this); return; }
+        aAutorizar = true; aviso("Liga «Permitir desta fonte» e volta atrás. É só desta vez.");
+        try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.fromParts("package", getPackageName(), null))); } catch (RuntimeException e) { aAutorizar = false; }
+    }
+
+    private void poePassos(long n) {
+        if (passos == null) return;
+        boolean ha = Passos.ha(this), pode = ha && Passos.pode(this); ((View) passos.getParent()).setVisibility(ha ? View.VISIBLE : View.INVISIBLE);
+        passos.setText(!pode ? "Passos" : n < 0 ? "…" : String.format(Palavras.PT, "%,d", n).replaceAll("[^0-9]", "\u00a0")); passosNota.setText(!pode ? "tocar para ligar" : n == 1 ? "passo" : "passos");
+    }
+    private void lePassos() {
+        if (!Passos.ha(this) || !Passos.pode(this)) { poePassos(-1); return; }
+        poePassos(Passos.ultimos(p)); Passos.le(this, p, n -> h.post(() -> poePassos(n < 0 ? Passos.ultimos(p) : n)));
+    }
+    private void tocaPassos() { if (Passos.pode(this)) lePassos(); else requestPermissions(new String[]{Passos.LER}, 2); }
+    @Override public void onRequestPermissionsResult(int q, String[] s, int[] r) {
+        if (q != 2 || r.length == 0) return;
+        if (Passos.pode(this)) { lePassos(); return; }
+        if (p.getBoolean("passos:recusou", false)) // à segunda, o Android já não pergunta: abre as autorizações
+            for (Intent i : new Intent[]{new Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, getPackageName()), new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")}) try { startActivity(i); break; } catch (RuntimeException e) { /* tenta a seguinte */ }
+        p.edit().putBoolean("passos:recusou", true).apply();
     }
 
     // ---------- O que fica na areia ----------
@@ -187,8 +243,8 @@ public class Principal extends Activity {
     private void recado(String s, Runnable r) { recados.addView(botao(s, 56, media, r), new LinearLayout.LayoutParams(-2, e(118))); }
 
     // ---------- A bateria no cenário ----------
-    /** Espaço em baixo para a data, por cima dos botões do telemóvel. */
-    private static final int PALAVRAS = 170;
+    /** Espaço em baixo para a data, a versão e os passos, por cima dos botões do telemóvel. */
+    private static final int PALAVRAS = 222;
     private boolean naAreia;
     private static boolean perto(float[] a, float[] b) { for (int i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) >= .002f) return false; return true; }
     /** Troca o cenário e guarda a escolha. */
@@ -239,7 +295,7 @@ public class Principal extends Activity {
         } else f.addView(r, em(-1, e(alto), Gravity.TOP, 0, e(topoLista + 220), 0));
         lista.setPadding(e(98), 0, 0, e(20)); folha.addView(f); depressa(f); enche();
         f.setAlpha(0); f.setTranslationY(e(90)); f.animate().alpha(1).translationY(0).setDuration(320).setInterpolator(new DecelerateInterpolator(1.8f));
-        some(grelha, true); some(recados, true); some(data, true); barras();
+        some(grelha, true); some(recados, true); some(pe, true); barras();
         vaiPara(false);
     }
     /** O sistema só mostra a parte da janela que as vistas ocupavam quando mediu, e cortava o que se move depois; assim mostra-a sempre toda. */
@@ -260,7 +316,7 @@ public class Principal extends Activity {
         if (procura != null) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(procura.getWindowToken(), 0);
         procura = null; lista = null;
         f.animate().alpha(0).translationY(e(60)).setDuration(150).withEndAction(() -> folha.removeView(f));
-        for (View v : new View[]{grelha, recados, data}) some(v, false);
+        for (View v : new View[]{grelha, recados, pe}) some(v, false);
         barras(); vaiPara(false);
     }
     /** Tira a lista sem animação, para logo abrir a completa. */
@@ -358,17 +414,20 @@ public class Principal extends Activity {
     private final BroadcastReceiver tempo = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; vaiPara(false); }
-            else relogio();
+            else { relogio(); lePassos(); }
         }
     };
     @Override protected void onStart() {
         super.onStart();
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED); f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_TIME_CHANGED); f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(tempo, f);
-        relogio(); poeRecados(); cena.garante(); cena.mostra();
+        relogio(); poeRecados(); cena.garante(); cena.mostra(); lePassos();
+        Versao.ecra = ecra; poeVersao(); if (Versao.pergunta != null) ecra.confirma(); Versao.espreita(this);
+        long eu = Versao.esta(this).getLongVersionCode(), antes = p.getLong("versao", 0); if (eu != antes) { p.edit().putLong("versao", eu).apply(); if (antes != 0) aviso("Maré atualizada para a versão " + Versao.esta(this).versionName + "."); }
+        if (aAutorizar) { aAutorizar = false; if (getPackageManager().canRequestPackageInstalls()) Versao.atualiza(this); }
         if (aberta < 0 && alvo != null) { agora = cena.chega(alvo); cena.estado(agora); vaiPara(true); }
     }
-    @Override protected void onStop() { super.onStop(); unregisterReceiver(tempo); cena.esconde(); if (aberta >= 0) fecha(); }
+    @Override protected void onStop() { super.onStop(); Versao.ecra = null; unregisterReceiver(tempo); cena.esconde(); if (aberta >= 0) fecha(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); fecha(); }
     @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= TRIM_MEMORY_BACKGROUND) cena.solta(); }
     @Override protected void onDestroy() { getSystemService(LauncherApps.class).unregisterCallback(mudaram); cena.solta(); super.onDestroy(); }

@@ -1,6 +1,6 @@
 # Maré
 
-Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Não usa a internet.
+Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só usa a internet para se atualizar.
 
 - A água recua com a bateria; a luz segue o nascer e o pôr do sol em Lisboa.
 - Construir: `ANDROID_HOME=… CHAVE=… CHAVE_SENHA=… CHAVE_NOME=… SAIDA=… sh construir.sh`. A chave nunca entra no repositório.
@@ -19,3 +19,12 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Nã
 - **Estrelas**: `ceu.py`, catálogo Hipparcos do pacote d3-celestial (BSD-3).
 - **Som** (`Som.java`): serviço em primeiro plano, continua com o ecrã bloqueado. **Ecrã bloqueado** (`Fundo.java`): o mesmo cenário como fundo animado.
 - Nunca pedir acesso às notificações, SMS ou acessibilidade: o Play Protect bloqueia a instalação.
+- **Passos** (`Passos.java`): lidos no Health Connect enquanto o ecrã está à vista; não saem do telemóvel.
+
+## Publicar uma versão
+
+O botão «Atualizar» (`Versao.java`) lê `app/mare.json` na `main` e no ramo de trabalho e fica com a versão mais alta. Descarrega só o que mudou; se falhar, o APK inteiro.
+
+1. Subir `versionCode` e `versionName`, construir e copiar para `app/forty-mare.apk`.
+2. `versao.py junta` com cada APK anterior que ainda possa estar instalado, para `app/mare-de-<código>.bin`. Commit e push.
+3. `versao.py anuncia` com o número desse commit, para `app/mare.json`. Commit e push. Demora até 5 minutos a aparecer (cache do GitHub).

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Ver as aplicações que se podem abrir. Não há permissão de internet: nada sai do telemóvel. -->
+    <!-- Ver as aplicações que se podem abrir. A internet serve só para ir buscar versões novas do Maré (Versao.java): nada sai do telemóvel. -->
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- O botão «Atualizar»: descarregar a versão nova e instalá-la por cima. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Os passos de hoje, no canto do ecrã. Não são guardados fora do telemóvel. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <application android:label="Maré" android:icon="@mipmap/icone" android:theme="@style/Mare" android:allowBackup="true" android:enableOnBackInvokedCallback="true">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"
@@ -16,6 +22,11 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
         </activity>
+        <!-- O Android só deixa pedir os passos a quem explica para que os quer: é este ecrã que ele abre. -->
+        <activity android:name=".Porque" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE" /><category android:name="android.intent.category.HEALTH_PERMISSIONS" /></intent-filter>
+        </activity>
+        <receiver android:name=".Versao" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".Som" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".Fundo" android:exported="true" android:label="Maré" android:permission="android.permission.BIND_WALLPAPER">
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
