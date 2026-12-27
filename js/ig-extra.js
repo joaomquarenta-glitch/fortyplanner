@@ -1,5 +1,6 @@
 // Instagram: números (estatísticas e auditoria), ideias (do gancho à legenda) e grupos de hashtags.
 import { icon } from './icones.js';
+import { grafico } from './grafico.js';
 export const MAX_HASHTAGS = 5; // limite do Instagram desde dezembro de 2025
 export const METRICAS = [['views', 'Visualizações'], ['reach', 'Contas alcançadas'], ['likes', 'Gostos'], ['comments', 'Comentários'], ['shares', 'Partilhas'], ['saves', 'Guardados'], ['follows', 'Novos seguidores']];
 export const ETAPAS = [['ideia', 'Ideia'], ['gancho', 'Gancho'], ['guiao', 'Guião'], ['legenda', 'Legenda'], ['pronto', 'Pronto']];
@@ -8,7 +9,7 @@ const dshort = (k) => { const d = new Date(k + 'T00:00'); return d.getDate() + '
 const DIAS_C = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const FAIXAS = [[6, 9], [9, 12], [12, 15], [15, 18], [18, 21], [21, 24]];
-const COR = { Reel: '#ff6b8b', Carrossel: '#8b6cff', Foto: '#3d8bff', Story: '#f2b632' };
+const COR = { Reel: '#e8557f', Carrossel: '#8f7bff', Foto: '#1f9ed0', Story: '#c98a10' }; // distinguem-se também com daltonismo
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n0 = (v) => Number(v) || 0;
@@ -102,14 +103,10 @@ export function statsHtml(posts, contas) {
 
   // visualizações das últimas 12
   const last = withM.slice(-12);
-  const maxV = Math.max(...last.map((p) => n0(p.m.views)), 1);
   const avgV = avg(last, (p) => n0(p.m.views));
-  const bw = 100 / last.length;
-  const bars = last.map((p, i) => { const h = n0(p.m.views) / maxV * 100; return `<rect x="${(i * bw + bw * 0.18).toFixed(2)}" y="${(100 - h).toFixed(2)}" width="${(bw * 0.64).toFixed(2)}" height="${h.toFixed(2)}" rx="1.2" fill="${COR[p.kind] || 'var(--accent)'}" style="--i:${i}"><title>${dshort(p.date)} · ${p.kind}: ${fmt(n0(p.m.views))} visualizações</title></rect>`; }).join('');
-  const avgY = (100 - avgV / maxV * 100).toFixed(2);
-  const chart = `<section class="card ig-chart"><div class="ig-card-head"><span class="eyebrow">Visualizações · últimas ${last.length}</span><span class="ig-legend">${Object.entries(COR).map(([k, c]) => `<i style="--c:${c}"></i>${k}`).join('')}</span></div>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="ig-bars" role="img" aria-label="Visualizações das últimas publicações">${bars}<line x1="0" x2="100" y1="${avgY}" y2="${avgY}" class="avg"></line></svg>
-    <div class="ig-chart-foot"><span>Média ${fmt(avgV)}</span></div></section>`;
+  const chart = `<section class="card ig-chart"><div class="ig-card-head"><span class="eyebrow">Visualizações · últimas ${last.length}</span></div>
+    ${grafico({ tipo: 'barras', nome: 'Visualizações das últimas publicações', rot: last.map((p) => dshort(p.date)), dic: last.map((p) => `${p.kind}, ${dshort(p.date)}`), series: [{ n: 'visualizações', v: last.map((p) => n0(p.m.views)), cores: last.map((p) => COR[p.kind] || 'var(--gx)') }], alvo: last.length > 1 ? { n: 'Média', v: Math.round(avgV) } : null })}
+    <div class="gx-leg">${Object.entries(COR).filter(([k]) => last.some((p) => p.kind === k)).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div></section>`;
 
   // melhor dia e hora
   const cell = {};
@@ -136,9 +133,8 @@ export function statsHtml(posts, contas) {
   // seguidores
   let foll = '';
   if (snaps.length > 1) {
-    const vals = snaps.map((s) => s.followers); const mn = Math.min(...vals), mx = Math.max(...vals);
-    const pts = snaps.map((s, i) => `${(i / (snaps.length - 1) * 100).toFixed(2)},${(90 - (mx === mn ? 0.5 : (s.followers - mn) / (mx - mn)) * 80).toFixed(2)}`).join(' ');
-    foll = `<section class="card ig-foll"><div class="ig-card-head"><span class="eyebrow">Seguidores</span><button class="btn ghost small" data-ig="seguidores">Registar hoje</button></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="ig-line"><polyline points="0,100 ${pts} 100,100" class="area"></polyline><polyline points="${pts}" class="ln"></polyline></svg><div class="ig-chart-foot"><span>${fmt(mn)}</span><span>${fmt(mx)}</span></div></section>`;
+    foll = `<section class="card ig-foll"><div class="ig-card-head"><span class="eyebrow">Seguidores</span><button class="btn ghost small" data-ig="seguidores">Registar hoje</button></div>
+      ${grafico({ nome: 'Seguidores', zero: false, x: snaps.map((s) => Date.parse(s.date)), rot: snaps.map((s) => dshort(s.date)), series: [{ n: 'seguidores', v: snaps.map((s) => s.followers) }] })}</section>`;
   } else {
     foll = `<section class="card ig-foll"><div class="ig-card-head"><span class="eyebrow">Seguidores</span></div><p class="hint">Regista o número de seguidores de vez em quando (por exemplo, todas as segundas) e aqui aparece a curva.</p><button class="btn ghost small" data-ig="seguidores">Registar hoje</button></section>`;
   }

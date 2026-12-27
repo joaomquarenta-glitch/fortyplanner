@@ -8,7 +8,7 @@ import { re } from './reais.js';
 import { topoVazio } from './vazio.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
-import { vibra } from './toque.js';
+import { morph, vibra } from './toque.js';
 import { icon } from './icones.js';
 import { saveEvento } from './eventos.js';
 import { edicoes, edicaoAtual, edicao, procura, carregaFotos } from './fs-net.js';
@@ -279,7 +279,7 @@ export function renderFestivais(main) {
       return;
     }
     if (b.dataset.limpar) { resultados = null; paint(); return; }
-    if (b.dataset.abrir) { abrir(lista.find((x) => x.id === b.dataset.abrir)); return; }
+    if (b.dataset.abrir) { morph(b, () => { abrir(lista.find((x) => x.id === b.dataset.abrir)); return main.querySelector('.fs-hero'); }, 'fp-foto'); return; }
     if (b.dataset.voltar) { aberto = null; paint(); return; }
     const f = aberto; if (!f) return;
     if (b.dataset.editar) { editar(f); return; }

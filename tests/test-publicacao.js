@@ -8,6 +8,8 @@ ok('ficheiros da lista do sw.js existem (sem um deles, a app não se atualiza)',
 
 ok('nenhum ficheiro está repetido na lista do sw.js (repetido, a app não se atualiza)', lista.map((f) => path.posix.normalize(f)).filter((f, i, l) => l.indexOf(f) !== i));
 
+ok('a lista do sw.js não tem vírgulas a mais (um lugar vazio impede a app de se guardar)', sw.match(/const FILES = \[([^\]]*)\]/)[1].split(',').some((x) => !x.trim()) ? ['lugar vazio'] : []);
+
 const js = fs.readdirSync(path.join(RAIZ, 'js')).filter((f) => f.endsWith('.js'));
 const faltam = [], foraDaLista = [];
 for (const f of js) for (const m of le('js/' + f).matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.{1,2}\/[^'"?]+\.js)/g)) {

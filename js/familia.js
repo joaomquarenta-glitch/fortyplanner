@@ -133,7 +133,7 @@ export async function notifyBirthdays() {
     const body = n === 0 ? (turning(c) ? 'Faz ' + turning(c) + ' anos hoje.' : 'Faz anos hoje.') : (n === 1 ? 'Faz anos amanhã.' : 'Faz anos daqui a uma semana.');
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
-      const opts = { body: body + ' Liga ou manda mensagem.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: key, data: { url: './#/familia' } };
+      const opts = { body: body + ' Liga ou manda mensagem.', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: key, data: { url: './#/familia' } };
       if (reg) await reg.showNotification(c.name, opts); else new Notification(c.name, opts);
       await db.set('settings', key, true);
     } catch (e) { /* sem notificações neste aparelho */ }

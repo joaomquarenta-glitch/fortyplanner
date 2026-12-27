@@ -253,7 +253,7 @@ export function renderInicio(main) {
       sd.late.length ? sd.late.length + (sd.late.length === 1 ? ' toma' : ' tomas') + ' por marcar' : ''
     ].filter(Boolean);
     const cena = localStorage.getItem('fp-pais') !== '0', manha = h >= 5 && h < 13 && localStorage.getItem('fp-manha') !== data.today;
-    const ola = `${greet(h)}${data.nome ? ', ' + esc(data.nome) : ''}.`, dataTxt = `${c.date} · semana ${isoWeek(fromKey(data.today))}`;
+    const ola = `${greet(h)}${data.nome ? `, <span class="ola-n" style="--n:${data.nome.length + 1}">${esc(data.nome)}.</span>` : '.'}`, dataTxt = `${c.date} · semana ${isoWeek(fromKey(data.today))}`;
     const resumoTxt = resumo.length ? 'Hoje tens ' + resumo.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : 'Hoje não tens tarefas pendentes.';
     $('#in').innerHTML = `
       ${G.capa({ ola, data: dataTxt, resumo: resumoTxt, hora: c.time, cena, manha })}
@@ -291,7 +291,7 @@ export function renderInicio(main) {
     if (!el) return;
     if (!w) { el.textContent = ''; return; }
     const txt = TEMPO[w.code] || '';
-    el.innerHTML = `${weatherSvg(w.code, 'wx in-wx', fase().nome === 'noite')} ${w.t}° <small>Lisboa · ${esc(txt)} · ${w.min}°/${w.max}°</small>`;
+    el.innerHTML = `${weatherSvg(w.code, 'wx in-wx', fase().nome === 'noite')} ${w.t}° <small><span>Lisboa · ${w.min}°/${w.max}°</span>${txt ? `<i> · </i><span>${esc(txt)}</span>` : ''}</small>`;
   }
 
   async function load() {
