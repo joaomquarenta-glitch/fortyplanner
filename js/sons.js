@@ -1,4 +1,5 @@
-// Sons para relaxar, gerados no próprio aparelho com Web Audio (sem ficheiros, funcionam sem internet).
+// Sons para relaxar. A natureza são gravações reais (pasta sons/, feitas com tools/sons.py; origem em sons/CREDITOS.md);
+// as taças, os ruídos e as ondas alfa são gerados no aparelho. guardaSons() deixa as gravações prontas para usar sem internet.
 // mistura: cada som tem o seu volume; tocar(id, vol) / parar(id) / pararTudo(fade) / sino() / tom().
 let ctx = null, master = null;
 const ativos = new Map(); // id → { g, stop }
@@ -39,48 +40,41 @@ function lfo(freq, amp, alvo, base = 0) {
 const filtro = (tipo, f, q = 0.7) => { const x = audio().createBiquadFilter(); x.type = tipo; x.frequency.value = f; x.Q.value = q; return x; };
 const ganho = (v) => { const g = audio().createGain(); g.gain.value = v; return g; };
 
+// ---------- gravações ----------
+const MARGEM = 0.25; // sobra em cada ponta do ficheiro, igual à do tools/sons.py: repete-se só o miolo e não se ouve o corte
+const NATUREZA = ['chuva', 'trovoada', 'mar', 'vento', 'lareira', 'passaros', 'grilos'];
+const gravados = {}; // id → promessa do som já descodificado
+const endereco = (id) => new URL(`../sons/${id}.mp3`, import.meta.url).href;
+function gravado(id) {
+  if (!gravados[id]) {
+    gravados[id] = fetch(endereco(id)).then((r) => { if (!r.ok) throw new Error('som ' + r.status); return r.arrayBuffer(); }).then((b) => audio().decodeAudioData(b));
+    gravados[id].catch(() => { delete gravados[id]; }); // sem rede: volta a tentar da próxima vez
+  }
+  return gravados[id];
+}
+function gravacao(id) {
+  return (out, falhou) => {
+    let s = null, vivo = true;
+    gravado(id).then((b) => {
+      if (!vivo) return;
+      s = audio().createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = MARGEM; s.loopEnd = MARGEM + Math.round(b.duration - 2 * MARGEM); // o miolo dura segundos certos; o MP3 pode trazer uns milésimos a mais
+      s.connect(out); s.start(0, MARGEM);
+    }).catch(() => { if (vivo) falhou(); });
+    // liberta a memória: um som descodificado ocupa dezenas de MB, e o ficheiro fica guardado no aparelho
+    return () => { vivo = false; delete gravados[id]; if (s) s.stop(); };
+  };
+}
+// Traz as gravações para o aparelho (o sw.js guarda-as), uma de cada vez para não atrapalhar o resto.
+let aGuardar = false;
+export async function guardaSons() {
+  if (aGuardar || !navigator.serviceWorker?.controller || navigator.connection?.saveData) return;
+  aGuardar = true;
+  try { for (const id of NATUREZA) if (!await caches.match(endereco(id))) await (await fetch(endereco(id))).arrayBuffer(); } catch (e) { aGuardar = false; /* sem rede: fica para a próxima visita */ }
+}
+
 // Cada receita liga-se a 'out' e devolve uma função para parar.
 const RECEITAS = {
-  chuva(out) {
-    const s = fonteRuido('rosa'); const hp = filtro('highpass', 500); const lp = filtro('lowpass', 7000); const g = ganho(0.5);
-    s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(out);
-    const s2 = fonteRuido('grave'); const g2 = ganho(0.25); const lp2 = filtro('lowpass', 400); s2.connect(lp2); lp2.connect(g2); g2.connect(out);
-    let vivo = true;
-    const gota = () => {
-      if (!vivo) return; const c = audio(); const t = c.currentTime;
-      const n = fonteRuido('branco'); const bp = filtro('bandpass', 2500 + Math.random() * 3500, 8); const gg = ganho(0); const p = c.createStereoPanner ? c.createStereoPanner() : null;
-      n.connect(bp); bp.connect(gg); if (p) { p.pan.value = Math.random() * 2 - 1; gg.connect(p); p.connect(out); } else gg.connect(out);
-      gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(0.25 + Math.random() * 0.35, t + 0.004); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05 + Math.random() * 0.06);
-      n.stop(t + 0.15); setTimeout(gota, 30 + Math.random() * 140);
-    };
-    gota();
-    return () => { vivo = false; s.stop(); s2.stop(); };
-  },
-  mar(out) {
-    const s = fonteRuido('grave'); const s2 = fonteRuido('rosa'); const lp = filtro('lowpass', 600); const g = ganho(0.15); const g2 = ganho(0.25);
-    s.connect(g2); s2.connect(lp); lp.connect(g); g2.connect(g); g.connect(out);
-    const o1 = lfo(1 / 9, 500, lp.frequency, 700); const o2 = lfo(1 / 9, 0.35, g.gain, 0.45);
-    return () => { s.stop(); s2.stop(); o1.stop(); o2.stop(); };
-  },
-  vento(out) {
-    const s = fonteRuido('rosa'); const bp = filtro('bandpass', 500, 1.2); const g = ganho(0.6);
-    s.connect(bp); bp.connect(g); g.connect(out);
-    const o1 = lfo(1 / 13, 280, bp.frequency, 520); const o2 = lfo(1 / 7, 0.3, g.gain, 0.6); const o3 = lfo(1 / 3.3, 70, bp.frequency);
-    return () => { s.stop(); o1.stop(); o2.stop(); o3.stop(); };
-  },
-  lareira(out) {
-    const s = fonteRuido('grave'); const lp = filtro('lowpass', 900); const g = ganho(0.5); s.connect(lp); lp.connect(g); g.connect(out);
-    const o = lfo(1 / 2.7, 0.12, g.gain, 0.5);
-    let vivo = true;
-    const estalo = () => {
-      if (!vivo) return; const c = audio(); const t = c.currentTime; const n = fonteRuido('branco'); const hp = filtro('highpass', 1200 + Math.random() * 2500); const gg = ganho(0);
-      n.connect(hp); hp.connect(gg); gg.connect(out);
-      gg.gain.setValueAtTime(0.5 + Math.random() * 0.5, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.008 + Math.random() * 0.03); n.stop(t + 0.06);
-      setTimeout(estalo, Math.random() < 0.25 ? 20 + Math.random() * 60 : 120 + Math.random() * 700);
-    };
-    estalo();
-    return () => { vivo = false; s.stop(); o.stop(); };
-  },
+  chuva: gravacao('chuva'), trovoada: gravacao('trovoada'), mar: gravacao('mar'), vento: gravacao('vento'), lareira: gravacao('lareira'), passaros: gravacao('passaros'), grilos: gravacao('grilos'),
   tacas(out) {
     let vivo = true; const notas = [196, 220, 261.6, 293.7, 329.6, 392];
     const toca = () => { if (!vivo) return; taca(out, notas[Math.floor(Math.random() * notas.length)], 0.18); setTimeout(toca, 7000 + Math.random() * 9000); };
@@ -98,7 +92,7 @@ const RECEITAS = {
   }
 };
 export const SONS = [
-  ['chuva', 'Chuva'], ['mar', 'Mar'], ['vento', 'Vento'], ['lareira', 'Lareira'], ['tacas', 'Taças tibetanas'], ['rosa', 'Ruído rosa'], ['grave', 'Ruído grave'], ['binaural', 'Ondas alfa (auscultadores)']
+  ['chuva', 'Chuva'], ['trovoada', 'Trovoada ao longe'], ['mar', 'Mar'], ['vento', 'Vento'], ['lareira', 'Lareira'], ['passaros', 'Pássaros'], ['grilos', 'Grilos'], ['tacas', 'Taças tibetanas'], ['rosa', 'Ruído rosa'], ['grave', 'Ruído grave'], ['binaural', 'Ondas alfa (auscultadores)']
 ];
 
 function taca(out, f, vol = 0.2) {
@@ -114,7 +108,10 @@ export function tocar(id, vol = 0.6) {
   const c = audio();
   if (ativos.has(id)) { volume(id, vol); return; }
   const g = c.createGain(); g.gain.value = 0; g.connect(master);
-  const stop = RECEITAS[id](g);
+  const stop = RECEITAS[id](g, () => {
+    if (ativos.get(id)?.g !== g) return;
+    ativos.delete(id); g.disconnect(); window.dispatchEvent(new CustomEvent('fp-som-falhou', { detail: id }));
+  });
   g.gain.setTargetAtTime(vol, c.currentTime, 0.6);
   ativos.set(id, { g, stop, vol });
 }
