@@ -1,0 +1,38 @@
+// Abertura pelas nuvens (uma vez por dia), entrar pela fotografia, céu pela hora e gráficos grandes. Dados inventados.
+const { chromium } = require('playwright');
+let mal = 0; const ok = (n, c, x = '') => { if (!c) mal = 1; console.log(c ? '✓' : '✗ FALHOU', n, x); };
+const U = 'http://localhost:8765/', ASP = JSON.stringify({ estilo: 'nuvens', modo: 'claro', paleta: 'girassol', letra: null, cantos: null });
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), erros = [];
+  const nova = async (o = {}) => { const c = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: 'Europe/Lisbon', ...o }); await c.route(/^https:/, (r) => r.abort()); const p = await c.newPage(); p.on('pageerror', (e) => erros.push(e.message)); await p.addInitScript((a) => { localStorage.setItem('fp-aspeto', a); window.ab = 0; new MutationObserver(() => { if (document.querySelector('.ab')) window.ab = 1; }).observe(document, { childList: true, subtree: true }); }, ASP); return p; };
+  const abriu = (p) => p.evaluate(() => window.ab);
+
+  const p = await nova(); await p.goto(U); await p.waitForSelector('#in-time'); ok('num aparelho novo não há abertura', !await abriu(p));
+  await p.goto(U + '?1#/musica'); await p.waitForTimeout(400); ok('a abrir noutra secção também não', !await abriu(p));
+  await p.goto(U); ok('no Início, a abertura aparece', !!await abriu(p));
+  ok('e deixa tocar no que está por baixo', await p.evaluate(() => { const a = document.querySelector('.ab'); return !a || getComputedStyle(a).pointerEvents === 'none'; }));
+  await p.waitForFunction(() => !document.querySelector('.ab'), null, { timeout: 9000 }); ok('e desaparece sozinha', true);
+  await p.reload(); await p.waitForSelector('#in-time'); ok('só uma vez por dia', !await abriu(p));
+  await p.evaluate(() => localStorage.setItem('fp-abertura', 'ontem')); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.reload(); await p.waitForSelector('#in-time'); ok('nunca com «reduzir movimento»', !await abriu(p));
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // entrar pela fotografia
+  await p.evaluate(() => { localStorage.setItem('fp-abertura', new Date().toDateString()); }); await p.reload(); await p.waitForSelector('.nv-foto[href="#/viagens"]'); await p.waitForTimeout(1500);
+  await p.evaluate(() => { const s = document.startViewTransition.bind(document); window.vts = 0; document.startViewTransition = (f) => { window.vts++; return s(f); }; });
+  await p.locator('.nv-foto[href="#/viagens"]').click(); await p.waitForFunction(() => location.hash === '#/viagens' && /Viagens/.test(document.querySelector('#main h1')?.textContent) && !document.documentElement.dataset.vt, null, { timeout: 8000 }).catch(() => {});
+  const v = await p.evaluate(() => [window.vts, location.hash, document.documentElement.dataset.vt || '', document.querySelectorAll('[style*="view-transition-name"]').length]); ok('a fotografia cresce até à secção e não deixa restos', v.join() === '1,#/viagens,,0', v.join());
+  await p.goBack(); await p.waitForFunction(() => document.querySelector('#in-time'), null, { timeout: 5000 }); ok('voltar atrás funciona', true);
+
+  // o céu acompanha a hora
+  for (const [h, nome] of [['08:00', 'madrugada'], ['13:00', 'dia'], ['17:10', 'poente'], ['23:00', 'noite']]) { const q = await nova(); await q.clock.setFixedTime(new Date(`2026-12-20T${h}:00Z`)); await q.goto(U); await q.waitForSelector('#in-time'); const x = await q.evaluate(() => document.documentElement.dataset.hora); ok('céu às ' + h, x === nome, x); await q.context().close(); }
+
+  // gráficos
+  await p.evaluate(async () => { const { db } = await import('/js/db.js'), y = new Date().getFullYear(); for (let m = 1; m <= 12; m++) { await db.set('dinheiro', 'mov:e' + m, { id: 'e' + m, kind: 'despesa', amount: 100 * m, cat: 'casa', date: `${y}-${String(m).padStart(2, '0')}-01` }); await db.set('dinheiro', 'mov:r' + m, { id: 'r' + m, kind: 'receita', amount: 1500, cat: 'ordenado', date: `${y}-${String(m).padStart(2, '0')}-01` }); } });
+  await p.goto(U + '?2#/dinheiro'); await p.waitForSelector('forty-grafico .gx-l', { state: 'attached' }); ok('a linha do mês', await p.evaluate(() => !/NaN|Infinity/.test(document.querySelector('forty-grafico').innerHTML)));
+  await p.locator('forty-grafico').focus(); await p.keyboard.press('ArrowRight'); const mes = await p.evaluate(() => 100 * (new Date().getMonth() + 1)); const d1 = await p.locator('.gx-dica').innerText(); ok('as setas mostram o valor do dia', new RegExp('^1 de ').test(d1) && d1.replace(/\s/g, '').includes(mes + '€'), d1);
+  await p.locator('[data-tab=ano]').click(); await p.waitForSelector('forty-grafico .gx-b'); ok('doze meses, entrou e saiu', await p.locator('.gx-b').count() === 24);
+  const g = p.locator('forty-grafico'); await g.scrollIntoViewIfNeeded(); const x = await g.boundingBox(); await p.mouse.move(x.x + x.width - 24, x.y + 100); const d2 = (await p.locator('.gx-dica').innerText()).replace(/\s/g, ''); ok('tocar num mês mostra os dois valores', /dezembro/.test(d2) && /1500€entrou/.test(d2) && /1200€saiu/.test(d2), d2);
+  ok('a dica fica dentro do gráfico', await p.evaluate(() => { const a = document.querySelector('.gx-dica').getBoundingClientRect(), c = document.querySelector('forty-grafico').getBoundingClientRect(); return a.left >= c.left && a.right <= c.right && a.top >= c.top && a.bottom <= c.bottom; }));
+  await p.evaluate(() => localStorage.setItem('fp-din-hide', '1')); await p.reload(); await p.waitForSelector('forty-grafico .gx-t'); ok('com os valores escondidos, o gráfico também os esconde', await p.evaluate(() => [...document.querySelectorAll('forty-grafico text.din-v')].every((t) => getComputedStyle(t).opacity === '0') && document.querySelectorAll('forty-grafico text.din-v').length > 2));
+  ok('sem erros', !erros.length, erros.join(' | ')); await b.close(); process.exit(mal);
+})().catch((e) => { console.log('✗ FALHOU', e.message); process.exit(1); });

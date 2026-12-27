@@ -4,6 +4,7 @@
 import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { lerNumero, semAcentos } from './tabela.js';
+import { macia, passo } from './grafico.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -24,13 +25,12 @@ const face = (v, min, max) => (min == null && max == null ? '' : max != null && 
 const FACE = { acima: '▲ Acima da referência', abaixo: '▼ Abaixo da referência', dentro: '✓ Dentro da referência' };
 const refTxt = (g) => (g.min == null && g.max == null ? '' : g.min == null ? `até ${num(g.max)}` : g.max == null ? `a partir de ${num(g.min)}` : `${num(g.min)} a ${num(g.max)}`);
 
-function passo(d) { const p = 10 ** Math.floor(Math.log10(d)); const f = d / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-export function grafico(g, W) {
-  const H = 190, L = 44, R = 16, C = 14, B = 28; const vs = g.xs.map((x) => x.value).concat([g.min, g.max].filter((x) => x != null)); let lo = Math.min(...vs), hi = Math.max(...vs);
+export function grafico(g, W, H = 190) {
+  const L = 44, R = 16, C = H > 200 ? 28 : 14, B = H > 200 ? 38 : 28; const vs = g.xs.map((x) => x.value).concat([g.min, g.max].filter((x) => x != null)); let lo = Math.min(...vs), hi = Math.max(...vs);
   const folga = (hi - lo || Math.abs(hi) || 1) * 0.15; const st = passo((hi - lo + 2 * folga) / 3); lo = Math.max(vs.every((v) => v >= 0) ? 0 : -Infinity, Math.floor((lo - folga) / st) * st); hi = Math.ceil((hi + folga) / st) * st;
   let t0 = T(g.xs[0].date), t1 = T(g.u.date); if (t1 - t0 < 864e5 * (g.janela ? 40 : 60)) { const m = (t0 + t1) / 2; const j = 864e5 * (g.janela || 120); t0 = m - j; t1 = m + j; }
   const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R - 10) + 5, Y = (v) => C + (hi - v) / (hi - lo) * (H - C - B); const pts = g.xs.map((x) => [X(T(x.date)), Y(x.value), x]);
-  const ticks = []; for (let v = lo; v <= hi + st / 100; v += st) ticks.push(v);
+  const curva = macia(pts), ticks = []; for (let v = lo; v <= hi + st / 100; v += st) ticks.push(v);
   // Eixo do tempo: anos; se couber tudo num ano, os meses das pontas.
   const y0 = new Date(t0).getFullYear(), y1 = new Date(t1).getFullYear(); const cada = Math.max(1, Math.ceil((y1 - y0) / Math.max(1, Math.floor((W - L - R) / 52)))); const xs = [];
   for (let y = y0 + 1; y <= y1; y++) if ((y - y0 - 1) % cada === 0) xs.push([X(T(y + '-01-01')), String(y)]);
@@ -38,10 +38,22 @@ export function grafico(g, W) {
   const banda = g.min != null || g.max != null ? `<rect class="vl-ref" x="${L}" width="${W - L - R}" y="${Y(g.max ?? hi).toFixed(1)}" height="${(Y(Math.max(lo, g.min ?? lo)) - Y(g.max ?? hi)).toFixed(1)}"/>` : '';
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${g.name}: ${g.xs.length} ${g.xs.length === 1 ? 'valor' : 'valores'}, de ${dia(g.xs[0].date)} a ${dia(g.u.date)}. Último: ${num(g.u.value)} ${g.unit}.`)}">
     ${banda}${ticks.map((v) => `<line class="vl-g" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="vl-t" x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${num(v)}</text>`).join('')}
-    ${xs.map(([x, l]) => `<text class="vl-t" x="${Math.min(W - R - 24, Math.max(L + 8, x)).toFixed(1)}" y="${H - 8}" text-anchor="middle">${l}</text>`).join('')}
+    ${xs.map(([x, l]) => `<text class="vl-t" x="${Math.min(W - R - 24, Math.max(L + 8, x)).toFixed(1)}" y="${H - (H > 200 ? 14 : 8)}" text-anchor="middle">${l}</text>`).join('')}
     <line class="vl-mira" y1="${C}" y2="${H - B}" x1="0" x2="0" visibility="hidden"/>
-    ${pts.length > 1 ? `<path class="vl-l" d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('')}"/>` : ''}
+    ${pts.length > 1 ? `<path class="vl-a" d="${curva}L${pts.at(-1)[0].toFixed(1)},${H - B}L${pts[0][0].toFixed(1)},${H - B}Z"/><path class="vl-luz" d="${curva}"/><path class="vl-l" d="${curva}"/>` : ''}
+    <circle class="vl-halo" cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="12"/>
     ${pts.map((p) => `<circle class="vl-p" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${pts.length > 24 ? 3 : 4.5}"/>`).join('')}</svg><div class="vl-dica" hidden></div>`;
+}
+
+// Dica: o ponto mais próximo do dedo ou do rato.
+export function dicas(root, qual) {
+  const mostra = (e) => {
+    const el = e.target.closest?.('.vl-g0'); root.querySelectorAll('.vl-dica').forEach((d) => { if (!el || !el.contains(d)) { d.hidden = true; d.parentNode.querySelector('.vl-mira')?.setAttribute('visibility', 'hidden'); } }); if (!el || !el.querySelector('.vl-p')) return;
+    const g = qual(el), x = e.clientX - el.getBoundingClientRect().left; const cs = [...el.querySelectorAll('.vl-p')]; let i = 0; cs.forEach((c, j) => { if (Math.abs(c.cx.baseVal.value - x) < Math.abs(cs[i].cx.baseVal.value - x)) i = j; });
+    const cx = cs[i].cx.baseVal.value, cy = cs[i].cy.baseVal.value, v = g.xs[i], d = el.querySelector('.vl-dica'), m = el.querySelector('.vl-mira'); m.setAttribute('x1', cx); m.setAttribute('x2', cx); m.setAttribute('visibility', 'visible');
+    d.innerHTML = `<b>${num(v.value)} ${esc(v.unit || g.unit)}</b><span>${dia(v.date)}</span>`; d.hidden = false; const w = d.offsetWidth; d.style.left = Math.max(0, Math.min(el.clientWidth - w, cx - w / 2)) + 'px'; d.style.top = (cy > 70 ? cy - d.offsetHeight - 12 : cy + 14) + 'px';
+  };
+  root.addEventListener('pointermove', mostra); root.addEventListener('pointerdown', mostra); root.addEventListener('pointerleave', () => mostra({ target: root.parentNode || root }));
 }
 
 export function montaValores(host, vals, { onChange } = {}) {
@@ -55,14 +67,7 @@ export function montaValores(host, vals, { onChange } = {}) {
       : `<section class="card vl-vazio"><h2>Vê a evolução das tuas análises</h2><p>Escreve os valores do último relatório (colesterol, glicose, o que tiveres). Com dois ou mais relatórios, aparece a linha ao longo dos anos.</p><button class="btn" data-vl="novo">Juntar as primeiras</button></section>`}`;
   const desenha = () => root.querySelectorAll('[data-g]').forEach((el) => { const W = Math.floor(el.clientWidth); if (W > 60 && el.w !== W) { el.w = W; el.innerHTML = grafico(G[Number(el.dataset.g)], W); } });
   desenha(); const ro = new ResizeObserver(() => { if (root.isConnected) requestAnimationFrame(desenha); else ro.disconnect(); }); ro.observe(root);
-  // Dica: o ponto mais próximo do dedo ou do rato.
-  const mostra = (e) => {
-    const el = e.target.closest('[data-g]'); root.querySelectorAll('.vl-dica').forEach((d) => { if (!el || !el.contains(d)) { d.hidden = true; d.parentNode.querySelector('.vl-mira')?.setAttribute('visibility', 'hidden'); } }); if (!el) return;
-    const g = G[Number(el.dataset.g)], x = e.clientX - el.getBoundingClientRect().left; const cs = [...el.querySelectorAll('.vl-p')]; let i = 0; cs.forEach((c, j) => { if (Math.abs(c.cx.baseVal.value - x) < Math.abs(cs[i].cx.baseVal.value - x)) i = j; });
-    const cx = cs[i].cx.baseVal.value, cy = cs[i].cy.baseVal.value, v = g.xs[i], d = el.querySelector('.vl-dica'), m = el.querySelector('.vl-mira'); m.setAttribute('x1', cx); m.setAttribute('x2', cx); m.setAttribute('visibility', 'visible');
-    d.innerHTML = `<b>${num(v.value)} ${esc(v.unit)}</b><span>${dia(v.date)}</span>`; d.hidden = false; const w = d.offsetWidth; d.style.left = Math.max(0, Math.min(el.clientWidth - w, cx - w / 2)) + 'px'; d.style.top = (cy > 70 ? cy - d.offsetHeight - 12 : cy + 14) + 'px';
-  };
-  root.addEventListener('pointermove', mostra); root.addEventListener('pointerdown', mostra); root.addEventListener('pointerleave', () => mostra({ target: root }));
+  dicas(root, (el) => G[Number(el.dataset.g)]);
   root.addEventListener('click', (e) => { if (e.target.closest('[data-vl="novo"]')) juntar(G, onChange); const ed = e.target.closest('[data-vl-ed]'); if (ed) corrigir(vals.find((v) => v.id === ed.dataset.vlEd), onChange); });
 }
 

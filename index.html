@@ -7,7 +7,7 @@
 <meta name="description" content="O meu planner pessoal.">
 <title>FortyPlanner</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/fav-64.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +17,25 @@
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="nv nv-a"></i><i class="nv nv-b"></i><i class="nv nv-c"></i><i class="nv-luz nv-luz1"></i><i class="nv-luz nv-luz2"></i></div>
+<script>
+// A abertura: uma vez por dia, atravessam-se as nuvens até à app. Está aqui, e não num módulo, para já lá estar na primeira imagem.
+(function () {
+  try {
+    var L = localStorage, t = L.getItem('fp-theme') || '', d = new Date().toDateString();
+    if (t.indexOf('nuvens') || L.getItem('fp-abertura') === d || L.getItem('fp-anim') === '0' || !/^#?\/?(inicio)?$/.test(location.hash) || location.search || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    L.setItem('fp-abertura', d);
+    var c = t === 'nuvens-escuro' ? 'escuro' : 'dia', o = document.createElement('div'), f = function (n, k) { return '<img class="' + k + '" src="img/ceu-' + n + '-' + c + '.webp" alt="">'; };
+    o.className = 'ab ab-' + c; o.setAttribute('aria-hidden', 'true');
+    o.innerHTML = '<i class="ab-ceu"></i>' + f('fundo', 'ab-4') + '<b>40</b>' + f('solta1', 'ab-1') + f('solta2', 'ab-2') + f('solta3', 'ab-3') + f('frente', 'ab-5') + f('frente', 'ab-6');
+    document.body.appendChild(o);
+    var main, foi = 0, tira = function () { o.remove(); };
+    var vai = function () { if (foi++) return; requestAnimationFrame(function () { requestAnimationFrame(function () { o.classList.add('vai'); setTimeout(tira, 2150); }); }); };
+    var img = Promise.all([].map.call(o.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); }));
+    var app = new Promise(function (ok) { var n = 0, v = setInterval(function () { main = document.getElementById('main'); if ((main && main.children.length) || ++n > 40) { clearInterval(v); ok(); } }, 30); });
+    Promise.all([img, app]).then(vai); setTimeout(vai, 1300);
+  } catch (e) { /* sem abertura */ }
+})();
+</script>
 <div class="shell">
   <nav class="side" id="topo" aria-label="Secções">
     <div class="brand"><a class="brand-a" href="#/inicio"><span class="logo">40</span><span class="brand-name">Forty<span>Planner</span></span></a></div>

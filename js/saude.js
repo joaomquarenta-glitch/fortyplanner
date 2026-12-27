@@ -45,7 +45,7 @@ export async function notifySaude() {
   const show = async (key, title, body, url = './#/saude') => {
     if (await db.get('settings', key)) return;
     try {
-      const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: key, data: { url } };
+      const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: key, data: { url } };
       if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
       await db.set('settings', key, true);
     } catch (e) { /* sem notificações */ }

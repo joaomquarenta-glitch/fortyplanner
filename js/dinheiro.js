@@ -5,6 +5,7 @@ import { comAnular } from './anular.js';
 import { db } from './db.js';
 import { makeXlsx } from './xlsx.js';
 import { icon } from './icones.js';
+import { grafico } from './grafico.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -138,22 +139,15 @@ export function renderDinheiro(main) {
 
   // Gráfico do mês: gasto acumulado dia a dia, com a linha do orçamento e o ritmo do mês anterior.
   function curva(ym) {
-    const n = daysIn(ym); const W = 600, H = 170, P = 6;
-    const acc = (y) => { const xs = D.movs.filter((m) => m.kind === 'despesa' && m.date.startsWith(y)); const out = []; let s = 0; for (let d = 1; d <= daysIn(y); d++) { s += xs.filter((m) => Number(m.date.slice(8)) === d).reduce((t, m) => t + m.amount, 0); out.push(s); } return out; };
+    const n = daysIn(ym);
+    const acc = (y) => { const xs = D.movs.filter((m) => m.kind === 'despesa' && m.date.startsWith(y)); const out = []; let s = 0; for (let d = 1; d <= daysIn(y); d++) { s += xs.filter((m) => Number(m.date.slice(8)) === d).reduce((t, m) => t + m.amount, 0); out.push(Math.round(s * 100) / 100); } return out; };
     const cur = acc(ym); const prev = acc(shiftYm(ym, -1));
     const orcTot = Object.values(D.orc).reduce((s, v) => s + (Number(v) || 0), 0);
-    const isNow = ym === todayKey().slice(0, 7); const upto = isNow ? new Date().getDate() : n;
-    const max = Math.max(1, orcTot, ...cur, ...prev) * 1.08;
-    const X = (i) => P + i / (n - 1) * (W - 2 * P); const Y = (v) => H - P - v / max * (H - 2 * P);
-    const line = (arr, k) => arr.slice(0, k).map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
-    const area = line(cur, upto) + `L${X(upto - 1).toFixed(1)},${H - P}L${X(0)},${H - P}Z`;
-    return `<svg viewBox="0 0 ${W} ${H}" class="din-curve" preserveAspectRatio="none" role="img" aria-label="Gasto acumulado do mês">
-      <defs><linearGradient id="din-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".35"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
-      ${orcTot ? `<line x1="${P}" x2="${W - P}" y1="${Y(orcTot)}" y2="${Y(orcTot)}" class="din-orc-l"/>` : ''}
-      <path d="${line(prev, prev.length)}" class="din-prev"/>
-      <path d="${area}" fill="url(#din-g)"/><path d="${line(cur, upto)}" class="din-cur"/>
-      ${upto ? `<circle cx="${X(upto - 1)}" cy="${Y(cur[upto - 1])}" r="4.5" class="din-dot"/>` : ''}
-    </svg><div class="din-curve-lg"><span><i class="c"></i>este mês</span><span><i class="p"></i>mês anterior</span>${orcTot ? `<span><i class="o"></i>orçamento <b class="din-v">${eur(orcTot, false)}</b></span>` : ''}</div>`;
+    const isNow = ym === todayKey().slice(0, 7); const upto = isNow ? new Date().getDate() : n; const temAntes = prev.at(-1) > 0;
+    const dias = Array.from({ length: n }, (_, i) => i + 1), mes = MESES[Number(ym.slice(5)) - 1];
+    return grafico({ nome: 'Gasto acumulado do mês', un: '€', cl: 'din-v', rot: dias.map((d) => (d === 1 || d % 5 === 0 ? String(d) : '')), dic: dias.map((d) => `${d} de ${mes.toLowerCase()}`),
+      series: [{ n: 'este mês', v: cur.map((v, i) => (i < upto ? v : null)) }, ...(temAntes ? [{ n: 'mês anterior', v: dias.map((_, i) => prev[Math.min(i, prev.length - 1)]), antes: true }] : [])], alvo: orcTot ? { n: 'Orçamento', v: orcTot } : null })
+      + (temAntes ? '<div class="gx-leg"><span><i class="c"></i>este mês</span><span><i class="p"></i>mês anterior</span></div>' : '');
   }
 
   const movRow = (m) => { const c = catOf(m.cat); const [, mm, dd] = m.date.split('-'); return `<li><button class="din-mov" data-mov="${m.id}"><span class="din-ic" style="--c:${c[3]}">${icon(c[2])}</span><span class="din-mt"><b>${esc(m.desc || c[1])}</b><small>${Number(dd)} ${MES3[Number(mm) - 1]} · ${esc(c[1])}${m.fixa ? ' · conta fixa' : ''}</small></span><span class="din-amt ${m.kind}">${m.kind === 'receita' ? '+' : '−'}${money(m.amount)}</span></button></li>`; };
@@ -225,7 +219,6 @@ export function renderDinheiro(main) {
     const rec = [], des = [];
     for (let m = 1; m <= 12; m++) { const xs = doMes(y + '-' + pad(m)); rec.push(soma(xs, 'receita')); des.push(soma(xs, 'despesa')); }
     const R = rec.reduce((a, b) => a + b, 0), De = des.reduce((a, b) => a + b, 0);
-    const max = Math.max(1, ...rec, ...des);
     const cats = porCat(D.movs.filter((m) => m.date.startsWith(y)));
     const mesesCom = des.filter((v) => v).length || 1;
     $('#din-body').innerHTML = `
@@ -237,7 +230,7 @@ export function renderDinheiro(main) {
         <div class="card din-kpi"><span>Taxa de poupança</span><b>${R ? Math.round((R - De) / R * 100) : 0}%</b><em>do que entrou</em></div>
       </div>
       <div class="din-grid">
-        <section class="card din-c-curve"><h2 class="card-title">Entrou e saiu, mês a mês</h2><div class="din-yb">${MES3.map((l, i) => `<div title="${l}: entrou ${eur(rec[i], false)}, saiu ${eur(des[i], false)}"><span><i class="r" style="--v:${(rec[i] / max * 100).toFixed(1)}%"></i><i class="d" style="--v:${(des[i] / max * 100).toFixed(1)}%"></i></span><em>${l}</em></div>`).join('')}</div><div class="din-curve-lg"><span><i class="r"></i>entrou</span><span><i class="d"></i>saiu</span></div></section>
+        <section class="card din-c-curve"><h2 class="card-title">Entrou e saiu, mês a mês</h2>${grafico({ tipo: 'barras', nome: 'Entrou e saiu em cada mês', un: '€', cl: 'din-v', rot: MES3, dic: MESES.map((m) => `${m} de ${y}`), series: [{ n: 'entrou', v: rec, cor: '#c98a10' }, { n: 'saiu', v: des, cor: '#8f7bff' }] })}<div class="gx-leg"><span><i style="background:#c98a10"></i>entrou</span><span><i style="background:#8f7bff"></i>saiu</span></div></section>
         <section class="card"><h2 class="card-title">Onde gastaste mais</h2>${donut(cats)}</section>
       </div>`;
   }

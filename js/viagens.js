@@ -7,7 +7,7 @@ import { re, reDestino } from './reais.js';
 import { topoVazio } from './vazio.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
-import { vibra } from './toque.js';
+import { morph, vibra } from './toque.js';
 import { icon, weatherSvg } from './icones.js';
 import { saveEvento } from './eventos.js';
 import { PRIORIDADES, TRANSPORTES, procurarLocal, locaisPerto, comerPerto, tempoEm, planear as planearDias, linkPercurso, linkLocal, nomeCat, nomeCozinha } from './vg-assist.js';
@@ -384,7 +384,7 @@ export function renderViagens(main) {
     if (b.dataset.usardest) { st.plan.f.destino = b.dataset.usardest; planear(); window.scrollTo(0, 0); return; }
     if (b.dataset.diasplan) { st.plan.f.dias = Number(b.dataset.diasplan); planear(); return; }
     if (b.dataset.usarplano) { b.disabled = true; usarPlano(); return; }
-    if (b.dataset.abrir) { abrir(lista.find((x) => x.id === b.dataset.abrir)); return; }
+    if (b.dataset.abrir) { morph(b, () => { abrir(lista.find((x) => x.id === b.dataset.abrir)); return main.querySelector('.fs-hero'); }, 'fp-foto'); return; }
     if (b.dataset.voltar) { aberto = null; st.as = null; paint(); return; }
     const v = aberto; if (!v) return;
     if (b.dataset.editar) { editar(v); return; }
