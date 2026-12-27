@@ -345,7 +345,7 @@ export function renderRelaxar(main) {
     if (st.tab === 'sons') mexeSons();
   }
 
-  // O quadro de um som mexe enquanto o som toca (no PC, também com o rato por cima). O mesmo vídeo passa de um desenho para o outro, para não recomeçar.
+  // Os quadros dos sons mexem enquanto estão à vista. O mesmo vídeo passa de um desenho para o outro, para não recomeçar.
   const SO_FOTO = new Set(['tacas', 'trovoada']), filmes = new Map();
   function mexe(cx) {
     const id = cx.dataset.som; if (SO_FOTO.has(id) || reduzido() || navigator.connection?.saveData) return;
@@ -354,13 +354,9 @@ export function renderRelaxar(main) {
     if (v.parentNode !== cx.firstElementChild) cx.querySelector('img').after(v);
     v.play().catch(() => {});
   }
-  function mexeSons() {
-    main.querySelectorAll('.rx-som').forEach((cx) => {
-      if (cx.classList.contains('on')) mexe(cx);
-      cx.onpointerenter = (e) => { if (e.pointerType === 'mouse') mexe(cx); };
-      cx.onpointerleave = () => { if (!cx.classList.contains('on')) filmes.get(cx.dataset.som)?.pause(); };
-    });
-  }
+  // Só o que está no ecrã mexe; ao sair, para.
+  const soVista = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.target.isConnected) mexe(e.target); else filmes.get(e.target.dataset.som)?.pause(); }), { threshold: .15 });
+  const mexeSons = () => { soVista.disconnect(); main.querySelectorAll('.rx-som').forEach((cx) => soVista.observe(cx)); };
 
   let desligaT = null;
   const programaDesliga = () => { clearTimeout(desligaT); if (st.desliga && aTocar().length) desligaT = setTimeout(() => { pararTudo(8); pillSons(); }, st.desliga * 60000); };
@@ -403,5 +399,5 @@ export function renderRelaxar(main) {
   const onFalhou = () => { toast('Este som ainda não está no aparelho. Liga a internet e tenta outra vez.'); if (st.tab === 'sons') paint(); };
   window.addEventListener('fp-relax', onRelax); window.addEventListener('fp-som-falhou', onFalhou);
   pillSons(); load(); guardaSons();
-  return () => { disposed = true; main.removeEventListener('click', onClick); main.removeEventListener('input', onInput); main.removeEventListener('change', onChange); main.removeEventListener('submit', onSubmit); window.removeEventListener('fp-relax', onRelax); window.removeEventListener('fp-som-falhou', onFalhou); pillSons(); };
+  return () => { disposed = true; soVista.disconnect(); main.removeEventListener('click', onClick); main.removeEventListener('input', onInput); main.removeEventListener('change', onChange); main.removeEventListener('submit', onSubmit); window.removeEventListener('fp-relax', onRelax); window.removeEventListener('fp-som-falhou', onFalhou); pillSons(); };
 }
