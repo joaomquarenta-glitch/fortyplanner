@@ -19,5 +19,5 @@
         <item name="android:colorAccent">#3A1D8A</item>
         <item name="android:backgroundDimAmount">0.35</item>
     </style>
-    <string name="fundo">O mar, a Lua ou o sol, conforme a bateria</string>
+    <string name="fundo">O mar, a Lua, o sol ou a chuva, conforme a bateria</string>
 </resources>

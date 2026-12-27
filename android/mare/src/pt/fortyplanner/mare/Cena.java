@@ -31,12 +31,14 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
-    static final String[] NOMES = {"Mar", "Lua", "Sol"};
-    /** Só o mar tem som; 0 é um cenário em silêncio. */
-    static final String[] SONS = {"O mar", "", ""};
-    static final int[] GRAVACOES = {R.raw.ondas, 0, 0};
-    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C};
-    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : new Mar(c); }
+    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva"};
+    /** 0 é um cenário em silêncio. */
+    static final String[] SONS = {"O mar", "", "", "A chuva"};
+    static final int[] GRAVACOES = {R.raw.ondas, 0, 0, R.raw.chuva_som};
+    /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
+    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada};
+    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E};
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;
     static final String VERTICE = "attribute vec2 p; varying vec2 q; void main(){ q=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }";

@@ -1,0 +1,64 @@
+package pt.fortyplanner.mare;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.opengl.GLES20;
+import android.os.SystemClock;
+
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/** Chuva filmada sobre a água. A 100% é uma trovoada; com menos carga os raios param, a chuva abranda e no fim caem só umas gotas. */
+final class Chuva extends Filme {
+    /** Da linha do horizonte até às palavras. */
+    private static final float AGUA = 745;
+    /** Segundos de uma volta da gravação da trovoada (som.py). */
+    private static final float VOLTA = 90;
+    /** Segundo, raio (-1 é só o clarão nas nuvens), centro, força, espelhado, carga a partir da qual acontece. Os três com força 1 vêm antes dos trovões gravados. */
+    private static final float[][] CEU = {
+            {3, -1, 950, .35f, 1, .55f}, {9.2f, 1, 560, 1, 1, .42f}, {16, -1, 300, .30f, 1, .75f}, {22.5f, 3, 380, .8f, 1, .80f},
+            {29, -1, 900, .40f, 1, .50f}, {37.7f, 0, 640, 1, 1, .50f}, {45, -1, 250, .35f, 1, .70f}, {52, 2, 640, .9f, 1, .75f},
+            {61.5f, 1, 760, 1, -1, .42f}, {68, -1, 900, .35f, 1, .60f}, {75, 3, 900, .8f, -1, .85f}, {83, -1, 400, .40f, 1, .50f}};
+    private final int[] tex = new int[4];
+    private final long nasceu = SystemClock.uptimeMillis();
+    private volatile float[] lugar = {1010, 1, 1755, 1}; // horizonte, carga, onde começam as palavras, se as há
+
+    Chuva(Context c) { super(c, R.raw.chuva_agua); }
+
+    /** Com uma lista aberta a câmara baixa-se e o céu sai por cima. */
+    @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) { float p = Math.min(repouso, topo); return new float[]{p - AGUA, carga, p, 1}; }
+    @Override float[] fechadura(float alto, float carga) { return new float[]{alto * .60f, carga, alto + 300, 0}; }
+    @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
+    /** Ao acender, a chuva engrossa até à carga que há. */
+    @Override float[] chega(float[] a) { return new float[]{a[0], a[1] * .55f, a[2], a[3]}; }
+    @Override float fundo() { return lugar[2]; }
+    @Override String[] frases() { return new String[]{"dos relâmpagos", "Ouvir a chuva", "Calar a chuva", "Toca na chuva para a ouvires"}; }
+
+    @Override public void onSurfaceCreated(GL10 g, EGLConfig cfg) {
+        compila(programa(R.raw.chuva_luz)); GLES20.glGenTextures(4, tex, 0);
+        int[] imagens = {0, R.raw.chuva_nuvens, R.raw.chuva_raios, R.raw.chuva_primeiro};
+        for (int i = 1; i < 4; i++) textura(i, GLES20.GL_TEXTURE_2D, tex[i], imagens[i]);
+        GLES20.glUniform1i(u("filme"), 0); GLES20.glUniform1i(u("nuvens"), 1); GLES20.glUniform1i(u("raios"), 2); GLES20.glUniform1i(u("primeiro"), 3);
+        preparaFilme(tex[0]);
+    }
+
+    /** Acende depressa, volta a piscar uma vez e apaga-se devagar. */
+    private static float pulso(float t, float cauda) {
+        if (t < 0) return 0;
+        float a = Math.min(1, t / .035f) * (float) Math.exp(-t / cauda), b = t < .16f ? 0 : .7f * Math.min(1, (t - .16f) / .035f) * (float) Math.exp(-(t - .16f) / cauda);
+        return Math.max(a, b);
+    }
+
+    @Override public void onDrawFrame(GL10 g) {
+        imagem();
+        float[] l = lugar; float relogio = (SystemClock.uptimeMillis() - nasceu) % 3600000 / 1000f, som = Som.trovoada(), agora = som >= 0 ? som : (relogio + 6) % VOLTA;
+        float raio = 0, clarao = 0; float[] este = CEU[0];
+        if (ValueAnimator.areAnimatorsEnabled()) for (float[] e : CEU) {
+            float t = agora - e[0]; if (t < 0 || t > 2.5f || l[1] < e[5]) continue;
+            este = e; float f = e[3] * (.6f + .4f * l[1]); clarao = f * pulso(t, .26f); raio = e[1] < 0 ? 0 : f * pulso(t, .17f);
+        }
+        GLES20.glUniform1f(u("alto"), LARGO * altura / largura); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), relogio);
+        GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform4f(u("raio"), Math.max(0, este[1]), este[2], raio, este[4]); GLES20.glUniform2f(u("clarao"), este[2], clarao);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+}
