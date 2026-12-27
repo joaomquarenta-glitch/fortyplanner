@@ -4,9 +4,9 @@ let mal = 0; const ok = (n, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + n
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   for (const [nome, vp, corte, op] of [['telemóvel', { width: 412, height: 915 }, 't', { isMobile: true, hasTouch: true }], ['computador', { width: 1440, height: 900 }, 'l', {}]]) {
-    const c = await b.newContext({ viewport: vp, serviceWorkers: 'block', locale: 'pt-PT', ...op }), erros = [];
+    const c = await b.newContext({ viewport: vp, locale: 'pt-PT', ...op }), erros = [];
     await c.route(/^https:/, (r) => r.abort());
-    const p = await c.newPage(); p.on('pageerror', (e) => { if (!/waiting/.test(e.message)) erros.push(e.message); });
+    const p = await c.newPage(); p.on('pageerror', (e) => { erros.push(e.message); });
     await p.addInitScript(() => { sessionStorage.setItem('fp-rx-tab', 'sons'); localStorage.setItem('fp-abertura', new Date().toDateString()); });
     await p.goto('http://localhost:8765/#/relaxar'); await p.waitForSelector('.rx-som');
     const toca = () => p.evaluate(async () => (await import('./js/sons.js')).aTocar().map(([x]) => x).join());
@@ -34,7 +34,7 @@ let mal = 0; const ok = (n, v) => { console.log((v ? '✓ ' : '✗ FALHOU ') + n
     await p.evaluate(() => { location.hash = '#/trabalho'; }); await p.waitForTimeout(600); ok(nome + ': noutra secção o som continua', await toca() === 'mar');
     ok(nome + ': sem erros ' + erros.join(' | '), !erros.length); await c.close();
   }
-  const c = await b.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: 'block', reducedMotion: 'reduce' }); await c.route(/^https:/, (r) => r.abort()); const p = await c.newPage();
+  const c = await b.newContext({ viewport: { width: 412, height: 915 }, reducedMotion: 'reduce' }); await c.route(/^https:/, (r) => r.abort()); const p = await c.newPage();
   await p.addInitScript(() => sessionStorage.setItem('fp-rx-tab', 'sons')); await p.goto('http://localhost:8765/#/relaxar'); await p.click('[data-tsom=chuva]'); await p.click('[data-ecra=chuva]'); await p.waitForSelector('.rx-ecra img.ve');
   ok('com «reduzir movimento» fica a fotografia', await p.locator('.rx-ecra video').count() === 0);
   await b.close(); const fs = require('fs'), { SONS } = { SONS: [...fs.readFileSync('js/sons.js', 'utf8').matchAll(/^ {2}\[?.*\['chuva', 'Chuva'\].*$/gm)][0][0].match(/\['(\w+)'/g).map((x) => x.slice(2, -1)) };
