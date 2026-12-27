@@ -8,6 +8,7 @@ import { scanIsbn, isbnFromImage, lookupIsbn, photoToCover } from './scan.js';
 import { morph } from './toque.js';
 import { loadOrdens, ordena, temOrdem, reporOrdem, initOrdenar } from './livros-ordem.js';
 import { painelHtml, desejosHtml, faixaHtml } from './livros-painel.js';
+import { ficheirosHtml, leitorHtml, pintaClassicos, acaoLeitor, lojasHtml, limpaLivro } from './leitor-estante.js';
 import { openReview, openProgresso, lastPage, licoesHtml, reviewHtml, licaoParaHabito, licaoParaTarefa, numerosHtml, loadClubes, clubesHtml, openClubeEditor, openPlano, clubeAcao, clubeNota } from './livros-extra.js';
 const CAPA_V = 3; // subir quando a procura de capas melhora: os livros sem capa voltam a ser procurados
 
@@ -82,7 +83,7 @@ export function renderLivros(main) {
       <div class="bt-abas-bar">
         <div class="wk-head-actions">
           <div class="seg bt-abas" role="tablist" aria-label="Vista">
-            <button role="tab" data-tab="painel">Painel</button><button role="tab" data-tab="biblioteca">Biblioteca</button><button role="tab" data-tab="desejos">Desejos</button><button role="tab" data-tab="sagas">Sagas</button><button role="tab" data-tab="sugestoes">Sugestões</button><button role="tab" data-tab="numeros">Números</button><button role="tab" data-tab="clubes">Clubes</button>
+            <button role="tab" data-tab="painel">Painel</button><button role="tab" data-tab="biblioteca">Biblioteca</button><button role="tab" data-tab="ler">Leitor</button><button role="tab" data-tab="desejos">Desejos</button><button role="tab" data-tab="sagas">Sagas</button><button role="tab" data-tab="sugestoes">Sugestões</button><button role="tab" data-tab="numeros">Números</button><button role="tab" data-tab="clubes">Clubes</button>
           </div>
           <button class="btn" id="lv-add">Adicionar livro</button>
         </div>
@@ -344,7 +345,8 @@ export function renderLivros(main) {
         ${reviewHtml(b)}
         ${b.status === 'a-ler' ? `<div class="lx-rpg"><span>${Number(b.pages) ? `Página ${lastPage(b)} de ${b.pages} · ${Math.min(100, Math.round(lastPage(b) / b.pages * 100))}%` : lastPage(b) ? 'Página ' + lastPage(b) : 'Ainda não registaste onde vais'}</span><i style="--p:${Number(b.pages) ? Math.min(100, Math.round(lastPage(b) / b.pages * 100)) : 0}%"></i></div>` : ''}
         ${licoesHtml(b)}
-        <div class="lv-rp-act">${b.status === 'a-ler' ? `<button class="btn small" data-rprog="${b.id}">Onde vou</button>` : ''}${b.status === 'lido' ? `<button class="btn small" data-rrev="${b.id}">${b.review ? 'Rever avaliação' : 'Avaliar'}</button>` : ''}<button class="btn ${b.status === 'por-ler' ? '' : 'ghost '}small" data-redit="${b.id}">Editar ficha</button><button class="btn ghost small" data-rclose="1">Fechar</button></div>
+        ${lojasHtml(b)}
+        <div class="lv-rp-act">${ficheirosHtml(b)}${b.status === 'a-ler' ? `<button class="btn small" data-rprog="${b.id}">Onde vou</button>` : ''}${b.status === 'lido' ? `<button class="btn small" data-rrev="${b.id}">${b.review ? 'Rever avaliação' : 'Avaliar'}</button>` : ''}<button class="btn ${b.status === 'por-ler' ? '' : 'ghost '}small" data-redit="${b.id}">Editar ficha</button><button class="btn ghost small" data-rclose="1">Fechar</button></div>
       </div>`;
     rdlg.showModal();
     requestAnimationFrame(() => requestAnimationFrame(() => rdlg.classList.add('open')));
@@ -352,6 +354,7 @@ export function renderLivros(main) {
   rdlg.addEventListener('close', () => rdlg.classList.remove('open'));
   rdlg.addEventListener('click', (e) => {
     if (e.target === rdlg || e.target.closest('[data-rclose]')) { rdlg.close(); return; }
+    const lr = e.target.closest('[data-ler]'); if (lr) { rdlg.close(); return; } // abre-o o clique geral, em baixo
     const ed = e.target.closest('[data-redit]'); if (ed) { rdlg.close(); openEditor(books.find((x) => x.id === ed.dataset.redit)); }
     const done = () => { if (!disposed) paint(); };
     const pg = e.target.closest('[data-rprog]'); if (pg) { rdlg.close(); openProgresso(books.find((x) => x.id === pg.dataset.rprog), { onSaved: done }); }
@@ -457,14 +460,22 @@ export function renderLivros(main) {
     if (ord.ativo()) { porPintar = true; return; }
     porPintar = false;
     main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
-    paintKpis(); $('#lv-kpis').hidden = st.tab === 'painel';
+    paintKpis(); $('#lv-kpis').hidden = st.tab === 'painel' || st.tab === 'ler';
     $('#lv-faixa').innerHTML = faixaHtml(nome);
     if (st.tab === 'painel') $('#lv-body').innerHTML = painelHtml(books, meta, coverHtml, spine, { ano: st.pano, mes: st.mes, achar: st.achar });
+    else if (st.tab === 'ler') { $('#lv-body').innerHTML = leitorHtml(books, coverHtml); pintaClassicos($('#lv-body')); }
     else if (st.tab === 'desejos') $('#lv-body').innerHTML = desejosHtml(books, coverHtml, ordemDica(['desejo']));
     else if (st.tab === 'sagas') paintSagas(); else if (st.tab === 'sugestoes') paintSugestoes(); else if (st.tab === 'numeros') $('#lv-body').innerHTML = numerosHtml(books, meta, st.ano); else if (st.tab === 'clubes') $('#lv-body').innerHTML = clubesHtml(clubes, books, st.club); else paintBiblioteca();
     $('#lv-authors').innerHTML = [...new Set(books.map((b) => b.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
     $('#lv-series').innerHTML = [...new Set(books.map((b) => b.series).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('');
   }
+
+  // O que o leitor (js/leitor-estante.js) precisa desta secção.
+  const eu = {
+    toast, livros: () => books, capas: () => { capasAuto(); }, vivo: () => !disposed,
+    muda: (b) => { const i = books.findIndex((x) => x.id === b.id); if (i >= 0) books[i] = b; else books.push(b); if (!disposed) paint(); },
+    acabou: (b) => { if (!disposed && !b.review) setTimeout(() => openReview(b, { onSaved: () => { if (!disposed) paint(); } }), 400); }
+  };
 
   // ---- editor ----
   const paintRate = () => form.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('on', Number(b.dataset.rate) <= rating));
@@ -548,6 +559,7 @@ export function renderLivros(main) {
     if (b.dataset.tab) { st.tab = b.dataset.tab; sessionStorage.setItem('fp-lv-tab', st.tab); paint(); return; }
     if (b.dataset.filtro) { st.filtro = b.dataset.filtro; paintBiblioteca(); return; }
     if (b.id === 'lv-add' || b.dataset.add) { openEditor(null); return; }
+    if (await acaoLeitor(b, eu)) return;
     if (b.dataset.importar) { (await import('./livros-importar.js')).openImportarLivros({ onDone: (n) => { if (!disposed) { toast(n === 1 ? '1 livro juntado.' : n + ' livros juntados. As capas vão aparecendo.'); load(); } } }); return; }
     if (b.dataset.vista) { st.vista = b.dataset.vista; localStorage.setItem('fp-lv-vista2', st.vista); paintBiblioteca(); return; }
     if (b.dataset.report) { openReport(b.dataset.report, b); return; }
@@ -649,7 +661,7 @@ export function renderLivros(main) {
   dlg.addEventListener('cancel', (e) => { const sc = dlg.querySelector('.sc'); if (sc) { e.preventDefault(); sc.querySelector('[data-sc="cancel"]').click(); } });
   $('#lv-del').addEventListener('click', async () => {
     if (!editing || !confirm('Apagar este livro?')) return;
-    await comAnular('Livro apagado', () => db.del('livros', editing.id)); books = books.filter((x) => x.id !== editing.id); dlg.close(); paint();
+    await comAnular('Livro apagado', () => limpaLivro(editing.id)); books = books.filter((x) => x.id !== editing.id); dlg.close(); paint();
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -672,7 +684,7 @@ export function renderLivros(main) {
 
   main.addEventListener('click', onClick);
   main.addEventListener('input', onInput);
-  const onChange = (e) => { const ds = e.target.dataset || {}; if ('lpano' in ds) { st.pano = e.target.value; st.mes = ''; paint(); return; } if ('lpmes' in ds) { st.mes = e.target.value; paint(); return; } if ('lpachar' in ds) { st.achar = e.target.value; paint(); return; } const i = e.target.dataset?.clubNote; const c = clubes.find((x) => x.id === st.club); if (i != null && c) clubeNota(Number(i), e.target.value, c); };
+  const onChange = (e) => { const ds = e.target.dataset || {}; if ('lerFich' in ds) { acaoLeitor(e.target, eu); return; } if ('lpano' in ds) { st.pano = e.target.value; st.mes = ''; paint(); return; } if ('lpmes' in ds) { st.mes = e.target.value; paint(); return; } if ('lpachar' in ds) { st.achar = e.target.value; paint(); return; } const i = e.target.dataset?.clubNote; const c = clubes.find((x) => x.id === st.club); if (i != null && c) clubeNota(Number(i), e.target.value, c); };
   main.addEventListener('change', onChange);
   let porLer = false; const onSync = () => { if (ord.ativo()) porLer = true; };
   window.addEventListener('fp-sync', onSync);
