@@ -122,7 +122,7 @@
    Sem desfoque nos cartões: as nuvens já são macias, e assim o telemóvel não recalcula o vidro a cada imagem. */
 [data-theme="nuvens-claro"] {
   --bg: #f1e8f6;
-  --orbs: linear-gradient(180deg, #c3b1ec 0%, #cdb7e6 26%, #e3c0dc 54%, #f3c6cb 78%, #f9d2bb 100%);
+  --orbs: linear-gradient(180deg, #bcaef0 0%, #cdbaf0 24%, #e6c8e6 52%, #f6cfd2 78%, #fcdcc4 100%);
   --surface: rgba(255,252,255,.60); --surface2: rgba(255,255,255,.46); --line: rgba(255,255,255,.80); --soft: rgba(84,58,130,.13);
   --text: #2a2142; --ink: #231a3a; --muted: #463a61; --accent: #5b30c0; --on-accent: #fff;
   --side-bg: linear-gradient(180deg, rgba(255,255,255,.46), rgba(255,255,255,.34)); --side-text: #2a2142; --side-muted: #463a61; --side-line: rgba(255,255,255,.66);
@@ -132,7 +132,7 @@
   --paper: rgba(255,252,254,.86); --paper-text: #2a2142; --spine: rgba(84,58,130,.10);
   --book-shadow: 0 24px 60px rgba(96,62,150,.20), 0 0 0 1px rgba(255,255,255,.5);
   --write: var(--font);
-  --nv-a: url("../img/nuvem-a-claro.webp"); --nv-b: url("../img/nuvem-b-claro.webp"); --nv-c: url("../img/nuvem-c-claro.webp"); --nv-brilho: .85;
+  --nv-a: url("../img/ceu-solta1-dia.webp"); --nv-b: url("../img/ceu-solta2-dia.webp"); --nv-c: url("../img/ceu-solta3-dia.webp"); --nv-brilho: .85;
 }
 [data-theme="nuvens-escuro"] {
   --bg: #1c1746;
@@ -146,7 +146,7 @@
   --paper: rgba(38,30,88,.90); --paper-text: #f1ecfb; --spine: rgba(10,6,40,.35);
   --book-shadow: 0 24px 60px rgba(10,6,40,.55), 0 0 0 1px rgba(214,196,255,.10);
   --write: var(--font);
-  --nv-a: url("../img/nuvem-a-escuro.webp"); --nv-b: url("../img/nuvem-b-escuro.webp"); --nv-c: url("../img/nuvem-c-escuro.webp"); --nv-brilho: 1;
+  --nv-a: url("../img/ceu-solta1-escuro.webp"); --nv-b: url("../img/ceu-solta2-escuro.webp"); --nv-c: url("../img/ceu-solta3-escuro.webp"); --nv-brilho: 1;
 }
 
 /* ---------- Base ---------- */
@@ -2544,7 +2544,7 @@ body.rx-on { overflow: hidden; } body.rx-on .tabbar, body.rx-on .voz-btn { displ
 .fs-card-t { display: grid; gap: 4px; } .fs-card-t b { font-family: var(--display); font-size: 26px; line-height: 1.1; } .fs-card-t small { opacity: .85; }
 .fs-card-k { display: flex; flex-wrap: wrap; gap: 6px; } .fs-card-k em { font-style: normal; font-size: 13.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .22); }
 .fs-ano { padding: 18px; margin-bottom: 8px; }
-.fs-meses { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 13.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.fs-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); font-size: 13.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .fs-meses span { border-left: 1px solid var(--line); padding-left: 4px; }
 .fs-linha { position: relative; height: 44px; margin-top: 6px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .fs-pin { position: absolute; top: 8px; height: 28px; border-radius: 8px; border: 0; background: var(--c); color: #fff; font: 700 11px var(--font, system-ui); padding: 0 6px; cursor: pointer; overflow: visible; display: flex; align-items: center; box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 45%, transparent); }
@@ -2594,7 +2594,7 @@ body.rx-on { overflow: hidden; } body.rx-on .tabbar, body.rx-on .voz-btn { displ
   .fs-addart { grid-template-columns: 1fr 1fr; } .fs-addart input[name=artista] { grid-column: 1 / -1; }
   .fs-grid { grid-template-columns: 1fr; }
   .fs-hab-l { grid-template-columns: 1fr; } .fs-hab-l > div { flex-wrap: wrap; }
-  .fs-meses span:nth-child(even) { visibility: hidden; }
+  .fs-meses span:nth-child(even) { visibility: hidden; } .fs-meses { font-size: 11.5px; letter-spacing: 0; }
 }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 
@@ -4533,7 +4533,7 @@ button.rv-col:hover { transform: translateY(-3px); }
 [data-theme^="nuvens"] .in-head:not(.com-cena) .in-btns { background: var(--surface); border-color: var(--line); }
 [data-theme^="nuvens"] .in-head:not(.com-cena) .in-btn { color: var(--text); }
 [data-theme^="nuvens"] .in-head:not(.com-cena) .in-btn + .in-btn::before { background: var(--soft); }
-.ps-style-nuvens .ps-style-sw { background: url("../img/nuvem-c-claro.webp") 50% 45% / 74% auto no-repeat, linear-gradient(180deg, #c3b1ec, #e3c0dc 60%, #f9d2bb); }
+.ps-style-nuvens .ps-style-sw { background: url("../img/ceu-solta3-dia.webp") 50% 45% / 74% auto no-repeat, linear-gradient(180deg, #c3b1ec, #e3c0dc 60%, #f9d2bb); }
 /* Preto por cima do pêssego dava castanho: atrás das janelas, o escuro é violeta. */
 [data-theme^="nuvens"] dialog::backdrop { background: rgba(58, 38, 112, .46); }
 
@@ -5326,3 +5326,130 @@ button.rl-fila:hover { background: var(--soft); }
 .voz-links a[data-h] { min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(8, 24, 48, .6); font-size: 15px; } .voz-links a[data-h].forte { border-color: #1f8fff; background: #0b6fd6; color: #fff; font-weight: 700; }
 
 .gd-resp { margin-bottom: 16px; } .gd-resp p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--ink); } #gd-pedidos:focus, #gd-resp:focus, #gd-analises:focus { outline: none; }
+
+/* ---------- Acima das nuvens: a fotografia desfaz-se num mar de nuvens, e a página continua no céu ---------- */
+@font-face { font-family: 'Forty Display'; src: url('../fonts/forty-display.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+[data-theme^="nuvens"] { --display: 'Forty Display', var(--font); --dw: 600; --mar-f: url("../img/ceu-frente-dia.webp"); --mar-a: url("../img/ceu-fundo-dia.webp"); --mar: 1500px; }
+[data-theme^="nuvens"] :is([data-luz="poente"], .in-head:has([data-fase="poente"], [data-fase="madrugada"])) { --mar-f: url("../img/ceu-frente-poente.webp"); --mar-a: url("../img/ceu-fundo-poente.webp"); }
+[data-theme^="nuvens"] :is([data-luz="noite"], .in-head:has([data-fase="noite"])) { --mar-f: url("../img/ceu-frente-noite.webp"); --mar-a: url("../img/ceu-fundo-noite.webp"); }
+[data-theme^="nuvens"] :is(.title, .cx-t, .fx-sl h2, #main h2) { font-family: var(--display); letter-spacing: -.03em; }
+
+/* botões: a mesma cor escolhida, com luz de cima */
+[data-theme^="nuvens"] #main .btn:not(.ghost) { border: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 52%, #fff2b8), color-mix(in oklab, var(--accent) 88%, #ffd75e)); color: #2a1c4a; font-weight: 650; box-shadow: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 0 rgba(120,70,0,.12), 0 8px 22px color-mix(in srgb, var(--accent) 34%, transparent); }
+[data-theme="nuvens-claro"] #main :is(.re-topo, .in-head, .cx, .fx-sl) .btn.ghost { color: #fff; background: rgba(58,36,128,.42); border: 1px solid rgba(255,255,255,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); }
+
+/* ---- o topo do Início ---- */
+[data-theme^="nuvens"] .in-g .in-head.com-cena { overflow: visible; overflow-x: clip; background: none; isolation: isolate; gap: 0; min-height: 0; padding: 40px 24px 30px; margin-top: -52px; padding-top: 104px; }
+[data-theme^="nuvens"] .com-cena > .in-cena { background: none !important; z-index: -4 !important; bottom: 120px !important; -webkit-mask-image: linear-gradient(#000 60%, transparent 98%); mask-image: linear-gradient(#000 60%, transparent 98%); }
+[data-theme^="nuvens"] .com-cena > .in-cena .re { background: none; } [data-theme^="nuvens"] .com-cena > .in-cena .re-cx { filter: saturate(1.12) contrast(1.03); }
+[data-theme^="nuvens"] .com-cena > .in-cena > .re::after { background: linear-gradient(rgba(26,18,74,.68), rgba(28,18,78,.66) 30%, rgba(30,20,84,.52) 50%, rgba(60,30,110,.08) 72%, transparent); }
+[data-theme^="nuvens"] .com-cena :is(.in-head-main, .in-clock) { display: contents; }
+[data-theme^="nuvens"] .com-cena .in-weather { order: 0; position: absolute !important; top: 76px; left: max(24px, 2.4vw); display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; }
+[data-theme^="nuvens"] .in-head.com-cena .in-head-main::before { content: none; }
+[data-theme^="nuvens"] .com-cena .eyebrow { order: 1; } [data-theme^="nuvens"] .com-cena h1.title { order: 2; } [data-theme^="nuvens"] .com-cena .subtitle { order: 3; font-style: normal !important; font-weight: 450 !important; }
+[data-theme^="nuvens"] .com-cena #in-time { order: 4; z-index: -2; margin-top: 6px; font-family: var(--display); font-weight: 500; font-size: clamp(150px, 21vw, 350px) !important; line-height: .86; letter-spacing: -.055em; padding-right: .055em; color: #fff !important; text-shadow: 0 2px 3px rgba(50,28,120,.22), 0 8px 44px rgba(44,24,120,.62) !important; font-variant-numeric: tabular-nums; }
+[data-theme^="nuvens"] .com-cena::before, [data-theme^="nuvens"] .com-cena::after { content: ''; pointer-events: none; flex: none; width: calc(100% + 48px + 14vw); margin-inline: calc(-24px - 7vw); background: 40% top / max(var(--mar), 118%) auto no-repeat; animation: mar 46s ease-in-out infinite alternate; }
+[data-theme^="nuvens"] .com-cena::before { order: 5; z-index: -3; height: 420px; margin-top: -150px; margin-bottom: -270px; background-image: var(--mar-a); --mx: 3.4vw; }
+[data-theme^="nuvens"] .com-cena::after { order: 6; z-index: -1; height: 520px; margin-top: -118px; margin-bottom: -402px; background-image: var(--mar-f); --mx: -5vw; animation-duration: 34s; }
+@keyframes mar { from { transform: translate3d(calc(var(--mx) * -1), 0, 0); } to { transform: translate3d(var(--mx), 0, 0); } }
+.nv-pausa .com-cena::before, .nv-pausa .com-cena::after, .nv-pausa :is(.re-topo, .sv-hero, .rx-hero, .bt-faixa)::after { animation-play-state: paused; } .sem-anim :is(.com-cena, .re-topo, .sv-hero, .rx-hero, .bt-faixa)::before, .sem-anim :is(.com-cena, .re-topo, .sv-hero, .rx-hero, .bt-faixa)::after { animation: none; }
+[data-theme^="nuvens"] .com-cena .cx-b { order: 7; margin-top: 26px !important; } [data-theme^="nuvens"] .com-cena .nv-fila { order: 8; }
+[data-theme="nuvens-claro"] #main .com-cena .cx-b .btn.ghost { color: #2a2142; background: rgba(255,255,255,.72); border-color: #fff; }
+
+/* a fila: a fotografia ocupa o cartão todo */
+[data-theme^="nuvens"] .in-g .com-cena .nv-fila { margin-top: 0; padding-top: 30px; gap: 16px; max-width: 1360px; }
+[data-theme^="nuvens"] .com-cena .nv-foto { position: relative; isolation: isolate; overflow: hidden; justify-content: flex-end; aspect-ratio: 4 / 5; padding: 0 0 15px; border: 0; border-radius: 28px; background: #3a2a78 !important; color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 22px 44px -14px rgba(70,36,140,.5); }
+[data-theme^="nuvens"] .com-cena .nv-foto::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.42); pointer-events: none; }
+[data-theme^="nuvens"] .com-cena .nv-foto-i { position: absolute; inset: -1px; z-index: -1; margin: 0; border-radius: 0; aspect-ratio: auto; }
+[data-theme^="nuvens"] .com-cena .nv-foto-i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(34,16,84,.8), rgba(34,16,84,.62) 14%, rgba(34,16,84,.1) 32%, transparent 42%, rgba(34,16,84,.3) 56%, rgba(30,14,78,.84)); }
+[data-theme^="nuvens"] .com-cena .nv-foto-i em { background: none; color: #fff; padding: 0; left: 16px; top: 14px; font-size: 14px; text-shadow: 0 1px 8px rgba(20,8,60,.7); }
+[data-theme^="nuvens"] .com-cena .nv-foto b { padding: 0 16px; font: 600 18px/1.2 var(--display); letter-spacing: -.015em; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } [data-theme^="nuvens"] .com-cena .nv-foto small { padding: 0 16px; color: rgba(255,255,255,.9); }
+
+/* ---- as caixas do Início: flutuam no céu, com cantos macios ---- */
+[data-theme^="nuvens"] .in-g { --folha: transparent; --vao: 26px; }
+[data-theme^="nuvens"] .in-g .in-hero { margin: 26px max(16px, 2.4vw) 0 !important; }
+@media (max-width: 860px) { [data-theme^="nuvens"] .in-g .in-hero { margin: 26px 0 0 !important; } }
+[data-theme^="nuvens"] .in-g .in-dash :is(.cx, .fx-sl, .re-card), [data-theme^="nuvens"] .in-g .in-hero.cx { border-radius: clamp(32px, 3vw, 48px) !important; box-shadow: 0 30px 70px -26px rgba(74,38,140,.5), inset 0 0 0 1.5px rgba(255,255,255,.35) !important; overflow: hidden; }
+[data-theme^="nuvens"] .in-g .in-dash .in-fila, [data-theme^="nuvens"] .in-g .in-dash .in-faixa { background: none; } [data-theme^="nuvens"] .in-g .in-dash :is(.in-fila, .in-faixa) :is(.cx, .fx-sl) { box-shadow: 0 14px 22px -16px rgba(74,38,140,.45), inset 0 0 0 1.5px rgba(255,255,255,.35) !important; }
+[data-theme^="nuvens"] :is(.cx, .fx-sl) > .re .re-cx { filter: saturate(1.14); }
+[data-theme^="nuvens"] .cx-cima > .re::after { background: linear-gradient(rgba(40,20,98,.78), rgba(52,26,116,.5) 34%, rgba(60,30,110,.05) 70%, transparent) !important; }
+[data-theme^="nuvens"] .cx-baixo > .re::after { background: linear-gradient(transparent 26%, rgba(46,24,108,.44) 50%, rgba(32,16,84,.88)) !important; }
+[data-theme="nuvens-claro"] .in-g .cx-folha { align-self: center; margin-bottom: 34px; border-radius: 32px; width: min(620px, 90%); min-height: 0; background: rgba(255,255,255,.88); box-shadow: inset 0 1px 0 #fff, 0 24px 60px -18px rgba(50,24,120,.5); }
+
+/* ---- o topo de cada secção ---- */
+[data-theme^="nuvens"] .page-head.re-topo { overflow: visible; overflow-x: clip; min-height: clamp(400px, 36vw, 600px); padding-bottom: 176px; margin-bottom: -60px; }
+[data-theme^="nuvens"] .re-topo > .re { background: none; -webkit-mask-image: linear-gradient(#000 66%, transparent 97%); mask-image: linear-gradient(#000 66%, transparent 97%); }
+[data-theme^="nuvens"] .re-topo > .re .re-cx { filter: saturate(1.14) contrast(1.03); }
+[data-theme^="nuvens"] .re-topo > .re::after { background: linear-gradient(rgba(24,12,68,.62), rgba(26,14,72,.5) 9%, rgba(28,15,76,.12) 26%, rgba(28,15,76,.3) 38%, rgba(30,16,82,.72) 58%, rgba(34,18,90,.72) 74%, rgba(60,34,120,.3)); }
+[data-theme^="nuvens"] :is(.re-topo, .sv-hero, .rx-hero, .bt-faixa)::after { content: ''; position: absolute; z-index: 0; left: -7vw; right: -7vw; top: calc(100% - 172px); height: 420px; pointer-events: none; background: var(--mar-f) 62% top / max(1100px, 100%) auto no-repeat; animation: mar 38s ease-in-out infinite alternate; --mx: 4vw; }
+[data-theme^="nuvens"] .re-topo .title { font-size: clamp(46px, 5.6vw, 96px); line-height: 1; }
+[data-theme^="nuvens"] .re-topo .seg { background: rgba(58,36,128,.42); border-color: rgba(255,255,255,.42); backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); }
+
+/* os cartões: um vidro só, em vez de três cores a alternar */
+[data-theme="nuvens-claro"] { --t1: rgba(255,255,255,.7); --t2: rgba(255,255,255,.7); --surface: rgba(255,255,255,.7); --r: 30px; --shadow: 0 20px 50px -22px rgba(84,46,150,.34), inset 0 0 0 1px rgba(255,255,255,.6), inset 0 1px 0 #fff; }
+
+/* o menu do computador começa por cima da fotografia */
+@media (min-width: 861px) {
+  body.no-topo[data-ceu] .side { --side-text: #fff; background: linear-gradient(rgba(24,12,68,.5), rgba(24,12,68,.3) 60%, rgba(24,12,68,0)) !important; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; } body.no-topo[data-ceu] .side :is(.tp-b, .brand-name, .pq-open) { color: #fff !important; text-shadow: 0 1px 10px rgba(20,10,60,.6); }
+  [data-theme^="nuvens"] .side { transition: background .35s; }
+  [data-theme^="nuvens"] .com-cena .cx-canto-d { top: 74px !important; }
+  body[data-ceu] .page-head.re-topo { margin-top: calc(var(--re-t, 0px) * -1 - 52px); }
+}
+@media (max-width: 860px) {
+  [data-theme^="nuvens"] { --mar: 1180px; }
+  [data-theme^="nuvens"] .in-g .in-head.com-cena { margin-top: 0; padding: calc(env(safe-area-inset-top) + 82px) 20px 18px; }
+  [data-theme^="nuvens"] .com-cena > .in-cena > .re::after { background: linear-gradient(rgba(26,18,74,.7), rgba(28,18,78,.66) 38%, rgba(30,20,84,.4) 54%, rgba(60,30,110,.1) 76%, transparent); }
+  [data-theme^="nuvens"] .com-cena .in-weather { top: calc(env(safe-area-inset-top) + 24px); left: 20px; font-size: 16px; }
+  [data-theme^="nuvens"] .com-cena h1.title { font-size: 58px !important; }
+  [data-theme^="nuvens"] .com-cena #in-time { font-size: 33.5vw !important; margin-top: 18px; }
+  [data-theme^="nuvens"] .com-cena::before { height: 330px; margin-top: -92px; margin-bottom: -238px; } [data-theme^="nuvens"] .com-cena::after { height: 440px; margin-top: -50px; margin-bottom: -390px; }
+  [data-theme^="nuvens"] .com-cena .cx-b { margin-top: 22px !important; }
+  [data-theme^="nuvens"] .in-g .com-cena .nv-fila { gap: 12px; padding: 24px 20px 80px; margin: 0 -20px -56px; } [data-theme^="nuvens"] .com-cena .nv-foto { flex: 0 0 164px; }
+  [data-theme^="nuvens"] .re-topo > .re::after { background: linear-gradient(rgba(28,15,76,.3), rgba(28,15,76,.56) 18%, rgba(30,16,82,.66) 56%, rgba(60,34,120,.3)); }
+  [data-theme^="nuvens"] .page-head.re-topo { min-height: 344px; padding-bottom: 98px; margin-bottom: -58px; }
+  [data-theme^="nuvens"] .page-head.re-topo.vz { min-height: 640px; }
+  [data-theme^="nuvens"] :is(.re-topo, .sv-hero, .rx-hero, .bt-faixa)::after { top: calc(100% - 118px); }
+}
+@media (prefers-reduced-motion: reduce) { .com-cena::before, .com-cena::after, :is(.re-topo, .sv-hero, .rx-hero, .bt-faixa)::after { animation: none !important; } }
+
+@media (max-width: 860px) { [data-theme^="nuvens"] .in-g .com-cena .in-btns { background: rgba(255,255,255,.18); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); } [data-theme^="nuvens"] .com-cena .in-weather small { font-size: 13px; } }
+/* o que vem a seguir passa por cima das nuvens; sem peso, para não mexer em quem já tem o seu sítio (avisos, botões fixos) */
+:where([data-theme^="nuvens"] :is(.re-topo, .sv-hero, .rx-hero, #lv-faixa) ~ :not(dialog)) { position: relative; }
+[data-theme^="nuvens"] .in-g .in-dash, [data-theme^="nuvens"] .in-g .in-hero { position: relative; z-index: 1; }
+[data-theme^="nuvens"] .in-g .in-dash .in-fila, [data-theme^="nuvens"] .in-g .in-dash .in-faixa { overflow: visible; }
+
+/* Filmes e Relaxar têm um topo próprio: desfaz-se da mesma maneira */
+[data-theme^="nuvens"] :is(.sv-hero, .rx-hero) { overflow: visible; overflow-x: clip; background: none; padding-bottom: 150px; margin-bottom: -56px; min-height: clamp(520px, 42vw, 680px); isolation: isolate; }
+[data-theme^="nuvens"] .rx-hero { align-items: end; }
+[data-theme^="nuvens"] :is(.sv-hero > .sv-hbg, .sv-hero > .re, .rx-hero > .re) { background-color: transparent; -webkit-mask-image: linear-gradient(#000 66%, transparent 97%); mask-image: linear-gradient(#000 66%, transparent 97%); }
+[data-theme^="nuvens"] .sv-hero::before { -webkit-mask-image: linear-gradient(#000 62%, transparent 94%); mask-image: linear-gradient(#000 62%, transparent 94%); }
+[data-theme^="nuvens"] .rx-hero > .re::after { background: linear-gradient(rgba(30,16,80,.34), rgba(38,20,96,.5) 60%, rgba(60,34,120,.3)); }
+[data-theme^="nuvens"] :is(.sv-hero, .rx-hero) > :not(.re, .sv-hbg) { position: relative; z-index: 1; }
+@media (min-width: 861px) { body[data-ceu] :is(.sv-hero, .rx-hero) { margin-top: calc(var(--re-t, 0px) * -1 - 52px); padding-top: 92px; } }
+@media (max-width: 860px) { [data-theme^="nuvens"] :is(.sv-hero, .rx-hero) { padding-bottom: 124px; margin-bottom: -44px; min-height: 480px; } }
+
+/* em Filmes a barra começa sempre abaixo do topo */
+[data-theme^="nuvens"] .sv-hero { padding-bottom: 104px; margin-bottom: 14px; min-height: clamp(470px, 38vw, 620px); } [data-theme^="nuvens"] .sv-hero::after { top: calc(100% - 116px); }
+@media (max-width: 860px) { [data-theme^="nuvens"] .sv-hero { padding-bottom: 88px; margin-bottom: 14px; min-height: 430px; } [data-theme^="nuvens"] .sv-hero::after { top: calc(100% - 84px); } }
+
+/* de noite: as nuvens também escurecem */
+[data-theme="nuvens-escuro"] :is(.re-topo, .sv-hero, .rx-hero, .bt-faixa, .in-head) { --mar-f: url("../img/ceu-frente-escuro.webp") !important; --mar-a: url("../img/ceu-fundo-escuro.webp") !important; }
+[data-theme="nuvens-escuro"] { --t1: rgba(44,35,100,.76); --t2: rgba(44,35,100,.76); --r: 30px; --muted: #d6cdeb; }
+[data-theme="nuvens-escuro"] #main .btn:not(.ghost) { color: #1a1240; }
+
+/* Modo Ecrã: sem menus, o relógio é ainda maior */
+body.screen-mode .in-g .in-head.com-cena { margin-top: 0 !important; }
+
+/* Livros: a faixa do diário de leitura também acaba em nuvens */
+[data-theme^="nuvens"] .bt-faixa { overflow: visible; overflow-x: clip; background: none; min-height: clamp(400px, 34vw, 560px); padding-bottom: 170px; margin-bottom: -56px; }
+[data-theme^="nuvens"] .bt-faixa > .re { background: none; -webkit-mask-image: linear-gradient(#000 66%, transparent 97%); mask-image: linear-gradient(#000 66%, transparent 97%); }
+[data-theme^="nuvens"] .bt-faixa > .re::after { background: linear-gradient(rgba(24,12,68,.62), rgba(26,14,72,.56) 10%, rgba(28,15,76,.66) 30%, rgba(30,16,82,.68) 56%, rgba(34,18,90,.62) 74%, rgba(60,34,120,.3)); }
+[data-theme^="nuvens"] .bt-faixa-t h1 { font-family: var(--display); font-weight: 600; font-size: clamp(44px, 5.4vw, 88px); letter-spacing: -.03em; margin: 8px 0 6px; }
+[data-theme^="nuvens"] .bt-faixa-t span { font-size: 14px; letter-spacing: .02em; text-transform: none; }
+@media (min-width: 861px) { body[data-ceu] .bt-faixa { margin-top: calc(var(--re-t, 0px) * -1 - 52px); } }
+@media (max-width: 860px) { [data-theme^="nuvens"] .bt-faixa { min-height: 380px; padding-bottom: 128px; margin-bottom: -40px; } }
+
+/* topo grande, com o texto ao centro (secção ainda vazia): o véu acompanha o texto */
+[data-theme^="nuvens"] .re-topo.vz > .re::after { background: radial-gradient(60% 46% at 50% 50%, rgba(26,14,72,.5), transparent), linear-gradient(rgba(24,12,68,.62), rgba(28,15,76,.42) 16%, rgba(30,16,82,.62) 50%, rgba(34,18,90,.6) 72%, rgba(60,34,120,.3)); }
+@media (min-width: 861px) and (max-width: 1180px) { [data-theme^="nuvens"] .in-g .in-head.com-cena { padding-top: 142px; } }
+@media (max-width: 400px) { [data-theme^="nuvens"] .com-cena .in-weather { max-width: calc(100% - 148px); } [data-theme^="nuvens"] .com-cena .in-weather small { font-size: 12.5px; line-height: 1.25; white-space: normal; } }

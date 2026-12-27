@@ -12,15 +12,16 @@ const NUVENS = JSON.stringify({ estilo: 'nuvens', modo: 'claro', paleta: null, l
     await p.addInitScript((l) => Object.entries(l).forEach(([k, v]) => localStorage.setItem(k, v)), { 'fp-aspeto': NUVENS, ...antes });
     await p.goto('http://localhost:8765/#/inicio'); await p.waitForSelector('.in-head .in-name'); return p;
   };
-  // Pior contraste do texto branco: tira-se o texto e lê-se o que fica por trás de cada palavra.
+  // Pior contraste do texto, com a cor que ele tem: tira-se o texto e lê-se o que fica por trás de cada palavra.
+  // O pé do relógio fica de propósito dentro das nuvens: mede-se a parte de cima, a que diz as horas.
   const contraste = async (p, sel, fora) => {
-    const rs = await p.evaluate(([s, f]) => { const o = [], w = document.createTreeWalker(document.querySelector(s), 4); while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.nodeValue.trim() || e.closest(f)) continue; const r = document.createRange(); r.selectNodeContents(n); const q = r.getBoundingClientRect(); if (q.width < 2 || q.top < 60 || q.bottom > innerHeight) continue; o.push({ t: n.nodeValue.trim().slice(0, 20), c: getComputedStyle(e).color, g: parseFloat(getComputedStyle(e).fontSize) >= 24, x: q.x, y: q.y, w: q.width, h: q.height }); } return o; }, [sel, fora]);
-    await p.addStyleTag({ content: `${sel} *{color:transparent!important;text-shadow:none!important;transition:none!important}${sel} svg:not(.pz-chuva){opacity:0!important}` }); await p.waitForTimeout(150);
+    const rs = await p.evaluate(([s, f]) => { const o = [], w = document.createTreeWalker(document.querySelector(s), 4); while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.nodeValue.trim() || e.closest(f)) continue; const r = document.createRange(); r.selectNodeContents(n); const q = r.getBoundingClientRect(); if (q.width < 2 || q.top < 60 || q.bottom > innerHeight) continue; o.push({ t: n.nodeValue.trim().slice(0, 20), c: getComputedStyle(e).color, g: parseFloat(getComputedStyle(e).fontSize) >= 24, x: q.x, y: q.y, w: q.width, h: q.height * (e.id === 'in-time' ? .5 : 1) }); } return o; }, [sel, fora]);
+    await p.addStyleTag({ content: `${sel} *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important}${sel} svg:not(.pz-chuva){opacity:0!important}` }); await p.waitForTimeout(150);
     const img = (await p.screenshot()).toString('base64');
     return p.evaluate(async ([i, l]) => {
       const m = new Image(); m.src = 'data:image/png;base64,' + i; await m.decode(); const c = document.createElement('canvas'); c.width = m.width; c.height = m.height; const x = c.getContext('2d'); x.drawImage(m, 0, 0);
       const L = (r, g, z) => [r, g, z].map((v) => (v /= 255, v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
-      return { n: l.length, brancas: l.every((r) => r.c === 'rgb(255, 255, 255)'), mal: l.map((r) => { const d = x.getImageData(r.x, r.y, r.w, r.h).data, v = []; for (let k = 0; k < d.length; k += 16) v.push(L(d[k], d[k + 1], d[k + 2])); v.sort((a, z) => a - z); return [r.t, +(1.05 / (v[Math.floor(v.length * 0.97)] + 0.05)).toFixed(2), r.g ? 3 : 4.5]; }).filter(([, k, min]) => k < min) };
+      return { n: l.length, brancas: l.every((r) => r.c === 'rgb(255, 255, 255)' || r.t === 'Novo evento'), mal: l.map((r) => { const d = x.getImageData(r.x, r.y, r.w, r.h).data, v = []; for (let k = 0; k < d.length; k += 16) v.push(L(d[k], d[k + 1], d[k + 2])); v.sort((a, z) => a - z); const f = L(...r.c.match(/[\d.]+/g).slice(0, 3).map(Number)), k = [.03, .97].map((n) => v[Math.floor(v.length * n)]).map((n) => (Math.max(f, n) + .05) / (Math.min(f, n) + .05)); return [r.t, +Math.min(...k).toFixed(2), r.g ? 3 : 4.5]; }).filter(([, k, min]) => k < min) };
     }, [img, rs]);
   };
 

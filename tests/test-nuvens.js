@@ -12,7 +12,7 @@ const entradas = () => document.getAnimations().filter((a) => a.id === 'fp-entra
     await p.addInitScript((m) => { if (!localStorage.getItem('fp-aspeto')) localStorage.setItem('fp-aspeto', JSON.stringify({ estilo: 'nuvens', modo: m })); }, modo);
     await p.goto('http://localhost:8765/'); await p.waitForTimeout(6500); // as secções já estão em memória
     ok(q + 'tema aplicado', await p.evaluate(() => document.documentElement.dataset.theme) === 'nuvens-' + modo);
-    ok(q + 'as 3 nuvens estão à vista e a mexer', await p.evaluate(() => [...document.querySelectorAll('.bg .nv')].every((n) => getComputedStyle(n).backgroundImage.includes('nuvem-') && n.getAnimations().some((a) => a.playState === 'running'))));
+    ok(q + 'as 3 nuvens estão à vista e a mexer', await p.evaluate(() => [...document.querySelectorAll('.bg .nv')].every((n) => getComputedStyle(n).backgroundImage.includes('ceu-solta') && n.getAnimations().some((a) => a.playState === 'running'))));
     ok(q + 'cartões sem desfoque por trás', await p.evaluate(() => [...document.querySelectorAll('.card')].every((c) => getComputedStyle(c).backdropFilter === 'none')));
     // muda de secção e apanha a entrada
     await p.evaluate(() => { window.__nuvem = document.querySelector('.nv-a').getAnimations()[0]; window.__t = window.__nuvem.currentTime; location.hash = '#/trabalho'; });

@@ -1,5 +1,5 @@
 // Tema «Nuvens»: pausa do céu quando ninguém mexe na app. A entrada dos cartões está em fluidez.js.
-// O céu e as nuvens são só CSS e imagens (img/nuvem-*.webp, feitas por tools/nuvens.py).
+// O céu e as nuvens são só CSS e imagens (img/ceu-*.webp, feitas por tools/ceu/faz.js).
 import { animOn } from './toque.js';
 
 const raiz = document.documentElement;
