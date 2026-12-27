@@ -12,9 +12,5 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
         </activity>
-        <!-- Só conta mensagens e chamadas por ver. Não lê nem guarda o que dizem. Fica desligado até a pessoa autorizar. -->
-        <service android:name=".Avisos" android:exported="true" android:label="Maré: mensagens na areia" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
     </application>
 </manifest>

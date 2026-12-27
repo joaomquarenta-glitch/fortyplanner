@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -187,9 +186,6 @@ public class Principal extends Activity {
         recados.removeAllViews();
         if (!eInicial()) recado("Usar como ecrã inicial", this::pedeInicial);
         else if (!p.getBoolean("ouviu", false)) recado("Toca no mar para o ouvires", () -> ouve(true));
-        int a = Avisos.conversas, b = Avisos.chamadas;
-        if (a > 0) recado(a == 1 ? "1 conversa por ler" : a + " conversas por ler", () -> abre(0));
-        if (b > 0) recado(b == 1 ? "1 chamada não atendida" : b + " chamadas não atendidas", () -> abre(0));
         vaiPara(false);
     }
     private void recado(String s, Runnable r) { recados.addView(botao(s, 56, media, r), new LinearLayout.LayoutParams(-2, e(118))); }
@@ -299,15 +295,13 @@ public class Principal extends Activity {
         for (String s : new String[]{Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) try { startActivity(new Intent(s).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (RuntimeException e) { /* tenta a seguinte */ }
     }
     private void menu() {
-        boolean n = avisosLigados(); List<String> linhas = new ArrayList<>(java.util.Arrays.asList(som ? "Calar o mar" : "Ouvir o mar", n ? "Não mostrar mensagens na areia" : "Mostrar mensagens na areia", "Voltar ao ecrã da OPPO", "Definições do telemóvel"));
+        List<String> linhas = new ArrayList<>(java.util.Arrays.asList(som ? "Calar o mar" : "Ouvir o mar", "Voltar ao ecrã da OPPO", "Definições do telemóvel"));
         if (mar.temForte()) linhas.add(brilho() ? "Desligar o brilho forte da espuma" : "Ligar o brilho forte da espuma");
         new AlertDialog.Builder(this).setTitle("Maré").setItems(linhas.toArray(new String[0]), (d, i) -> {
-            if (i == 0) ouve(!som); else if (i == 1) try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (RuntimeException e) { aviso("Este telemóvel não deixa abrir essa definição."); }
-            else if (i == 2) escolheInicial(); else if (i == 4) { p.edit().putBoolean("brilho", !brilho()).apply(); mar.querForte(brilho()); } else startActivity(new Intent(Settings.ACTION_SETTINGS));
+            if (i == 0) ouve(!som); else if (i == 1) escolheInicial(); else if (i == 3) { p.edit().putBoolean("brilho", !brilho()).apply(); mar.querForte(brilho()); } else startActivity(new Intent(Settings.ACTION_SETTINGS));
         }).show();
     }
     private boolean brilho() { return p.getBoolean("brilho", true); }
-    private boolean avisosLigados() { String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(new ComponentName(this, Avisos.class).flattenToString()); }
     private void aviso(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     // ---------- Som do mar ----------
@@ -339,12 +333,12 @@ public class Principal extends Activity {
     @Override protected void onStart() {
         super.onStart();
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED); f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_TIME_CHANGED); f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
-        registerReceiver(tempo, f); Avisos.mudou = () -> h.post(this::poeRecados);
+        registerReceiver(tempo, f);
         relogio(); poeRecados(); mar.garante(); mar.mostra();
         // Ao acender, a água chega: vem de mais longe e assenta onde a bateria manda.
         if (aberta < 0 && alvo >= 0) { sobe = Math.min(.62f, alvo + .10f); mar.sobe(sobe); vaiPara(true); }
     }
-    @Override protected void onStop() { super.onStop(); unregisterReceiver(tempo); Avisos.mudou = null; ouve(false); mar.esconde(); if (aberta >= 0) fecha(); }
+    @Override protected void onStop() { super.onStop(); unregisterReceiver(tempo); ouve(false); mar.esconde(); if (aberta >= 0) fecha(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); fecha(); }
     @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= TRIM_MEMORY_BACKGROUND) mar.solta(); }
     @Override protected void onDestroy() { getSystemService(LauncherApps.class).unregisterCallback(mudaram); mar.solta(); super.onDestroy(); }
