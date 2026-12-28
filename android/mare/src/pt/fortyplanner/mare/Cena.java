@@ -31,15 +31,21 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
-    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva"};
-    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva"};
-    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som};
+    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira"};
+    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira"};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0};
     /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
-    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada};
+    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0};
     /** Segundos de uma volta do filme, nos cenários em que as ondas caem com o som: a gravação dura um número certo de voltas. */
-    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0};
-    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E};
-    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : new Mar(c); }
+    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f};
+    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306};
+    /** Os cenários que se descarregam, com o nome dos ficheiros do som: o primeiro ouve-se sempre, o segundo cresce com a carga. */
+    static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1df2df8ff2457480e488917e275b80b5204a8290", 29291794, "658a9cdd1cae8bcd748fe5693dffc55a418052a797b7982b19b6beca434e10f0")};
+    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}};
+    static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
+    /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
+    static int escolhida(Context c) { int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;
     static final String VERTICE = "attribute vec2 p; varying vec2 q; void main(){ q=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }";
@@ -56,6 +62,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     /** Onde o cenário assenta: «topo» é o que fica livre por cima das palavras; «carga» vai de 0 a 1. */
     abstract float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta);
+    /** Onde assenta com o telemóvel deitado: as palavras ficam à direita, em 1272 dos «largo» pontos. */
+    abstract float[] deitado(float largo, float carga);
     /** Onde assenta no ecrã bloqueado, sem palavras e com a hora do sistema em cima. */
     abstract float[] fechadura(float alto, float carga);
     abstract void estado(float[] e);
@@ -165,8 +173,12 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR); GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
         GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(tipo, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
         if (imagem == 0) return;
+        pinta(tipo, imagem, null);
+    }
+    protected void textura(int i, int tipo, int id, String ficheiro) { textura(i, tipo, id, 0); pinta(tipo, 0, ficheiro); }
+    private void pinta(int tipo, int imagem, String ficheiro) {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false;
-        Bitmap b = BitmapFactory.decodeResource(getResources(), imagem, o);
+        Bitmap b = ficheiro == null ? BitmapFactory.decodeResource(getResources(), imagem, o) : BitmapFactory.decodeFile(ficheiro, o); if (b == null) return;
         GLUtils.texImage2D(tipo, 0, b, 0); b.recycle();
     }
     /** Lê um programa de luz guardado em res/raw. */
@@ -174,6 +186,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         try (java.io.InputStream f = getResources().openRawResource(qual)) { return new String(f.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
         catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
+    /** O tamanho do ecrã nas medidas do cenário: o lado mais curto tem sempre 1272 pontos. */
+    protected void poeTela() { float k = LARGO / Math.min(largura, altura); GLES20.glUniform2f(u("tela"), largura * k, altura * k); }
     protected int u(String n) { return GLES20.glGetUniformLocation(prog, n); }
     @Override public void onSurfaceChanged(GL10 g, int w, int h) { largura = w; altura = h; GLES20.glViewport(0, 0, w, h); }
 }

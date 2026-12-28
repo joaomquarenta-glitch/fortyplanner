@@ -13,12 +13,13 @@ final class Mar extends Filme {
     private static final float ESPUMA = 1945;
 
     private static final String PONTO = "#extension GL_OES_EGL_image_external : require\n"
-            + "precision highp float; varying vec2 q; uniform samplerExternalOES filme; uniform sampler2D areia, primeiro; uniform mat4 m;"
-            + "uniform float sobe, topo, alto, ha, k, vivo, forte; uniform vec3 ca, cm, cf;"
-            + "void main(){ float Y=q.y*alto, y=(Y+sobe)/2262.; vec2 e=vec2(q.x,min(y,.999));"
+            + "precision highp float; varying vec2 q; uniform vec2 tela; uniform samplerExternalOES filme; uniform sampler2D areia, primeiro; uniform mat4 m;"
+            + "uniform float sobe, topo, ha, k, vivo, forte; uniform vec3 ca, cm, cf;"
+            // filmado de cima, não há direito nem avesso: deitado, a água entra pela esquerda
+            + "void main(){ vec2 z=tela.x>tela.y ? vec2(1.-q.y,q.x) : q; float alto=max(tela.x,tela.y), Y=z.y*alto, y=(Y+sobe)/2262.; vec2 e=vec2(z.x,min(y,.999));"
             + "vec3 c= ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).rgb : texture2D(primeiro,e).rgb;"
             + "float s=(y*2262.-2036.)/2100.; if(s>1.) s=2.-s;"
-            + "c=mix(c,texture2D(areia,vec2(q.x,clamp(s,0.,1.))).rgb,smoothstep(.9,.995,y));"
+            + "c=mix(c,texture2D(areia,vec2(z.x,clamp(s,0.,1.))).rgb,smoothstep(.9,.995,y));"
             + "float L=(c.r+c.g+c.b)/3., a=clamp((c.r-c.b-.055)/.243,0.,1.);"
             + "vec3 chao=clamp(L*.62+.361,0.,.973)*ca, agua=(c*.88+L*.12)*cm; float b=pow(clamp((L-.588)/.353,0.,1.),1.15)*.92;"
             + "agua=mix(vec3(dot(agua,vec3(.2126,.7152,.0722))),agua,1.+.14*vivo); agua=mix(agua,cf*L,b); vec3 o=mix(agua,chao,a)*k;"
@@ -40,6 +41,7 @@ final class Mar extends Filme {
         float cheia = Math.max(0, (ESPUMA + 30 - repouso) / ECRA), bateria = cheia + (VAZIA - cheia) * (1 - carga);
         return new float[]{Math.max(bateria, Math.min(.62f, (ESPUMA + 30 - topo) / ECRA)), Math.min(repouso, topo)};
     }
+    @Override float[] deitado(float largo, float carga) { return alvo(largo, largo - 1240, largo - 1240, carga, false); }
     @Override float[] fechadura(float alto, float carga) { return new float[]{alvo(alto, alto - 420, alto - 420, carga, false)[0], 9999}; }
     @Override void estado(float[] e) { sobe = e[0]; topo = e[1]; requestRender(); }
     /** Ao acender, a água chega: vem de mais longe e assenta onde a bateria manda. */
@@ -60,7 +62,7 @@ final class Mar extends Filme {
     @Override public void onDrawFrame(GL10 g) {
         imagem();
         float[] l = luz;
-        GLES20.glUniform1f(u("sobe"), sobe * ECRA); GLES20.glUniform1f(u("topo"), topo); GLES20.glUniform1f(u("alto"), LARGO * altura / largura);
+        GLES20.glUniform1f(u("sobe"), sobe * ECRA); GLES20.glUniform1f(u("topo"), topo); poeTela();
         GLES20.glUniform3f(u("ca"), l[0], l[1], l[2]); GLES20.glUniform3f(u("cm"), l[3], l[4], l[5]); GLES20.glUniform3f(u("cf"), l[6], l[7], l[8]); GLES20.glUniform1f(u("k"), l[9]); GLES20.glUniform1f(u("vivo"), hdr ? 1 : 0); GLES20.glUniform1f(u("forte"), forte);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }

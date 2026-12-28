@@ -23,6 +23,7 @@ final class Sol extends Filme {
     @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) {
         return em(Math.min(repouso, topo) - MAR, Math.max(560, repouso - MAR - 240), carga);
     }
+    @Override float[] deitado(float largo, float carga) { return em(570, 400, carga); }
     @Override float[] fechadura(float alto, float carga) { return em(alto * .60f, alto * .60f - 330, carga); }
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender, o sol sobe até à carga que há. */
@@ -43,7 +44,7 @@ final class Sol extends Filme {
     @Override public void onDrawFrame(GL10 g) {
         imagem();
         float[] l = lugar;
-        GLES20.glUniform1f(u("alto"), LARGO * altura / largura); GLES20.glUniform1f(u("forte"), forte);
+        poeTela(); GLES20.glUniform1f(u("forte"), forte);
         GLES20.glUniform1f(u("tempo"), android.os.SystemClock.uptimeMillis() % 86400000 / 1000f);
         GLES20.glUniform3f(u("lugar"), l[0], l[1], l[2]);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);

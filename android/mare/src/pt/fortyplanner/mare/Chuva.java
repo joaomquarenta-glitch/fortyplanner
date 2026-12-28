@@ -28,6 +28,7 @@ final class Chuva extends Filme {
 
     /** Com uma lista aberta a câmara baixa-se e o céu sai por cima. */
     @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) { float p = Math.min(repouso, topo); return new float[]{p - AGUA, carga, p, 1}; }
+    @Override float[] deitado(float largo, float carga) { return new float[]{560, carga, 9999, 0}; }
     @Override float[] fechadura(float alto, float carga) { return new float[]{alto * .60f, carga, alto + 300, 0}; }
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender, a chuva engrossa até à carga que há. */
@@ -60,8 +61,8 @@ final class Chuva extends Filme {
             float f = e[3] * (.30f + .70f * perto), c = f * pulso(t, .26f);
             if (c > clarao) { clarao = c; este = e; raio = e[1] < 0 ? 0 : f * nitido * pulso(t, .17f); }
         }
-        GLES20.glUniform1f(u("alto"), LARGO * altura / largura); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), relogio);
-        GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform4f(u("raio"), Math.max(0, este[1]), este[2], raio, este[4]); GLES20.glUniform2f(u("clarao"), este[2], clarao);
+        poeTela(); float x = largura > altura ? 1.3f : 1; GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), relogio);
+        GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform4f(u("raio"), Math.max(0, este[1]), este[2] * x, raio, este[4]); GLES20.glUniform2f(u("clarao"), este[2] * x, clarao);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 }

@@ -22,4 +22,5 @@ Foram filtradas, niveladas e postas em laço por `tools/sons.py`. São parte da 
 | sol_ondas | Adobe Stock (gratuito) 1925592171, 1925586098, 1925596037 |
 | chuva_som | rain/light-rain (sounds-for-focus) |
 | chuva_trovoada | rain/heavy-rain e rain/thunder (sounds-for-focus); Adobe Stock (gratuito) 1925599230, 2261413000, 1925598472, 601812260 |
+| lareira (estalos, fogo) | nature/campfire (sounds-for-focus); Adobe Stock (gratuito) 1925585503, 2261408157, 2261408052 |
 | lua_musica | Adobe Stock (gratuito) 593919403, «First Light»; os sinos são gerados |

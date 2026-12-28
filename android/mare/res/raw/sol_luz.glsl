@@ -4,13 +4,15 @@ varying vec2 q;
 uniform samplerExternalOES filme;
 uniform sampler2D areia, primeiro, nuvens;
 uniform mat4 m;
-uniform float alto, ha, forte, tempo;
+uniform vec2 tela;
+uniform float ha, forte, tempo;
 uniform vec3 lugar; // horizonte, altura do sol acima dele, carga
+float dobra(float x){ x=mod(x,2.); return x>1.?2.-x:x; } // deitado, a filmagem repete-se ao espelho
 // cinco horas do dia, de cima para o horizonte: cores medidas nas filmagens
 vec3 rampa(vec3 a, vec3 b, vec3 d, vec3 e, float t){ return t<.33 ? mix(a,b,smoothstep(0.,.33,t)) : t<.66 ? mix(b,d,smoothstep(.33,.66,t)) : mix(d,e,smoothstep(.66,1.,t)); }
 float grao(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5; }
 void main(){
-  float H=lugar.x, h=lugar.y, c=lugar.z, X=q.x*1272., Y=q.y*alto, v=H-Y;
+  float H=lugar.x, h=lugar.y, c=lugar.z, X=q.x*tela.x, Y=q.y*tela.y, v=H-Y, x_=dobra(X/1272.), longe=step(tela.y,tela.x)*smoothstep(960.,1500.,X);
   // quanto pesa cada hora: dia, dourado, laranja, coral, fim
   float p0=smoothstep(.70,1.,c), p1=smoothstep(.45,.70,c), p2=smoothstep(.22,.45,c), p3=smoothstep(.03,.22,c);
   float dia=p0, claro=p1, fim=1.-p2, noite=1.-p3;
@@ -35,8 +37,9 @@ void main(){
   vec3 cor=mix(mix(vec3(1.,1.,.88),vec3(1.),dia),mix(vec3(1.,.56,.17),vec3(1.,.90,.42),baixo),fim);
   ceu=mix(ceu,cor*(1.+(forte-1.)*(1.-.6*fim)),disco);
   // mar filmado
-  float fy=Y-H+15.; vec2 e=vec2(q.x,clamp(fy/832.,.001,.999));
+  float fy=Y-H+15.; vec2 e=vec2(clamp(x_,.001,.999),clamp(fy/832.,.001,.999));
   vec3 f=ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).rgb : texture2D(primeiro,e).rgb; float L=dot(f,vec3(.3,.55,.15));
+  f=mix(f,(L<.30?L:.30+(L-.30)*.30)*mix(f/max(L,.05),vec3(1.32,.84,.94),.8),longe); L=dot(f,vec3(.3,.55,.15)); // só há um caminho de luz, o que está debaixo do sol
   float brilho=smoothstep(.52,.9,L)*step(0.,fy), perto=exp(-pow((X-684.)/(210.+.32*max(fy,0.)),2.));
   vec3 agua=f;
   agua=mix(agua,mix(mix(f*vec3(1.05,.98,1.12),L*vec3(.98,.80,.90),.35),vec3(1.,.96,.80)*(.5+.55*L),brilho),claro);
@@ -44,7 +47,7 @@ void main(){
   vec3 tarde=mix(L*vec3(.72,.40,.52)+vec3(.02,.0,.04),vec3(1.,.44,.17)*(.12+1.05*pow(L,2.6)),brilho*perto);
   tarde*=mix(1.,.72,noite); agua=mix(agua,tarde,fim);
   agua*=1.+(forte-1.)*brilho*smoothstep(.8,1.,L)*(1.-fim);
-  float s=(fy-740.)/2100.; vec3 a=texture2D(areia,vec2(q.x,clamp(s>1.?2.-s:s,0.,1.))).rgb; float la=dot(a,vec3(.33));
+  float s=(fy-740.)/2100.; vec3 a=texture2D(areia,vec2(x_,clamp(s>1.?2.-s:s,0.,1.))).rgb; float la=dot(a,vec3(.33));
   float gr=clamp((la-.72)*3.2+.72,.2,1.3);
   vec3 tom=mix(mix(mix(vec3(.17,.13,.27),vec3(.25,.17,.34),p3),vec3(.25,.20,.36),p2),vec3(.27,.26,.42),p1); tom=mix(tom,vec3(.27,.33,.44),p0);
   // areia molhada: devolve um pouco da cor do céu junto à água
@@ -52,5 +55,6 @@ void main(){
   vec3 chao=gr*tom*(.95-.45*smoothstep(760.,1850.,fy))+mix(halo,vec3(.80,.50,.95),.55)*molha*.26*gr;
   agua=mix(agua,chao,smoothstep(735.,830.,fy));
   vec3 o=mix(agua,ceu,smoothstep(-1.,1.,v));
+  o*=1.-vec3(.46,.42,.32)*step(tela.y,tela.x)*smoothstep(850.,2050.,X); // deitado, o lado das palavras fica mais fundo
   o+=grao(gl_FragCoord.xy)/200.; gl_FragColor=vec4(o,1.);
 }

@@ -37,7 +37,7 @@ import java.util.zip.GZIPInputStream;
  * e o Android só aceita uma versão nova assinada com a mesma chave.
  */
 public final class Versao extends BroadcastReceiver {
-    private static final String BASE = "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/";
+    static final String BASE = "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/";
     private static final String[] ONDE = {BASE + "main/app/mare.json", BASE + "claude/project-thread-7cvi49/app/mare.json"};
     enum Passo { PARADO, A_VER, A_DESCARREGAR, A_INSTALAR, EM_DIA }
 
@@ -98,11 +98,11 @@ public final class Versao extends BroadcastReceiver {
         JSONObject so = n.optJSONObject("mudou"); so = so == null ? null : so.optJSONObject(String.valueOf(esta(c).getLongVersionCode()));
         if (so != null) {
             File d = new File(c.getCacheDir(), "mudou.bin");
-            try { descarrega(so.getJSONArray("url"), so.getLong("bytes"), d); junta(new File(c.getApplicationInfo().sourceDir), d, f); if (certo(f, n)) return; }
+            try { descarrega(so.getJSONArray("url"), so.getLong("bytes"), d, Versao::andou); junta(new File(c.getApplicationInfo().sourceDir), d, f); if (certo(f, n)) return; }
             catch (IOException | RuntimeException x) { /* segue para o ficheiro inteiro */ }
             finally { d.delete(); }
         }
-        descarrega(n.getJSONArray("url"), n.getLong("bytes"), f);
+        descarrega(n.getJSONArray("url"), n.getLong("bytes"), f, Versao::andou);
         if (!certo(f, n)) throw new IOException("impressão digital diferente");
     }
 
@@ -116,8 +116,9 @@ public final class Versao extends BroadcastReceiver {
         try (InputStream i = l.getInputStream()) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] m = new byte[4096]; for (int k; (k = i.read(m)) > 0; ) { b.write(m, 0, k); if (b.size() > 65536) throw new IOException("grande demais"); } return b.toByteArray(); }
         finally { l.disconnect(); }
     }
+    private static void andou(int p) { h.post(() -> { parte = p; if (ecra != null) ecra.mudou(); }); }
     /** Experimenta as moradas por ordem. */
-    private static void descarrega(JSONArray moradas, long bytes, File f) throws IOException, JSONException {
+    static void descarrega(JSONArray moradas, long bytes, File f, java.util.function.IntConsumer andou) throws IOException, JSONException {
         IOException ultimo = new IOException("sem morada");
         for (int q = 0; q < moradas.length(); q++) try {
             HttpURLConnection l = abre(moradas.getString(q)); long ja = 0; int antes = -1;
@@ -125,7 +126,7 @@ public final class Versao extends BroadcastReceiver {
                 byte[] m = new byte[65536];
                 for (int k; (k = i.read(m)) > 0; ) {
                     o.write(m, 0, k); ja += k; if (ja > bytes) throw new IOException("grande demais");
-                    int p = (int) (ja * 100 / bytes); if (p != antes) { antes = p; h.post(() -> { parte = p; if (ecra != null) ecra.mudou(); }); }
+                    int p = (int) (ja * 100 / bytes); if (p != antes) { antes = p; andou.accept(p); }
                 }
             } finally { l.disconnect(); }
             if (ja != bytes) throw new IOException("incompleto");
@@ -144,11 +145,12 @@ public final class Versao extends BroadcastReceiver {
             }
         }
     }
-    private static boolean certo(File f, JSONObject n) throws IOException, JSONException, GeneralSecurityException {
+    private static boolean certo(File f, JSONObject n) throws IOException, JSONException, GeneralSecurityException { return marca(f).equals(n.getString("sha256")); }
+    static String marca(File f) throws IOException, GeneralSecurityException {
         MessageDigest s = MessageDigest.getInstance("SHA-256");
         try (InputStream i = new FileInputStream(f)) { byte[] m = new byte[65536]; for (int k; (k = i.read(m)) > 0; ) s.update(m, 0, k); }
         StringBuilder t = new StringBuilder(); for (byte b : s.digest()) t.append(String.format("%02x", b));
-        return t.toString().equals(n.getString("sha256"));
+        return t.toString();
     }
 
     private static void instala(Context c, File f) throws IOException {

@@ -1,6 +1,6 @@
 # Maré
 
-Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só usa a internet para se atualizar.
+Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só usa a internet para se atualizar e para trazer cenários.
 
 - A água recua com a bateria; a luz segue o nascer e o pôr do sol em Lisboa.
 - Construir: `ANDROID_HOME=… CHAVE=… CHAVE_SENHA=… CHAVE_NOME=… SAIDA=… sh construir.sh`. A chave nunca entra no repositório.
@@ -15,6 +15,9 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só
 - **Lua**: `lua_baixa.py` (só a face visível) e `lua.py` fazem as texturas a partir do relevo LOLA/LRO, da cor Clementine e do mosaico WAC/LRO (NASA/USGS, domínio público). A fração acesa é igual à carga.
 - **Sol**: mar filmado, Adobe Stock gratuito 784507420, cortado do horizonte para baixo, a 60 imagens por segundo e com 2 segundos cruzados para repetir sem corte. O céu e o sol são desenhados em `res/raw/sol_luz.glsl` com as cores e as medidas da mesma filmagem, para o sol poder descer com a carga.
 - **Chuva**: só filmagens gratuitas do Adobe Stock. `chuva_agua.mp4` (HEVC, 2160×2160, 60 imagens por segundo, 14 s em laço) junta três num quadro: em cima, chuva forte na água (272341678) e primeiras gotas (597084442), com a luz achatada para se poder iluminar de novo; em baixo, deitada, a chuva a cair (240616608). `chuva_nuvens.webp` vem de 809115695 e `chuva_raios.webp` de 304701640 e 826352351. `filme-chuva.py` faz o vídeo. `res/raw/chuva_luz.glsl` acende tudo conforme a carga.
+- **Lareira** (descarregada à parte): Adobe Stock gratuito 366569606 (toros) e 336000748 (chamas altas). `lareira.py` separa as brasas das chamas e `intermedias.py` faz as 60 imagens por segundo; a cor do fogo é dada em `res/raw/lareira_luz.glsl`, por isso as chamas podem encolher com a carga até ficar só a brasa. Os estalos do som estão marcados em `FAISCAS` (`som.py`).
+- **Cenários à parte** (`Pacote.java`): só vêm para o telemóvel quando são escolhidos, para o APK não crescer (o GitHub recusa 100 MB). Os ficheiros vivem em `cenas/<nome>/` (fora do repositório); `pacote.py cenas/<nome> ../../app/cenas` faz o zip e escreve a linha para `PACOTES` em `Cena.java`, onde falta pôr o número do commit que o publicou.
+- **Horizontal**: a cena ocupa o ecrã todo e as palavras ficam na metade direita. `tela` diz aos desenhos o tamanho do ecrã, em unidades de 1272 no lado curto.
 - **Som e imagem juntos**: o som manda. No Mar e no Sol a gravação dura um número certo de voltas do filme (`Cena.VOLTAS`, `som.py`) e `Filme.acerta` leva o filme ao segundo do som: um salto se faltar muito, um pouco mais depressa ou devagar se faltar pouco. Na Chuva, cada linha de `CEU` (`Chuva.java`) tem o seu trovão no mesmo segundo (`TROVOES` em `som.py`). Na Lua, cada sino da música (`lua_notas.txt`) acende uma estrela.
 - **Colunas do telemóvel** (`Coluna.java`): só na coluna de dentro, tira os graves que ela não dá, dá-lhe corpo e segura os picos. Com auscultadores fica desligado.
 - **Nuvens do Sol**: `nuvens.py`, da fotografia 67222773 do Adobe Stock (gratuita).

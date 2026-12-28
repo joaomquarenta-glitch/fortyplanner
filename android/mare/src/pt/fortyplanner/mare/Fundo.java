@@ -29,7 +29,7 @@ public final class Fundo extends WallpaperService {
         } };
 
         @Override public void onCreate(SurfaceHolder s) { super.onCreate(s); setTouchEventsEnabled(false); poe(); }
-        private int escolhida() { return getSharedPreferences("mare", 0).getInt("cena", 0); }
+        private int escolhida() { return Cena.escolhida(Fundo.this); }
         private void poe() { qual = escolhida(); cena = Cena.fora(getDisplayContext() == null ? Fundo.this : getDisplayContext(), qual, getSurfaceHolder()); agora = alvo = null; }
         private void tira() { if (anda != null) anda.cancel(); if (cena == null) return; getSurfaceHolder().removeCallback(cena); cena.esconde(); cena.acaba(); cena = null; }
         @Override public void onSurfaceChanged(SurfaceHolder s, int f, int l, int h) { super.onSurfaceChanged(s, f, l, h); formato = f; w = l; a = h; alvo = null; vai(false); }
@@ -48,7 +48,7 @@ public final class Fundo extends WallpaperService {
         }
         private void vai(boolean devagar) {
             if (cena == null || w == 0) return;
-            float[] n = cena.fechadura(Cena.LARGO * a / w, carga); if (agora == null) agora = cena.chega(n);
+            float[] n = w > a ? cena.deitado(Cena.LARGO * w / a, carga) : cena.fechadura(Cena.LARGO * a / w, carga); if (agora == null) agora = cena.chega(n);
             alvo = n; if (anda != null) anda.cancel(); float[] de = agora.clone();
             anda = ValueAnimator.ofFloat(0, 1); anda.setDuration(devagar ? 1500 : 650); anda.setInterpolator(new DecelerateInterpolator(2));
             anda.addUpdateListener(x -> { float f = (float) x.getAnimatedValue(); for (int i = 0; i < de.length; i++) agora[i] = de[i] + (n[i] - de[i]) * f; if (cena != null) cena.estado(agora); }); anda.start();

@@ -46,12 +46,14 @@ import java.util.List;
 /** O ecrã inicial: um cenário vivo e, por cima, só palavras. */
 public class Principal extends Activity {
     private Cena cena;
-    private FrameLayout tudo, folha;
+    private int qual; // o cenário que se vê
+    private FrameLayout tudo, folha, painel; // painel: onde ficam as palavras; deitado, só a parte direita
+    private boolean deitado;
     private LinearLayout pe; // atualizar, data e passos
     private TextView data, dia, versao, versaoNota, passos, passosNota;
     private LinearLayout grelha, recados, lista;
     private EditText procura;
-    private int aberta = -1, topoBarra, fundoBarra, teclado;
+    private int aberta = -1, topoBarra, fundoBarra, dirBarra, teclado;
     private float u = 1, carga = 1;
     private float[] agora, alvo;
     private List<Palavras.App> apps = new ArrayList<>();
@@ -71,13 +73,14 @@ public class Principal extends Activity {
         p = getSharedPreferences("mare", 0);
         normal = letra(400); media = letra(500); forte = letra(560);
         getWindow().setDecorFitsSystemWindows(false);
-        tudo = new FrameLayout(this); cena = Cena.nova(this, p.getInt("cena", 0)); janela(); cena.querForte(brilho()); folha = new Folha(this);
+        tudo = new FrameLayout(this); qual = Cena.escolhida(this); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); folha = new Folha(this);
         tudo.addView(cena); tudo.addView(folha); setContentView(tudo);
         tudo.setOnApplyWindowInsetsListener((v, i) -> {
             topoBarra = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).top;
-            fundoBarra = i.getInsets(WindowInsets.Type.systemBars()).bottom; teclado = i.getInsets(WindowInsets.Type.ime()).bottom;
+            fundoBarra = i.getInsets(WindowInsets.Type.systemBars()).bottom; dirBarra = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).right; teclado = i.getInsets(WindowInsets.Type.ime()).bottom;
             v.post(this::arruma); return WindowInsets.CONSUMED;
         });
+        tudo.addOnLayoutChangeListener((v, a, b1, c, d, a0, b0, c0, d0) -> { if (c - a != c0 - a0) v.post(this::arruma); });
         folha.setOnTouchListener(new View.OnTouchListener() {
             float x0, y0; boolean longo; final Runnable segura = () -> { longo = true; folha.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); menu(); };
             @Override public boolean onTouch(View v, MotionEvent e) {
@@ -89,7 +92,7 @@ public class Principal extends Activity {
                         h.removeCallbacks(segura); if (longo) return true;
                         if (y0 - e.getY() > 160 * u) { if (aberta < 0) abre(Palavras.TUDO); return true; }
                         if (Math.hypot(e.getX() - x0, e.getY() - y0) > 40 * u) return true;
-                        if (aberta >= 0) fecha(); else if (temSom() && e.getY() < cena.fundo() * u) ouve(!Som.ligado());
+                        if (aberta >= 0) fecha(); else if (temSom() && (deitado ? e.getX() < tudo.getWidth() - 1272 * u : e.getY() < cena.fundo() * u)) ouve(!Som.ligado());
                         return true;
                     default: return true;
                 }
@@ -136,12 +139,16 @@ public class Principal extends Activity {
     private FrameLayout.LayoutParams em(int w, int a, int g, int x, int topo, int fundo) { FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(w, a, g); l.setMargins(x, topo, 0, fundo); return l; }
 
     /** Desenha tudo outra vez, à medida do ecrã. */
-    private int larguraAnt, topoAnt, fundoAnt;
+    private int larguraAnt, topoAnt, fundoAnt, dirAnt;
     private void arruma() {
         int w = tudo.getWidth(); if (w == 0) return;
-        if (w != larguraAnt || topoBarra != topoAnt || fundoBarra != fundoAnt || grelha == null) {
-            larguraAnt = w; topoAnt = topoBarra; fundoAnt = fundoBarra; u = w / 1272f;
-            folha.removeAllViews(); lista = null; procura = null;
+        if (w != larguraAnt || topoBarra != topoAnt || fundoBarra != fundoAnt || dirBarra != dirAnt || grelha == null) {
+            boolean virou = grelha != null && deitado != w > tudo.getHeight(); deitado = w > tudo.getHeight();
+            larguraAnt = w; topoAnt = topoBarra; fundoAnt = fundoBarra; dirAnt = dirBarra; u = Math.min(w, tudo.getHeight()) / 1272f;
+            folha.removeAllViews(); lista = null; procura = null; if (virou) agora = alvo = null;
+            // deitado, a barra de cima sai para o cenário ocupar o ecrã todo
+            WindowInsetsController barra = getWindow().getInsetsController(); if (deitado) { barra.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); barra.hide(WindowInsets.Type.statusBars()); } else barra.show(WindowInsets.Type.statusBars());
+            painel = new FrameLayout(this); FrameLayout.LayoutParams k0 = new FrameLayout.LayoutParams(deitado ? e(1272) : -1, -1, Gravity.END); if (deitado) k0.rightMargin = dirBarra; folha.addView(painel, k0);
             pe = new LinearLayout(this); versao = texto("", 52, media); versaoNota = texto("", 42, normal); dia = texto("", 52, media); data = texto("", 42, normal); passos = texto("", 52, media); passosNota = texto("", 42, normal);
             coluna(Gravity.START, versao, versaoNota, this::atualiza); coluna(Gravity.CENTER_HORIZONTAL, dia, data, null); coluna(Gravity.END, passos, passosNota, this::tocaPassos);
             folha.addView(pe, em(w - e(192), e(132), Gravity.BOTTOM, e(96), 0, fundoBarra + e(36))); poeVersao(); poePassos(Passos.ultimos(p));
@@ -155,9 +162,9 @@ public class Principal extends Activity {
                 }
                 grelha.addView(col, new LinearLayout.LayoutParams(e(560), -2));
             }
-            folha.addView(grelha, em(-2, -2, Gravity.BOTTOM, e(96), 0, fundoBarra + e(PALAVRAS)));
+            painel.addView(grelha, em(-2, -2, Gravity.BOTTOM, e(96), 0, fundoBarra + e(PALAVRAS)));
             recados = new LinearLayout(this); recados.setOrientation(LinearLayout.VERTICAL);
-            folha.addView(recados, em(-2, -2, Gravity.BOTTOM, e(100), 0, fundoBarra + e(PALAVRAS + 750 + 24)));
+            painel.addView(recados, em(-2, -2, Gravity.BOTTOM, e(100), 0, fundoBarra + e(PALAVRAS + 750 + 24)));
             relogio(); poeRecados(); for (View v : new View[]{grelha, recados, pe}) depressa(v);
             if (aberta >= 0) { int a = aberta; aberta = -1; abre(a); }
         }
@@ -189,6 +196,7 @@ public class Principal extends Activity {
     private void poeVersao() {
         if (versao == null) return;
         String esta = "versão " + Versao.esta(this).versionName;
+        if (aTrazer >= 0) { versao.setText(trazido + "%"); versaoNota.setText(Cena.NOMES[aTrazer]); return; }
         switch (Versao.passo) {
             case A_VER: versao.setText("A ver…"); versaoNota.setText(esta); break;
             case A_DESCARREGAR: versao.setText(Versao.parte + "%"); versaoNota.setText("a descarregar"); break;
@@ -208,7 +216,7 @@ public class Principal extends Activity {
     private boolean aAutorizar;
     /** Da primeira vez, o Android quer que se autorize o Maré a instalar; depois de autorizado, segue sozinho. */
     private void atualiza() {
-        if (Versao.ocupado()) return;
+        if (Versao.ocupado() || Pacote.ocupado()) return;
         if (getPackageManager().canRequestPackageInstalls()) { Versao.atualiza(this); return; }
         aAutorizar = true; aviso("Liga «Permitir desta fonte» e volta atrás. É só desta vez.");
         try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.fromParts("package", getPackageName(), null))); } catch (RuntimeException e) { aAutorizar = false; }
@@ -249,8 +257,9 @@ public class Principal extends Activity {
     private static boolean perto(float[] a, float[] b) { for (int i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) >= .002f) return false; return true; }
     /** Troca o cenário e guarda a escolha. */
     private void muda(int qual) {
-        if (qual == p.getInt("cena", 0)) return;
-        p.edit().putInt("cena", qual).apply(); if (Som.ligado()) Som.liga(this, qual, 0); if (mare != null) mare.cancel();
+        if (!Cena.ha(this, qual)) { traz(qual); return; }
+        p.edit().putInt("cena", qual).apply(); if (qual == this.qual) return;
+        this.qual = qual; if (Som.ligado()) Som.liga(this, qual, 0); if (mare != null) mare.cancel();
         // o cenário escurece até à cor do novo, troca-se, e o novo aparece por trás dela
         View veu = new View(this); veu.setBackgroundColor(Cena.CORES[qual]); veu.setAlpha(0); tudo.addView(veu, 1);
         veu.animate().alpha(1).setDuration(260).withEndAction(() -> {
@@ -259,14 +268,26 @@ public class Principal extends Activity {
             veu.animate().alpha(0).setStartDelay(350).setDuration(700).withEndAction(() -> tudo.removeView(veu));
         });
     }
+    // Um cenário que ainda não está no telemóvel vem da internet; o andamento vê-se em baixo, à esquerda.
+    private static int aTrazer = -1, trazido; private boolean aVista;
+    private void traz(int qual) {
+        if (Pacote.ocupado() || Versao.ocupado()) { aviso("Já estou a descarregar. Espera um instante."); return; }
+        aTrazer = qual; trazido = 0; poeVersao();
+        Cena.PACOTES[qual].traz(this, n -> { trazido = n; poeVersao(); }, bem -> {
+            aTrazer = -1; poeVersao(); if (isDestroyed()) { if (bem) p.edit().putInt("cena", qual).apply(); return; }
+            if (!bem) aviso("Não consegui trazer o cenário " + Cena.NOMES[qual] + ". Confirma a internet e escolhe-o outra vez.");
+            else if (aVista) muda(qual); else p.edit().putInt("cena", qual).apply();
+        });
+    }
+    private String[] cenarios() { String[] n = Cena.NOMES.clone(); for (int i = 0; i < n.length; i++) if (!Cena.ha(this, i)) n[i] += "  (descarregar " + Cena.PACOTES[i].peso() + ")"; return n; }
     /** A cor que se vê durante o instante em que o cenário ainda não desenhou. */
-    private void janela() { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Cena.CORES[p.getInt("cena", 0)])); }
+    private void janela() { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Cena.CORES[qual])); }
     private float linha() { return tudo.getHeight() / u; }
     private void vaiPara(boolean devagar) {
         if (grelha == null || tudo.getHeight() == 0) return;
         float topo = aberta >= 0 ? topoLista : linha() - (fundoBarra / u + PALAVRAS + 750 + (recados.getChildCount() > 0 ? 24 + 118 * recados.getChildCount() : 0));
-        float repouso = linha() - (fundoBarra / u + PALAVRAS + 750); float[] novo = cena.alvo(linha(), repouso, topo, carga, aberta >= 0);
-        naAreia = cena.claro(novo); barras();
+        float repouso = linha() - (fundoBarra / u + PALAVRAS + 750); float[] novo = deitado ? cena.deitado(tudo.getWidth() / u, carga) : cena.alvo(linha(), repouso, topo, carga, aberta >= 0);
+        naAreia = !deitado && cena.claro(novo); barras();
         if (!devagar && alvo != null && perto(novo, alvo)) return;
         if (agora == null) agora = cena.chega(novo);
         alvo = novo; if (mare != null) mare.cancel(); float[] de = agora.clone();
@@ -283,9 +304,9 @@ public class Principal extends Activity {
         aberta = qual; FrameLayout f = new FrameLayout(this); folhaLista = f;
         lista = new LinearLayout(this); lista.setOrientation(LinearLayout.VERTICAL);
         ScrollView r = new ScrollView(this); r.setVerticalScrollBarEnabled(false); r.setOverScrollMode(View.OVER_SCROLL_NEVER); r.setVerticalFadingEdgeEnabled(true); r.setFadingEdgeLength(e(90)); r.addView(lista); depressa(r); depressa(lista);
-        boolean t = qual == Palavras.TUDO; float cabe = linha() - fundoBarra / u - 80 - 620;
+        boolean t = qual == Palavras.TUDO; float cabe = linha() - fundoBarra / u - 80 - (deitado ? 260 : 620);
         float alto = t ? cabe : Math.min(cabe, altura(Palavras.de(apps, qual).size()));
-        topoLista = t ? 330 + topoBarra / u : linha() - fundoBarra / u - 80 - alto - 220;
+        topoLista = t ? (deitado ? 20 : 330) + topoBarra / u : linha() - fundoBarra / u - 80 - alto - 220;
         TextView titulo = botao(Palavras.NOMES[qual], 164, forte, this::fecha); titulo.setContentDescription("Fechar " + Palavras.NOMES[qual]);
         f.addView(titulo, em(-2, e(230), Gravity.TOP, e(94), e(topoLista), 0));
         if (t) {
@@ -295,10 +316,10 @@ public class Principal extends Activity {
             procura.addTextChangedListener(new TextWatcher() { public void beforeTextChanged(CharSequence s, int a, int b, int c) { } public void onTextChanged(CharSequence s, int a, int b, int c) { enche(); } public void afterTextChanged(Editable s) { } });
             procura.setOnEditorActionListener((v2, a, k) -> { List<Palavras.App> d = achadas(); if (!d.isEmpty()) lanca(d.get(0), v2); return true; });
             int fundo = Math.max(teclado, fundoBarra) + e(24);
-            f.addView(procura, em(w() - e(160), e(140), Gravity.BOTTOM, e(80), 0, fundo));
+            f.addView(procura, em((deitado ? e(1272) : w()) - e(160), e(140), Gravity.BOTTOM, e(80), 0, fundo));
             f.addView(r, em(-1, -1, Gravity.TOP, 0, e(topoLista + 240), fundo + e(170)));
         } else f.addView(r, em(-1, e(alto), Gravity.TOP, 0, e(topoLista + 220), 0));
-        lista.setPadding(e(98), 0, 0, e(20)); folha.addView(f); depressa(f); enche();
+        lista.setPadding(e(98), 0, 0, e(20)); painel.addView(f); depressa(f); enche();
         f.setAlpha(0); f.setTranslationY(e(90)); f.animate().alpha(1).translationY(0).setDuration(320).setInterpolator(new DecelerateInterpolator(1.8f));
         some(grelha, true); some(recados, true); some(pe, true); barras();
         vaiPara(false);
@@ -320,12 +341,12 @@ public class Principal extends Activity {
         aberta = -1; mais = false; View f = folhaLista; folhaLista = null;
         if (procura != null) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(procura.getWindowToken(), 0);
         procura = null; lista = null;
-        f.animate().alpha(0).translationY(e(60)).setDuration(150).withEndAction(() -> folha.removeView(f));
+        f.animate().alpha(0).translationY(e(60)).setDuration(150).withEndAction(() -> { if (f.getParent() != null) ((ViewGroup) f.getParent()).removeView(f); });
         for (View v : new View[]{grelha, recados, pe}) some(v, false);
         barras(); vaiPara(false);
     }
     /** Tira a lista sem animação, para logo abrir a completa. */
-    private void fechaJa() { folha.removeView(folhaLista); folhaLista = null; lista = null; aberta = -1; }
+    private void fechaJa() { painel.removeView(folhaLista); folhaLista = null; lista = null; aberta = -1; }
     private void pintaProcura() {
         procura.setTextColor(Luz.TINTA); procura.setHintTextColor((Luz.TINTA & 0xFFFFFF) | 0xB0000000);
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setCornerRadius(e(70)); d.setColor((Luz.TINTA & 0xFFFFFF) | 0x1C000000); procura.setBackground(d);
@@ -388,7 +409,7 @@ public class Principal extends Activity {
     private void menu() {
         List<String> linhas = new ArrayList<>(); List<Runnable> faz = new ArrayList<>();
         if (temSom()) { linhas.add(cena.frases()[Som.ligado() ? 2 : 1]); faz.add(() -> ouve(!Som.ligado())); }
-        linhas.add("Mudar de cenário"); faz.add(() -> new AlertDialog.Builder(this).setTitle("Cenário").setItems(Cena.NOMES, (d, k) -> muda(k)).show());
+        linhas.add("Mudar de cenário"); faz.add(() -> new AlertDialog.Builder(this).setTitle("Cenário").setItems(cenarios(), (d, k) -> muda(k)).show());
         linhas.add("Pôr no ecrã bloqueado"); faz.add(this::noBloqueado);
         linhas.add("Voltar ao ecrã da OPPO"); faz.add(this::escolheInicial);
         linhas.add("Definições do telemóvel"); faz.add(() -> startActivity(new Intent(Settings.ACTION_SETTINGS)));
@@ -399,13 +420,13 @@ public class Principal extends Activity {
     private void aviso(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     // ---------- Som do cenário ----------
-    private boolean temSom() { return Cena.GRAVACOES[p.getInt("cena", 0)] != 0; }
+    private boolean temSom() { return Cena.GRAVACOES[qual] != 0 || Cena.SONS_DO_PACOTE[qual] != null; }
     private void ouve(boolean liga) {
         if (liga == Som.ligado()) return;
         folha.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
         if (!liga) { Som.desliga(this); return; }
         if (!p.getBoolean("ouviu", false)) { p.edit().putBoolean("ouviu", true).apply(); poeRecados(); }
-        try { Som.liga(this, p.getInt("cena", 0), cena.momento()); } catch (RuntimeException e) { aviso("Não consegui ligar o som."); }
+        try { Som.liga(this, qual, cena.momento()); } catch (RuntimeException e) { aviso("Não consegui ligar o som."); }
     }
 
     // ---------- Ecrã bloqueado ----------
@@ -423,16 +444,17 @@ public class Principal extends Activity {
         }
     };
     @Override protected void onStart() {
-        super.onStart();
+        super.onStart(); aVista = true;
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED); f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_TIME_CHANGED); f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(tempo, f);
         relogio(); poeRecados(); cena.garante(); cena.mostra(); lePassos();
+        int quer = p.getInt("cena", 0); if (quer != qual && quer < Cena.NOMES.length) { if (Cena.ha(this, quer)) h.post(() -> muda(quer)); else if (!Pacote.ocupado() && !Versao.ocupado()) traz(quer); }
         Versao.ecra = ecra; poeVersao(); if (Versao.pergunta != null) ecra.confirma(); Versao.espreita(this);
         long eu = Versao.esta(this).getLongVersionCode(), antes = p.getLong("versao", 0); if (eu != antes) { p.edit().putLong("versao", eu).apply(); if (antes != 0) aviso("Maré atualizada para a versão " + Versao.esta(this).versionName + "."); }
         if (aAutorizar) { aAutorizar = false; if (getPackageManager().canRequestPackageInstalls()) Versao.atualiza(this); }
         if (aberta < 0 && alvo != null) { agora = cena.chega(alvo); cena.estado(agora); vaiPara(true); }
     }
-    @Override protected void onStop() { super.onStop(); Versao.ecra = null; unregisterReceiver(tempo); cena.esconde(); if (aberta >= 0) fecha(); }
+    @Override protected void onStop() { super.onStop(); aVista = false; Versao.ecra = null; unregisterReceiver(tempo); cena.esconde(); if (aberta >= 0) fecha(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); fecha(); }
     @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= TRIM_MEMORY_BACKGROUND) cena.solta(); }
     @Override protected void onDestroy() { getSystemService(LauncherApps.class).unregisterCallback(mudaram); cena.solta(); super.onDestroy(); }

@@ -3,6 +3,7 @@ ondas.ogg       O mar: cada onda rebenta quando rebenta em mar.mp4 (8 voltas do 
 sol_ondas.ogg   O mar do Sol, mais manso: uma onda por volta de sol_mar.mp4 (4 voltas)
 chuva_som.ogg   A chuva
 chuva_trovoada.ogg  Chuva forte com trovões; os segundos dos clarões estão em Chuva.java
+lareira/estalos.ogg e fogo.ogg  Estalos nas faíscas da filmagem; e o rugido das chamas, que cresce com a carga
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -47,7 +48,7 @@ def grava(o, para, nivel, q=6):
     """nivel: média em dB; os picos são arredondados, nunca cortados."""
     if nivel is not None: o = o * db(nivel) / rms(o)
     o = np.where(np.abs(o) > .55, np.sign(o) * (.55 + .36 * np.tanh((np.abs(o) - .55) / .36)), o)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), '-map_metadata', '-1', str(raiz / 'res/raw' / para)], input=o.astype('<f4').tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), '-map_metadata', '-1', str(raiz / ('cenas' if '/' in para else 'res/raw') / para)], input=o.astype('<f4').tobytes(), check=True)
     s = o.mean(1); d = (o[:, 0] - o[:, 1]) / 2
     print(para, round(len(o) / SR, 3), 's, pico', round(float(np.abs(o).max()), 2), 'largura dB', round(20 * np.log10(d.std() / s.std()), 1), 'salto no laço', round(float(np.abs(o[0] - o[-1]).max()), 4))
 
@@ -118,5 +119,30 @@ def lua():
     o += mix * db(-27) / rms(mix); grava(o.astype('f4'), 'lua_musica.ogg', -20, 5)
     (raiz / 'res/raw/lua_notas.txt').write_text('\n'.join(f'{t:.2f} {f:.2f}' for t, f in notas) + '\n'); print(len(notas), 'notas')
 
-faz = {'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+FILME_LAREIRA = 408 / 30
+# segundo de cada surto de faíscas na filmagem, e quantas são (contadas nas imagens)
+FAISCAS = [(.05, 15), (2.63, 39), (3.47, 60), (5.57, 29), (6.4, 84), (7.43, 27), (7.87, 26), (8.5, 42), (9.03, 395), (10.5, 53), (11.1, 34), (11.63, 26), (12.03, 47), (12.53, 41), (13.13, 46)]
+def lareira():
+    n = round(7 * FILME_LAREIRA * SR); x = le('nature/campfire.mp3'); h = SR // 200
+    e = np.sqrt((np.diff(x.mean(1), prepend=0)[:len(x) // h * h].reshape(-1, h) ** 2).mean(1)); med = np.median(e)
+    pop = [i for i in range(20, len(e) - 90) if e[i] > 9 * med and e[i] == e[i - 20:i + 21].max()]; pop.sort(key=lambda i: -e[i])
+    # o lume de fundo: a gravação sem os estalos fortes, que passam para o segundo das faíscas
+    f = x.copy(); lim = np.convolve(np.minimum(1, 2.5 * med / np.maximum(np.maximum.reduce([np.roll(e, k) for k in range(-1, 8)]), 1e-9)), np.ones(3) / 3, 'same')
+    f[:len(e) * h] *= np.interp(np.arange(len(e) * h), (np.arange(len(e)) + .5) * h, lim)[:, None].astype('f4'); f = volta(f, n / SR); o = f * db(-25) / rms(f)
+    for v in range(7):
+        for k, (t, q) in enumerate(FAISCAS):
+            quantos = 1 + int(q > 35) + int(q > 55) + 4 * int(q > 200); fila = pop[:14] if q > 55 else pop[10:70]
+            for j in range(quantos):
+                i = fila[rng.integers(len(fila))]; y = corta(x, i / 200 - .012, i / 200 + rng.uniform(.18, .42), .004, .12); y = ritmo(y, rng.uniform(.82, 1.12))
+                g = db((-1 if q > 200 and j == 0 else -4 if q > 55 and j == 0 else -10) + rng.uniform(-3, 1)); junta(o, lado(np.repeat(y.mean(1, keepdims=True), 2, 1), rng.uniform(-.5, .5)) * g / np.abs(y).max(), v * FILME_LAREIRA + t + (0 if j == 0 else rng.uniform(.04, .5)))
+    o = passa(o, 60, 11000); grava(o.astype('f4'), 'lareira/estalos.ogg', None)
+    # as chamas altas: pedaços curtos de fogo verdadeiro, sempre outros, uns por cima dos outros
+    T = [le(k) for k in ('2261408157', '2261408052')]; r = np.zeros((n, 2), 'f4'); t = 0
+    while t < n / SR:
+        y = T[rng.integers(2)]; d = rng.uniform(1.1, 2.0); a = rng.uniform(.05, len(y) / SR - d - .05); y = ritmo(corta(y, a, a + d, d * .5, d * .5), rng.uniform(.62, .95))
+        junta(r, lado(y / rms(y), rng.uniform(-.6, .6)) * db(rng.uniform(-4, 1)), t); t += rng.uniform(.3, .5)
+    r = passa(r, 70, 2600); s = volta(le('1925585503')[SR:], n / SR, 2); r = r / rms(r) + .5 * passa(s, 300, 9000) / rms(s)
+    grava(r.astype('f4'), 'lareira/fogo.ogg', -20)
+
+faz = {'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()

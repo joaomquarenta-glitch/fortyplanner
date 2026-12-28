@@ -83,15 +83,24 @@ public final class Som extends Service {
     }
     private void comeca(int nova, float momento, long pedido) {
         larga(); qual = nova; volume = 0; int sala = getSystemService(AudioManager.class).generateAudioSessionId();
-        toca = MediaPlayer.create(this, Cena.GRAVACOES[nova], TIPO, sala);
+        toca = leitor(nova, 0, sala);
         if (toca == null) { acaba(); return; }
         coluna = new Coluna(sala, toca);
         toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(true); toca.setVolume(0, 0);
         if (Cena.VOLTAS[nova] > 0) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
         toca.start();
-        if (Cena.CARREGADAS[nova] != 0 && (junta = MediaPlayer.create(this, Cena.CARREGADAS[nova], TIPO, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); junta.start(); registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); }
-        manda(junta != null ? junta : toca, nova);
+        if ((junta = leitor(nova, 1, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); }
+        manda(junta != null && Cena.VOLTAS[nova] == 0 ? junta : toca, nova);
         ligado = true; vai(1, 1400, null);
+    }
+
+    /** A primeira gravação do cenário, ou a segunda, que cresce com a carga; null se não a tem. */
+    private MediaPlayer leitor(int cena, int n, int sala) {
+        String[] f = Cena.SONS_DO_PACOTE[cena];
+        if (f == null) { int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, TIPO, sala); }
+        if (n >= f.length || !Cena.ha(this, cena)) return null;
+        MediaPlayer m = new MediaPlayer();
+        try { m.setAudioAttributes(TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
     }
 
     private Notification aviso(int cena) {
@@ -113,7 +122,7 @@ public final class Som extends Service {
     }
     /** A chuva ouve-se sempre; a trovoada cresce a partir de um quarto de carga. */
     private void poeVolume() {
-        float t = volume * trovoada(carga), c = junta == null ? volume : volume * (.45f + .55f * Math.min(1, carga / .6f));
+        float t = volume * (qual == 3 ? trovoada(carga) : (float) Math.sqrt(Math.max(0, Math.min(1, (carga - .08f) / .92f)))), c = junta == null ? volume : volume * (.45f + .55f * Math.min(1, carga / .6f));
         try { if (toca != null) toca.setVolume(c, c); if (junta != null) junta.setVolume(t, t); } catch (IllegalStateException e) { /* já parou */ }
     }
     private void cala() { ligado = false; vai(0, 500, this::acaba); }

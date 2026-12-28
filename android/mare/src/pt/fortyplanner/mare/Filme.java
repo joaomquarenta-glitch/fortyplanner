@@ -18,6 +18,9 @@ abstract class Filme extends Cena {
     private MediaPlayer filme;
     private boolean pronto;
 
+    /** A filmagem de um cenário descarregado chama-se sempre filme.mp4. */
+    Filme(Context c, int qual) { this(c, qual, 0); }
+    protected String ficheiro(String nome) { return PACOTES[qual].em(getContext(), nome); }
     Filme(Context c, int qual, int video) { super(c); this.qual = qual; this.video = video; volta = VOLTAS[qual]; }
 
     @Override protected void pausa() { mao.removeCallbacks(acerta); if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
@@ -53,8 +56,9 @@ abstract class Filme extends Cena {
         solta();
         try {
             filme = new MediaPlayer();
-            AssetFileDescriptor f = getResources().openRawResourceFd(video);
-            filme.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close();
+            if (video == 0) filme.setDataSource(ficheiro("filme.mp4"));
+            else { AssetFileDescriptor f = getResources().openRawResourceFd(video);
+            filme.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close(); }
             Surface sup = new Surface(s); filme.setSurface(sup); sup.release();
             filme.setLooping(true); filme.setVolume(0, 0);
             filme.setOnPreparedListener(p -> { if (p == filme) { pronto = true; toca(); } });

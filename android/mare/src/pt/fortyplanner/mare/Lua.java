@@ -14,17 +14,17 @@ import javax.microedition.khronos.opengles.GL10;
 /** A Lua verdadeira, com o relevo medido pela NASA. A parte acesa é igual à carga: cheia a 100%, um fio de luz no fim. */
 final class Lua extends Cena implements SensorEventListener {
     private static final String PONTO = "precision highp float; varying vec2 q; uniform sampler2D cor, relevo, ceu;"
-            + "uniform float alto, palavras, largo_, forte, tempo, tem; uniform vec4 lugar; uniform vec2 vira; uniform vec3 nota, eco;"
+            + "uniform vec2 tela; uniform float palavras, largo_, forte, tempo, tem; uniform vec4 lugar; uniform vec2 vira; uniform vec3 nota, eco;"
             // lugar: x e y do centro, raio, parte acesa
             // a estrela que acende com um sino da música: um ponto vivo e um halo macio
             + "vec3 acende(vec2 e, vec3 n){ float r=length(e-n.xy); return n.z*(vec3(1.)*exp(-r*r/20.)*1.5+vec3(.62,.76,1.)*(exp(-r/9.)*.55+exp(-r/46.)*.17)); }"
-            + "void main(){ vec2 e=vec2(q.x*1272.,q.y*alto), d=(e-lugar.xy)/lugar.z; d.y=-d.y; float r=length(d), k=lugar.w, a=acos(clamp(2.*k-1.,-1.,1.)); vec3 L=vec3(-sin(a),0.,cos(a)), o=vec3(0.);"
+            + "void main(){ vec2 e=q*tela, z=tela.x>tela.y ? vec2(e.y,e.x) : e, d=(e-lugar.xy)/lugar.z; d.y=-d.y; float r=length(d), k=lugar.w, a=acos(clamp(2.*k-1.,-1.,1.)); vec3 L=vec3(-sin(a),0.,cos(a)), o=vec3(0.);"
             // estrelas: só as mais brilhantes, melhores de ver com pouca Lua, e nunca atrás das palavras
-            + "vec2 c=vec2((e.x+vira.x*160.)/1272.,(e.y+vira.y*160.)/2772.); vec3 s=texture2D(ceu,c*.94+.03).rgb; float t=.8+.2*sin(tempo*(1.3+2.*fract(floor(c.x*50.)*.37+floor(c.y*90.)*.61))+floor(c.x*50.)*1.7+floor(c.y*90.)*2.3);"
-            + "s=max(s-.10,0.)*1.25; o+=s*t*2.1*(1.-.7*k)*smoothstep(1.,1.25,r)*(1.-smoothstep(palavras-300.,palavras-60.,e.y)); o+=acende(e,nota)+acende(e,eco);"
+            + "vec2 c=vec2((z.x+vira.x*160.)/1272.,(z.y+vira.y*160.)/2772.); vec3 s=texture2D(ceu,c*.94+.03).rgb; float t=.8+.2*sin(tempo*(1.3+2.*fract(floor(c.x*50.)*.37+floor(c.y*90.)*.61))+floor(c.x*50.)*1.7+floor(c.y*90.)*2.3);"
+            + "s=max(s-.10,0.)*1.25; o+=s*t*2.1*(1.-.7*k)*smoothstep(1.,1.25,r)*(1.-smoothstep(palavras-300.,palavras-60.,z.y)); o+=acende(e,nota)+acende(e,eco);"
             // clarão no ar à volta da Lua, do lado aceso
             + "float g=k*(.12+.88*smoothstep(-1.2,1.2,-d.x*sin(a)+cos(a))); o+=vec3(.42,.55,.9)*g*(.16*exp(-max(r-1.,0.)*7.)+.075*exp(-max(r-1.,0.)*1.7))*step(1.,r);"
-            + "float borda=1.5*1272./(lugar.z*largo_); float dentro=1.-smoothstep(1.-borda,1.,r);"
+            + "float borda=1.5*tela.x/(lugar.z*largo_); float dentro=1.-smoothstep(1.-borda,1.,r);"
             + "if(r<1.){ vec3 P=vec3(d,sqrt(max(1.-r*r,0.)));"
             + "float cy=cos(vira.x), sy=sin(vira.x), cx=cos(vira.y), sx=sin(vira.y); mat3 R=mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy)*mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx);"
             + "vec3 Q=P*R, l=L*R, V=vec3(0.,0.,1.)*R; float la=asin(clamp(Q.y,-1.,1.)), lo=atan(Q.x,Q.z); vec2 m=vec2(lo/3.14159265+.5,.5-la/3.14159265);"
@@ -57,13 +57,13 @@ final class Lua extends Cena implements SensorEventListener {
             0.2621f, 0.6053f, 0.3181f, 0.3313f, 0.6058f, 0.7404f, 0.5481f, 0.6691f, 0.8525f, 0.5382f, 0.2612f, 0.4288f, 0.9261f, 0.6491f, 0.1006f, 0.3843f, 0.7120f, 0.7224f};
     /** Põe em «uniforme» a estrela do sino i: a primeira, a partir de um ponto que muda, que não esteja atrás da Lua nem das palavras. */
     private void acende(String uniforme, int i, float s, float[] l) {
-        float t = (s - notas[2 * i] + MUSICA) % MUSICA, f = Math.min(1, t / .06f) * (float) Math.exp(-t / 1.9f) * notas[2 * i + 1], x = 0, y = -9999; int n = ESTRELAS.length / 2;
+        float t = (s - notas[2 * i] + MUSICA) % MUSICA, f = Math.min(1, t / .06f) * (float) Math.exp(-t / 1.9f) * notas[2 * i + 1], x = 0, y = -9999; int n = ESTRELAS.length / 2; boolean d = largura > altura; float cx = d ? l[1] : l[0], cy = d ? l[0] : l[1];
         for (int k = 0; k < n; k++) {
             int e = (i * 11 + k) % n; float a = ESTRELAS[2 * e] * LARGO - vx * 160, b = ESTRELAS[2 * e + 1] * ECRA - vy * 160;
-            if (Math.hypot(a - l[0], b - l[1]) < l[2] * 1.10f || b > Math.min(l[4], 2000) - 150) continue;
+            if (Math.hypot(a - cx, b - cy) < l[2] * 1.10f || b > Math.min(l[4], 2000) - 150) continue;
             x = a; y = b; break;
         }
-        GLES20.glUniform3f(u(uniforme), x, y, t > 9 ? 0 : f);
+        GLES20.glUniform3f(u(uniforme), d ? y : x, d ? x : y, t > 9 ? 0 : f);
     }
 
     Lua(Context c) {
@@ -78,6 +78,7 @@ final class Lua extends Cena implements SensorEventListener {
         float livre = topo - 150, r = Math.max(330, Math.min(520, livre / 2 - 40));
         return new float[]{636, Math.min(150 + livre / 2, topo - 60 - r), r, k, topo};
     }
+    @Override float[] deitado(float largo, float carga) { return new float[]{largo / 2 - 640, 580, 480, Math.max(.012f, Math.min(1, carga)), largo - 1200}; }
     @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .56f, 540, Math.max(.012f, Math.min(1, carga)), 9999}; }
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender, a luz avança sobre a Lua até à carga que há. */
@@ -91,10 +92,13 @@ final class Lua extends Cena implements SensorEventListener {
         vx += (qx - vx) * .12f; vy += (qy - vy) * .12f; requestRender();
         mao.postDelayed(this, Math.abs(qx - vx) + Math.abs(qy - vy) > .002f || Som.relogio(1) >= 0 ? 16 : 50); // em repouso e sem música só cintilam as estrelas
     } };
+    private int vez;
+    @Override public void onSurfaceChanged(GL10 g, int w, int h) { super.onSurfaceChanged(g, w, h); vez = getDisplay() == null ? 0 : getDisplay().getRotation(); tenho = false; }
     @Override protected void toca() { tenho = false; if (inclina != null) sensores.registerListener(this, inclina, SensorManager.SENSOR_DELAY_GAME); mao.removeCallbacks(pulsa); mao.post(pulsa); }
     @Override protected void pausa() { sensores.unregisterListener(this); mao.removeCallbacks(pulsa); }
     @Override public void onSensorChanged(SensorEvent e) {
-        float x = e.values[0] / 9.81f, y = e.values[1] / 9.81f;
+        float x = e.values[0] / 9.81f, y = e.values[1] / 9.81f, z = x; // o sensor não roda com o ecrã
+        if (vez == 1) { x = -y; y = z; } else if (vez == 3) { x = y; y = -z; }
         if (!tenho) { tenho = true; x0 = x; y0 = y; }
         x0 += (x - x0) * .004f; y0 += (y - y0) * .004f; // a posição em que o seguras passa a ser o centro
         qx = limite((x0 - x) * .32f); qy = limite((y0 - y) * .32f);
@@ -114,7 +118,7 @@ final class Lua extends Cena implements SensorEventListener {
     }
     @Override public void onDrawFrame(GL10 g) {
         float[] l = lugar; long t = SystemClock.uptimeMillis();
-        GLES20.glUniform1f(u("alto"), LARGO * altura / largura); GLES20.glUniform1f(u("largo_"), largura); GLES20.glUniform1f(u("forte"), forte);
+        poeTela(); GLES20.glUniform1f(u("largo_"), largura); GLES20.glUniform1f(u("forte"), forte);
         GLES20.glUniform1f(u("tempo"), (t % 600000) / 1000f); GLES20.glUniform1f(u("tem"), Math.min(1, (t - nasceu) / 400f));
         GLES20.glUniform1f(u("palavras"), l[4]); GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform2f(u("vira"), vx, vy);
         float s = Som.relogio(1);
