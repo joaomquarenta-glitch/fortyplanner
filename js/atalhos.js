@@ -1,5 +1,5 @@
 // Atalhos do ícone (carregar no ícone sem largar) e «Partilhar com o FortyPlanner».
-// O manifesto abre a app com ?atalho=… ou ?partilha=1&title=…&text=…&url=…
+// O manifesto abre a app com ?atalho=…; o que é partilhado passa pelo sw.js, que abre ?partilha=1&title=…&text=…&url=… ou ?partilha=pdf
 import { db } from './db.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,6 +93,8 @@ export function handleLaunch() {
   const share = q.has('partilha') || q.has('text') || q.has('url') || q.has('title');
   if (!atalho && !share) return false;
   history.replaceState(null, '', location.pathname + location.hash);
+  if (q.get('partilha') === 'pdf') { if (location.hash !== '#/saude') location.hash = '#/saude'; return true; } // a Saúde vai buscá-los depois do código
+  if (q.get('partilha') === 'erro') { toast('Não consegui receber o PDF. O telemóvel pode estar sem espaço.'); return true; }
   if (share) openPartilha({ title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' });
   else runAtalho(atalho);
   return true;
