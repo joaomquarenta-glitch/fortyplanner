@@ -282,6 +282,7 @@ initPush();
 import('./copias.js').then((m) => m.initCopias());
 quandoLivre(() => import('./estado.js').then((m) => m.initEstado(downloadBackup)));
 if (/[?&](atalho|partilha|text|url|title)=?/.test(location.search)) import('./atalhos.js').then((m) => m.handleLaunch());
+quandoLivre(() => import('./partilha.js').then((m) => m.limpaPartilha()).catch(() => {}));
 window.addEventListener('hashchange', route);
 route();
 keepData();
