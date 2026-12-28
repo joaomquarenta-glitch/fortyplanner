@@ -10,6 +10,7 @@ cascata/fio.ogg e caudal.ogg  Água a correr entre pedras, com pássaros ao long
 nuvens/brisa.ogg e cumes.ogg  O vento manso; e o vento nos cumes, que cresce com a carga. As rajadas são as mesmas que empurram as nuvens (Nuvens.java)
 neve/abrigo.ogg e tempestade.ogg  A noite quase calada, com a lareira dentro da cabana; e a tempestade, que cresce com a carga, com as mesmas rajadas
 fogo/s0.ogg a s3.ogg  Uma por festa, da mais pequena ao grande final: um estouro em cada estouro da filmagem, com os segundos de Fogo.java
+mergulho/fundo.ogg e ondas.ogg  O fundo grave de dentro de água; e as ondas por cima com o ar a subir, que se ouvem mais perto da superfície
 vulcao/rugido.ogg e erupcao.ogg  O som verdadeiro da filmagem, no mesmo segundo; o segundo ficheiro, com a lava a cair, cresce com a carga
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
@@ -247,5 +248,16 @@ def vulcao():
     cheio = passa(y, 45, 4000); m = cheio.mean(1); cheio = np.stack([m + .3 * np.roll(m, atraso), m - .3 * np.roll(m, atraso)], 1); cheio /= rms(cheio)
     grava(cheio + (pedra * .16 + chuva * .10) * forca[:, None] ** 1.3, 'vulcao/erupcao.ogg', -19)
 
-faz = {'vulcao': vulcao, 'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+def mergulho():
+    """Dentro de água: um fundo grave e largo, sempre; e, perto da superfície, as ondas por cima e o ar a subir."""
+    V = 96; f = passa(volta(le('1925583342'), V, 8), 28, 520); m = volta(le('601787517'), V, 1.5); m = passa(m, 60, 900); m /= rms(m); t = np.arange(V * SR) / SR
+    f = np.stack([f[:, 0], np.roll(f[:, 1], 17 * SR)], 1); f /= rms(f); m *= np.clip(1, 0, 1)
+    grava(f * (.88 + .12 * np.sin(2 * np.pi * t / 32))[:, None] + m * .35, 'mergulho/fundo.ogg', -25)
+    # o ar que sobe: quatro vezes em cada volta, sempre de outro lado e com outro tom, abafado pela água
+    o = volta(passa(le('601784931'), 90, 1600), V, 1.5); o = o / rms(o) * db(-26) * (.8 + .2 * np.sin(2 * np.pi * t / 24))[:, None]; b, c = le('601790940'), le('608868891')
+    for x, em, r, p, g in ((b, 7, .72, (-.6, -.1), -31), (c, 23, .80, (.5, .6), -33), (b, 38, .60, (.7, .2), -33), (c, 55, .66, (-.5, -.6), -34), (b, 71, .82, (-.2, .5), -32)):
+        y = passa(ritmo(corta(x, 0, len(x) / SR, .15, .5), r), 120, 1500); junta(o, lado(y / rms(y) * db(g), np.linspace(*p, len(y))), em)
+    grava(o, 'mergulho/ondas.ogg', -24)
+
+faz = {'mergulho': mergulho, 'vulcao': vulcao, 'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()

@@ -7,7 +7,7 @@ final class Luz {
     // areia, mar, espuma (r, g, b), brilho
     static final float[] DIA = {1.00f, .93f, .84f, 1, 1, 1, 1, 1, 1, 1.04f};
     static final float[] POENTE = {1.03f, .80f, .82f, .98f, .70f, 1.02f, 1.04f, .90f, .88f, 1f};
-    static final float[] NOITE = {.20f, .24f, .46f, .16f, .36f, .66f, .74f, .86f, 1.08f, .95f};
+    static final float[] NOITE = {.31f, .375f, .48f, .16f, .36f, .66f, .74f, .86f, 1.08f, .95f};
     /** As palavras são brancas como a espuma, em todos os cenários e a qualquer hora. */
     static final int TINTA = 0xFFFFFFFF;
 
