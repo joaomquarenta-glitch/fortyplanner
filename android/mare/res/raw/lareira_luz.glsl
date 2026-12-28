@@ -11,7 +11,7 @@ uniform vec4 lugar; // canto da filmagem no ecrã, carga, escurecer atrás das p
 // um preto mais escuro do que o preto do vídeo chega negativo, e pow() de um negativo dava pontos azuis no telemóvel
 float V(vec2 e){ return max(ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).g : texture2D(primeiro,e).g,0.); }
 float grao(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5; }
-float liso(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grao(i),grao(i+vec2(1.,0.)),f.x),mix(grao(i+vec2(0.,1.)),grao(i+vec2(1.,1.)),f.x),f.y)+.5; }
+uniform sampler2D ruido; float liso(vec2 p){ vec2 i=floor(p),f=fract(p); return texture2D(ruido,(i+f*f*(3.-2.*f)+.5)/256.).r; }
 float toros(vec2 f){ return V(clamp(vec2(f.x/1472.,f.y/1944.),vec2(.001,.001),vec2(.999,.5535)))*step(0.,f.y)*step(0.,f.x)*step(f.x,1472.); }
 vec3 chama(float l){ l=max(l,1e-4); return vec3(1.-exp(-4.2*l),1.-exp(-1.75*pow(l,1.25)),.72*pow(l,1.9)); }
 vec3 cena(vec2 f, float c, float bate){

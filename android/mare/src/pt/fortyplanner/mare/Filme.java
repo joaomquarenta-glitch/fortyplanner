@@ -16,8 +16,9 @@ abstract class Filme extends Cena {
     private volatile boolean deitada; // a filmagem que está aberta é a larga
     private final float volta; // segundos do filme, se tem de andar a par do som; 0 se não
     private final float[] m = new float[16];
-    private SurfaceTexture st;
+    private volatile SurfaceTexture st; private int texturaFilme;
     private volatile boolean chegou, ha;
+    private volatile long ultima; private volatile int tentativas; private int seguidas; // quando chegou a última imagem do filme, e quantas vezes já se teve de recomeçar
     private MediaPlayer filme;
     private boolean pronto;
 
@@ -27,8 +28,8 @@ abstract class Filme extends Cena {
     Filme(Context c, int qual, int video) { this(c, qual, video, 0); }
     Filme(Context c, int qual, int video, int largo) { super(c); this.qual = qual; this.video = video; this.largo = largo; volta = VOLTAS[qual]; }
 
-    @Override protected void pausa() { mao.removeCallbacks(acerta); if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
-    @Override protected void toca() { if (pronto && visivel) try { filme.start(); vel = 1; saltou = 0; saltos = certos = 0; mao.removeCallbacks(acerta); if (volta > 0) mao.post(acerta); } catch (IllegalStateException e) { solta(); } }
+    @Override protected void pausa() { mao.removeCallbacks(acerta); mao.removeCallbacks(guarda); if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
+    @Override protected void toca() { if (visivel) vigia(); if (pronto && visivel) try { filme.start(); vel = 1; saltou = 0; saltos = certos = 0; mao.removeCallbacks(acerta); if (volta > 0) mao.post(acerta); } catch (IllegalStateException e) { solta(); } }
 
     // ---------- As ondas a par do som ----------
     private float vel = 1; private long saltou; private int saltos, certos;
@@ -52,21 +53,40 @@ abstract class Filme extends Cena {
     } };
     @Override float momento() { try { return pronto && volta > 0 ? filme.getCurrentPosition() / 1000f : 0; } catch (IllegalStateException e) { return 0; } }
 
+    // ---------- O filme nunca fica parado ----------
+    /** Se o filme devia estar a andar e não chega nenhuma imagem, recomeça com uma superfície nova. */
+    private final Runnable guarda = new Runnable() { @Override public void run() {
+        if (!visivel) return;
+        long parado = android.os.SystemClock.uptimeMillis() - ultima;
+        seguidas = parado < 1000 ? seguidas + 1 : 0; if (seguidas > 10) tentativas = 0; // só conta como resolvido depois de andar 5 segundos seguidos
+        if (parado > 4000 + 4000L * Math.min(tentativas, 10)) { tentativas++; ultima = android.os.SystemClock.uptimeMillis(); android.util.Log.w("Mare", "filme parado, recomeça"); troca(); }
+        // nos cenários com vento, o filme anda à pressa dele
+        if (volta == 0 && pronto) { float v = Math.round(pressa() * 20) / 20f; if (v != vel) try { if (filme.isPlaying()) { filme.setPlaybackParams(filme.getPlaybackParams().setSpeed(v)); vel = v; } } catch (RuntimeException e) { /* segue no seu passo */ } }
+        mao.postDelayed(this, 500);
+    } };
+    /** A que velocidade o filme deve andar agora. */
+    protected float pressa() { return 1; }
+    private void vigia() { ultima = android.os.SystemClock.uptimeMillis(); mao.removeCallbacks(guarda); mao.postDelayed(guarda, 500); }
+    /** Fecha o filme e abre-o de novo; enquanto não chega a primeira imagem, fica a última que se viu. */
+    protected void troca() { queueEvent(this::superficie); }
+
     /** Larga o leitor de vídeo quando o sistema precisa de memória; volta a abri-lo sozinho. */
     @Override void solta() { mao.removeCallbacks(acerta); if (filme != null) { filme.release(); filme = null; pronto = false; } }
     @Override void garante() { if (filme == null && st != null) abre(st); }
 
+    protected String nomeFilme() { return "filme.mp4"; }
     private void abre(SurfaceTexture s) {
+        if (s != st) return; // entretanto já há outra mais nova
         solta();
         try {
             filme = new MediaPlayer();
-            if (video == 0) filme.setDataSource(ficheiro("filme.mp4"));
+            if (video == 0) filme.setDataSource(ficheiro(nomeFilme()));
             else { AssetFileDescriptor f = getResources().openRawResourceFd(deitada ? largo : video);
             filme.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close(); }
             Surface sup = new Surface(s); filme.setSurface(sup); sup.release();
             filme.setLooping(true); filme.setVolume(0, 0);
             filme.setOnPreparedListener(p -> { if (p == filme) { pronto = true; toca(); } });
-            filme.setOnErrorListener((p, a, b) -> { if (p == filme) solta(); return true; }); // fica a primeira imagem
+            filme.setOnErrorListener((p, a, b) -> { if (p == filme) solta(); return true; }); // fica a imagem que lá está, e «guarda» volta a tentar
             filme.prepareAsync();
         } catch (Exception e) { solta(); }
     }
@@ -74,22 +94,41 @@ abstract class Filme extends Cena {
     /** Prepara a textura do vídeo e começa a passá-lo. */
     protected void preparaFilme(int textura) {
         textura(0, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textura, 0);
-        ha = chegou = false;
-        SurfaceTexture nova = new SurfaceTexture(textura);
-        nova.setOnFrameAvailableListener(x -> { chegou = true; requestRender(); });
-        st = nova; deitada = largo != 0 && largura > altura; mao.post(() -> abre(nova));
+        texturaFilme = textura; st = vista = null; ha = chegou = mudou = false; superficie();
     }
+    /** Cada filme aberto tem a sua superfície: se o leitor antigo ainda não largou a dele, o novo não fica à espera. Corre no fio do desenho. */
+    private void superficie() {
+        deitada = largo != 0 && largura > altura; SurfaceTexture posta = null;
+        if (mudou) { posta = st; GLES20.glDeleteTextures(1, new int[]{proxima}, 0); } // a anterior nem chegou a mostrar nada
+        mudou = vista != null; proxima = texturaFilme;
+        if (mudou) { int[] id = new int[1]; GLES20.glGenTextures(1, id, 0); proxima = id[0]; }
+        else if (st != null) posta = st;
+        SurfaceTexture nova = new SurfaceTexture(proxima), fora = posta; nova.setOnFrameAvailableListener(x -> { if (x == st) { chegou = true; requestRender(); } });
+        chegou = false; st = nova;
+        mao.post(() -> { solta(); if (fora != null) fora.release(); abre(nova); });
+    }
+    private long carimbo; protected float passou; // segundos de filme desde o último desenho
+    private SurfaceTexture vista; // a que está à vista
+    private int proxima; private boolean mudou; // a superfície nova só toma o lugar da antiga quando tiver uma imagem
 
     /** Ao virar o telemóvel troca de filmagem, se houver uma para cada lado; o som diz em que ponto ela continua. */
     @Override public void onSurfaceChanged(GL10 g, int w, int h) {
         super.onSurfaceChanged(g, w, h);
-        if (largo != 0 && deitada != w > h) { deitada = w > h; ha = chegou = false; mao.post(() -> { solta(); chegou = false; garante(); }); }
+        if (largo != 0 && deitada != w > h) { ha = false; superficie(); }
     }
 
+    // Esvazia-se sempre a fila toda. Se chegarem duas imagens antes de um desenho e só se tirar uma, a outra fica lá,
+    // as seguintes vão-na substituindo e o Android não volta a avisar: o filme corre, mas a imagem fica parada para sempre.
     /** Traz a imagem mais recente; enquanto não há nenhuma, «ha» fica a 0 e vê-se a fotografia. */
     protected void imagem() {
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); // o vídeo entra na unidade que estiver ativa
-        if (chegou) { chegou = false; try { st.updateTexImage(); st.getTransformMatrix(m); ha = true; } catch (RuntimeException e) { ha = false; } }
+        passou = 0; GLES20.glActiveTexture(GLES20.GL_TEXTURE0); // o vídeo entra na unidade que estiver ativa
+        if (chegou) {
+            chegou = false; SurfaceTexture s = st;
+            if (mudou) { mudou = false; vista.release(); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0); GLES20.glDeleteTextures(1, new int[]{texturaFilme}, 0); texturaFilme = proxima; textura(0, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texturaFilme, 0); novoFilme(); }
+            vista = s; try { for (int i = 0; i < 6; i++) { long antes = s.getTimestamp(); s.updateTexImage(); if (s.getTimestamp() == antes) break; } s.getTransformMatrix(m); ha = true; long c = s.getTimestamp(), d = c - carimbo; carimbo = c; passou = d > 0 && d < 100_000_000L ? d / 1e9f : 1 / 60f; ultima = android.os.SystemClock.uptimeMillis(); } catch (RuntimeException e) { android.util.Log.w("Mare", "imagem do filme", e); }
+        }
         GLES20.glUniform1f(u("ha"), ha ? 1 : 0); GLES20.glUniformMatrix4fv(u("m"), 1, false, m, 0);
     }
+    /** Chegou a primeira imagem do filme que veio substituir outro. */
+    protected void novoFilme() { }
 }

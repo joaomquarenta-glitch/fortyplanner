@@ -44,9 +44,14 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
             new Pacote("lisboa", "f79b51f00f3f412e758ef8a6f26b0b21993f2a7b", 5881543, "05fe1b30646914de35a2b5f577f1475f4133a65155c423e040bbdbacdaf09db4"),
             new Pacote("aurora", "68274b16087fbc244165cf40cb9ab805b310249b", 24181221, "76864b576b4c346366886b3e9d7a5fb189f69967cffcbf46d3ffefc3bb38a49b"),
             new Pacote("cascata", "e854b4084d4f65c4ec1c815688c533756dbafb19", 38180840, "ffb221af0dea163095f695c793b5945f706cb9500912c506b146db286235ea16"),
-            new Pacote("nuvens", "e854b4084d4f65c4ec1c815688c533756dbafb19", 18305604, "053a51adef02b4fabc4cb8740ea4002cecc0f79e3872094112b76ee318d36d26"),
-            new Pacote("neve", "e854b4084d4f65c4ec1c815688c533756dbafb19", 6839077, "327c0042aadf772e4e3eb9296c5c7dedc911750f86a9e5c67bdcf91c1e89426b")};
+            new Pacote("nuvens", "3a9560aebfc6589dda5e898b84bcb3a046bfb36b", 43227154, "4770e7e11dca59078244298184df6992ee030ab35bca1a97172c67261c19cd9a"),
+            new Pacote("neve", "3a9560aebfc6589dda5e898b84bcb3a046bfb36b", 15175048, "f18a24dcdb552a06952360a44aa6a130a36f5817c132561d9cb29765752f0406")};
     static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}, {"rio.ogg", "cidade.ogg"}, {"noite.ogg", "aurora.ogg"}, {"fio.ogg", "caudal.ogg"}, {"brisa.ogg", "cumes.ogg"}, {"abrigo.ogg", "tempestade.ogg"}};
+    /** A carga verdadeira logo ao abrir, para nenhum cenário começar a 100% e só depois ir para o sítio. */
+    static float bateria(Context c) {
+        android.content.Intent i = c.getApplicationContext().registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (i == null) return 1;
+        int n = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100); return d > 0 ? n / (float) d : 1;
+    }
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
     /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
     static int escolhida(Context c) { int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
@@ -171,6 +176,13 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         GLES20.glLinkProgram(prog); GLES20.glUseProgram(prog);
         int p = GLES20.glGetAttribLocation(prog, "p");
         GLES20.glEnableVertexAttribArray(p); GLES20.glVertexAttribPointer(p, 2, GLES20.GL_FLOAT, false, 0, quadro);
+        if (u("ruido") >= 0) ruido();
+    }
+    /** Acasos já feitos, 256 por 256, na unidade 7. Feitos com sin() no ecrã, cada telemóvel arredonda à sua maneira e as névoas saíam aos quadrados. */
+    private void ruido() {
+        byte[] b = new byte[65536]; new java.util.Random(7).nextBytes(b); int[] id = new int[1]; GLES20.glGenTextures(1, id, 0);
+        textura(7, GLES20.GL_TEXTURE_2D, id[0], 0); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_REPEAT);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, 256, 256, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, ByteBuffer.wrap(b)); GLES20.glUniform1i(u("ruido"), 7);
     }
     /** Prepara a textura na unidade i; com «imagem» a 0 fica vazia. */
     protected void textura(int i, int tipo, int id, int imagem) {

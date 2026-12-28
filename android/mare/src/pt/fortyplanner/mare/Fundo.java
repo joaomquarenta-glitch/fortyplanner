@@ -28,7 +28,7 @@ public final class Fundo extends WallpaperService {
             else if (cena != null) cena.luz(Calendar.getInstance());
         } };
 
-        @Override public void onCreate(SurfaceHolder s) { super.onCreate(s); setTouchEventsEnabled(false); poe(); }
+        @Override public void onCreate(SurfaceHolder s) { super.onCreate(s); setTouchEventsEnabled(false); carga = Cena.bateria(Fundo.this); poe(); }
         private int escolhida() { return Cena.escolhida(Fundo.this); }
         private void poe() { qual = escolhida(); cena = Cena.fora(getDisplayContext() == null ? Fundo.this : getDisplayContext(), qual, getSurfaceHolder()); agora = alvo = null; }
         private void tira() { if (anda != null) anda.cancel(); if (cena == null) return; getSurfaceHolder().removeCallback(cena); cena.esconde(); cena.acaba(); cena = null; }

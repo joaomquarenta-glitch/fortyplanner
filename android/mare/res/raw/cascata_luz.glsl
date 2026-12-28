@@ -10,7 +10,7 @@ uniform vec4 lugar;     // canto esquerdo da filmagem, altura do lago no ecrã, 
 uniform float ha, forte, tempo, palavras, achata; // achata: quanto a parede se encolhe na vertical para caber inteira
 const vec2 F=vec2(1440.,2560.); const float P=2341.;
 float acaso(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-float liso(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(acaso(i),acaso(i+vec2(1.,0.)),f.x),mix(acaso(i+vec2(0.,1.)),acaso(i+vec2(1.,1.)),f.x),f.y); }
+uniform sampler2D ruido; float liso(vec2 p){ vec2 i=floor(p),f=fract(p); return texture2D(ruido,(i+f*f*(3.-2.*f)+.5)/256.).r; }
 vec3 V(vec2 e){ return ha>.5?max(texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).rgb,0.):texture2D(primeiro,e).rgb; }
 void main(){
   vec2 e=q*tela; float c=lugar.w, z=lugar.z, y=lugar.y-e.y; bool d=tela.x>tela.y;

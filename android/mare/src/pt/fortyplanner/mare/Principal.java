@@ -73,7 +73,7 @@ public class Principal extends Activity {
         p = getSharedPreferences("mare", 0);
         normal = letra(400); media = letra(500); forte = letra(560);
         getWindow().setDecorFitsSystemWindows(false);
-        tudo = new FrameLayout(this); qual = Cena.escolhida(this); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); folha = new Folha(this);
+        tudo = new FrameLayout(this); carga = Cena.bateria(this); qual = Cena.escolhida(this); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); folha = new Folha(this);
         tudo.addView(cena); tudo.addView(folha); setContentView(tudo);
         tudo.setOnApplyWindowInsetsListener((v, i) -> {
             topoBarra = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).top;

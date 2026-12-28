@@ -2,20 +2,19 @@ package pt.fortyplanner.mare;
 
 import android.content.Context;
 import android.opengl.GLES20;
-import android.view.Choreographer;
+import android.os.SystemClock;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /** Uma cabana iluminada na neve, à noite. A 100% há tempestade; com menos carga a neve abranda, e no fim caem uns flocos sob um céu de estrelas. */
-final class Neve extends Cena {
-    private static final String[] IMAGENS = {"casa", "mapa"};
+final class Neve extends Filme {
+    private static final String[] IMAGENS = {"filme", "casa", "mapa"};
     private final int[] tex = new int[IMAGENS.length];
     private volatile float[] lugar = {-8, 1640, .585f, 1, 1755}; // canto da fotografia, chão da cabana, escala, carga, onde começam as palavras
-    private volatile long quando; private long antes, pedido;
-    private float vento, x, y;
+    private float vento, pressa, lado, x, y, nx, ny; private boolean comecou;
 
-    Neve(Context c) { super(c); }
+    Neve(Context c) { super(c, 9); }
 
     @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) { float p = Math.min(repouso, topo); return new float[]{-8, p - 115, .585f, carga, p}; }
     @Override float[] deitado(float largo, float carga) { return new float[]{-290, 1090, (largo + 292) / 2772, carga, largo - 1272}; }
@@ -26,27 +25,21 @@ final class Neve extends Cena {
     @Override float fundo() { return lugar[4]; }
     @Override String[] frases() { return new String[]{"da neve", "Ouvir a neve", "Calar a neve", "Toca na neve para a ouvires"}; }
 
-    /** Sessenta imagens por segundo, sempre certas com o ecrã: num de 120 desenha-se uma sim, uma não. */
-    private final Choreographer.FrameCallback pulsa = new Choreographer.FrameCallback() { @Override public void doFrame(long t) {
-        if (!visivel) return;
-        if (t - pedido > 12_500_000L) { pedido = t; quando = t; requestRender(); }
-        Choreographer.getInstance().postFrameCallback(this);
-    } };
-    @Override protected void toca() { Choreographer.getInstance().removeFrameCallback(pulsa); Choreographer.getInstance().postFrameCallback(pulsa); }
-    @Override protected void pausa() { Choreographer.getInstance().removeFrameCallback(pulsa); }
-
     @Override public void onSurfaceCreated(GL10 g, EGLConfig cfg) {
         compila(programa(R.raw.neve_luz)); GLES20.glGenTextures(tex.length, tex, 0);
-        for (int i = 0; i < tex.length; i++) { textura(i, GLES20.GL_TEXTURE_2D, tex[i], PACOTES[9].em(getContext(), IMAGENS[i] + ".webp")); GLES20.glUniform1i(u(IMAGENS[i]), i); }
+        for (int i = 0; i < tex.length; i++) { if (i > 0) textura(i, GLES20.GL_TEXTURE_2D, tex[i], ficheiro(IMAGENS[i] + ".webp")); GLES20.glUniform1i(u(IMAGENS[i]), i); }
+        preparaFilme(tex[0]);
     }
     @Override public void onDrawFrame(GL10 g) {
-        float[] l = lugar; long t = quando; float d = antes == 0 ? 0 : Math.max(0, Math.min(.1f, (t - antes) / 1e9f)); antes = t;
-        vento += (Nuvens.rajada(9) - vento) * Math.min(1, d * 3);
-        // cada rajada empurra a neve; com pouca carga ela só cai
-        float c = Math.max(0, l[3]), f = (float) Math.pow(c, 1.4), rx = -(20 + 950 * f) * (.75f + .75f * vento * c), ry = (110 + 620 * f) * (.9f + .4f * vento * c);
-        x = (x + rx * d) % 60000; y = (y + ry * d) % 60000;
-        poeTela(); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), t / 1_000_000L % 600000 / 1000f); GLES20.glUniform1f(u("vento"), vento);
-        GLES20.glUniform2f(u("rumo"), rx, ry); GLES20.glUniform2f(u("cai"), x, y);
+        imagem(); float[] l = lugar; float d = passou, c = Math.max(0, Math.min(1, l[3])), t = SystemClock.uptimeMillis() % 600000 / 1000f;
+        // a neve nunca cai sempre igual: entre as rajadas quase pára, e cada rajada leva-a de lado e depressa
+        float onda = .5f + .3f * (float) Math.sin(t * .23f) + .2f * (float) Math.sin(t * .61f + 1.3f), r = Nuvens.rajada(9);
+        float qp = .34f + .30f * c + .22f * onda + 1.05f * r * (.25f + .75f * c), ql = 6 + 16 * c * onda + 34 * r * (.2f + .8f * c), mole = comecou ? Math.min(1, d * 1.6f) : 1;
+        comecou = true; vento += (r - vento) * Math.min(1, d * 2.5f); pressa += (qp - pressa) * mole; lado += (ql - lado) * mole;
+        // na filmagem a neve anda 672 por 840 pontos em cada segundo, a 38,7 graus; aqui soma-se o que falta ou tira-se o que sobra
+        x = (x + 672 * (pressa - 1) * d) % 1024; y = (y + 840 * (pressa - 1) * d) % 1864; nx = (nx + (60 + 700 * pressa * c) * d) % 1000000; ny = (ny + (40 + 300 * c) * d) % 1000000; double gira = Math.toRadians(38.7 - lado);
+        poeTela(); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), t); GLES20.glUniform1f(u("vento"), vento);
+        GLES20.glUniform2f(u("roda"), (float) Math.cos(gira), (float) Math.sin(gira)); GLES20.glUniform2f(u("cai"), x, y); GLES20.glUniform2f(u("voa"), nx, ny);
         GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform1f(u("palavras"), l[4]);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }

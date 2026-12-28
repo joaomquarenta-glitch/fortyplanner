@@ -12,7 +12,7 @@ uniform sampler2D noite, luz, mapa, halo, via, estrelas;
 const vec2 F=vec2(2880.,1922.);
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 float acaso(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-float liso(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(acaso(i),acaso(i+vec2(1.,0.)),f.x),mix(acaso(i+vec2(0.,1.)),acaso(i+vec2(1.,1.)),f.x),f.y); }
+uniform sampler2D ruido; float liso(vec2 p){ vec2 i=floor(p),f=fract(p); return texture2D(ruido,(i+f*f*(3.-2.*f)+.5)/256.).r; }
 void main(){
   vec2 e=q*tela, f=(e-lugar.xy)/lugar.z, t=clamp(f/F,vec2(.0005),vec2(.9995)); float c=lugar.w; bool d=tela.x>tela.y;
   vec3 m=texture2D(mapa,t).rgb, b=lin(texture2D(noite,t).rgb)/3., l=lin(texture2D(luz,t).rgb)*1.6, h=lin(texture2D(halo,t).rgb)*.5;
