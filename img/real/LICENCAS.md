@@ -56,6 +56,23 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um ví
 | madeira-4 | 1536908497 (ao largo), 1739563161 (ao alto) |
 | mente | 404258266 |
 | novaiorque | 887226973 |
+| op-agua | 190410599 |
+| op-camaras | 677810928 |
+| op-carga | 462637352 |
+| op-ceu | 209129494 |
+| op-chip | 619487456 |
+| op-cor | 398547297 |
+| op-ecra | 327662807 |
+| op-fluido | 495467145 |
+| op-frio | 541842918 |
+| op-lento | 194796023 |
+| op-macro | 1362532459 |
+| op-metal | 483598820 |
+| op-noite | 476235644 |
+| op-rosto | 1523223868 |
+| op-som | 302575111 |
+| op-video | 551862702 |
+| op-zoom | 641881863 |
 | paraquedas | 320414281 |
 | paris | 194585192 |
 | pil-ave | 437547657 |

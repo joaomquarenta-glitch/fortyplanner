@@ -81,8 +81,8 @@ const GRUPOS = [
       const { resumoMes, eur } = await import('./dinheiro.js'), r = await resumoMes();
       return [`Este mês gastaste ${eur(r.des, false)}`, r.orcTot ? `Orçamento de ${eur(r.orcTot, false)}` : ''];
     } },
-  { id: 'lazer', nome: 'Lazer', secs: ['filmes', 'musica', 'livros', 'festivais'],
-    links: [['Filmes e séries', 'filmes'], ['Música', 'musica'], ['Livros', 'livros'], ['Festivais', 'festivais']],
+  { id: 'lazer', nome: 'Lazer', secs: ['filmes', 'musica', 'livros', 'festivais', 'oppo'],
+    links: [['Filmes e séries', 'filmes'], ['Música', 'musica'], ['Livros', 'livros'], ['Festivais', 'festivais'], ['O meu OPPO', 'oppo']],
     acoes: [['Ver o que está em cartaz', 'filmes', '', 'cartaz'], ['Canção do dia', 'musica', '', 'dias'], ['Adicionar livro', 'livros', '#lv-add']],
     async agora() {
       const l = (await vals('livros')).find((b) => b.status === 'a-ler' && b.title), { estadoDe } = await import('./episodios.js');
