@@ -2,6 +2,7 @@
 """Anuncia uma versão do Maré, para o botão «Atualizar» a encontrar.
   python3 -I versao.py junta VELHO.apk NOVO.apk SAIDA.bin     só o que mudou entre os dois
   python3 -I versao.py anuncia NOVO.apk CODIGO NOME COMMIT mare.json [CODIGO_VELHO=ficheiro.bin …]
+Com o APK fora da pasta do mare.json só se anuncia o que mudou: poupa 87 MB de histórico por versão.
 COMMIT é onde o APK e os .bin já estão publicados: a morada fixa evita apanhar uma cópia antiga."""
 import gzip, hashlib, json, os, struct, sys, zipfile
 
@@ -31,7 +32,7 @@ def junta(velho, novo, saida):
 def anuncia(apk, codigo, nome, commit, saida, *mudou):
     if os.path.getsize(apk) > 99_000_000: sys.exit('erro: o GitHub recusa ficheiros de 100 MB')
     def moradas(f): return [f'https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/{commit}/app/{f}']
-    j = {'codigo': int(codigo), 'nome': nome, 'bytes': os.path.getsize(apk), 'sha256': hashlib.sha256(open(apk, 'rb').read()).hexdigest(), 'url': moradas(os.path.basename(apk)), 'mudou': {}}
+    j = {'codigo': int(codigo), 'nome': nome, 'bytes': os.path.getsize(apk), 'sha256': hashlib.sha256(open(apk, 'rb').read()).hexdigest(), 'url': moradas(os.path.basename(apk)) if os.path.abspath(apk).startswith(os.path.dirname(os.path.abspath(saida)) + os.sep) else [], 'mudou': {}}
     for m in mudou:
         k, f = m.split('=', 1); j['mudou'][k] = {'bytes': os.path.getsize(f), 'url': moradas(os.path.basename(f))}
     open(saida, 'w').write(json.dumps(j, ensure_ascii=False, indent=1) + '\n')

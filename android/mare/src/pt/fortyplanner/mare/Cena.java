@@ -31,21 +31,22 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
-    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira"};
-    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira"};
-    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0};
+    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira", "Lisboa à noite"};
+    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira", "Lisboa à noite"};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0};
     /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
-    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0};
+    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0, 0};
     /** Segundos de uma volta do filme, nos cenários em que as ondas caem com o som: a gravação dura um número certo de voltas. */
-    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f};
-    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306};
+    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f, Lisboa.VOLTA};
+    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306, 0xFF05070E};
     /** Os cenários que se descarregam, com o nome dos ficheiros do som: o primeiro ouve-se sempre, o segundo cresce com a carga. */
-    static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1df2df8ff2457480e488917e275b80b5204a8290", 29291794, "658a9cdd1cae8bcd748fe5693dffc55a418052a797b7982b19b6beca434e10f0")};
-    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}};
+    static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1df2df8ff2457480e488917e275b80b5204a8290", 29291794, "658a9cdd1cae8bcd748fe5693dffc55a418052a797b7982b19b6beca434e10f0"),
+            new Pacote("lisboa", "f79b51f00f3f412e758ef8a6f26b0b21993f2a7b", 5881543, "05fe1b30646914de35a2b5f577f1475f4133a65155c423e040bbdbacdaf09db4")};
+    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}, {"rio.ogg", "cidade.ogg"}};
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
     /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
     static int escolhida(Context c) { int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
-    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : new Mar(c); }
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : qual == 5 ? new Lisboa(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;
     static final String VERTICE = "attribute vec2 p; varying vec2 q; void main(){ q=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }";

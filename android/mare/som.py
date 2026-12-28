@@ -4,6 +4,7 @@ sol_ondas.ogg   O mar do Sol, mais manso: uma onda por volta de sol_mar.mp4 (4 v
 chuva_som.ogg   A chuva
 chuva_trovoada.ogg  Chuva forte com trovões; os segundos dos clarões estão em Chuva.java
 lareira/estalos.ogg e fogo.ogg  Estalos nas faíscas da filmagem; e o rugido das chamas, que cresce com a carga
+lisboa/rio.ogg e cidade.ogg  O Tejo, um navio e os sinos; e a cidade com o elétrico, que cresce com a carga. Os segundos estão em Lisboa.java
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -144,5 +145,22 @@ def lareira():
     r = passa(r, 70, 2600); s = volta(le('1925585503')[SR:], n / SR, 2); r = r / rms(r) + .5 * passa(s, 300, 9000) / rms(s)
     grava(r.astype('f4'), 'lareira/fogo.ogg', -20)
 
-faz = {'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+# segundos que Lisboa.java também usa: o elétrico passa, o navio apita, os sinos tocam
+LISBOA, ELETRICO, NAVIO, SINOS = 96, 22, 45, (63, 66.2, 69.4)
+def longe(x, alto, molhado, cauda=1.4):
+    """Som que chega de longe: sem agudos e com o eco das colinas."""
+    x = passa(x, 60, alto); q = np.arange(int(3 * cauda * SR)) / SR; e = (rng.normal(size=(len(q), 2)) * (np.exp(-q / cauda) * np.clip(q / .05, 0, 1))[:, None]).astype('f4'); e = passa(e, 120, alto); e /= np.sqrt((e ** 2).sum(0))
+    n = len(x) + len(e); y = np.fft.irfft(np.fft.rfft(np.repeat(x.mean(1, keepdims=True), 2, 1), n, axis=0) * np.fft.rfft(e, n, axis=0), n, axis=0).astype('f4') * molhado; y[:len(x)] += x; return y
+def lisboa():
+    n = LISBOA * SR; o = passa(volta(le('601813213'), LISBOA), 90, 6000); o *= db(-27) / rms(o); f = passa(volta(le('1925602541'), LISBOA), 70, 1800); o += f * db(-36) / rms(f)
+    y = longe(corta(le('2261412574'), 0, 5.3, .15, 1.6), 700, .8, 1.8); junta(o, lado(y, .35) * db(-20) / rms(y[:4 * SR]), NAVIO)
+    b = le('1925597848')[:, :]; i = int(np.argmax(np.abs(b).max(1) > .3 * np.abs(b).max())); b = corta(b, max(0, i / SR - .004), i / SR + 11, .003, 6)
+    for k, t in enumerate(SINOS): y = longe(ritmo(b, 1.0), 2200, .5); junta(o, lado(y, .3) * db(-13 - k) / np.abs(y).max(), t)
+    grava(o.astype('f4'), 'lisboa/rio.ogg', -23)
+    o = passa(volta(le('1925602541'), LISBOA, 3), 60, 3200); o *= db(-28) / rms(o)
+    e = corta(le('2261409804'), 3, 32, 7, 9); y = longe(e, 2600, .35); h = SR // 10; v = np.sqrt((y[:len(y) // h * h].reshape(-1, h * 2) ** 2).mean(1)); pico = float(np.argmax(np.convolve(v, np.ones(15) / 15, 'same'))) / 10
+    p = np.interp(np.arange(len(y)) / SR, [pico - 9, pico + 9], [-.75, .75]); junta(o, lado(np.repeat(y.mean(1, keepdims=True), 2, 1), p) * db(-20) / rms(y[int((pico - 2) * SR):int((pico + 2) * SR)]), ELETRICO - pico)
+    print('o elétrico passa aos', ELETRICO, 'pico em', pico); grava(o.astype('f4'), 'lisboa/cidade.ogg', -23)
+
+faz = {'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()
