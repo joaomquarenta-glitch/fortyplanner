@@ -97,6 +97,9 @@ export function handleLaunch() {
   if (q.get('partilha') === 'foto') { // fotografias partilhadas da galeria: abrem no editor; duas ou mais fazem uma colagem
     Promise.all([import('./partilha.js').then((m) => m.recebePartilha()), import('./editor.js')]).then(([l, m]) => { if (l.length) m.abreEditor(l.length > 1 ? { colagem: l } : { blob: l[0], nome: l[0].name }); else toast('A fotografia já não está à espera. Partilha-a outra vez.'); }).catch(() => toast('Não consegui abrir o editor.')); return true;
   }
+  if (q.get('partilha') === 'video') { // vídeos ou músicas partilhados: começam um vídeo novo
+    Promise.all([import('./partilha.js').then((m) => m.recebePartilha()), import('./video.js')]).then(([l, m]) => { if (l.length) m.abreVideo({ ficheiros: l }); else toast('O vídeo já não está à espera. Partilha-o outra vez.'); }).catch(() => toast('Não consegui abrir o editor de vídeo.')); return true;
+  }
   if (q.get('partilha') === 'erro') { toast('Não consegui receber o ficheiro. O telemóvel pode estar sem espaço.'); return true; }
   if (share) openPartilha({ title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' });
   else runAtalho(atalho);

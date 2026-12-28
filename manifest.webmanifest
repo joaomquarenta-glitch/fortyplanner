@@ -79,7 +79,7 @@
       "files": [
         {
           "name": "ficheiros",
-          "accept": ["application/pdf", ".pdf", "image/*"]
+          "accept": ["application/pdf", ".pdf", "image/*", "video/*", "audio/*"]
         }
       ]
     }
