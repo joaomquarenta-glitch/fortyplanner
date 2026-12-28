@@ -45,7 +45,7 @@ export function hero(d) {
   const lista = (total.length > 4 ? total.slice(0, 4) : total.slice().sort((a, b) => (ordem[a.priority] ?? 1) - (ordem[b.priority] ?? 1) || String(a.id).localeCompare(String(b.id))));
   const n = abertas.length, resto = total.length - lista.length;
   const p = [n ? (n === 1 ? 'Falta 1 tarefa' : `Faltam ${n} tarefas`) : feitas.length ? 'Tudo feito por hoje' : 'Sem tarefas para hoje', d.atrasadas ? conta(d.atrasadas, 'atrasada', 'atrasadas') : '', d.energia ? 'energia ' + d.energia + '%' : ''].filter(Boolean).join(', ') + '.';
-  return cx('in-hero in-a cx-dia', 'trabalho', `${cab('O meu dia', p, lk('Abrir o Trabalho', 'trabalho') + bt('Nova tarefa', 'data-pc="tarefa"', 1))}
+  return cx('in-hero in-a cx-dia', 'cafe', `${cab('O meu dia', p, lk('Abrir o Trabalho', 'trabalho') + bt('Nova tarefa', 'data-pc="tarefa"', 1))}
     <div class="cx-obj"><div class="cx-folha cx-claro"><b>Hoje</b><div>${lista.length ? lista.map((t) => `<button type="button" data-tarefa="${esc(t.id)}" aria-pressed="${t.status === 'done'}" style="--c:${CORP[t.priority] || CORP['Média']}"><i></i><span>${esc(t.title)}</span><em>${esc(t.priority || 'Média')}</em></button>`).join('') : '<p>Nada marcado. Aproveita o dia ou junta uma tarefa.</p>'}</div>${resto > 0 ? `<a href="#/trabalho">e mais ${resto}</a>` : ''}</div></div>`, { onde: 'cima', d: 2 });
 }
 

@@ -78,7 +78,7 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
       const rede = (x) => p.evaluate((y) => { Object.defineProperty(navigator, 'connection', { configurable: true, value: y }); dispatchEvent(new Event('hashchange')); }, x), tocam = () => p.evaluate(() => [...document.querySelectorAll('.re-cx video')].filter((v) => !v.paused && v.currentTime > 0).length);
       await p.evaluate(async () => (await import('./js/aspeto.js')).applyAspeto({ estilo: 'nuvens', modo: 'claro' })); await rede({ type: 'cellular', saveData: false }); await vai(p, 'trabalho');
       ok('Telemóvel: o vídeo do topo toca com dados móveis', await p.waitForFunction(() => { const v = document.querySelector('.re-topo .re-cx video.on'); return v && !v.paused && v.currentTime > 0; }, null, { timeout: 8000 }).then(() => true, () => false));
-      const corte = await p.evaluate(() => document.querySelector('.re-topo .re-cx video')?.currentSrc || ''); ok('Telemóvel: e é o corte ao alto', /trabalho-[tc]\.mp4/.test(corte), corte);
+      const corte = await p.evaluate(() => document.querySelector('.re-topo .re-cx video')?.currentSrc || ''); ok('Telemóvel: e é o corte ao alto', /cafe-[tc]\.mp4/.test(corte), corte);
       await rede({ type: 'cellular', saveData: true }); await vai(p, 'familia'); await p.waitForTimeout(900);
       ok('Telemóvel: com a poupança de dados ficam as fotografias', (await tocam()) === 0);
       await rede({ type: 'wifi', saveData: false }); await vai(p, 'inicio'); await p.waitForTimeout(1500);
