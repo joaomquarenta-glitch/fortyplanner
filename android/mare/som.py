@@ -7,6 +7,8 @@ lareira/estalos.ogg e fogo.ogg  Estalos nas faíscas da filmagem; e o rugido das
 lisboa/rio.ogg e cidade.ogg  O Tejo, um navio e os sinos; e a cidade com o elétrico, que cresce com a carga. Os segundos estão em Lisboa.java
 aurora/noite.ogg e aurora.ogg  Mar ao longe com uma nota grave; e a música, que incha e muda de lado com a luz da aurora do filme (aurora_curva.txt, 48 s)
 cascata/fio.ogg e caudal.ogg  Água a correr entre pedras, com pássaros ao longe; e o caudal grande, que cresce com a carga
+nuvens/brisa.ogg e cumes.ogg  O vento manso; e o vento nos cumes, que cresce com a carga. As rajadas são as mesmas que empurram as nuvens (Nuvens.java)
+neve/abrigo.ogg e tempestade.ogg  A noite quase calada, com a lareira dentro da cabana; e a tempestade, que cresce com a carga, com as mesmas rajadas
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -188,5 +190,26 @@ def cascata():
     a = passa(volta(le('601795913'), n), 55, 7000); b = passa(volta(le('601812709'), n), 700, 9000); t = np.arange(len(a)) / SR
     o = a * db(-23) / rms(a) + b * db(-30) / rms(b) * (1 + .18 * np.sin(2 * np.pi * t / 9) * np.sin(2 * np.pi * t / 15))[:, None]; grava(o.astype('f4'), 'cascata/caudal.ogg', -21)
 
-faz = {'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+# as rajadas: segundo do pico, segundos que dura e força; Nuvens.java empurra as nuvens com as mesmas
+NUVENS, RAJADAS = 96, [(9, 3.2, .7), (24, 4, 1), (37, 2.6, .5), (52, 4.5, .9), (66, 3, .65), (82, 4, 1)]
+def nuvens():
+    n = NUVENS; t = np.arange(n * SR) / SR; r = sum(f * np.exp(-(((t - c + n / 2) % n - n / 2) / d) ** 2) for c, d, f in RAJADAS).astype('f4')
+    fundo = passa(volta(le('1925602541'), n, 5), 60, 1500); folhas = passa(volta(le('nature/wind.mp3'), n, 5), 90, 2600)
+    o = fundo * db(-30) / rms(fundo) * (.6 + .5 * r)[:, None] + folhas * db(-34) / rms(folhas) * (.45 + .9 * r)[:, None]; grava(o.astype('f4'), 'nuvens/brisa.ogg', -27)
+    # lá em cima, o vento uiva quando passa nas rochas; cada rajada entra por um lado e sai pelo outro
+    u = passa(volta(le('nature/howling-wind.mp3'), n, 5), 110, 3800); g = passa(volta(le('nature/howling-wind.mp3')[7 * SR:], n, 5), 50, 420)
+    p = sum((1 if k % 2 else -1) * .6 * np.tanh(((t - c + n / 2) % n - n / 2) / d) * np.exp(-(((t - c + n / 2) % n - n / 2) / (d * 2)) ** 2) for k, (c, d, f) in enumerate(RAJADAS))
+    o = lado(u / rms(u) * (.16 + r ** 1.3)[:, None], p.clip(-.7, .7)) * db(-24) + g / rms(g) * db(-29) * (.35 + .8 * r)[:, None]; grava(o.astype('f4'), 'nuvens/cumes.ogg', -23)
+
+def neve():
+    n = NUVENS; t = np.arange(n * SR) / SR; r = sum(f * np.exp(-(((t - c + n / 2) % n - n / 2) / d) ** 2) for c, d, f in RAJADAS).astype('f4')
+    # quase silêncio: o ar da noite abafado e, muito ao longe, a lareira que arde dentro da cabana
+    ar = passa(volta(le('1925602541'), n, 5), 60, 420); lume = longe(volta(le('nature/campfire.mp3'), n), 2400, .25, .5); lume = volta(lume, n, 3); lume = np.tanh(lume / rms(lume) * .45) / .45  # os estalos ouvem-se, mas nenhum assusta
+    o = ar * db(-34) / rms(ar) + lume * db(-37) / rms(lume); grava(o.astype('f4'), 'neve/abrigo.ogg', -31)
+    # a tempestade: um uivo mais grave que o dos cumes, e a neve a raspar quando a rajada aperta
+    u = passa(volta(ritmo(le('nature/howling-wind.mp3'), .8), n, 5), 70, 2400); v = passa(volta(le('nature/wind.mp3'), n, 5), 60, 900); a = passa(volta(le('nature/wind.mp3')[9 * SR:], n, 5), 2600, 9000)
+    p = .45 * np.sin(2 * np.pi * t / 32) + .25 * np.sin(2 * np.pi * t / 12)
+    o = lado(u / rms(u), p) * db(-24) * (.30 + .95 * r)[:, None] + v / rms(v) * db(-27) * (.55 + .5 * r)[:, None] + lado(a / rms(a), -p) * db(-41) * (.3 + 1.1 * r)[:, None]; grava(o.astype('f4'), 'neve/tempestade.ogg', -23)
+
+faz = {'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()

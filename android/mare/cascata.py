@@ -55,5 +55,5 @@ elif QUE == 'laco':
         w = (i - N + .5) / C; q = f.astype('f4') * np.cos(w * np.pi / 2) ** 2 + cabeca[i - N] * np.sin(w * np.pi / 2) ** 2; p.stdin.write((q + .5).astype('u1').tobytes())
     p.stdin.close(); p.wait()
 else:
-    K, P = int(sys.argv[4]), int(sys.argv[5]); de, ate = N * K // P, N * (K + 1) // P; g = 4
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-stream_loop', '2', '-i', f'{PASTA}/laco.mkv', '-vf', f'trim=start_frame={N+de-g}:end_frame={N+ate+g},setpts=PTS-STARTPTS,minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,trim=start_frame={2*g}:end_frame={2*g+2*(ate-de)},setpts=PTS-STARTPTS', '-frames:v', str(2 * (ate - de)), '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '10', f'{PASTA}/m{K}.mkv'], check=True); print(K, 'feito')
+    K, P = int(sys.argv[4]), int(sys.argv[5]); de, ate = N * K // P, N * (K + 1) // P; g = 4; VEZES = 3  # três imagens por cada uma filmada: a água cai a dois terços da velocidade
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-stream_loop', '2', '-i', f'{PASTA}/laco.mkv', '-vf', f'trim=start_frame={N+de-g}:end_frame={N+ate+g},setpts=PTS-STARTPTS,minterpolate=fps={30*VEZES}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,trim=start_frame={VEZES*g}:end_frame={VEZES*(g+ate-de)},setpts=N/60/TB', '-r', '60', '-frames:v', str(VEZES * (ate - de)), '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '10', f'{PASTA}/m{K}.mkv'], check=True); print(K, 'feito')
