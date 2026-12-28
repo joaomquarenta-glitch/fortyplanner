@@ -3,6 +3,7 @@ import { montaValores } from './saude-valores.js';
 import { MESES, TIPOS_DOC, PLURAL, pad, keyOf, fromKey, todayKey, esc, nice, short, daysUntil, whenLabel, ICON, svg, docRow, consultaRow, fichas } from './saude-fichas.js';
 import { abreJuntar } from './saude-juntar.js';
 import { montaCorpo } from './corpo.js';
+import { recebePartilha } from './partilha.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
 
 // O separador do corpo fica aberto quando a app volta a desenhar a secção (ex.: chegou algo do outro aparelho). Trancar esquece-o.
@@ -258,7 +259,8 @@ export function renderSaude(main) {
       paint();
     });
 
-    load();
+    // PDF partilhados de outra app (WhatsApp, email): abrem já lidos.
+    load().then(async () => { if (disposed || main.querySelector('dialog[open]')) return; const fs = await recebePartilha(); if (fs.length && !disposed) { st.tab = 'docs'; paint(); juntar(fs); } }).catch(() => {});
   }
 
   if (isUnlocked()) showApp(); else showLock();
