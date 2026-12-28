@@ -45,7 +45,9 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
   await p.waitForFunction(() => Math.max(...document.querySelector('.op-corpo').op.alturas()) > .1); ok('o desenho mexe com a música', true); await p.click('[data-af=noite]'); ok('a afinação fica guardada', await p.evaluate(() => JSON.parse(localStorage.getItem('fp-op-som')).id === 'noite'));
 
   // ---------- câmara ----------
-  await aba('camara', '[data-m=video]'); const sol = await p.evaluate(async () => { const { horas } = await import('./js/op-sol.js'), u = (x) => x.getUTCHours() * 60 + x.getUTCMinutes(), h = horas(new Date(2026, 11, 28), 38.72, -9.14); return [u(h.nasce), u(h.poe)]; });
+  await aba('camara', '[data-m=video]'); await p.click('[data-m=edita]'); const ed = await p.waitForSelector('dialog.ed[open]', { timeout: 10000 }).then(() => true, () => false); if (ed) { await p.click('.ed [data-f=fechar]'); await p.waitForSelector('dialog.ed', { state: 'detached', timeout: 5000 }).catch(() => {}); }
+  ok('o editor de fotografias abre e fecha a partir da Câmara', ed && await p.evaluate(() => !document.querySelector('dialog.ed')));
+  const sol = await p.evaluate(async () => { const { horas } = await import('./js/op-sol.js'), u = (x) => x.getUTCHours() * 60 + x.getUTCMinutes(), h = horas(new Date(2026, 11, 28), 38.72, -9.14); return [u(h.nasce), u(h.poe)]; });
   ok('nascer e pôr do sol de Lisboa certos (07:54 e 17:23)', Math.abs(sol[0] - 474) <= 3 && Math.abs(sol[1] - 1043) <= 3, sol); ok('a música parou ao mudar de parte', await p.evaluate(() => !document.querySelector('#main').dataset.ocupado));
   await p.click('[data-m=video]'); await p.waitForFunction(() => document.querySelector('.op-cam video')?.videoWidth > 0); await p.click('[data-k=ajudas]'); for (const a of ['foco', 'zebra', 'falsa']) await p.click(`[data-aj=${a}]`); await p.click('[data-mg="2.39"]');
   ok('as ajudas aparecem por cima da imagem', await p.evaluate(() => { const c = document.querySelector('.op-gl'); return document.querySelector('.op-cam').op.estado().gl && !c.hidden && c.width > 100 && !document.querySelector('.op-marg').hidden; })); await p.click('[data-k=ajudas]');
