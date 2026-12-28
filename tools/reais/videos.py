@@ -26,7 +26,7 @@ CORTES = {
     'lisboa-sol': (.8, .5, 2, 7), 'lisboa-nublado': (.55, .5, 0, 7), 'lisboa-poente': (.5, .5, 0, 7), 'lisboa-manha': (.5, .3, 6, 7), 'lisboa-noite': (.5, .4, 6, 7),
     'aviao': (.6, .5, 2, 7), 'cama': (.5, .5, 14, 7), 'roupa': (.4, .5, 4, 7), 'santiago': (.42, .5, 3, 7), 'cozinha': (.78, .5, 3, 7),
     'comboio': (.5, .5, 4, 7), 'guitarra': (.35, .5, 1, 7), 'planta': (.6, .5, 6, 6.5), 'varanda': (.5, .6, 1, 7), 'paraquedas': (.5, .5, 1.5, 6),
-    'aurora': (.6, .5, 1, 7), 'vinil': (.8, .5, 0, 7), 'bolo': (.8, .5, 0, 7), 'escrever': (.62, .5, 0, 7), 'fogo': (.76, .5, 0, 7),
+    'aurora': (.6, .5, 1, 7), 'vinil': (.8, .5, 0, 7), 'bolo': (.8, .5, 0, 7), 'escrever': (.62, .5, 0, 7), 'fogo': (.76, .5, 0, 7), 'pilates': (.4, .5, 0, 10),
 }
 # Só há original bom ao alto: ao largo fica a fotografia (ou o vídeo) que já lá estava.
 SO_ALTO = {'lisboa-manha', 'lisboa-noite', 'vinil', 'bolo', 'escrever', 'fogo'}
