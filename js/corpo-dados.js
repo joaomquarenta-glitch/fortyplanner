@@ -3,6 +3,7 @@ import { db } from './db.js';
 // As operações e os limites do corpo. Ficam na loja da Saúde (cifradas e atrás do código):
 //   corpo:op:<id>   { type: 'corpo', zona, titulo, data, problema, feito, material, montagem, niveis, estado, em }
 //   corpo:limites   { type: 'corpo', pesoMax, exercicio, quem, data, evitar, outro: { quem, diz }, autorizado, autorizadoPor, autorizadoEm }
+//   corpo:leitura:<id do relatório> { marca, erro, r } o que se leu em cada relatório (js/corpo-ler.js)   corpo:acertos { lado, fora } o que a pessoa corrigiu
 // O Pilates também lê estas chaves. «autorizado» só passa a true quando a pessoa marca que quem operou disse que sim.
 export const MONTAGENS = [['nada', 'Nada', ''], ['caixa', 'Cilindro (caixa) entre as vértebras', 'Cilindro entre as vértebras'], ['placa', 'Cilindro e placa com parafusos, à frente', 'Cilindro entre as vértebras, placa (barra) e parafusos'], ['parafusos', 'Barras e parafusos, atrás', 'Barras e parafusos'], ['outro', 'Outro material', '']];
 export const EXERCICIO = [['nao', 'Nenhum exercício'], ['so-caminhar', 'Só caminhar'], ['com-limites', 'Algum, com limites'], ['sim', 'Sem restrições']];
@@ -29,18 +30,16 @@ export function lePedido(s, zonas) {
 
 export async function leCorpo() {
   const m = new Map(await db.all('saude')), de = (p) => [...m].filter(([k]) => String(k).startsWith(p));
-  return { ops: de('corpo:op:').map(([k, v]) => ({ ...v, k })).sort((a, b) => (b.data || '').localeCompare(a.data || '')), limites: m.get('corpo:limites') || null, ia: m.has('corpo:ia'), conversas: Object.fromEntries(de('corpo:conversa:').map(([k, v]) => [k.slice(15), v.msgs || []])), perfil: m.get('gold:perfil') || null, docs: [...m.values()].filter((v) => v?.type === 'doc' && v.kind === 'Operação') };
+  return { ops: de('corpo:op:').map(([k, v]) => ({ ...v, k })).sort((a, b) => (b.data || '').localeCompare(a.data || '')), limites: m.get('corpo:limites') || null, ia: m.get('corpo:ia')?.v === 2, conversas: Object.fromEntries(de('corpo:conversa:').map(([k, v]) => [k.slice(15), v.msgs || []])), perfil: m.get('gold:perfil') || null, docs: [...m.values()].filter((v) => v?.type === 'doc').sort((a, b) => (b.date || '').localeCompare(a.date || '')), lidos: Object.fromEntries(de('corpo:leitura:').map(([k, v]) => [k.slice(14), v])), acertos: m.get('corpo:acertos') || {} };
 }
 const ZONA_DE = [[/cervic|pescoco/, 'cervical'], [/lomb|fundo das costas/, 'lombar'], [/dorsal|toracic/, 'dorsal'], [/cardi|coracao/, 'peito'], [/barriga|hernia (inguinal|umbilical)|apendic|vesicula|abdom/, 'barriga']], PARES = [[/ombro/, 'ombro'], [/joelho|menisc/, 'joelho'], [/anca|quadril/, 'anca'], [/cotovelo/, 'cotovelo'], [/punho|\bmao\b|carpic/, 'mao'], [/tornozelo|calcanhar|\bpe\b|halux/, 'pe']];
 export function zonaDe(t) {
   const s = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), z = ZONA_DE.find(([r]) => r.test(s)); if (z) return z[1];
   const p = PARES.find(([r]) => r.test(s)); return p ? p[1] + (/esquerd/.test(s) ? '-e' : /direit/.test(s) ? '-d' : '') : '';
 }
-/** O que já está na app e ainda não está no corpo: relatórios de operações e as zonas do Goal 80. */
+/** As zonas do Goal 80 que ainda não estão no corpo. */
 export function propostas(D) {
-  const tem = new Set(D.ops.map((o) => o.zona)), out = new Map();
-  for (const d of D.docs) { const z = zonaDe([d.title, d.notes].join(' ')); if (z && !tem.has(z) && !out.has(z)) out.set(z, { zona: z, titulo: d.title || '', data: d.date || '', feito: d.notes || '' }); }
-  for (const n of D.perfil?.zonas || []) { const z = zonaDe(n); if (z && !tem.has(z) && !out.has(z)) out.set(z, { zona: z }); }
-  return [...out.values()];
+  const tem = new Set([...D.todas.map((o) => o.zona), ...D.R.achados.flatMap((a) => a.zonas)]);
+  return [...new Set((D.perfil?.zonas || []).map(zonaDe))].filter((z) => z && !tem.has(z) && ![...tem].some((t) => t.startsWith(z + '-'))).map((z) => ({ zona: z }));
 }
 export const novoId = () => 'corpo:op:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

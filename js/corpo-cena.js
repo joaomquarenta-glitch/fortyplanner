@@ -211,12 +211,12 @@ export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMu
     const g = new T.Group(), rosca = new T.CylinderGeometry(r, r * .45, c, 20, 90, false), a = rosca.getAttribute('position'); for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), y = a.getY(i), an = Math.atan2(z, x), k = 1 + .2 * Math.sin(y * 2 * Math.PI / (r * .95) + an); a.setX(i, x * k); a.setZ(i, z * k); } rosca.computeVertexNormals(); g.add(new T.Mesh(rosca, parafuso)); return g;
   }
   const entre = (o, a, b) => { o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(eixo, b.clone().sub(a).normalize()); };
-  function poeMetal(L, zona, niveis, tipo) {
-    limpaMetal(); const N = NIVEIS[zona]; if (!N || !niveis.length || tipo === 'nada') return;
+  function poeMetal(L, zona, niveis, tipo, cilindro) {
+    limpaMetal(); const N = NIVEIS[zona]; if (!N || !niveis.length) return;
     const nomes = Object.keys(N), P = (n) => L.c.pecas[L.acha(n)], quais = nomes.filter((n) => niveis.includes(n)); if (!quais.length) return;
     metal = new T.Group();
     const dados = quais.map((n) => { const i = nomes.indexOf(n), d = P(N[n].disco), viz = [P(N[nomes[i - 1]]?.disco), P(N[nomes[i + 1]]?.disco)]; const a = viz[0]?.c || d.c, b = viz[1]?.c || (zona === 'cervical' ? P('intervertebral disk of first thoracic vertebra').c : new T.Vector3(0, d.c.y - .03, d.c.z - .02)); const up = a.clone().sub(b).setX(0).normalize(), fr = new T.Vector3(0, -up.z, up.y).normalize(); return { n, d, up, fr, tam: d.max.clone().sub(d.min), pa: a.distanceTo(d.c), pb: b.distanceTo(d.c) }; });
-    const caixaG = tipo !== 'parafusos' || zona === 'lombar';
+    const caixaG = cilindro; // só com «nada» ficam os nomes das vértebras
     if (caixaG) for (const x of dados) { // o cilindro (caixa) no lugar do disco
       const rx = x.tam.x * .29, h = zona === 'cervical' ? .0074 : .0112, rz = Math.min(rx, x.tam.z * .4), g = new T.Group(), dentes = 5;
       const s = new T.Shape(); s.absellipse(0, 0, rx, rz, 0, 6.283); const f = new T.Path(); f.absellipse(0, 0, rx * .56, rz * .56, 0, 6.283); s.holes.push(f);
@@ -314,10 +314,10 @@ export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMu
     /** Abre a zona: a câmara chega-se, a pele abre-se e aparecem os ossos. `op`: { niveis, tipo } */
     async foca(z, op = null) {
       const Z = ZONAS3D[z]; if (!Z || morto) return; const os = await dentro('ossos'); if (morto) return;
-      const troca = zonaAberta && zonaAberta !== z, tipo = op?.tipo || 'nada', nv_ = op?.niveis || [];
-      zonaAberta = z; const N = NIVEIS[z], quais = N ? nv_.filter((n) => N[n]) : [], sel = new Set(quais.flatMap((n) => [N[n].de, N[n].ate])), base = z.split('-')[0], lado = z.endsWith('-d') ? 'right' : z.endsWith('-e') ? 'left' : '', C = new T.Vector3(...Z.c), semDisco = new Set(tipo !== 'nada' ? quais.map((n) => N[n].disco) : []);
+      const troca = zonaAberta && zonaAberta !== z, tipo = op?.tipo || 'nada', cilindro = tipo === 'caixa' || tipo === 'placa' || (tipo === 'parafusos' && !!op.cilindro), nv_ = op?.niveis || [];
+      zonaAberta = z; const N = NIVEIS[z], quais = N ? nv_.filter((n) => N[n]) : [], sel = new Set(quais.flatMap((n) => [N[n].de, N[n].ate])), base = z.split('-')[0], lado = z.endsWith('-d') ? 'right' : z.endsWith('-e') ? 'left' : '', C = new T.Vector3(...Z.c), semDisco = new Set(cilindro ? quais.map((n) => N[n].disco) : []);
       const faz = () => {
-        poeMetal(os, z, quais, tipo); poeNomes();
+        poeMetal(os, z, quais, tipo, cilindro); poeNomes();
         if (quais.length) { const m = quais.map((n) => os.c.pecas[os.acha(N[n].disco)].c); C.set(0, 0, 0); m.forEach((c) => C.add(c)); C.multiplyScalar(1 / m.length); if (z === 'lombar') C.z -= .02; }
         pinta(os, (n) => (semDisco.has(n) ? 255 : op && (sel.has(n) || (!N && ACENDE[base]?.test(n) && (!lado || n.includes(lado)) && !/finger|toe/.test(n))) ? 128 : 0));
         U.uFoco.value.copy(C); os.m.visible = true; const ex = Math.max(0, quais.length - 1) * (z === 'lombar' ? .017 : .008);

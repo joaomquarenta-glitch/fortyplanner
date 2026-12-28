@@ -228,7 +228,7 @@ export function renderSaude(main) {
       main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
       freeUrls(); noCorpo = st.tab === 'corpo';
       const body = $('#sd-body');
-      if (st.tab === 'corpo') { if (corpo) corpo.atualiza(); else { corpo = montaCorpo(body, { main, toast, abreDoc: (id) => fx.abreDoc(data.docs.find((x) => x.id === id)), pedido: pedido?.[1] || '' }); if (pedido) pedido[1] = ''; } return; }
+      if (st.tab === 'corpo') { if (corpo) corpo.atualiza(); else { corpo = montaCorpo(body, { main, toast, abreDoc: (id) => fx.abreDoc(data.docs.find((x) => x.id === id) || { id }), pedido: pedido?.[1] || '' }); if (pedido) pedido[1] = ''; } return; }
       corpo?.fim(); corpo = null;
       if (st.tab === 'valores') { montaValores(body, data.valores, { onChange: () => { if (!disposed) load(); } }); return; }
       body.innerHTML = st.tab === 'docs' ? paintDocs() : st.tab === 'consultas' ? paintConsultas() : st.tab === 'meds' ? paintMeds() : paintResumo();
