@@ -13,9 +13,10 @@ const fs = require('fs');
   console.log('status1', await p.textContent('#settings-side .update-status'));
   // publish a new version
   const sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
+  process.on('exit', () => fs.writeFileSync(__dirname + '/../sw.js', sw)); // se isto falhar a meio, a repetição não pode começar já com a versão de teste
   fs.writeFileSync(__dirname + '/../sw.js', sw.replace(/VERSION = '[^']+'/, "VERSION = '2026.12.15-test'"));
   await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
-  await p.waitForTimeout(2500);
+  await p.waitForSelector('#update-banner.on', { timeout: 30000 }).catch(() => {}); // numa máquina ocupada, guardar os ficheiros todos passa dos 2,5 s
   console.log('banner on', await p.evaluate(() => !!document.querySelector('#update-banner.on')));
   await Promise.all([p.waitForEvent('load', { timeout: 10000 }), p.click('#update-banner button')]);
   await p.waitForTimeout(1500);
