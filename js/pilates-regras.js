@@ -52,8 +52,10 @@ export function acharNoExame(texto, titulo = '') {
 }
 
 // ---------- o que a pessoa pode fazer ----------
-// Os limites que quem operou deixou (chave «corpo:limites», escrita em Saúde > O meu corpo). Mandam sempre, até estar marcado que autorizou.
-const comLimite = (l) => !!l && !l.autorizado && (l.pesoMax != null || ['nao', 'so-caminhar', 'com-limites'].includes(l.exercicio));
+// Os limites que quem operou deixou (chave «corpo:limites», escrita em Saúde > O meu corpo). Mandam sempre. «autorizado» quer dizer que autorizou o que lá está escrito:
+// abre as fases, mas «nenhum», «só caminhar», o que é para evitar e o peso máximo continuam a valer até ele os mudar.
+const parado = (l) => !!l && ['nao', 'so-caminhar'].includes(l.exercicio);
+export const comLimite = (l) => !!l && (parado(l) || (!l.autorizado && (l.pesoMax != null || l.exercicio === 'com-limites')));
 const ZONA = (o) => { const c = /cerv|pesco/i.test(o.zona || ''), l = /lomb|sacr/i.test(o.zona || ''); if (!c && !l) return ''; return ['caixa', 'placa', 'parafusos', 'outro'].includes(o.montagem) || (o.montagem !== 'nada' && (o.material || '').length) ? (c ? 'fusaoC' : 'fusaoL') : 'operada'; };
 const QUANDO = { s6: 0, s12: 1, m12: 2, a1: 3 };
 /** Junta exames e respostas num retrato: cuidados ativos, movimentos que saem, fase mais alta e porquê. */
@@ -67,13 +69,13 @@ export function retrato(p = {}, exames = [], corpo = {}) {
   const poe = (m, txt) => { sai.add(m); (porque[m] ||= txt); };
   for (const i of ids) { const c = CUIDADOS[i]; if (!c) continue; (c.sai || []).forEach((m) => poe(m, c.nome)); (c.cuida || []).forEach((m) => cuida.add(m)); }
   for (const a of p.agrava || []) if (['dobrar', 'esticar', 'rodar'].includes(a)) poe(a, 'Disseste que te agrava a dor');
-  if (preso) { for (const m of ['pescoco', 'bracoCima', 'punhos', 'ombros', 'esforco', ...(lim.evitar || [])]) poe(m, 'Está nos limites de quem te operou'); }
+  for (const m of [...(preso ? ['pescoco', 'bracoCima', 'punhos', 'ombros', 'esforco'] : []), ...(lim?.pesoMax != null ? ['esforco'] : []), ...(lim?.evitar || [])]) poe(m, 'Está nos limites de quem te operou');
   if (p.ajoelha === 'nao') poe('joelhos', 'Disseste que não te ajoelhas'); if (p.maos === 'nao') poe('punhos', 'Disseste que apoiar as mãos dói');
   const serio = [...ids].some((i) => CUIDADOS[i]?.serio) || (p.operado && p.operado !== 'nao'); const q = QUANDO[p.operado] ?? 3, ok = p.medico === 'sim' || alguns, coluna = ['fusaoL', 'fusaoC', 'operada'].some((i) => ids.has(i));
   let teto = 4, razao = '';
   if (p.medico === 'nao') { teto = 0; razao = 'O teu médico pediu para não fazeres exercício. Respeitamos isso, sem exceções.'; }
   else if (p.medico === 'dif') { teto = 0; razao = 'Quando dois médicos dizem coisas diferentes, vale a opinião de quem te operou, até ele a mudar.'; }
-  else if (preso && ['nao', 'so-caminhar'].includes(lim.exercicio) && !alguns) { teto = 0; razao = 'Quem te operou deixou um limite ao exercício. Vale até ele o mudar.'; }
+  else if (parado(lim) && !alguns) { teto = 0; razao = lim.autorizado ? 'Nos teus limites, na Saúde, ainda está «Nenhum exercício» ou «Só caminhar». Se quem te operou mudou isso, muda-o lá também.' : 'Quem te operou deixou um limite ao exercício. Vale até ele o mudar.'; }
   else if ([...ids].some((i) => CUIDADOS[i]?.parado) && !ok) { teto = 0; razao = 'Há uma coisa nos teus exames que tem de ser vista pelo médico antes de treinares.'; }
   else if (q === 0) { teto = 0; razao = 'A operação tem menos de 6 semanas. Faz só o que a equipa que te operou mandou.'; }
   else if (coluna && !ok) { teto = 0; razao = 'Com a coluna operada, só começamos com o sim de quem te operou.'; }

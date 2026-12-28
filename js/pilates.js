@@ -6,7 +6,7 @@ import { pushOn, schedulePush } from './push.js';
 import { soma } from './gold-regras.js';
 import { EX, FASES, CUIDADOS, ALARMES, AGRAVA, OBJ, FONTES } from './pilates-dados.js';
 import { MOV } from './pilates-mov.js';
-import { acharNoExame, fazPlano, fazAula, fora, modoHoje, proximo, semana, proximoDia, diaSem, entre, normaCadeira, retrato, repsDe, ciclo, DIAS, MINUTOS } from './pilates-regras.js';
+import { acharNoExame, comLimite, fazPlano, fazAula, fora, modoHoje, proximo, semana, proximoDia, diaSem, entre, normaCadeira, retrato, repsDe, ciclo, DIAS, MINUTOS } from './pilates-regras.js';
 import { vibra } from './toque.js';
 
 // Pilates Clínico: um treinador virtual que lê os exames da Saúde, faz perguntas, monta o plano, dá a aula e acompanha.
@@ -179,7 +179,7 @@ export function renderPilates(main) {
           <p>${feita ? `Fizeste ${Math.max(1, Math.round((feita.seg || 0) / 60))} minutos. ${px ? `A próxima é ${px === soma(k, 1) ? 'amanhã' : DIAS[diaSem(px)]}.` : ''}` : previsto ? `${minutos(aula)} minutos, ${aula.length} exercícios. Eu mostro, conto e digo quando respirar.` : `O corpo fica mais forte no descanso. ${px ? `A próxima aula é ${px === soma(k, 1) ? 'amanhã' : DIAS[diaSem(px)]}${p.hora ? `, às ${p.hora}` : ''}.` : ''}`}</p>
           ${faixa()}<p class="pl-seg">${w.feitas} de ${pl.vezes} aulas esta semana${w.seguidas > 1 ? ` · ${w.seguidas} semanas seguidas` : ''}</p></div></section>
         ${ult && ult.date < k && !ult.depois && entre(ult.date, k) <= 4 ? `<section class="card sd-panel"><h2 class="card-title">Como ficaste no dia a seguir à última aula?</h2><div class="gd-esc">${[['melhor', 'Melhor'], ['igual', 'Igual'], ['pior', 'Pior']].map(([v, t]) => `<button class="chip" data-depois="${v}" data-id="${esc(ult.id)}">${t}</button>`).join('')}</div></section>` : ''}
-        ${S.corpo.limites && !S.corpo.limites.autorizado && p.medico === 'sim' ? '<section class="card gd-aviso cuida"><b>Os limites de quem te operou continuam a valer.</b><p>Estão guardados na Saúde. Quando ele os mudar, atualiza-os lá.</p></section>' : ''}
+        ${comLimite(S.corpo.limites) && p.medico === 'sim' ? '<section class="card gd-aviso cuida"><b>Os limites de quem te operou continuam a valer.</b><p>Estão guardados na Saúde. Quando ele os mudar, atualiza-os lá.</p></section>' : ''}
         ${pr ? `<section class="card sd-panel pl-prop"><h2 class="card-title">${{ subir: 'Estás pronto para subir', mais: 'Vamos a mais um bocadinho?', recuar: 'Vamos com mais calma', menos: 'Vamos com mais calma', medico: 'Falta só uma coisa' }[pr.faz]}</h2><p>${pr.txt}</p><div class="gd-lin">${pr.faz === 'medico' ? '<button class="btn" data-a="simmedico">O médico disse que sim</button>' : `<button class="btn" data-a="aceita">${pr.faz === 'subir' ? `Passar à fase ${pr.nivel}` : pr.faz === 'recuar' ? `Voltar à fase ${pr.nivel}` : pr.faz === 'mais' ? 'Juntar uma' : 'Fazer menos'}</button><button class="btn ghost" data-a="mantem">Fico como estou</button>`}</div></section>` : ''}
         <section class="card sd-panel pl-ci"><h2 class="card-title">${feita ? 'Queres fazer outra vez?' : 'Antes de começar'}</h2><h3>Quanto te dói agora?</h3>${escala('dor', ci.dor)}
           <h3>Como está a energia?</h3><div class="gd-esc" role="group">${[[1, 'Pouca'], [2, 'Normal'], [3, 'Boa']].map(([n, t]) => `<button class="chip${ci.energia === n ? ' on' : ''}" aria-pressed="${ci.energia === n}" data-energia="${n}">${t}</button>`).join('')}</div>
