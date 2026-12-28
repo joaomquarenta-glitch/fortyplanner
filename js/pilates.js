@@ -6,6 +6,7 @@ import { pushOn, schedulePush } from './push.js';
 import { soma } from './gold-regras.js';
 import { EX, FASES, CUIDADOS, ALARMES, AGRAVA, OBJ, FONTES } from './pilates-dados.js';
 import { MOV } from './pilates-mov.js';
+import { VID, capa, criaVideo, ligacao } from './pilates-video.js';
 import { acharNoExame, comLimite, fazPlano, fazAula, fora, modoHoje, proximo, semana, proximoDia, diaSem, entre, normaCadeira, retrato, repsDe, ciclo, DIAS, MINUTOS } from './pilates-regras.js';
 import { vibra } from './toque.js';
 
@@ -20,15 +21,13 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1), lista = (xs) => (xs.l
 const svg = (d) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"></path></svg>`;
 const PLAY = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"></path></svg>';
 const fonte = (...ids) => `<p class="gd-f">Fonte: ${ids.map((i) => `<a href="${FONTES[i][1]}" target="_blank" rel="noopener">${esc(FONTES[i][0])}</a>`).join(' · ')}</p>`;
-const foto = (id) => `<img src="img/pilates/ex-${id}.webp" alt="" loading="lazy" decoding="async" width="480" height="384">`;
+const foto = (id) => `<img src="${capa(id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="640" height="360">`;
 const minutos = (aula) => Math.max(1, Math.round(aula.reduce((s, a) => s + a.seg, 0) / 60));
 const quantas = (a) => { const m = MOV[a.id], e = EX[a.id]; if (e.papel === 'along') return `${Math.round(m.passos.at(-1).h + m.passos.at(-1).d)} segundos${m.lados ? ' de cada lado' : ''}`; return `${a.series > 1 ? a.series + ' séries de ' : ''}${a.reps} ${a.reps === 1 ? 'vez' : 'vezes'}${m.lados ? ' de cada lado' : ''}`; };
 const ligar = (n) => `<a class="btn small" href="tel:${n === 112 ? '112' : '808242424'}">Ligar ${n === 112 ? '112' : '808 24 24 24'}</a>`;
 const DORES = Array.from({ length: 11 }, (_, i) => i), nomeDor = (n) => (n === 0 ? 'Sem dor' : n <= 3 ? 'Leve' : n <= 6 ? 'Média' : 'Forte');
 const TIPOS_FORA = ['Receita', 'Vacina'];
 
-// Vídeos reais, só onde o movimento é mesmo este. [nome em img/real, o que muda em relação ao que se pede]
-const REAIS = { ponte: ['pil-ponte', 'O mesmo movimento, feito por uma pessoa. Faz ao teu ritmo.'], gato: ['pil-gato', 'O mesmo movimento, feito por uma pessoa. A tua curva pode ser bem mais pequena.'], ave: ['pil-ave', 'Aqui sobe só a perna. Tu esticas também o braço do outro lado.'], respirar: ['pil-respirar', 'Repara na calma: o peito mexe, os ombros não.'], agachamento: ['pilates', 'Ele desce muito. Tu desces só um palmo.'] };
 
 // ---------- as perguntas ----------
 const ONDE = [['pescoco', 'Pescoço'], ['dorsal', 'Meio das costas'], ['lombar', 'Fundo das costas'], ['ombro', 'Ombro'], ['anca', 'Anca'], ['joelho', 'Joelho'], ['pe', 'Pé ou calcanhar'], ['mao', 'Mão ou punho'], ['nada', 'Não me dói nada']];
@@ -53,11 +52,11 @@ const inicio = () => ({ tab: 'hoje', ex: '', q: -1, resp: null, ci: { dor: null,
 let st = inicio();
 
 export function renderPilates(main) {
-  let disposed = false, cena = null, cenaId = '', S = null, relogio = 0; const offs = [];
+  let disposed = false, video = null, S = null, relogio = 0; const offs = [];
   const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); offs.push(() => el.removeEventListener(ev, fn, opt)); };
-  const teardown = () => { offs.splice(0).forEach((f) => f()); fechaCena(); clearInterval(relogio); };
+  const teardown = () => { offs.splice(0).forEach((f) => f()); fechaVideo(); clearInterval(relogio); };
   const showLock = () => { st = inicio(); return lockScreen(main, on, () => disposed, 'Pilates', () => { teardown(); showApp(); }); };
-  function fechaCena() { cena?.destroi(); cena = null; cenaId = ''; }
+  function fechaVideo() { video?.destroi(); video = null; }
 
   function showApp() {
     main.innerHTML = `<div class="gd pl"><div class="page-head"><div><div class="eyebrow">O teu treinador de Pilates Clínico</div><h1 class="title">Pilates</h1><div class="subtitle">Um plano feito para o teu corpo, com calma e sem dor.</div></div>
@@ -99,25 +98,25 @@ export function renderPilates(main) {
     function pintaLeitura() { const e = $('#pl-lendo'); if (!e) return; const l = st.lendo; e.hidden = !l; if (l) e.innerHTML = `<div class="pl-lx"><i></i></div><div><b>A ler os teus exames, ${l.n} de ${l.de}</b><p>${esc(l.nome)}${l.passo ? '. ' + esc(l.passo) : ''}. Fica tudo neste aparelho.</p></div>`; }
     const leitura = () => '<section class="card pl-lendo" id="pl-lendo" role="status" hidden></section>';
 
-    // ---------- o treinador em 3D dentro da página ----------
-    async function mostraCena(id, el, opc = {}) {
-      fechaCena(); if (!el) return; cenaId = id; const caixa = el; caixa.innerHTML = `<canvas aria-label="O treinador a mostrar: ${esc(EX[id].nome)}. Roda com o dedo." role="img"></canvas>`;
-      try { const { criaCena } = await import('./pilates-cena.js'); if (disposed || cenaId !== id || !caixa.isConnected) return; const c = await criaCena(caixa.querySelector('canvas'), { escuro: opc.escuro ?? /escuro|dark|noturno|brasa/.test(document.documentElement.dataset.theme || ''), alta: (navigator.deviceMemory || 8) >= 4 }); if (disposed || cenaId !== id || !caixa.isConnected) { c.destroi(); return; } cena = c; c.exercicio({ mov: MOV[id], musc: {} }, { suave: false }); caixa.classList.add('ve'); c.aoPasso(opc.passo || (() => {})); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) c.anda(true); }
-      catch (e) { if (cenaId === id) { caixa.innerHTML = foto(id); caixa.classList.add('ve'); } }
+    // ---------- o vídeo dentro da página ----------
+    // Ao redesenhar o ecrã, o vídeo que já está a dar passa para a caixa nova em vez de recomeçar.
+    function mostraVideo(caixa, antes) {
+      const id = caixa.dataset.ex; if (antes && antes.id === id && antes.muda(caixa)) { antes.vel(1); video = antes; return; }
+      antes?.destroi(); video = criaVideo(caixa, id, { anda: !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData, poupa: true });
     }
 
     // ---------- conhecer ----------
     const visiveis = (r) => QS.filter((q) => !q.se || q.se(r));
     function comeco() {
       const n = S.docs.filter(conta).length;
-      return `${leitura()}<section class="card pl-ola"><div class="pl-cena" id="pl-cena"></div><div class="pl-ola-t"><h2>Olá${S.nome ? ', ' + esc(S.nome.split(' ')[0]) : ''}. Sou o teu treinador virtual.</h2><p>Vou conhecer o teu corpo antes de te pedir seja o que for. ${n ? `Já estou a ler ${n === 1 ? 'o exame que tens' : `os ${n} exames que tens`} na Saúde.` : 'Ainda não há exames na Saúde. Quando os juntares, leio-os e acerto o plano.'}</p>
+      return `${leitura()}<section class="card pl-ola"><div class="pl-cena"><video src="img/real/pil-respirar.mp4" poster="img/real/pil-respirar.webp" muted loop playsinline preload="none" width="1280" height="720" tabindex="-1" aria-label="Uma pessoa deitada, a respirar com calma"></video></div><div class="pl-ola-t"><h2>Olá${S.nome ? ', ' + esc(S.nome.split(' ')[0]) : ''}. Sou o teu treinador virtual.</h2><p>Vou conhecer o teu corpo antes de te pedir seja o que for. ${n ? `Já estou a ler ${n === 1 ? 'o exame que tens' : `os ${n} exames que tens`} na Saúde.` : 'Ainda não há exames na Saúde. Quando os juntares, leio-os e acerto o plano.'}</p>
         <ol class="pl-passos"><li><b>Leio os exames</b><span>À procura do que muda o teu treino.</span></li><li><b>Faço-te perguntas</b><span>Leva dois minutos.</span></li><li><b>Dou-te o plano</b><span>Dias, duração e exercícios, explicados um a um.</span></li><li><b>Acompanho-te</b><span>Conforme respondes, o plano muda.</span></li></ol>
         <div class="gd-lin"><button class="btn" data-a="perguntas">Começar as perguntas</button></div><p class="hint">Não sou médico nem fisioterapeuta. Sigo regras prudentes, tiradas de fontes de saúde. Quem decide sobre a tua saúde és tu, com os teus médicos.</p></div></section>`;
     }
     function abrePerguntas() {
       const p = S.perfil || {}, g = S.gold || {}; const dos = [...new Set(exames().flatMap((e) => e.achados.map((a) => a.id)))].filter((i) => i !== 'medula');
       const z = { 'Pescoço (cervical)': 'pescoco', 'Fundo das costas (lombar)': 'lombar', Ombro: 'ombro', Joelho: 'joelho', Anca: 'anca', 'Pé ou calcanhar': 'pe', 'Mão ou punho': 'mao' };
-      st.resp = S.perfil ? { ...p, alarme: undefined, tem: [...new Set([...(p.tem || []), ...dos.filter((i) => !(p.naoTem || []).includes(i))])], ajoelha: p.ajoelhaR, pode: p.pode } : { zonas: (g.zonas || []).map((x) => z[x]).filter(Boolean), tem: dos, pode: [0, 1, 2, 3, 4, 5, 6] }; st.q = 0; fechaCena(); paint(); topoQ();
+      st.resp = S.perfil ? { ...p, alarme: undefined, tem: [...new Set([...(p.tem || []), ...dos.filter((i) => !(p.naoTem || []).includes(i))])], ajoelha: p.ajoelhaR, pode: p.pode } : { zonas: (g.zonas || []).map((x) => z[x]).filter(Boolean), tem: dos, pode: [0, 1, 2, 3, 4, 5, 6] }; st.q = 0; fechaVideo(); paint(); topoQ();
     }
     // No telemóvel, a pergunta fica logo à vista, sem o topo da página pelo meio.
     const topoQ = () => { const c = body.querySelector('.pl-q'); scrollTo({ top: c && innerWidth < 860 ? c.getBoundingClientRect().top + scrollY - 84 : 0, behavior: 'instant' }); };
@@ -165,7 +164,7 @@ export function renderPilates(main) {
       const t = 'Perguntas para o médico sobre Pilates Clínico\n\n' + PERGUNTAS.map((x, i) => `${i + 1}. ${x}`).join('\n') + '\n\nExercícios que gostava de fazer, sem pesos. Quais autoriza?\n\n' + daLista().map((id) => `[  ] ${EX[id].nome}. ${ONDE_E[EX[id].onde]}. ${MOV[id].passos.map((k) => k.t).filter(Boolean).join(' ')}`).join('\n\n');
       try { if (navigator.share) await navigator.share({ title: 'Perguntas para o médico', text: t }); else { await navigator.clipboard.writeText(t); toast('Lista copiada.'); } } catch (e) { if (e.name !== 'AbortError') toast('Não consegui. Tenta outra vez.'); }
     }
-    const cartaz = (id) => `<div class="pl-cena" id="pl-cena" data-ex="${id}">${foto(id)}</div>`;
+    const cartaz = (id) => `<div class="pl-cena" id="pl-cena" data-ex="${id}"></div>`;
     const fila = (aula) => `<ol class="pl-fila">${aula.map((a) => `<li><button data-ex="${a.id}">${foto(a.id)}<span><b>${EX[a.id].nome}</b><small>${quantas(a)}</small></span></button></li>`).join('')}</ol>`;
     function faixa() {
       const w = semana(S.plano, S.sessoes, hojeK()); return `<div class="pl-sem" role="list" aria-label="A minha semana">${w.dias.map((d) => `<div role="listitem" class="${d.feito ? 'feito' : d.previsto ? 'previsto' : ''}${d.date === hojeK() ? ' hoje' : ''}"><span>${cap(DIAS[d.i]).slice(0, 3)}</span><i>${d.feito ? svg('M5 12.5l4.5 4.5L19 7.5') : ''}</i><small class="sr-only">${d.feito ? 'aula feita' : d.previsto ? 'dia de aula' : 'descanso'}</small></div>`).join('')}</div>`;
@@ -176,7 +175,7 @@ export function renderPilates(main) {
       if (pl.teto === 0) return `${leitura()}<section class="card pl-q"><header><h2>Por agora, só respirar.</h2><p>${esc(pl.razao)} Respirar com calma continua a ser teu, desde que não te doa.</p></header><div class="gd-lin"><button class="btn" data-a="aula" data-modo="respirar">${PLAY}Respirar com o treinador</button><button class="btn ghost" data-a="alarme">Tenho um sintoma estranho</button></div></section>${paraMedico()}`;
       const mostra = aula.find((a) => EX[a.id].papel !== 'ar')?.id || aula[0]?.id; const titulo = feita ? 'Aula de hoje feita. Muito bem.' : previsto ? 'Hoje é dia de aula.' : 'Hoje descansas.';
       return `${leitura()}<section class="card pl-heroi">${cartaz(mostra)}<div class="pl-ht"><p class="pl-fs">Fase ${pl.nivel} · ${FASES[pl.nivel - 1].nome}</p><h2>${titulo}</h2>
-          <p>${feita ? `Fizeste ${Math.max(1, Math.round((feita.seg || 0) / 60))} minutos. ${px ? `A próxima é ${px === soma(k, 1) ? 'amanhã' : DIAS[diaSem(px)]}.` : ''}` : previsto ? `${minutos(aula)} minutos, ${aula.length} exercícios. Eu mostro, conto e digo quando respirar.` : `O corpo fica mais forte no descanso. ${px ? `A próxima aula é ${px === soma(k, 1) ? 'amanhã' : DIAS[diaSem(px)]}${p.hora ? `, às ${p.hora}` : ''}.` : ''}`}</p>
+          <p>${feita ? `Fizeste ${Math.max(1, Math.round((feita.seg || 0) / 60))} minutos. ${px ? `A próxima é ${px === soma(k, 1) ? 'amanhã' : DIAS[diaSem(px)]}.` : ''}` : previsto ? `${minutos(aula)} minutos, ${aula.length} exercícios. O vídeo mostra, eu conto e digo quando respirar.` : `O corpo fica mais forte no descanso. ${px ? `A próxima aula é ${px === soma(k, 1) ? 'amanhã' : DIAS[diaSem(px)]}${p.hora ? `, às ${p.hora}` : ''}.` : ''}`}</p>
           ${faixa()}<p class="pl-seg">${w.feitas} de ${pl.vezes} aulas esta semana${w.seguidas > 1 ? ` · ${w.seguidas} semanas seguidas` : ''}</p></div></section>
         ${ult && ult.date < k && !ult.depois && entre(ult.date, k) <= 4 ? `<section class="card sd-panel"><h2 class="card-title">Como ficaste no dia a seguir à última aula?</h2><div class="gd-esc">${[['melhor', 'Melhor'], ['igual', 'Igual'], ['pior', 'Pior']].map(([v, t]) => `<button class="chip" data-depois="${v}" data-id="${esc(ult.id)}">${t}</button>`).join('')}</div></section>` : ''}
         ${comLimite(S.corpo.limites) && p.medico === 'sim' ? '<section class="card gd-aviso cuida"><b>Os limites de quem te operou continuam a valer.</b><p>Estão guardados na Saúde. Quando ele os mudar, atualiza-os lá.</p></section>' : ''}
@@ -190,7 +189,7 @@ export function renderPilates(main) {
     const escala = (campo, v) => `<div class="pl-esc" role="group" aria-label="De 0 a 10">${DORES.map((d) => `<button type="button" class="d${d <= 3 ? 1 : d <= 6 ? 2 : 3}${v === d ? ' on' : ''}" aria-pressed="${v === d}" data-${campo}="${d}">${d}</button>`).join('')}</div>`;
 
     async function comecaAula(modo) {
-      const aula = aulaDe(modo); if (!aula.length) return; fechaCena(); const { abreAula } = await import('./pilates-aula.js'), ini = st.ci.dor; main.dataset.ocupado = '1';
+      const aula = aulaDe(modo); if (!aula.length) return; fechaVideo(); const { abreAula } = await import('./pilates-aula.js'), ini = st.ci.dor; main.dataset.ocupado = '1';
       const r = await abreAula(aula, { titulo: 'Aula de Pilates' }); delete main.dataset.ocupado; if (disposed || !r) return;
       if (r.seg < 45 && !r.feitos.length) { paint(); return; } st.fim = { aula, modo, ini, r, fim: null, esforco: null, doeu: [] }; paint(); scrollTo({ top: 0 });
     }
@@ -240,10 +239,10 @@ export function renderPilates(main) {
     const MUSC = { centro: 'Centro', lado: 'Cintura', costas: 'Costas', gluteos: 'Glúteos', coxa: 'Frente da coxa', posterior: 'Trás da coxa', gemeos: 'Gémeos', ombros: 'Ombros' };
     function ficha(id) {
       const e = EX[id], m = MOV[id], pl = S.plano, r = pl ? fora(id, pl, S.perfil, hojeK()) : '', forca = {}; m.passos.forEach((k) => Object.entries(k.m || {}).forEach(([n, v]) => { forca[n] = Math.max(forca[n] || 0, v); })); const mus = Object.entries(forca).filter(([, v]) => v >= .5).sort((a, b) => b[1] - a[1]).map(([n]) => MUSC[n]); const doeu = !!S.perfil?.doeu?.[id] && entre(S.perfil.doeu[id], hojeK()) < 21;
-      const reps = pl ? repsDe(id, pl) : e.reps, passos = m.passos.map((k, i) => [k, i]).filter(([k]) => k.t);
-      return `<div><button class="btn ghost small" data-a="lista">Todos os exercícios</button></div><section class="card pl-ficha"><div class="pl-palco"><div class="pl-cena" id="pl-cena" data-ex="${id}">${foto(id)}</div><div class="pl-vistas" role="group" aria-label="Ângulo">${[['tres', 'De esguelha'], ['lado', 'De lado'], ['frente', 'De frente'], ['cima', 'De cima']].map(([k, n]) => `<button data-vista="${k}">${n}</button>`).join('')}<button data-a="devagar" aria-pressed="false">Devagar</button><button data-a="musculos" aria-pressed="true">Músculos</button></div></div>
+      const reps = pl ? repsDe(id, pl) : e.reps, passos = m.passos.map((k) => k.t).filter(Boolean);
+      return `<div><button class="btn ghost small" data-a="lista">Todos os exercícios</button></div><section class="card pl-ficha"><div class="pl-palco"><div class="pl-cena" id="pl-cena" data-ex="${id}"></div><div class="pl-vistas"><button data-a="devagar" aria-pressed="false">Devagar</button></div><p class="pl-cred">${VID[id][4] ? esc(VID[id][4]) + ' ' : ''}Vídeo: <a href="${ligacao(id)}" target="_blank" rel="noopener">${esc(VID[id][3])}, no YouTube</a></p></div>
         <div class="pl-ft"><h2 tabindex="-1">${e.nome}</h2><p class="pl-porque">${e.porque}</p>${r ? `<div class="gd-aviso cuida"><b>Não está no teu plano.</b><p>${esc(r)}.</p></div>` : ''}<p class="pl-dose"><b>${quantas({ id, reps, series: 1 })}</b>${mus.length ? `<span>Trabalha: ${lista(mus.map((x) => x.toLowerCase()))}</span>` : ''}</p>
-          ${REAIS[id] ? `<figure class="pl-real"><video src="img/real/${REAIS[id][0]}.mp4" poster="img/real/${REAIS[id][0]}.webp" muted loop playsinline preload="none" width="1280" height="720" tabindex="-1" aria-label="Uma pessoa a fazer: ${esc(e.nome)}"></video><figcaption>${REAIS[id][1]}</figcaption></figure>` : ''}<h3>Como se faz</h3><ol class="pl-como">${passos.map(([k, i]) => `<li data-passo="${i}">${esc(k.t)}</li>`).join('')}</ol><h3>O que não fazer</h3><ul class="gd-nao">${e.erros.map((x) => `<li>${x}</li>`).join('')}</ul><h3>Se custar</h3><p>${e.facil}</p>${id === 'crianca' || id === 'gato' ? '<p class="hint">Com osteoporose ou a coluna operada, a curva para a frente pede cuidado. Se for o teu caso, o plano já conta com isso.</p>' + fonte('ossos') : ''}
+          <h3>Como se faz</h3><ol class="pl-como">${passos.map((t) => `<li>${esc(t)}</li>`).join('')}</ol><h3>O que não fazer</h3><ul class="gd-nao">${e.erros.map((x) => `<li>${x}</li>`).join('')}</ul><h3>Se custar</h3><p>${e.facil}</p>${id === 'crianca' || id === 'gato' ? '<p class="hint">Com osteoporose ou a coluna operada, a curva para a frente pede cuidado. Se for o teu caso, o plano já conta com isso.</p>' + fonte('ossos') : ''}
           <div class="gd-lin">${r ? '' : `<button class="btn" data-a="so" data-id="${id}">${PLAY}Fazer só este</button>`}<button class="btn ghost" data-a="ouvir">Ouvir a explicação</button><button class="btn ghost" data-a="doeu" data-id="${id}">${doeu ? 'Já não me dói' : 'Este dói-me'}</button></div></div></section>`;
     }
 
@@ -275,14 +274,15 @@ export function renderPilates(main) {
     }
 
     // ---------- desenhar ----------
+    const tocaVideos = () => body.querySelectorAll('.pl-cena video').forEach((v) => { if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) v.controls = true; else { v.muted = true; v.play().catch(() => { v.controls = true; }); } });
     function paint() {
-      if (disposed || !S) return; const tl = $('.seg[role=tablist]'); fechaCena(); clearInterval(relogio);
-      if (st.q === -2) { tl.hidden = true; body.innerHTML = paraJa(); return; } if (st.q >= 0 && st.resp) { tl.hidden = true; body.innerHTML = pergunta(); pintaLeitura(); return; }
-      if (!S.perfil) { tl.hidden = true; body.innerHTML = comeco(); pintaLeitura(); mostraCena('respirar', $('#pl-cena')); return; }
+      if (disposed || !S) return; const tl = $('.seg[role=tablist]'); clearInterval(relogio); const antes = video; video = null;
+      if (antes && !antes.guarda()) { antes.destroi(); } const larga = () => antes?.destroi();
+      if (st.q === -2) { larga(); tl.hidden = true; body.innerHTML = paraJa(); return; } if (st.q >= 0 && st.resp) { larga(); tl.hidden = true; body.innerHTML = pergunta(); pintaLeitura(); return; }
+      if (!S.perfil) { larga(); tl.hidden = true; body.innerHTML = comeco(); pintaLeitura(); tocaVideos(); return; }
       tl.hidden = false; tl.querySelectorAll('button').forEach((b) => { const v = b.dataset.tab === st.tab; b.setAttribute('aria-selected', v); b.classList.toggle('active', v); b.classList.toggle('on', v); });
       body.innerHTML = { hoje, plano, exercicios, evolucao, corpo }[st.tab](); pintaLeitura(); st.novo = false;
-      body.querySelectorAll('.pl-real video').forEach((v) => { if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) v.controls = true; else { v.muted = true; v.play().catch(() => { v.controls = true; }); } });
-      const c = $('#pl-cena'); if (c) mostraCena(c.dataset.ex, c, { passo: (n) => { body.querySelectorAll('.pl-como li').forEach((l) => l.classList.toggle('on', Number(l.dataset.passo) === n || (Number(l.dataset.passo) < n && !body.querySelector(`.pl-como [data-passo="${n}"]`) && Number(l.dataset.passo) === Math.max(...[...body.querySelectorAll('.pl-como li')].map((x) => Number(x.dataset.passo)).filter((x) => x <= n))))); } });
+      const c = $('#pl-cena'); if (c) mostraVideo(c, antes); else larga();
     }
     const muda = (tab) => { st.tab = tab; st.ex = ''; paint(); scrollTo({ top: 0 }); };
     function cronometro(sel, de, ate, aoFim) { clearInterval(relogio); const e = $(sel), t0 = Date.now(), passo = ate > de ? 1 : -1; vibra('toque'); e.classList.add('on'); relogio = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), v = de + passo * s; if (!e.isConnected) { clearInterval(relogio); return; } e.textContent = passo > 0 ? Math.min(v, ate) : Math.max(v, ate); if (passo > 0 ? v >= ate : v <= ate) { clearInterval(relogio); e.classList.remove('on'); vibra('feito'); aoFim?.(); } }, 100); }
@@ -294,7 +294,7 @@ export function renderPilates(main) {
       if (d.dor != null && !st.fim) { st.ci.dor = Number(d.dor); vibra('leve'); fica(); return; } if (d.energia) { st.ci.energia = Number(d.energia); fica(); return; }
       if (d.fdor != null) { st.fim.fim = Number(d.fdor); vibra('leve'); fica(); return; } if (d.esforco) { st.fim.esforco = Number(d.esforco); fica(); return; } if (d.doeu) { const l = st.fim.doeu; st.fim.doeu = l.includes(d.doeu) ? l.filter((x) => x !== d.doeu) : [...l, d.doeu]; fica(); return; }
       if (d.depois) { const s = S.sessoes.find((x) => x.id === d.id); if (s) { const { id, ...v } = s; if (await guarda('sessao:' + id, { ...v, depois: d.depois })) { s.depois = d.depois; fica(); toast(d.depois === 'pior' ? 'Obrigado. Conto com isso na próxima.' : 'Boa, obrigado.'); } } return; }
-      if (d.fase != null) { st.fase = Number(d.fase); fica(); return; } if (d.vista) { cena?.vista(d.vista); return; }
+      if (d.fase != null) { st.fase = Number(d.fase); fica(); return; } 
       if (d.vezes) { if (await guardaPerfil({ vezes: Number(d.vezes) })) fica(); return; } if (d.min) { if (await guardaPerfil({ min: Number(d.min) })) fica(); return; }
       if (d.pode != null) { const i = Number(d.pode), l = (p.pode || []).includes(i) ? p.pode.filter((x) => x !== i) : [...(p.pode || []), i]; if (!l.length) { toast('Preciso de pelo menos um dia.'); return; } if (await guardaPerfil({ pode: l })) fica(); return; }
       if (d.medico) { if (['sim', 'alguns'].includes(d.medico) && S.plano.serio && !confirm('Foi o médico que te operou, ou que te segue por isto, que disse que sim?')) return; if (await guardaPerfil({ medico: d.medico })) { fica(); toast('Guardado. O plano já está acertado.'); } return; }
@@ -305,14 +305,14 @@ export function renderPilates(main) {
       else if (a === 'aula') comecaAula(d.modo); else if (a === 'alarme') { st.resp = { ...p, alarme: [] }; st.soAlarme = true; st.q = 0; pintaAlarme(); } else if (a === 'guardasessao') guardaSessao();
       else if (a === 'aceita') { const pr = proximo(p, S.plano, S.sessoes, hojeK()); if (!pr) return; if (await guardaPerfil(pr.nivel ? { nivel: pr.nivel, nivelEm: hojeK(), reps: 0, repsEm: '', min: pr.faz === 'subir' ? Math.max(p.min || 0, MINUTOS[pr.nivel]) : p.min } : { reps: pr.reps, repsEm: hojeK() })) { vibra('feito'); fica(); toast('Feito. O plano já mudou.'); } }
       else if (a === 'mantem') { if (await guardaPerfil({ nivelEm: hojeK(), repsEm: hojeK() })) fica(); } else if (a === 'simmedico') { if (await guardaPerfil({ medico: 'sim' })) { fica(); toast('Boa notícia. Já posso abrir a fase seguinte.'); } }
-      else if (a === 'lista') { st.ex = ''; paint(); scrollTo({ top: st.volta || 0 }); } else if (a === 'devagar') { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); cena?.vel(v ? .5 : 1); } else if (a === 'musculos') { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); cena?.musculos(v); }
+      else if (a === 'lista') { st.ex = ''; paint(); scrollTo({ top: st.volta || 0 }); } else if (a === 'devagar') { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); video?.vel(v ? .5 : 1); }
       else if (a === 'ouvir') { const { diz, temVoz } = await import('./pilates-voz.js'); if (!temVoz()) { toast('Este aparelho não tem uma voz em português de Portugal.'); return; } const x = EX[st.ex]; diz(`${x.nome}. ${x.porque} ${MOV[st.ex].passos.map((k) => k.t).filter(Boolean).join(' ')} Atenção: evita ${lista(x.erros.map((t) => t.charAt(0).toLowerCase() + t.slice(1)))}.`); }
       else if (a === 'doeu') { const l = { ...(p.doeu || {}) }; const tinha = l[d.id] && entre(l[d.id], hojeK()) < 21; if (tinha) delete l[d.id]; else l[d.id] = hojeK(); if (await guardaPerfil({ doeu: l })) { fica(); toast(tinha ? 'Voltou ao plano.' : 'Sai do plano durante três semanas.'); } }
-      else if (a === 'so') { fechaCena(); body.querySelector('.pl-real video')?.pause(); const { abreAula } = await import('./pilates-aula.js'); main.dataset.ocupado = '1'; const reps = repsDe(d.id, S.plano); await abreAula([{ id: d.id, reps, series: 1, seg: Math.round(ciclo(d.id) * reps) }], { titulo: EX[d.id].nome }); delete main.dataset.ocupado; if (!disposed) paint(); }
+      else if (a === 'so') { fechaVideo(); const { abreAula } = await import('./pilates-aula.js'); main.dataset.ocupado = '1'; const reps = repsDe(d.id, S.plano); await abreAula([{ id: d.id, reps, series: 1, seg: Math.round(ciclo(d.id) * reps) }], { titulo: EX[d.id].nome }); delete main.dataset.ocupado; if (!disposed) paint(); }
       else if (a === 'levar') levar(); else if (a === 'repor') { if (await guardaPerfil({ naoTem: [] })) fica(); } else if (a === 'reler') { if (st.lendo) return; S.lidos = {}; leTudo(); } else if (a === 'tcad') cronometro('#pl-cr-cad', 30, 0); else if (a === 'teq') cronometro('#pl-cr-eq', 0, 45);
     });
     // «Tenho um sintoma estranho»: só a primeira pergunta, e volta para a aula se não for nada.
-    function pintaAlarme() { fechaCena(); paint(); scrollTo({ top: 0 }); const b = $('[data-a=qprox]'); if (b) b.textContent = 'Ver o que fazer'; }
+    function pintaAlarme() { fechaVideo(); paint(); scrollTo({ top: 0 }); const b = $('[data-a=qprox]'); if (b) b.textContent = 'Ver o que fazer'; }
     on(body, 'click', (e) => { if (!st.soAlarme) return; const b = $('[data-a=qprox]'); if (b) b.textContent = 'Ver o que fazer'; if (e.target.closest('[data-a=qprox]') && (st.resp?.alarme || []).includes('nada')) { e.stopImmediatePropagation(); st.soAlarme = false; st.q = -1; st.resp = null; paint(); toast('Boa. Podemos continuar.'); } }, true);
     on(body, 'change', async (e) => { if (e.target.id === 'pl-hora' && /^\d\d:\d\d$/.test(e.target.value)) { if (await guardaPerfil({ hora: e.target.value })) toast('Hora guardada.'); } if (e.target.id === 'pl-avisa') { if (await guardaPerfil({ avisa: e.target.checked })) { const y = scrollY; paint(); scrollTo({ top: y }); } } });
     on(body, 'submit', async (e) => { const f = e.target.closest('[data-teste]'); if (!f) return; e.preventDefault(); const v = Number(String(f.elements.v.value).replace(',', '.')); if (!(v >= 0 && v <= 200) || f.elements.v.value.trim() === '') { toast('Escreve só o número.'); return; } const k = hojeK(), a = S.testes.find((t) => t.date === k) || {}; const { date, ...r } = a; if (await guarda('teste:' + k, { ...r, [f.dataset.teste]: Math.round(v) })) { toast('Guardado.'); load(); } });
