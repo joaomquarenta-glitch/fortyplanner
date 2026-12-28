@@ -38,9 +38,9 @@ void main(){
   ceu=mix(ceu,cor*(1.+(forte-1.)*(1.-.6*fim)),disco);
   // mar filmado
   float fy=Y-H+15.; vec2 e=vec2(clamp(x_,.001,.999),clamp(fy/832.,.001,.999));
-  vec3 f=ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).rgb : texture2D(primeiro,e).rgb; float L=dot(f,vec3(.3,.55,.15));
+  vec3 f=ha>.5 ? max(texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).rgb,0.) : texture2D(primeiro,e).rgb; float L=dot(f,vec3(.3,.55,.15));
   f=mix(f,(L<.30?L:.30+(L-.30)*.30)*mix(f/max(L,.05),vec3(1.32,.84,.94),.8),longe); L=dot(f,vec3(.3,.55,.15)); // só há um caminho de luz, o que está debaixo do sol
-  float brilho=smoothstep(.52,.9,L)*step(0.,fy), perto=exp(-pow((X-684.)/(210.+.32*max(fy,0.)),2.));
+  float brilho=smoothstep(.52,.9,L)*step(0.,fy), perto=exp(-pow(abs(X-684.)/(210.+.32*max(fy,0.)),2.));
   vec3 agua=f;
   agua=mix(agua,mix(mix(f*vec3(1.05,.98,1.12),L*vec3(.98,.80,.90),.35),vec3(1.,.96,.80)*(.5+.55*L),brilho),claro);
   agua=mix(agua,mix(L*vec3(.62,.93,1.22)*.98,vec3(1.,.97,.88)*(.55+.55*L),brilho),dia);
@@ -51,7 +51,7 @@ void main(){
   float gr=clamp((la-.72)*3.2+.72,.2,1.3);
   vec3 tom=mix(mix(mix(vec3(.17,.13,.27),vec3(.25,.17,.34),p3),vec3(.25,.20,.36),p2),vec3(.27,.26,.42),p1); tom=mix(tom,vec3(.27,.33,.44),p0);
   // areia molhada: devolve um pouco da cor do céu junto à água
-  float molha=exp(-max(fy-740.,0.)/330.)*(.35+.65*exp(-pow((X-684.)/430.,2.)));
+  float molha=exp(-max(fy-740.,0.)/330.)*(.35+.65*exp(-pow(abs(X-684.)/430.,2.)));
   vec3 chao=gr*tom*(.95-.45*smoothstep(760.,1850.,fy))+mix(halo,vec3(.80,.50,.95),.55)*molha*.26*gr;
   agua=mix(agua,chao,smoothstep(735.,830.,fy));
   vec3 o=mix(agua,ceu,smoothstep(-1.,1.,v));

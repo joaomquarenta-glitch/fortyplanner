@@ -24,4 +24,6 @@ Foram filtradas, niveladas e postas em laço por `tools/sons.py`. São parte da 
 | chuva_trovoada | rain/heavy-rain e rain/thunder (sounds-for-focus); Adobe Stock (gratuito) 1925599230, 2261413000, 1925598472, 601812260 |
 | lareira (estalos, fogo) | nature/campfire (sounds-for-focus); Adobe Stock (gratuito) 1925585503, 2261408157, 2261408052 |
 | lisboa (rio, cidade) | Adobe Stock (gratuito) 601813213, 1925602541, 2261412574, 1925597848, 2261409804 |
+| aurora (noite, aurora) | Adobe Stock (gratuito) 560769239 (música), 601813213, 1925602541 |
+| cascata (fio, caudal) | nature/river, animals/birds (sounds-for-focus); Adobe Stock (gratuito) 601786608, 601812709, 601795913 |
 | lua_musica | Adobe Stock (gratuito) 593919403, «First Light»; os sinos são gerados |

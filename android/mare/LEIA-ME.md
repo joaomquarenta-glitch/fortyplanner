@@ -4,7 +4,7 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só
 
 - A água recua com a bateria; a luz segue o nascer e o pôr do sol em Lisboa.
 - Construir: `ANDROID_HOME=… CHAVE=… CHAVE_SENHA=… CHAVE_NOME=… SAIDA=… sh construir.sh`. A chave nunca entra no repositório.
-- `res/raw/mar.mp4`: Adobe Stock 217931183 (gratuito), cortado à medida do ecrã. O original tem 24 imagens por segundo; as intermédias, até 60, saem de `filme-60.sh`.
+- `res/raw/mar.mp4`: Adobe Stock 217931183 (gratuito), cortado à medida do ecrã. O original tem 24 imagens por segundo; as intermédias, até 60, saem de `filme-60.sh`. Deitado passa `mar_deitado.mp4`, da mesma filmagem e no mesmo compasso, com as ondas a vir de cima (`mar_deitado.py`); `Filme` troca de um para o outro ao virar.
 - `res/raw/*.ogg`: feitos por `som.py`; direitos em `sons/CREDITOS.md`.
 - Ecrãs HDR: a espuma passa do branco normal até ao dobro, só quando o sistema dá folga (`Mar.mede`).
 
@@ -17,6 +17,9 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só
 - **Chuva**: só filmagens gratuitas do Adobe Stock. `chuva_agua.mp4` (HEVC, 2160×2160, 60 imagens por segundo, 14 s em laço) junta três num quadro: em cima, chuva forte na água (272341678) e primeiras gotas (597084442), com a luz achatada para se poder iluminar de novo; em baixo, deitada, a chuva a cair (240616608). `chuva_nuvens.webp` vem de 809115695 e `chuva_raios.webp` de 304701640 e 826352351. `filme-chuva.py` faz o vídeo. `res/raw/chuva_luz.glsl` acende tudo conforme a carga.
 - **Lareira** (descarregada à parte): Adobe Stock gratuito 366569606 (toros) e 336000748 (chamas altas). `lareira.py` separa as brasas das chamas e `intermedias.py` faz as 60 imagens por segundo; a cor do fogo é dada em `res/raw/lareira_luz.glsl`, por isso as chamas podem encolher com a carga até ficar só a brasa. Os estalos do som estão marcados em `FAISCAS` (`som.py`).
 - **Lisboa à noite** (descarregada à parte): fotografia 307822983 e Via Láctea 492709589, Adobe Stock gratuito. `lisboa.py` separa a luz das lâmpadas da luz do céu e dá a cada lâmpada a carga em que se apaga; o castelo é a última. O elétrico, o navio e os sinos têm os mesmos segundos em `Lisboa.java` e em `som.py`.
+- **Aurora boreal** (descarregada à parte): Adobe Stock gratuito 813745293. `aurora.py` separa o céu, as estrelas e a aurora, que assim pode descer até ao horizonte com a carga. A música sobe e muda de lado com a luz dela (`aurora_curva.txt`).
+- **Cascata** (descarregada à parte): Adobe Stock gratuito 574993697. `cascata.py` descobre a rocha por trás da água e a carga em que cada fio seca (`mapa.webp`).
+- **Cores**: o preto de um vídeo pode chegar negativo ao desenho em alguns telemóveis, e `pow()` de um negativo dá pontos de cor. Ler sempre os filmes com `max(…, 0.)`.
 - **Cenários à parte** (`Pacote.java`): só vêm para o telemóvel quando são escolhidos, para o APK não crescer (o GitHub recusa 100 MB). Os ficheiros vivem em `cenas/<nome>/` (fora do repositório); `pacote.py cenas/<nome> ../../app/cenas` faz o zip e escreve a linha para `PACOTES` em `Cena.java`, onde falta pôr o número do commit que o publicou.
 - **Horizontal**: a cena ocupa o ecrã todo e as palavras ficam na metade direita. `tela` diz aos desenhos o tamanho do ecrã, em unidades de 1272 no lado curto.
 - **Som e imagem juntos**: o som manda. No Mar e no Sol a gravação dura um número certo de voltas do filme (`Cena.VOLTAS`, `som.py`) e `Filme.acerta` leva o filme ao segundo do som: um salto se faltar muito, um pouco mais depressa ou devagar se faltar pouco. Na Chuva, cada linha de `CEU` (`Chuva.java`) tem o seu trovão no mesmo segundo (`TROVOES` em `som.py`). Na Lua, cada sino da música (`lua_notas.txt`) acende uma estrela.
@@ -33,4 +36,4 @@ O botão «Atualizar» (`Versao.java`) lê `app/mare.json` na `main` e no ramo d
 
 1. Subir `versionCode` e `versionName` e construir. O APK completo só vai para `app/` de longe a longe (87 MB que ficam para sempre no histórico); o de agora é o 1.9, e quem o instalar de novo atualiza-se logo a seguir. Tem de haver um `mare-de-<código>.bin` para cada versão ainda em uso, incluindo essa.
 2. `versao.py junta` com cada APK anterior que ainda possa estar instalado, para `app/mare-de-<código>.bin`. Commit e push.
-3. `versao.py anuncia` com o número desse commit, para `app/mare.json`. Commit e push. Demora até 5 minutos a aparecer (cache do GitHub).
+3. `versao.py anuncia` com o número desse commit (o APK pode passar dos 100 MB, porque fica fora do repositório), para `app/mare.json`. Commit e push. Demora até 5 minutos a aparecer (cache do GitHub).

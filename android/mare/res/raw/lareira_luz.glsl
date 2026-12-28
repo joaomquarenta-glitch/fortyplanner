@@ -8,14 +8,15 @@ uniform vec2 tela;
 uniform float ha, forte, tempo;
 uniform vec4 lugar; // canto da filmagem no ecrã, carga, escurecer atrás das palavras a partir desta altura
 // um só vídeo com duas filmagens a cinzento: em cima as chamas dos toros, sem os toros; em baixo as chamas altas
-float V(vec2 e){ return ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).g : texture2D(primeiro,e).g; }
+// um preto mais escuro do que o preto do vídeo chega negativo, e pow() de um negativo dava pontos azuis no telemóvel
+float V(vec2 e){ return max(ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).g : texture2D(primeiro,e).g,0.); }
 float grao(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5; }
 float liso(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grao(i),grao(i+vec2(1.,0.)),f.x),mix(grao(i+vec2(0.,1.)),grao(i+vec2(1.,1.)),f.x),f.y)+.5; }
 float toros(vec2 f){ return V(clamp(vec2(f.x/1472.,f.y/1944.),vec2(.001,.001),vec2(.999,.5535)))*step(0.,f.y)*step(0.,f.x)*step(f.x,1472.); }
-vec3 chama(float l){ return vec3(1.-exp(-4.2*l),1.-exp(-1.75*pow(l,1.25)),.72*pow(l,1.9)); }
+vec3 chama(float l){ l=max(l,1e-4); return vec3(1.-exp(-4.2*l),1.-exp(-1.75*pow(l,1.25)),.72*pow(l,1.9)); }
 vec3 cena(vec2 f, float c, float bate){
   vec2 e=clamp(f/vec2(1472.,1080.),vec2(.002),vec2(.998));
-  vec3 b=texture2D(brasas,e).rgb; b.g=min(b.g,b.r*.9); b.b=min(b.b,b.g*.72); float L=dot(b,vec3(.3,.55,.15));
+  vec3 b=texture2D(brasas,e).rgb; b.g=min(b.g,b.r*.9); b.b=min(b.b,b.g*.72); float L=max(dot(b,vec3(.3,.55,.15)),1e-4);
   float beira=smoothstep(0.,240.,f.y)*smoothstep(0.,130.,f.x)*smoothstep(1472.,1300.,f.x);
   // brasas: respiram devagar e ficam mais vermelhas à medida que a carga acaba
   float quente=smoothstep(.10,.34,b.r-b.b), sopro=.62+.75*liso(f/95.+vec2(0.,tempo*.16))*(.6+.8*liso(f/240.-vec2(tempo*.21,0.)));
@@ -43,7 +44,7 @@ void main(){
     for(int i=-2;i<=2;i++) z+=cena(vec2(f.x+float(i)*(8.+k*.07),chao-k*.62-abs(float(i))*3.),c,bate);
     float x=(f.x-740.)/(560.+k*.35);
     o=z/5.*.34*r*exp(-k/330.)+vec3(.19,.048,.040)*(.20+.80*c)*bate*exp(-x*x)*exp(-k/430.)*(.8+.4*r);
-    o+=vec3(.018,.014,.024);
+    o+=vec3(.018,.014,.024); o=mix(z/5.,o,smoothstep(-6.,54.,k)); // a beira da pedra não corta o lume a direito
     o*=mix(1.,.62,smoothstep(lugar.w-60.,lugar.w+160.,P.y));
   }
   o=max(o,vec3(.016,.012,.022));

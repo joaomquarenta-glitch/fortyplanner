@@ -30,9 +30,10 @@ def junta(velho, novo, saida):
     open(saida, 'wb').write(gzip.compress(bytes(o), 9, mtime=0)); print(saida, os.path.getsize(saida), 'bytes')
 
 def anuncia(apk, codigo, nome, commit, saida, *mudou):
-    if os.path.getsize(apk) > 99_000_000: sys.exit('erro: o GitHub recusa ficheiros de 100 MB')
+    aqui = os.path.abspath(apk).startswith(os.path.dirname(os.path.abspath(saida)) + os.sep)
+    if aqui and os.path.getsize(apk) > 99_000_000: sys.exit('erro: o GitHub recusa ficheiros de 100 MB')
     def moradas(f): return [f'https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/{commit}/app/{f}']
-    j = {'codigo': int(codigo), 'nome': nome, 'bytes': os.path.getsize(apk), 'sha256': hashlib.sha256(open(apk, 'rb').read()).hexdigest(), 'url': moradas(os.path.basename(apk)) if os.path.abspath(apk).startswith(os.path.dirname(os.path.abspath(saida)) + os.sep) else [], 'mudou': {}}
+    j = {'codigo': int(codigo), 'nome': nome, 'bytes': os.path.getsize(apk), 'sha256': hashlib.sha256(open(apk, 'rb').read()).hexdigest(), 'url': moradas(os.path.basename(apk)) if aqui else [], 'mudou': {}}
     for m in mudou:
         k, f = m.split('=', 1); j['mudou'][k] = {'bytes': os.path.getsize(f), 'url': moradas(os.path.basename(f))}
     open(saida, 'w').write(json.dumps(j, ensure_ascii=False, indent=1) + '\n')

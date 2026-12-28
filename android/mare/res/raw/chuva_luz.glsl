@@ -10,7 +10,7 @@ uniform vec4 lugar;  // horizonte, carga, onde começam as palavras, quanto se a
 uniform vec4 raio;   // qual, centro, brilho, espelhado
 uniform vec2 clarao; // centro, força
 // um só vídeo com três filmagens: chuva forte na água, primeiras gotas na água, chuva a cair (deitada)
-float F(vec2 e){ return ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).g : texture2D(primeiro,e).g; }
+float F(vec2 e){ return max(ha>.5 ? texture2D(filme,(m*vec4(e.x,1.-e.y,0.,1.)).xy).g : texture2D(primeiro,e).g,0.); }
 // deitado, a filmagem repete-se ao lado, com 160 pontos cruzados
 float lado(vec2 b, vec2 k, float X){
   if(tela.x<tela.y) return F(b+k*X/1272.);

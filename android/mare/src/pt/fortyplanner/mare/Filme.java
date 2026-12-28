@@ -8,9 +8,12 @@ import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.view.Surface;
 
+import javax.microedition.khronos.opengles.GL10;
+
 /** Um cenário feito com uma filmagem que se repete sem corte. O vídeo entra na textura 0. */
 abstract class Filme extends Cena {
-    private final int video, qual;
+    private final int video, largo, qual; // largo: a mesma cena filmada para o ecrã deitado, se houver
+    private volatile boolean deitada; // a filmagem que está aberta é a larga
     private final float volta; // segundos do filme, se tem de andar a par do som; 0 se não
     private final float[] m = new float[16];
     private SurfaceTexture st;
@@ -21,7 +24,8 @@ abstract class Filme extends Cena {
     /** A filmagem de um cenário descarregado chama-se sempre filme.mp4. */
     Filme(Context c, int qual) { this(c, qual, 0); }
     protected String ficheiro(String nome) { return PACOTES[qual].em(getContext(), nome); }
-    Filme(Context c, int qual, int video) { super(c); this.qual = qual; this.video = video; volta = VOLTAS[qual]; }
+    Filme(Context c, int qual, int video) { this(c, qual, video, 0); }
+    Filme(Context c, int qual, int video, int largo) { super(c); this.qual = qual; this.video = video; this.largo = largo; volta = VOLTAS[qual]; }
 
     @Override protected void pausa() { mao.removeCallbacks(acerta); if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
     @Override protected void toca() { if (pronto && visivel) try { filme.start(); vel = 1; saltou = 0; saltos = certos = 0; mao.removeCallbacks(acerta); if (volta > 0) mao.post(acerta); } catch (IllegalStateException e) { solta(); } }
@@ -57,7 +61,7 @@ abstract class Filme extends Cena {
         try {
             filme = new MediaPlayer();
             if (video == 0) filme.setDataSource(ficheiro("filme.mp4"));
-            else { AssetFileDescriptor f = getResources().openRawResourceFd(video);
+            else { AssetFileDescriptor f = getResources().openRawResourceFd(deitada ? largo : video);
             filme.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close(); }
             Surface sup = new Surface(s); filme.setSurface(sup); sup.release();
             filme.setLooping(true); filme.setVolume(0, 0);
@@ -73,7 +77,13 @@ abstract class Filme extends Cena {
         ha = chegou = false;
         SurfaceTexture nova = new SurfaceTexture(textura);
         nova.setOnFrameAvailableListener(x -> { chegou = true; requestRender(); });
-        st = nova; mao.post(() -> abre(nova));
+        st = nova; deitada = largo != 0 && largura > altura; mao.post(() -> abre(nova));
+    }
+
+    /** Ao virar o telemóvel troca de filmagem, se houver uma para cada lado; o som diz em que ponto ela continua. */
+    @Override public void onSurfaceChanged(GL10 g, int w, int h) {
+        super.onSurfaceChanged(g, w, h);
+        if (largo != 0 && deitada != w > h) { deitada = w > h; ha = chegou = false; mao.post(() -> { solta(); chegou = false; garante(); }); }
     }
 
     /** Traz a imagem mais recente; enquanto não há nenhuma, «ha» fica a 0 e vê-se a fotografia. */

@@ -5,6 +5,8 @@ chuva_som.ogg   A chuva
 chuva_trovoada.ogg  Chuva forte com trovões; os segundos dos clarões estão em Chuva.java
 lareira/estalos.ogg e fogo.ogg  Estalos nas faíscas da filmagem; e o rugido das chamas, que cresce com a carga
 lisboa/rio.ogg e cidade.ogg  O Tejo, um navio e os sinos; e a cidade com o elétrico, que cresce com a carga. Os segundos estão em Lisboa.java
+aurora/noite.ogg e aurora.ogg  Mar ao longe com uma nota grave; e a música, que incha e muda de lado com a luz da aurora do filme (aurora_curva.txt, 48 s)
+cascata/fio.ogg e caudal.ogg  Água a correr entre pedras, com pássaros ao longe; e o caudal grande, que cresce com a carga
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -162,5 +164,29 @@ def lisboa():
     p = np.interp(np.arange(len(y)) / SR, [pico - 9, pico + 9], [-.75, .75]); junta(o, lado(np.repeat(y.mean(1, keepdims=True), 2, 1), p) * db(-20) / rms(y[int((pico - 2) * SR):int((pico + 2) * SR)]), ELETRICO - pico)
     print('o elétrico passa aos', ELETRICO, 'pico em', pico); grava(o.astype('f4'), 'lisboa/cidade.ogg', -23)
 
-faz = {'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+AURORA = 96
+def aurora():
+    n = AURORA * SR; t = np.arange(n) / SR
+    c = np.loadtxt(raiz / 'aurora_curva.txt'); q = np.arange(len(c)) * .5; luz = np.interp(t, q, c[:, 0], period=48); lado_ = np.interp(t, q, c[:, 1], period=48)
+    # a música: um laço de 96 segundos do meio da peça, com emenda de 8
+    m = le('560769239'); m = passa(volta(m[int(22 * SR):int(126 * SR)], AURORA, 8), 50); m *= db(-23) / rms(m)
+    # brilho por cima: a mesma harmonia uma oitava acima, numa sala enorme, só quando a aurora se acende
+    alto = le('560769239', f'aresample={SR},asetrate={2 * SR},aresample={SR},atempo=0.5'); alto = passa(volta(alto[int(22 * SR):int(126 * SR)], AURORA, 8), 520, 4800)
+    d = 3.2; k = np.arange(int(3 * d * SR)) / SR; eco = passa((rng.normal(size=(len(k), 2)) * (np.exp(-k / d) * np.clip(k / .4, 0, 1))[:, None]).astype('f4'), 300, 5200); eco /= np.sqrt((eco ** 2).sum(0))
+    alto = np.fft.irfft(np.fft.rfft(alto, axis=0) * np.fft.rfft(eco, n, axis=0), n, axis=0).astype('f4'); alto *= db(-27) / rms(alto)
+    mar_ = passa(volta(le('601813213'), AURORA), 60, 700); mar_ *= (.75 + .25 * np.sin(2 * np.pi * t / 12))[:, None]; vento = passa(volta(le('1925602541'), AURORA, 5), 80, 500)
+    o = passa(m, 50, 260) * db(-3) + mar_ * db(-34) / rms(mar_) + vento * db(-40) / rms(vento) + passa(m, 200, 900) * db(-9)
+    grava(o.astype('f4'), 'aurora/noite.ogg', -25)
+    g = .30 + .70 * luz
+    o = passa(m, 180) * g[:, None] + lado(alto * (luz ** 1.6)[:, None], lado_.clip(-.5, .5)) * 1.0
+    grava(o.astype('f4'), 'aurora/aurora.ogg', -23)
+
+def cascata():
+    n = 90; o = passa(volta(le('nature/river.mp3'), n), 180, 9000); o *= db(-26) / rms(o); p = longe(volta(le('animals/birds.mp3'), n), 5200, .5, 1.6); p = volta(p, n, 3)
+    x = passa(volta(le('601786608'), n), 90, 5000); o += p * db(-41) / rms(p) + x * db(-34) / rms(x); grava(o.astype('f4'), 'cascata/fio.ogg', -26)
+    # o peso da água vem do rugido; o brilho e a espuma, da gravação feita ao pé
+    a = passa(volta(le('601795913'), n), 55, 7000); b = passa(volta(le('601812709'), n), 700, 9000); t = np.arange(len(a)) / SR
+    o = a * db(-23) / rms(a) + b * db(-30) / rms(b) * (1 + .18 * np.sin(2 * np.pi * t / 9) * np.sin(2 * np.pi * t / 15))[:, None]; grava(o.astype('f4'), 'cascata/caudal.ogg', -21)
+
+faz = {'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()
