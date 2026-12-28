@@ -10,6 +10,7 @@ cascata/fio.ogg e caudal.ogg  Água a correr entre pedras, com pássaros ao long
 nuvens/brisa.ogg e cumes.ogg  O vento manso; e o vento nos cumes, que cresce com a carga. As rajadas são as mesmas que empurram as nuvens (Nuvens.java)
 neve/abrigo.ogg e tempestade.ogg  A noite quase calada, com a lareira dentro da cabana; e a tempestade, que cresce com a carga, com as mesmas rajadas
 fogo/s0.ogg a s3.ogg  Uma por festa, da mais pequena ao grande final: um estouro em cada estouro da filmagem, com os segundos de Fogo.java
+vulcao/rugido.ogg e erupcao.ogg  O som verdadeiro da filmagem, no mesmo segundo; o segundo ficheiro, com a lava a cair, cresce com a carga
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -234,5 +235,17 @@ def neve():
     p = .45 * np.sin(2 * np.pi * t / 32) + .25 * np.sin(2 * np.pi * t / 12)
     o = lado(u / rms(u), p) * db(-24) * (.30 + .95 * r)[:, None] + v / rms(v) * db(-27) * (.55 + .5 * r)[:, None] + lado(a / rms(a), -p) * db(-41) * (.3 + 1.1 * r)[:, None]; grava(o.astype('f4'), 'neve/tempestade.ogg', -23)
 
-faz = {'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+def vulcao():
+    """O rugido da própria filmagem, com o mesmo princípio e o mesmo cruzamento do filme (laco.py: 25 s, 1,1 s cruzados, a partir de 1,9 s)."""
+    V, c, em = 25, 1.1, 1.9; b = le('565711051'); n, k = V * SR, int(c * SR); y = b[int(em * SR):int(em * SR) + n].copy(); antes = b[int((em - c) * SR):int(em * SR)]
+    s = np.linspace(0, np.pi / 2, k)[:, None]; y[-k:] = y[-k:] * np.cos(s) + antes[:k] * np.sin(s)
+    baixo = passa(y, 35, 420); m = baixo.mean(1); atraso = int(.011 * SR); largo = np.stack([m + .35 * np.roll(m, atraso), m - .35 * np.roll(m, atraso)], 1)  # a filmagem é quase mono
+    grava(largo, 'vulcao/rugido.ogg', -25)
+    # a lava a cair: um crepitar que sobe e desce com a força do rugido naquele instante
+    forca = np.sqrt(np.convolve((y.mean(1) ** 2), np.ones(SR // 4) / (SR // 4), 'same')); forca /= forca.max()
+    pedra = passa(volta(le('nature/campfire.mp3'), V), 900, 9000); pedra /= rms(pedra); chuva = passa(volta(le('rain/light-rain.mp3')[int(.3 * SR):], V), 1200, 6500); chuva /= rms(chuva)
+    cheio = passa(y, 45, 4000); m = cheio.mean(1); cheio = np.stack([m + .3 * np.roll(m, atraso), m - .3 * np.roll(m, atraso)], 1); cheio /= rms(cheio)
+    grava(cheio + (pedra * .16 + chuva * .10) * forca[:, None] ** 1.3, 'vulcao/erupcao.ogg', -19)
+
+faz = {'vulcao': vulcao, 'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()

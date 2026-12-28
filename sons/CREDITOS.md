@@ -29,4 +29,5 @@ Foram filtradas, niveladas e postas em laço por `tools/sons.py`. São parte da 
 | nuvens (brisa, cumes) | nature/wind, nature/howling-wind (sounds-for-focus); Adobe Stock (gratuito) 1925602541 |
 | neve (abrigo, tempestade) | nature/campfire, nature/wind, nature/howling-wind (sounds-for-focus); Adobe Stock (gratuito) 1925602541 |
 | fogo (s0 a s3) | Adobe Stock (gratuito) 2261408970, 1925616596, 1925620899, 601813213; crepitar tirado do som da filmagem 298951187 |
+| vulcao (rugido, erupcao) | som da filmagem Adobe Stock (gratuito) 565711051; nature/campfire e rain/light-rain (sounds-for-focus) |
 | lua_musica | Adobe Stock (gratuito) 593919403, «First Light»; os sinos são gerados |

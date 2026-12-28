@@ -12,7 +12,7 @@ final class Mar extends Filme {
     /** Medidas do vídeo; a espuma nunca passa de ESPUMA (em pontos de um ecrã com 1272 de largura). */
     private static final float ESPUMA = 1945;
 
-    private final int[] tex = new int[4];
+    private final int[] tex = new int[5];
     private volatile float sobe, topo = 9999; // recuo da água e onde começam as palavras
     private volatile float[] luz = Luz.DIA;
 
@@ -37,13 +37,14 @@ final class Mar extends Filme {
     @Override String[] frases() { return new String[]{"da espuma", "Ouvir o mar", "Calar o mar", "Toca no mar para o ouvires"}; }
 
     @Override public void onSurfaceCreated(GL10 g, EGLConfig cfg) {
-        compila(programa(R.raw.mar_luz)); GLES20.glGenTextures(4, tex, 0);
-        textura(1, GLES20.GL_TEXTURE_2D, tex[1], R.raw.areia); textura(2, GLES20.GL_TEXTURE_2D, tex[2], R.raw.primeiro); textura(3, GLES20.GL_TEXTURE_2D, tex[3], R.raw.mar_primeiro_deitado);
-        String[] n = {"filme", "areia", "primeiro", "primeiro_deitado"};
-        for (int i = 0; i < 4; i++) GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, n[i]), i);
+        compila(programa(R.raw.mar_luz)); GLES20.glGenTextures(5, tex, 0);
+        textura(1, GLES20.GL_TEXTURE_2D, tex[1], R.raw.areia); textura(2, GLES20.GL_TEXTURE_2D, tex[2], R.raw.primeiro); textura(3, GLES20.GL_TEXTURE_2D, tex[3], R.raw.mar_primeiro_deitado); textura(4, GLES20.GL_TEXTURE_2D, tex[4], R.raw.areia_base); baseDeitada = false;
+        String[] n = {"filme", "areia", "primeiro", "primeiro_deitado", "base"};
+        for (int i = 0; i < 5; i++) GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, n[i]), i);
         preparaFilme(tex[0]);
     }
 
+    private boolean baseDeitada; // a areia que está na textura é a da filmagem larga
     private float antes = -1;
     /** As ondas que caem em cada volta do filme (mar() em som.py) sentem-se na mão. */
     private void ondas() {
@@ -51,6 +52,7 @@ final class Mar extends Filme {
     }
     @Override boolean vibra() { return true; }
     @Override public void onDrawFrame(GL10 g) {
+        if (baseDeitada != largura > altura) { baseDeitada = !baseDeitada; textura(4, GLES20.GL_TEXTURE_2D, tex[4], baseDeitada ? R.raw.areia_base_deitada : R.raw.areia_base); }
         imagem(); ondas();
         float[] l = luz;
         GLES20.glUniform1f(u("sobe"), largura > altura ? Math.min(1340, 50 + sobe * 3050) : sobe * ECRA); GLES20.glUniform1f(u("topo"), topo); poeTela();

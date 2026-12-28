@@ -112,7 +112,7 @@ abstract class Filme extends Cena {
         if (mudou) { int[] id = new int[1]; GLES20.glGenTextures(1, id, 0); proxima = id[0]; }
         else if (st != null) posta = st;
         SurfaceTexture nova = new SurfaceTexture(proxima), fora = posta; nova.setOnFrameAvailableListener(x -> { if (x == st) { chegou = true; requestRender(); } });
-        chegou = false; st = nova;
+        chegou = false; estreia = true; st = nova;
         mao.post(() -> { solta(); if (fora != null) fora.release(); abre(nova); });
     }
     private long carimbo; protected float passou; // segundos de filme desde o último desenho
@@ -132,11 +132,13 @@ abstract class Filme extends Cena {
         passou = 0; GLES20.glActiveTexture(GLES20.GL_TEXTURE0); // o vídeo entra na unidade que estiver ativa
         if (chegou) {
             chegou = false; SurfaceTexture s = st;
-            if (mudou) { mudou = false; vista.release(); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0); GLES20.glDeleteTextures(1, new int[]{texturaFilme}, 0); texturaFilme = proxima; textura(0, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texturaFilme, 0); novoFilme(); }
+            if (mudou) { mudou = false; vista.release(); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0); GLES20.glDeleteTextures(1, new int[]{texturaFilme}, 0); texturaFilme = proxima; textura(0, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texturaFilme, 0); }
+            if (estreia) { estreia = false; novoFilme(); }
             vista = s; try { for (int i = 0; i < 6; i++) { long antes = s.getTimestamp(); s.updateTexImage(); if (s.getTimestamp() == antes) break; } s.getTransformMatrix(m); ha = true; long c = s.getTimestamp(), d = c - carimbo; carimbo = c; passou = d > 0 && d < 100_000_000L ? d / 1e9f : 1 / 60f; ultima = android.os.SystemClock.uptimeMillis(); } catch (RuntimeException e) { android.util.Log.w("Mare", "imagem do filme", e); }
         }
         GLES20.glUniform1f(u("ha"), ha ? 1 : 0); GLES20.glUniformMatrix4fv(u("m"), 1, false, m, 0);
     }
-    /** Chegou a primeira imagem do filme que veio substituir outro. */
+    private boolean estreia; // a superfície nova ainda não mostrou nada
+    /** Chegou a primeira imagem do filme que se abriu, mesmo que o anterior nunca tenha chegado a mostrar nenhuma. */
     protected void novoFilme() { }
 }
