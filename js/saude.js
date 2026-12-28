@@ -2,7 +2,11 @@ import { db } from './db.js';
 import { montaValores } from './saude-valores.js';
 import { MESES, TIPOS_DOC, PLURAL, pad, keyOf, fromKey, todayKey, esc, nice, short, daysUntil, whenLabel, ICON, svg, docRow, consultaRow, fichas } from './saude-fichas.js';
 import { abreJuntar } from './saude-juntar.js';
+import { montaCorpo } from './corpo.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
+
+// O separador do corpo fica aberto quando a app volta a desenhar a secção (ex.: chegou algo do outro aparelho). Trancar esquece-o.
+let noCorpo = false;
 
 // Saúde: relatórios (exames, análises, operações…), consultas, medicação e registo das tomas.
 // Tudo fica neste aparelho (IndexedDB). Os PDF e as fotos são guardados como ficheiros, sem perder qualidade.
@@ -59,14 +63,16 @@ export function renderSaude(main) {
   let disposed = false;
   const offs = [];
   const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); offs.push(() => el.removeEventListener(ev, fn, opt)); };
-  const teardown = () => { offs.splice(0).forEach((f) => f()); };
-  let freeUrls = () => {};
+  const teardown = () => { corpo?.fim(); corpo = null; offs.splice(0).forEach((f) => f()); };
+  let freeUrls = () => {}, corpo = null;
+  // «#/saude/corpo» abre logo no corpo. O que vier a seguir ao «?» preenche a ficha e sai logo do endereço.
+  const pedido = location.hash.match(/^#\/?saude\/corpo(?:\?(.*))?$/); if (pedido) { noCorpo = true; history.replaceState(null, '', '#/saude'); }
 
   const showLock = () => lockScreen(main, on, () => disposed, 'Saúde', () => { teardown(); showApp(); });
 
   function showApp() {
     let data = { docs: [], consultas: [], meds: [], valores: [], tomas: {} };
-    const st = { tab: 'resumo', filter: 'Todos', q: '', day: todayKey() };
+    const st = { tab: noCorpo ? 'corpo' : 'resumo', filter: 'Todos', q: '', day: todayKey() };
 
     main.innerHTML = `
       <div class="sd">
@@ -74,7 +80,7 @@ export function renderSaude(main) {
           <div><div class="eyebrow">O meu historial</div><h1 class="title">Saúde</h1><div class="subtitle">Relatórios, consultas e medicação, num só sítio e só neste aparelho.</div></div>
           <div class="sd-head-actions">
             <div class="seg" role="tablist" aria-label="Secções da Saúde">
-              <button role="tab" data-tab="resumo">Resumo</button><button role="tab" data-tab="docs">Relatórios</button><button role="tab" data-tab="valores">Análises</button><button role="tab" data-tab="consultas">Consultas</button><button role="tab" data-tab="meds">Medicação</button>
+              <button role="tab" data-tab="resumo">Resumo</button><button role="tab" data-tab="corpo">Corpo</button><button role="tab" data-tab="docs">Relatórios</button><button role="tab" data-tab="valores">Análises</button><button role="tab" data-tab="consultas">Consultas</button><button role="tab" data-tab="meds">Medicação</button>
             </div>
             <button class="icon-btn" id="sd-lock" aria-label="Trancar a Saúde">${LOCK_SVG}</button>
           </div>
@@ -138,6 +144,7 @@ export function renderSaude(main) {
             <div class="sd-kpi-s">${byKind.length ? byKind.map(([k, n]) => n + ' ' + PLURAL[k][n === 1 ? 0 : 1]).join(' · ') : 'Ainda sem relatórios'}</div>
           </section>
         </div>
+        <button class="card cp-porta" data-tab="corpo"><span><b>O meu corpo</b><span>Vê em 3D onde foste operado, o que lá ficou e o que dizem os especialistas.</span></span>${svg('M9 5l7 7-7 7')}</button>
         <div class="sd-grid">
           <section class="card sd-panel">
             <div class="sd-panel-head"><h2 class="card-title">Tomas de hoje</h2><button class="btn ghost small" data-new="med">Juntar medicamento</button></div>
@@ -218,8 +225,10 @@ export function renderSaude(main) {
 
     function paint() {
       main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
-      freeUrls();
+      freeUrls(); noCorpo = st.tab === 'corpo';
       const body = $('#sd-body');
+      if (st.tab === 'corpo') { if (corpo) corpo.atualiza(); else { corpo = montaCorpo(body, { main, toast, abreDoc: (id) => fx.abreDoc(data.docs.find((x) => x.id === id)), pedido: pedido?.[1] || '' }); if (pedido) pedido[1] = ''; } return; }
+      corpo?.fim(); corpo = null;
       if (st.tab === 'valores') { montaValores(body, data.valores, { onChange: () => { if (!disposed) load(); } }); return; }
       body.innerHTML = st.tab === 'docs' ? paintDocs() : st.tab === 'consultas' ? paintConsultas() : st.tab === 'meds' ? paintMeds() : paintResumo();
       const q = $('#sd-q');
@@ -230,7 +239,7 @@ export function renderSaude(main) {
       const t = e.target.closest('button');
       if (!t || t.closest('dialog')) return;
       if (t.dataset.tab) { st.tab = t.dataset.tab; paint(); return; }
-      if (t.id === 'sd-lock') { lockNow(); teardown(); showLock(); return; }
+      if (t.id === 'sd-lock') { lockNow(); noCorpo = false; teardown(); showLock(); return; }
       if (t.dataset.new === 'doc') { juntar(); return; }
       if (t.dataset.new) { openEditor(t.dataset.new); return; }
       if (t.dataset.doc) { fx.abreDoc(data.docs.find((x) => x.id === t.dataset.doc)); return; }
