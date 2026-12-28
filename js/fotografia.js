@@ -84,7 +84,7 @@ export function renderFotografia(main) {
       <div><h1 class="title">Fotografia</h1><div class="subtitle">As tuas fotos por ano, dia, lugar e categoria, e o que fotografaste neste dia noutros anos.</div></div>
       <div class="wk-head-actions">
         <div class="seg" role="tablist" aria-label="Vista">${[['anos', 'Anos'], ['calendario', 'Calendário'], ['lugares', 'Lugares'], ['albuns', 'Categorias'], ['todas', 'Todas']].map(([v, l]) => `<button role="tab" data-tab="${v}">${l}</button>`).join('')}</div>
-        <label class="btn" id="ft-add-l">Juntar fotos<input type="file" id="ft-add" accept="image/*" multiple hidden></label>
+        <button type="button" class="btn ghost" data-editor>Editor</button><label class="btn" id="ft-add-l">Juntar fotos<input type="file" id="ft-add" accept="image/*" multiple hidden></label>
       </div>
     </div>
     <div id="ft-gal"></div>
@@ -317,6 +317,9 @@ export function renderFotografia(main) {
     });
   }
 
+  // ---- Editor (js/editor.js) ----
+  const edita = async (o) => { const m = await import('./editor.js'); return m.abreEditor(o); };
+
   // ---- Ver uma foto ----
   function ver(id, kind) {
     let list = [...listaDe(kind)]; let i = list.findIndex((f) => f.id === id); if (i < 0) { list = [...fotos]; i = list.findIndex((f) => f.id === id); }
@@ -333,7 +336,7 @@ export function renderFotografia(main) {
           <input name="title" maxlength="120" value="${esc(f.title)}" placeholder="Sem título" aria-label="Título">${det ? `<span class="ft-v-det">${esc(det)}</span>` : ''}
           <button type="button" class="ft-v-cat" data-v="cat" style="--c:${catOf(f.cat).color}"><i></i><span>${esc(f.cats.map((c) => catOf(c).name).join(' e '))}</span><b>Mudar categoria</b></button>
           <div class="ft-v-row"><input type="date" name="date" value="${f.date}" aria-label="Data"><input name="place" maxlength="80" value="${esc(f.place)}" placeholder="Onde" aria-label="Onde"></div>
-          <div class="ft-v-row"><button type="button" class="btn ghost small" data-v="fav" aria-pressed="${!!f.fav}">${f.fav ? '★ Favorita' : '☆ Favorita'}</button><a class="btn ghost small" data-baixa href="${big || '#'}" download="foto-${f.date}.jpg">Descarregar</a><button type="button" class="btn ghost small danger" data-v="del">Apagar</button><span class="ft-v-n">${i + 1} de ${list.length}</span></div>
+          <div class="ft-v-row"><button type="button" class="btn ghost small" data-v="fav" aria-pressed="${!!f.fav}">${f.fav ? '★ Favorita' : '☆ Favorita'}</button><button type="button" class="btn ghost small" data-v="edita">Editar</button><a class="btn ghost small" data-baixa href="${big || '#'}" download="foto-${f.date}.jpg">Descarregar</a><button type="button" class="btn ghost small danger" data-v="del">Apagar</button><span class="ft-v-n">${i + 1} de ${list.length}</span></div>
         </form>`;
       if (f.gal) gal.grande(f.id).then((b) => { if (!b || list[i] !== f || !d.isConnected) return; const im = d.querySelector('.ft-v-img img'); if (big) URL.revokeObjectURL(big); big = URL.createObjectURL(b); im.src = big; im.className = ''; d.querySelector('[data-baixa]').href = big; }).catch(() => {});
       if (!d.contains(document.activeElement) || document.activeElement === document.body) d.querySelector('.ft-v-x')?.focus({ preventScroll: true });
@@ -353,6 +356,7 @@ export function renderFotografia(main) {
       if (v === 'cat') { await save(); const f = list[i]; escolheCat([f], (c) => { if (list[i] === f && d.isConnected) show(); toast(`Passou para «${c.name}».`); }); }
       if (v === 'prev') go(-1); if (v === 'next') go(1);
       if (v === 'fav') { const f = list[i]; await save(); await guarda(f, { fav: !f.fav }); vibra('leve'); show(); }
+      if (v === 'edita') { const f = list[i]; await save(); b.disabled = true; try { const blob = f.gal ? await gal.grande(f.id) : f.img; if (!blob) throw 0; await edita({ blob, foto: f, feito: () => load() }); } catch (x) { toast('Não consegui abrir esta fotografia no editor.'); } b.disabled = false; }
       if (v === 'del') { const f = list[i]; apagaFotos([f], () => { list = list.filter((x) => x !== f); if (!list.length) d.close(); else { i = Math.min(i, list.length - 1); show(); } }); }
     });
     d.addEventListener('change', save);
@@ -441,6 +445,7 @@ export function renderFotografia(main) {
     if (b.dataset.tab) { st.tab = b.dataset.tab; st.ano = st.mes = st.lugar = ''; if (velha) { sessionStorage.setItem('fp-foto-tab', st.tab); load(); return; } sessionStorage.setItem('fp-foto-tab', st.tab); paint(); return; }
     if (b.dataset.mes) { const k = Number(b.dataset.mes); st.ym = k ? (() => { const d = new Date(st.ym[0], st.ym[1] + k, 1); return [d.getFullYear(), d.getMonth()]; })() : [now.getFullYear(), now.getMonth()]; st.dia = null; paint(); return; }
     if (b.dataset.dia) { st.dia = st.dia === b.dataset.dia ? null : b.dataset.dia; paint(); if (st.dia) $('.ft-diasel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    if (b.dataset.editor !== undefined) { edita({ feito: () => load() }).catch(() => toast('Não consegui abrir o editor. Confirma a internet.')); return; }
     if (b.dataset.dados) { comDados = true; gal.ve(() => !disposed, true, true); return; }
     if (b.dataset.escolher) { sel = sel ? null : new Set(); paint(); return; }
     if (b.dataset.seltodas) { sel = vista.every((f) => sel.has(f.id)) ? new Set() : new Set(vista.map((f) => f.id)); marca(); return; }
