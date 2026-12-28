@@ -52,33 +52,46 @@ export function acharNoExame(texto, titulo = '') {
 }
 
 // ---------- o que a pessoa pode fazer ----------
+// Os limites que quem operou deixou (chave «corpo:limites», escrita em Saúde > O meu corpo). Mandam sempre, até estar marcado que autorizou.
+const comLimite = (l) => !!l && !l.autorizado && (l.pesoMax != null || ['nao', 'so-caminhar', 'com-limites'].includes(l.exercicio));
+const ZONA = (o) => { const c = /cerv|pesco/i.test(o.zona || ''), l = /lomb|sacr/i.test(o.zona || ''); if (!c && !l) return ''; return (o.material || []).length ? (c ? 'fusaoC' : 'fusaoL') : 'operada'; };
 const QUANDO = { s6: 0, s12: 1, m12: 2, a1: 3 };
 /** Junta exames e respostas num retrato: cuidados ativos, movimentos que saem, fase mais alta e porquê. */
-export function retrato(p = {}, exames = []) {
+export function retrato(p = {}, exames = [], corpo = {}) {
+  const lim = corpo.limites, preso = comLimite(lim), alguns = p.medico === 'alguns' && (p.autorizados || []).length;
   const ids = new Set(p.tem || []); const de = {}; const nao = new Set(p.naoTem || []);
   for (const e of exames) for (const a of e.achados || []) if (!nao.has(a.id)) { ids.add(a.id); (de[a.id] ||= []).push({ frase: a.frase, doc: e.doc, titulo: e.titulo, data: e.data }); }
+  for (const o of corpo.ops || []) { const k = ZONA(o); if (k && !nao.has(k)) ids.add(k); }
   if (p.operado && p.operado !== 'nao' && ![...ids].some((i) => /fusao|operada/.test(i)) && (p.onde || []).some((z) => z === 'lombar' || z === 'pescoco')) ids.add('operada');
   const sai = new Set(), cuida = new Set(), porque = {};
   const poe = (m, txt) => { sai.add(m); (porque[m] ||= txt); };
   for (const i of ids) { const c = CUIDADOS[i]; if (!c) continue; (c.sai || []).forEach((m) => poe(m, c.nome)); (c.cuida || []).forEach((m) => cuida.add(m)); }
   for (const a of p.agrava || []) if (['dobrar', 'esticar', 'rodar'].includes(a)) poe(a, 'Disseste que te agrava a dor');
+  if (preso) { for (const m of ['pescoco', 'bracoCima', 'punhos', 'ombros', 'esforco', ...(lim.evitar || [])]) poe(m, 'Está nos limites de quem te operou'); }
   if (p.ajoelha === 'nao') poe('joelhos', 'Disseste que não te ajoelhas'); if (p.maos === 'nao') poe('punhos', 'Disseste que apoiar as mãos dói');
-  const serio = [...ids].some((i) => CUIDADOS[i]?.serio) || (p.operado && p.operado !== 'nao'); const q = QUANDO[p.operado] ?? 3, ok = p.medico === 'sim';
+  const serio = [...ids].some((i) => CUIDADOS[i]?.serio) || (p.operado && p.operado !== 'nao'); const q = QUANDO[p.operado] ?? 3, ok = p.medico === 'sim' || alguns, coluna = ['fusaoL', 'fusaoC', 'operada'].some((i) => ids.has(i));
   let teto = 4, razao = '';
-  if (p.medico === 'nao') { teto = 0; razao = 'O teu médico pediu para não fazeres exercício. Respeitamos isso.'; }
+  if (p.medico === 'nao') { teto = 0; razao = 'O teu médico pediu para não fazeres exercício. Respeitamos isso, sem exceções.'; }
+  else if (p.medico === 'dif') { teto = 0; razao = 'Quando dois médicos dizem coisas diferentes, vale a opinião de quem te operou, até ele a mudar.'; }
+  else if (preso && lim.exercicio !== 'com-limites' && !alguns) { teto = 0; razao = 'Quem te operou deixou um limite ao exercício. Vale até ele o mudar.'; }
   else if ([...ids].some((i) => CUIDADOS[i]?.parado) && !ok) { teto = 0; razao = 'Há uma coisa nos teus exames que tem de ser vista pelo médico antes de treinares.'; }
   else if (q === 0) { teto = 0; razao = 'A operação tem menos de 6 semanas. Faz só o que a equipa que te operou mandou.'; }
+  else if (coluna && !ok) { teto = 0; razao = 'Com a coluna operada, só começamos com o sim de quem te operou.'; }
   else if (serio && !ok) { teto = 1; razao = 'Ficamos na primeira fase até teres o sim do teu médico.'; }
   else if (q === 1) { teto = 1; razao = 'A operação é recente. Ficamos na primeira fase até às 12 semanas.'; }
   else if (ids.has('fusaoL') || ids.has('fusaoC') || ids.has('ossos')) { teto = 3; razao = 'Com o teu historial, a terceira fase é o nosso ponto alto. Lá dentro há muito para crescer.'; }
-  return { ids: [...ids], de, sai, cuida, porque, teto, razao, serio, semChao: p.chao === 'nao' };
+  if (preso && teto > 1) { teto = 1; razao = 'Ficamos na primeira fase, dentro dos limites de quem te operou.'; }
+  const so = teto && alguns ? new Set([...p.autorizados, 'respirar', 'sentado']) : null;
+  if (so) { teto = Math.max(1, ...p.autorizados.map((i) => EX[i]?.nivel || 1)); razao = 'Só entram os exercícios que o teu médico autorizou.'; }
+  return { so, ids: [...ids], de, sai, cuida, porque, teto, razao, serio, semChao: p.chao === 'nao' };
 }
 /** Porque é que um exercício fica de fora (texto), ou '' se pode ser feito. */
 export function fora(id, r, p = {}, hoje = '') {
-  const e = EX[id]; if (!e) return 'Não existe'; const m = (e.pede || []).find((x) => r.sai.has(x)); if (m) return r.porque[m];
+  const e = EX[id]; if (!e) return 'Não existe'; if (r.so && !r.so.has(id)) return 'O teu médico não autorizou este'; const m = (e.pede || []).find((x) => r.sai.has(x)); if (m) return r.porque[m];
   if (r.semChao && !['cadeira', 'pe'].includes(e.onde)) return 'Precisa de ires ao chão';
   const d = p.doeu?.[id]; if (d && (!hoje || entre(d, hoje) < 21)) return 'Doeu-te há pouco tempo';
-  if (e.nivel > r.teto && e.papel !== 'along') return r.teto === 0 ? r.razao : 'Precisa do sim do teu médico'; return '';
+  if (r.teto === 0 && e.papel !== 'ar') return r.razao;
+  if (e.nivel > r.teto && e.papel !== 'along') return 'Precisa do sim do teu médico'; return '';
 }
 
 // ---------- o plano ----------
@@ -90,8 +103,8 @@ export function escolheDias(pode, n) {
   const anda = (i, c) => { if (c.length === n) { const g = c.map((d, j) => (c[(j + 1) % n] - d + 7) % 7 || 7), v = Math.min(...g) * 100 - Math.max(...g) * 10 - c[0]; if (v > nota) { nota = v; melhor = [...c]; } return; } for (let k = i; k < xs.length; k++) anda(k + 1, [...c, xs[k]]); };
   anda(0, []); return melhor;
 }
-export function fazPlano(p, exames = []) {
-  const r = retrato(p, exames); let nivel = p.nivel || (p.exp === 'regular' && (p.dor ?? 0) <= 3 ? 2 : 1); nivel = Math.max(r.teto ? 1 : 0, Math.min(nivel, r.teto));
+export function fazPlano(p, exames = [], corpo = {}) {
+  const r = retrato(p, exames, corpo); let nivel = p.nivel || (p.exp === 'regular' && (p.dor ?? 0) <= 3 ? 2 : 1); nivel = r.so ? r.teto : Math.max(r.teto ? 1 : 0, Math.min(nivel, r.teto));
   const vezes = Math.min(p.vezes || 3, (p.pode || []).length || 7), min = Math.min(p.min || MINUTOS[nivel] || 15, (p.dor ?? 0) >= 5 ? 15 : 60);
   const dias = escolheDias(p.pode, vezes); return { ...r, nivel, vezes, min, dias, reps: p.reps || 0 };
 }
