@@ -5702,3 +5702,23 @@ dialog.le[data-tom=noite] { color-scheme: dark; --pg: #000; --ink: #c9ccd2; --mu
 @media (max-width: 560px) { .ll .card { padding: 16px; } .ll-agora { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; } .ll-abrir .btn { width: 100%; } }
 html:not(.sem-anim) dialog.le, html:not(.sem-anim) dialog.le[open] { scale: none; translate: none; filter: none; transition: opacity .2s ease-out, display .2s allow-discrete, overlay .2s allow-discrete; }
 @starting-style { html:not(.sem-anim) dialog.le[open] { scale: none !important; translate: none !important; filter: none !important; } }
+/* Saúde: juntar vários relatórios de uma vez (js/saude-juntar.js) */
+.sj-passo { margin: 0; font-weight: 600; color: var(--ink); } .sj-passo:empty { display: none; }
+.ig-dialog.sj.tem label.dx-drop { min-height: 0; padding: 14px; } .sj.tem .dx-ic, .sj.tem .dx-drop small, .sj.tem [data-intro] { display: none; }
+.sj-lista { display: flex; flex-direction: column; gap: 10px; } .sj-lista:empty { display: none; }
+.sj .lx-cf { padding-bottom: 0; }
+.sj { --sj-l: color-mix(in srgb, var(--ink) 20%, transparent); }
+.sj-c { flex: none; border: 1px solid var(--sj-l); border-radius: 16px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); overflow: clip; } .sj-c.off .sj-n { opacity: .6; }
+.sj-cab { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; }
+.sj .sj-cab input { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--accent); }
+.sj-n { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.sj-n b, .sj-n span { max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; } .sj-n b { font-size: 16px; color: var(--ink); } .sj-n span { font-size: 13.5px; color: var(--muted); }
+.sj-campos:not([hidden]) { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-top: 1px solid var(--sj-l); background: var(--surface); }
+.sj .sj-campos :is(input:not([type=checkbox]), select, textarea) { border-color: var(--sj-l); } .sj .row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.sj .ig-dlg-actions { position: sticky; bottom: -1px; z-index: 1; margin: 0; padding: 12px 0 18px; background: linear-gradient(var(--surface), var(--surface)), var(--bg); } .sj .ig-dlg-actions .btn.ghost, .sj-cab .btn.ghost { box-shadow: inset 0 0 0 1px var(--sj-l); }
+.sj-aviso { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #e8a200 16%, var(--surface)); color: var(--ink); font-size: 14.5px; line-height: 1.45; }
+.sj .sj-duvida input { border-color: #e8a200; box-shadow: 0 0 0 2px color-mix(in srgb, #e8a200 30%, transparent); } .sj label small { font-weight: 600; font-size: 13.5px; } .sj label:not(.sj-duvida) > small[id] { display: none; }
+.sj .gd-vx { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); } .sj .gd-vx input { width: 24px; min-height: 0; padding: 0; } .sj .gd-vx label { flex-direction: row; } .sj .gd-vx label small { font-weight: 500; }
+.sj-vals { display: flex; flex-direction: column; gap: 8px; } .sj-vals > b { color: var(--ink); }
+.sj-sobre { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 18px; }
+@media (max-width: 860px) { .sj .sj-campos .row2 + label + .row2 { grid-template-columns: minmax(0, 1fr); } .sj-cab { gap: 6px; padding: 8px 6px 8px 12px; } }

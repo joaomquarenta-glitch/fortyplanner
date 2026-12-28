@@ -18,6 +18,7 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um ví
 | balanco | 2081889078 |
 | barcelona | 521101074 |
 | bolo | 487441413 |
+| cafe | 539472351 |
 | calendario | 2081868390 |
 | cama | 494273763 |
 | casa | 590658946 |
@@ -86,6 +87,5 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um ví
 | som-vento | 574995479 |
 | sonhos | 1893462759 |
 | sono-dia | 356161287 |
-| trabalho | 589711832 |
 | varanda | 755754705 |
 | vinil | 468016845 |

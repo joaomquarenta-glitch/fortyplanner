@@ -30,13 +30,13 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     await p.fill('#sd-form [name=date]', '2026-11-02'); await p.fill('#sd-form [name=specialty]', 'Ortopedia');
     await p.click('#sd-form button[type=submit]'); await p.waitForTimeout(250);
     // relatórios
-    await p.click('.sd-panel [data-new="doc"]');
+    await p.click('.sd-panel [data-new="doc"]'); await p.click('.sj [data-a=mao]'); // o botão abre a janela de vários; aqui testa-se a ficha à mão
     await p.selectOption('#sd-form [name=kind]', 'Operação'); await p.fill('#sd-form [name=date]', '2024-05-10');
     await p.fill('#sd-form [name=title]', 'Cirurgia ao menisco'); await p.fill('#sd-form [name=place]', 'CUF Descobertas');
     await p.setInputFiles('#sd-file', ['/tmp/relatorio.pdf', '/tmp/face.jpg']); await p.waitForTimeout(300);
     await p.screenshot({ path: `/tmp/sd-dlg-${name}.jpg`, type: 'jpeg', quality: 70 });
     await p.click('#sd-form button[type=submit]'); await p.waitForTimeout(250);
-    await p.click('.sd-panel [data-new="doc"]');
+    await p.click('.sd-panel [data-new="doc"]'); await p.click('.sj [data-a=mao]'); // o botão abre a janela de vários; aqui testa-se a ficha à mão
     await p.selectOption('#sd-form [name=kind]', 'Análises'); await p.fill('#sd-form [name=date]', '2026-11-20'); await p.fill('#sd-form [name=title]', 'Análises ao sangue');
     await p.click('#sd-form button[type=submit]'); await p.waitForTimeout(250);
     // toma
