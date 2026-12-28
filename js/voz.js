@@ -13,7 +13,7 @@ const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const SECCOES = {
   inicio: ['inicio', 'Início'], painel: ['inicio', 'Início'], diario: ['diario', 'Diário'], instagram: ['instagram', 'Instagram'],
   trabalho: ['trabalho', 'Trabalho'], tarefas: ['trabalho', 'Trabalho'], familia: ['familia', 'Família'], contactos: ['familia', 'Família'],
-  saude: ['saude', 'Saúde'], gold: ['gold', 'Goal 80'], pilates: ['pilates', 'Pilates'], treinador: ['pilates', 'Pilates'], goal: ['gold', 'Goal 80'], 'gol 80': ['gold', 'Goal 80'], 'golo 80': ['gold', 'Goal 80'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'], revisao: ['revisao', 'Revisão'],
+  saude: ['saude', 'Saúde'], gold: ['gold', 'Goal 80'], pilates: ['pilates', 'Pilates'], oppo: ['oppo', 'O meu OPPO'], treinador: ['pilates', 'Pilates'], goal: ['gold', 'Goal 80'], 'gol 80': ['gold', 'Goal 80'], 'golo 80': ['gold', 'Goal 80'], herois: ['herois', 'Heróis'], podcast: ['podcast', 'Podcast'], calendario: ['calendario', 'Calendário'], revisao: ['revisao', 'Revisão'],
   filmes: ['filmes', 'Filmes e séries'], series: ['filmes', 'Filmes e séries'], cinema: ['cinema', 'os filmes em cartaz'],
   personalizar: ['personalizar', 'Personalizar'], livros: ['livros', 'Livros'], biblioteca: ['livros', 'Livros'], dinheiro: ['dinheiro', 'Dinheiro'], financas: ['dinheiro', 'Dinheiro'], despesas: ['dinheiro', 'Dinheiro']
 };
@@ -505,7 +505,7 @@ async function responderUma(frase) {
     const d = dd || (/depois de amanha/.test(n) ? addDays(new Date(), 2) : /amanha/.test(n) ? addDays(new Date(), 1) : new Date());
     return resumoDia(d);
   }
-  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|gold|goal|golo? 80|pilates|treinador|herois|podcast|calendario|revisao|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
+  const sec = n.match(/(?:^|\s)(inicio|painel|diario|instagram|trabalho|tarefas|familia|contactos|saude|gold|goal|golo? 80|pilates|treinador|oppo|herois|podcast|calendario|revisao|filmes|series|cinema|personalizar|livros|biblioteca|dinheiro|financas|despesas)(?:\s|$)/);
   if (sec && (/(abre|abrir|vai|ir|mostra|leva|entra|quero ver|ver)/.test(n) || n.split(' ').length <= 2)) {
     const [r, label] = SECCOES[sec[1]];
     return { text: `A abrir ${label}.`, go: '#/' + r };
