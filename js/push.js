@@ -125,6 +125,8 @@ export async function buildAvisos(now = new Date()) {
     // Goal 80: a pesagem da semana e os controlos pedidos nos exames. Só se usam as datas, e o aviso não diz do que se trata.
     const ks = rows.map(([k]) => String(k)), ult = ks.filter((k) => k.startsWith('gold:peso:')).map((k) => k.slice(10)).sort().at(-1);
     if (ult && ks.includes('gold:perfil') && !ks.includes('gold:semaviso')) for (let n = 1; n <= 8; n++) { const k = keyOf(addDays(fromKey(ult), 7 * n)); add(at(k, '09:00'), 'fp-gs-' + k, 'O teu momento da semana', 'Quando puderes, abre a app. Demora um minuto.', './#/gold'); }
+    // Pilates: a hora e os dias vêm no nome da chave, por isso o aviso funciona com a Saúde trancada. O texto não diz porque treina.
+    ks.filter((k) => /^pilates:aviso:\d{4}-[0-6]+$/.test(k)).forEach((k) => { const h = k.slice(14, 16) + ':' + k.slice(16, 18), ds = k.slice(19); for (let n = 0; n <= 14; n++) { const q = keyOf(addDays(new Date(), n)); if (ds.includes(String((fromKey(q).getDay() + 6) % 7))) add(at(q, h), 'fp-pil-' + q, 'Está na hora da tua aula', 'O teu treinador está à espera, com calma.', './#/pilates'); } });
     ks.filter((k) => k.startsWith('gold:controlo:')).forEach((k) => {
       const q = k.slice(14, 24), id = k.slice(25);
       add(at(keyOf(addDays(fromKey(q), -30)), '10:00'), 'fp-gc30-' + id, 'Falta um mês para uma coisa tua', 'Abre a app para veres e marcares com calma.', './#/gold');
