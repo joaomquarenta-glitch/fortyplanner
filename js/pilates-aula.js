@@ -70,7 +70,7 @@ export function abreAula(aula, { titulo = 'A tua aula' } = {}) {
     function fimDaVolta() {
       const a = aula[i]; if (M().lados === 'troca' && lado === 1) { lado = 2; vibra('feito'); prepara('Muito bem. Agora vira-te e faz o outro lado.'); return; }
       if (serie < a.series) { serie++; lado = 1; vibra('feito'); prepara('Boa. Descansa um pouco. Vem aí mais uma série.'); return; }
-      feitos.add(a.id); vibra('feito'); if (i < aula.length - 1) vai(i + 1); else sai(true);
+      feitos.add(a.id); vibra('feito'); if (i < aula.length - 1) vai(i + 1); else sai(feitos.size >= aula.length * .7);
     }
     function vai(n) { if (n < 0 || n >= aula.length) return; i = n; serie = 1; lado = 1; ultR = ''; vista = 0; prepara(); }
     function bate() {
@@ -99,7 +99,7 @@ export function abreAula(aula, { titulo = 'A tua aula' } = {}) {
     fecha = () => sai(false);
     ov.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) { if (e.target.closest('.pl-sons')) return; if (!$('.pl-sons').hidden) sons(false); mostra(); return; } const p = b.dataset.p; mostra();
-      if (p === 'sai') tentaSair(); else if (p === 'pausa') para(!pausa); else if (p === 'ante') { if (pausa) para(false); vai(Math.max(0, fase === 'prepara' ? i - 1 : i)); } else if (p === 'prox') { if (pausa) para(false); if (i < aula.length - 1) vai(i + 1); else sai(true); }
+      if (p === 'sai') tentaSair(); else if (p === 'pausa') para(!pausa); else if (p === 'ante') { if (pausa) para(false); vai(Math.max(0, fase === 'prepara' ? i - 1 : i)); } else if (p === 'prox') { if (pausa) para(false); if (i < aula.length - 1) vai(i + 1); else sai(feitos.size >= aula.length * .7); }
       else if (p === 'cam') { vista = (vista + 1) % VISTAS.length; cena?.vista(VISTAS[vista][0]); legenda(VISTAS[vista][1] + '. Também podes rodar com o dedo.'); } else if (p === 'som') sons($('.pl-sons').hidden); else if (p === 'fechasom') sons(false);
       else if (b.dataset.op) { if (b.dataset.op === 'voz') { poeVoz(!vozOn()); if (vozOn()) diz('Estou aqui.'); } if (b.dataset.op === 'tons') { tons = !tons; localStorage.setItem('fp-pil-tons', tons ? '1' : '0'); } if (b.dataset.op === 'vibra') { localStorage.setItem('fp-vibra', vibraOn() ? '0' : '1'); vibra('toque'); } pintaSons(); }
       else if ('amb' in b.dataset) { som = b.dataset.amb; localStorage.setItem('fp-pil-som', som); if (!som && soou) { parar(soou); soou = ''; } toca(); pintaSons(); }

@@ -73,7 +73,7 @@ export function retrato(p = {}, exames = [], corpo = {}) {
   let teto = 4, razao = '';
   if (p.medico === 'nao') { teto = 0; razao = 'O teu médico pediu para não fazeres exercício. Respeitamos isso, sem exceções.'; }
   else if (p.medico === 'dif') { teto = 0; razao = 'Quando dois médicos dizem coisas diferentes, vale a opinião de quem te operou, até ele a mudar.'; }
-  else if (preso && lim.exercicio !== 'com-limites' && !alguns) { teto = 0; razao = 'Quem te operou deixou um limite ao exercício. Vale até ele o mudar.'; }
+  else if (preso && ['nao', 'so-caminhar'].includes(lim.exercicio) && !alguns) { teto = 0; razao = 'Quem te operou deixou um limite ao exercício. Vale até ele o mudar.'; }
   else if ([...ids].some((i) => CUIDADOS[i]?.parado) && !ok) { teto = 0; razao = 'Há uma coisa nos teus exames que tem de ser vista pelo médico antes de treinares.'; }
   else if (q === 0) { teto = 0; razao = 'A operação tem menos de 6 semanas. Faz só o que a equipa que te operou mandou.'; }
   else if (coluna && !ok) { teto = 0; razao = 'Com a coluna operada, só começamos com o sim de quem te operou.'; }
