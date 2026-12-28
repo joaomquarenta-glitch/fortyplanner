@@ -94,4 +94,6 @@
   .ed-aviso { bottom: 40px; } .ed-folha { align-items: center; justify-items: center; } .ed-fl { border-radius: 28px; width: 460px; } .ed-ini div { width: 280px; }
 }
 @media (max-height: 560px) and (max-width: 1100px) and (orientation: landscape) { .ed[open] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 340px; } .ed-topo { grid-area: 1 / 1 / 2 / 3; min-height: 48px; padding-block: 2px; } .ed-palco { grid-area: 2 / 1; } .ed-ferr { grid-area: 3 / 1 / 4 / 3; display: flex; border-radius: 0; padding: 0 8px; } .ed-ferr button { min-width: 62px; min-height: 50px; } .ed-painel { grid-area: 2 / 2; min-height: 0; overflow-y: auto; } }
+.ed-painel > * { flex-shrink: 0; }
+@media (max-height: 560px) and (max-width: 1100px) and (orientation: landscape) { .ed-painel { justify-content: flex-start; } .ed-cab, .ed-cab .ed-seg, .ed-painel > .ed-seg { flex-wrap: nowrap; } .ed-cab { overflow-x: auto; } }
 @media (prefers-reduced-motion: reduce) { .ed * { animation-duration: .01s !important; transition-duration: .01s !important; } }

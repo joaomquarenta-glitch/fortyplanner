@@ -60,7 +60,7 @@ function segue(m, im, W, H, r, eps) {
 }
 /** Vê os rostos: devolve as máscaras (pele, cabelo, olhos, dentes, lábios) e os pontos de cada rosto. null se não houver ninguém. */
 export async function rosto(im, cs, diz) {
-  const W = im.width, H = im.height, V = await import('../lib/editor/vision_bundle.mjs'); const F = (await import('../lib/editor/vision_wasm_module_internal.js')).default, fs = { wasmBinaryPath: PASTA + 'vision_wasm_module_internal.wasm' };
+  const W = im.width, H = im.height, V = await import('../lib/editor/vision_bundle.mjs'); const F = (await import('../lib/editor/vision_wasm_module_internal.mjs')).default, fs = { wasmBinaryPath: PASTA + 'vision_wasm_module_internal.wasm' };
   const c = tela(W, H, cs); c.putImageData(im, 0, 0); const cria = async (T, f, o) => { const b = await buf(f, diz); self.ModuleFactory = F; try { return await T.createFromOptions(fs, { baseOptions: { modelAssetBuffer: b, delegate: 'GPU' }, runningMode: 'IMAGE', ...o }); } catch (e) { self.ModuleFactory = F; return T.createFromOptions(fs, { baseOptions: { modelAssetBuffer: b, delegate: 'CPU' }, runningMode: 'IMAGE', ...o }); } };
   caras ||= await cria(V.FaceLandmarker, 'rosto.bin', { numFaces: 6, minFaceDetectionConfidence: .4 }); classes ||= await cria(V.ImageSegmenter, 'pessoa.bin', { outputConfidenceMasks: true, outputCategoryMask: false }); diz?.({ abre: true });
   // Fotografias com rostos pequenos: procura também por partes.

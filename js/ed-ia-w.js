@@ -6,7 +6,7 @@
 import * as ort from '../lib/editor/ort.webgpu.min.mjs';
 const PASTA = new URL('../lib/editor/', import.meta.url).href, GUARDA = 'fortyplanner-editor-1';
 ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = PASTA; ort.env.logLevel = 'error';
-let nome = '', s = null, comGpu = false;
+let nome = '', s = null, comGpu = false, semGpu = false; // semGpu: a placa gráfica já falhou uma vez, não se volta a tentar
 
 async function traz(f, diz) {
   const u = PASTA + f, c = await caches.open(GUARDA).catch(() => null), g = c && await c.match(u); if (g) return g.arrayBuffer();
@@ -17,12 +17,19 @@ async function traz(f, diz) {
 async function modelo(n) {
   if (nome === n) return s; if (s) { await s.release(); s = null; nome = ''; }
   const b = await traz(n + '.bin', (lido, total) => postMessage({ traz: lido, total })); postMessage({ abre: true });
-  const gpu = !!(self.navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
+  const gpu = !semGpu && !!(self.navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
   try { s = await ort.InferenceSession.create(b.slice(0), { executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'] }); comGpu = gpu; }
   catch (e) { if (!gpu) throw e; s = await ort.InferenceSession.create(b, { executionProviders: ['wasm'] }); comGpu = false; }
   nome = n; return s;
 }
-const corre = async (x, d) => { const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, d) }), o = r[s.outputNames[0]], v = await o.getData(); return v; };
+const faz = async (x, d) => { const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, d) }); return r[s.outputNames[0]].getData(); };
+// Algumas placas gráficas param a meio ou devolvem contas estragadas (valores sem número ou fora da escala): nesse caso repete no processador.
+const estragado = (v) => { let a = Infinity, b = -Infinity; for (let i = 0; i < v.length; i += 97) { if (!Number.isFinite(v[i])) return true; if (v[i] < a) a = v[i]; if (v[i] > b) b = v[i]; } return Math.abs(a) > 50 || Math.abs(b) > 50; };
+const corre = async (x, d) => {
+  if (!comGpu) return faz(x, d);
+  try { const v = await faz(x, d); if (!estragado(v)) return v; } catch (e) { /* segue no processador */ }
+  const n = nome; semGpu = true; nome = ''; try { await s.release(); } catch (e) { /* já não existe */ } s = null; await modelo(n); return faz(x, d);
+};
 
 const FAZ = {
   // im: ImageData de 1024 × 1024. Devolve 1024 × 1024 bytes.
