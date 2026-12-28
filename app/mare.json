@@ -1,10 +1,17 @@
 {
- "codigo": 8,
- "nome": "1.7",
- "bytes": 83860575,
- "sha256": "a5cfc7027b6b255116c0ac77d5b738b0f61cf36c388ec2d412c91c0e1abc6520",
+ "codigo": 9,
+ "nome": "1.8",
+ "bytes": 87389592,
+ "sha256": "27bc7620a8bb6d38b1c219b7cb94eb822b907cd21e07ad1665f0348fa5a58830",
  "url": [
-  "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/6c3c979585e450ce23a29af92c9f64e6eedb0672/app/forty-mare.apk"
+  "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/3b3ad588de5758e57903999ba6ebe6dea9281467/app/forty-mare.apk"
  ],
- "mudou": {}
+ "mudou": {
+  "8": {
+   "bytes": 10901941,
+   "url": [
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/3b3ad588de5758e57903999ba6ebe6dea9281467/app/mare-de-8.bin"
+   ]
+  }
+ }
 }
