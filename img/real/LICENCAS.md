@@ -58,9 +58,6 @@ Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um ví
 | novaiorque | 887226973 |
 | paraquedas | 320414281 |
 | paris | 194585192 |
-| pil-ave | 437547657 |
-| pil-gato | 1915412726 |
-| pil-ponte | 1585466572 |
 | pil-respirar | 2083892822 |
 | pilates | 2021267057 |
 | planta | 525880349 |
