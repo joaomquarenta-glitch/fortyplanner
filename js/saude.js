@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { montaValores } from './saude-valores.js';
 import { MESES, TIPOS_DOC, PLURAL, pad, keyOf, fromKey, todayKey, esc, nice, short, daysUntil, whenLabel, ICON, svg, docRow, consultaRow, fichas } from './saude-fichas.js';
+import { abreJuntar } from './saude-juntar.js';
 import { showLock as lockScreen, isUnlocked, lockNow, LOCK_SVG } from './lock.js';
 
 // Saúde: relatórios (exames, análises, operações…), consultas, medicação e registo das tomas.
@@ -89,6 +90,13 @@ export function renderSaude(main) {
 
     const fx = fichas({ main, on, toast, load }), { dlg, openEditor } = fx; freeUrls = fx.freeUrls;
 
+    const juntar = (ficheiros) => abreJuntar({ main, docs: data.docs, toast, load, aMao: () => openEditor('doc'), ficheiros });
+    // Largar PDF em cima da lista também serve.
+    const traz = (e) => st.tab === 'docs' && !main.querySelector('dialog[open]') && [...(e.dataTransfer?.types || [])].includes('Files');
+    on(main, 'dragover', (e) => { if (traz(e)) { e.preventDefault(); $('#sd-body').classList.add('sj-sobre'); } });
+    on(main, 'dragleave', (e) => { if (!main.contains(e.relatedTarget)) $('#sd-body')?.classList.remove('sj-sobre'); });
+    on(main, 'drop', (e) => { if (!traz(e)) return; e.preventDefault(); $('#sd-body').classList.remove('sj-sobre'); if (e.dataTransfer.files.length) juntar([...e.dataTransfer.files]); });
+
     // ---------- Pedaços ----------
     function todayDoses(k = todayKey()) {
       const out = [];
@@ -140,7 +148,7 @@ export function renderSaude(main) {
             <div class="sd-list">${data.consultas.filter((c) => !c.done && c.date >= today).slice(0, 4).map(consultaRow).join('') || '<p class="empty small">Sem consultas marcadas.</p>'}</div>
           </section>
           <section class="card sd-panel sd-wide">
-            <div class="sd-panel-head"><h2 class="card-title">Últimos relatórios</h2><button class="btn ghost small" data-new="doc">Juntar relatório</button></div>
+            <div class="sd-panel-head"><h2 class="card-title">Últimos relatórios</h2><button class="btn ghost small" data-new="doc">Juntar relatórios</button></div>
             <div class="sd-list">${data.docs.slice(0, 5).map(docRow).join('') || '<p class="empty small">Junta aqui os relatórios de exames, análises e operações, em PDF ou fotografia.</p>'}</div>
           </section>
         </div>`;
@@ -157,7 +165,7 @@ export function renderSaude(main) {
             <div class="sd-chips">${['Todos', ...TIPOS_DOC].map((k) => `<button class="chip${st.filter === k ? ' on' : ''}" data-filter="${k}">${k}</button>`).join('')}</div>
             <span class="spacer"></span>
             <input type="search" id="sd-q" placeholder="Procurar…" value="${esc(st.q)}" aria-label="Procurar nos relatórios">
-            <button class="btn small" data-new="doc">${svg(ICON.plus)}Juntar relatório</button>
+            <button class="btn small" data-new="doc">${svg(ICON.plus)}Juntar relatórios</button>
           </div>
           ${years.size ? [...years].map(([y, ds]) => `<div class="sd-year"><h3>${y}</h3><div class="sd-list">${ds.map(docRow).join('')}</div></div>`).join('') : '<p class="empty">Nada encontrado. Junta exames, análises, relatórios de operações ou receitas, em PDF ou fotografia.</p>'}
         </section>`;
@@ -220,9 +228,10 @@ export function renderSaude(main) {
 
     on(main, 'click', async (e) => {
       const t = e.target.closest('button');
-      if (!t || dlg.contains(t)) return;
+      if (!t || t.closest('dialog')) return;
       if (t.dataset.tab) { st.tab = t.dataset.tab; paint(); return; }
       if (t.id === 'sd-lock') { lockNow(); teardown(); showLock(); return; }
+      if (t.dataset.new === 'doc') { juntar(); return; }
       if (t.dataset.new) { openEditor(t.dataset.new); return; }
       if (t.dataset.doc) { fx.abreDoc(data.docs.find((x) => x.id === t.dataset.doc)); return; }
       if (t.dataset.cons) { openEditor('consulta', data.consultas.find((d) => d.id === t.dataset.cons)); return; }
@@ -244,5 +253,5 @@ export function renderSaude(main) {
   }
 
   if (isUnlocked()) showApp(); else showLock();
-  return () => { disposed = true; teardown(); freeUrls(); const d = main.querySelector('#sd-dialog'); if (d && d.open) d.close(); };
+  return () => { disposed = true; teardown(); freeUrls(); const d = main.querySelector('#sd-dialog'); if (d && d.open) d.close(); main.querySelector('.sj')?.close(); };
 }

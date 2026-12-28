@@ -16,7 +16,7 @@ REAL = os.path.join(RAIZ, 'img', 'real')
 LARGO, ALTO = (1920, 1080), (1272, 1514)
 # nome: (x do corte ao alto, y do corte ao largo, segundo inicial, duração)
 CORTES = {
-    'instagram': (.4, .5, 3.6, 6), 'trabalho': (.16, .5, 2, 7), 'reunioes': (.5, .5, 1, 7), 'familia': (.85, .5, 2, 7), 'casa': (.35, .5, 2, 7),
+    'instagram': (.4, .5, 3.6, 6), 'cafe': (.5, .5, 1, 7), 'reunioes': (.5, .5, 1, 7), 'familia': (.85, .5, 2, 7), 'casa': (.35, .5, 2, 7),
     'saude': (.05, .5, 0, 5), 'gold': (.42, .5, 1.5, 6), 'religiao': (.5, .5, 3, 7), 'livros': (.5, .5, 0, 6), 'dinheiro': (.55, .5, 5, 7),
     'mente': (.5, .5, 2, 7), 'sonhos': (.5, .25, 4, 7), 'herois': (.5, .5, 2, 7), 'podcast': (.5, .55, .5, 7), 'calendario': (.5, .55, .5, 6.5),
     'revisao': (.5, .4, 3, 7), 'fotografia': (.98, .5, 1, 7), 'cinema': (.4, .5, 1, 7), 'balanco': (.5, .35, 0, 4.5), 'equilibrio': (.75, .5, 0, 4),
