@@ -54,7 +54,7 @@ export function acharNoExame(texto, titulo = '') {
 // ---------- o que a pessoa pode fazer ----------
 // Os limites que quem operou deixou (chave «corpo:limites», escrita em Saúde > O meu corpo). Mandam sempre, até estar marcado que autorizou.
 const comLimite = (l) => !!l && !l.autorizado && (l.pesoMax != null || ['nao', 'so-caminhar', 'com-limites'].includes(l.exercicio));
-const ZONA = (o) => { const c = /cerv|pesco/i.test(o.zona || ''), l = /lomb|sacr/i.test(o.zona || ''); if (!c && !l) return ''; return (o.material || []).length ? (c ? 'fusaoC' : 'fusaoL') : 'operada'; };
+const ZONA = (o) => { const c = /cerv|pesco/i.test(o.zona || ''), l = /lomb|sacr/i.test(o.zona || ''); if (!c && !l) return ''; return ['caixa', 'placa', 'parafusos', 'outro'].includes(o.montagem) || (o.montagem !== 'nada' && (o.material || '').length) ? (c ? 'fusaoC' : 'fusaoL') : 'operada'; };
 const QUANDO = { s6: 0, s12: 1, m12: 2, a1: 3 };
 /** Junta exames e respostas num retrato: cuidados ativos, movimentos que saem, fase mais alta e porquê. */
 export function retrato(p = {}, exames = [], corpo = {}) {
