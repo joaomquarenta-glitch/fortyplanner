@@ -13,3 +13,13 @@ Foram filtradas, niveladas e postas em laço por `tools/sons.py`. São parte da 
 | lareira | nature/campfire |
 | passaros | animals/birds |
 | grilos | animals/crickets |
+
+## Maré (android/mare/res/raw, feitos por `android/mare/som.py`)
+
+| Ficheiro | Gravações |
+|---|---|
+| ondas | Adobe Stock (gratuito) 1925596037, 1925588919, 608869734, 1925592171 |
+| sol_ondas | Adobe Stock (gratuito) 1925592171, 1925586098, 1925596037 |
+| chuva_som | rain/light-rain (sounds-for-focus) |
+| chuva_trovoada | rain/heavy-rain e rain/thunder (sounds-for-focus); Adobe Stock (gratuito) 1925599230, 2261413000, 1925598472, 601812260 |
+| lua_musica | Adobe Stock (gratuito) 593919403, «First Light»; os sinos são gerados |

@@ -21,10 +21,10 @@ abstract class Filme extends Cena {
     Filme(Context c, int qual, int video) { super(c); this.qual = qual; this.video = video; volta = VOLTAS[qual]; }
 
     @Override protected void pausa() { mao.removeCallbacks(acerta); if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
-    @Override protected void toca() { if (pronto && visivel) try { filme.start(); vel = 1; saltou = 0; mao.removeCallbacks(acerta); if (volta > 0) mao.post(acerta); } catch (IllegalStateException e) { solta(); } }
+    @Override protected void toca() { if (pronto && visivel) try { filme.start(); vel = 1; saltou = 0; saltos = certos = 0; mao.removeCallbacks(acerta); if (volta > 0) mao.post(acerta); } catch (IllegalStateException e) { solta(); } }
 
     // ---------- As ondas a par do som ----------
-    private float vel = 1; private long saltou;
+    private float vel = 1; private long saltou; private int saltos, certos;
     /** O som manda. Um desacerto grande resolve-se com um salto; um pequeno, com o filme um nada mais depressa ou mais devagar, que não se nota. */
     private final Runnable acerta = new Runnable() { @Override public void run() {
         if (!visivel || !pronto) return;
@@ -33,9 +33,11 @@ abstract class Filme extends Cena {
             if (s >= 0) {
                 float falta = (s - filme.getCurrentPosition() / 1000f) % volta; if (falta > volta / 2) falta -= volta; else if (falta < -volta / 2) falta += volta;
                 long agora = android.os.SystemClock.uptimeMillis();
-                if (Math.abs(falta) > .7f) { if (saltou == 0 || agora - saltou > 6000) { saltou = agora; filme.seekTo((long) (((s + .12f) % volta) * 1000), MediaPlayer.SEEK_CLOSEST); } }
+                certos = Math.abs(falta) < .3f ? certos + 1 : 0; if (certos > 8) saltos = 0;
+                // se o som anda aos soluços, ao fim de quatro saltos deixa-se o filme em paz
+                if (Math.abs(falta) > .7f) { if (saltos < 4 && (saltou == 0 || agora - saltou > 6000)) { saltos++; saltou = agora; filme.seekTo((long) (((s + .12f) % volta) * 1000), MediaPlayer.SEEK_CLOSEST); } }
                 else if (Math.abs(falta) > .04f) v = 1 + Math.max(-.08f, Math.min(.08f, falta * .4f));
-                if (android.util.Log.isLoggable("Mare", android.util.Log.DEBUG)) android.util.Log.d("Mare", "falta " + falta + " vel " + v);
+                if (android.util.Log.isLoggable("Mare", android.util.Log.DEBUG)) android.util.Log.d("Mare", "som " + s + " filme " + filme.getCurrentPosition() + " falta " + falta + " vel " + v);
             }
             if (Math.abs(v - vel) > .004f && filme.isPlaying()) { filme.setPlaybackParams(filme.getPlaybackParams().setSpeed(v)); vel = v; }
         } catch (RuntimeException e) { /* o filme segue no seu passo */ }
