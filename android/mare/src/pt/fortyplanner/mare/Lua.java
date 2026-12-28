@@ -94,6 +94,7 @@ final class Lua extends Cena implements SensorEventListener {
     } };
     private int vez;
     @Override public void onSurfaceChanged(GL10 g, int w, int h) { super.onSurfaceChanged(g, w, h); vez = getDisplay() == null ? 0 : getDisplay().getRotation(); tenho = false; }
+    @Override float fundura() { return 0; }
     @Override protected void toca() { tenho = false; if (inclina != null) sensores.registerListener(this, inclina, SensorManager.SENSOR_DELAY_GAME); mao.removeCallbacks(pulsa); mao.post(pulsa); }
     @Override protected void pausa() { sensores.unregisterListener(this); mao.removeCallbacks(pulsa); }
     @Override public void onSensorChanged(SensorEvent e) {

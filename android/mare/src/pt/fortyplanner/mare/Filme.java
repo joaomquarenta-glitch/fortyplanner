@@ -53,6 +53,14 @@ abstract class Filme extends Cena {
     } };
     @Override float momento() { try { return pronto && volta > 0 ? filme.getCurrentPosition() / 1000f : 0; } catch (IllegalStateException e) { return 0; } }
 
+    private float lidoEm; private long lido;
+    /** O mesmo, para perguntar em cada desenho: só vai ao leitor duas vezes por segundo e conta o resto. */
+    protected float segundo() {
+        long t = android.os.SystemClock.uptimeMillis();
+        if (lido == 0 || t - lido > 500) { try { MediaPlayer f = filme; lidoEm = pronto && f != null ? f.getCurrentPosition() / 1000f : 0; } catch (RuntimeException e) { lidoEm = 0; } lido = t; }
+        return volta > 0 ? (lidoEm + (t - lido) / 1000f) % volta : lidoEm;
+    }
+
     // ---------- O filme nunca fica parado ----------
     /** Se o filme devia estar a andar e não chega nenhuma imagem, recomeça com uma superfície nova. */
     private final Runnable guarda = new Runnable() { @Override public void run() {

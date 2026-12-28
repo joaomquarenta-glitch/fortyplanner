@@ -44,8 +44,14 @@ final class Mar extends Filme {
         preparaFilme(tex[0]);
     }
 
+    private float antes = -1;
+    /** As ondas que caem em cada volta do filme (mar() em som.py) sentem-se na mão. */
+    private void ondas() {
+        float s = Som.relogio(0), t = s < 0 ? -1 : s % VOLTAS[0]; if (t >= 0 && antes >= 0) { if (passou(antes, t, .45f)) rola(.55f); else if (passou(antes, t, 7)) rola(1); } antes = t;
+    }
+    @Override boolean vibra() { return true; }
     @Override public void onDrawFrame(GL10 g) {
-        imagem();
+        imagem(); ondas();
         float[] l = luz;
         GLES20.glUniform1f(u("sobe"), largura > altura ? Math.min(1340, 50 + sobe * 3050) : sobe * ECRA); GLES20.glUniform1f(u("topo"), topo); poeTela();
         GLES20.glUniform3f(u("ca"), l[0], l[1], l[2]); GLES20.glUniform3f(u("cm"), l[3], l[4], l[5]); GLES20.glUniform3f(u("cf"), l[6], l[7], l[8]); GLES20.glUniform1f(u("k"), l[9]); GLES20.glUniform1f(u("vivo"), hdr ? 1 : 0); GLES20.glUniform1f(u("forte"), forte);

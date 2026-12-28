@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Sentir na mão os trovões, as ondas e os estouros. O sistema dá-a sem perguntar. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- O botão «Atualizar»: descarregar a versão nova e instalá-la por cima. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

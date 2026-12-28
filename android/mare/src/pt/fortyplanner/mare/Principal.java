@@ -279,7 +279,18 @@ public class Principal extends Activity {
             else if (aVista) muda(qual); else p.edit().putInt("cena", qual).apply();
         });
     }
-    private String[] cenarios() { String[] n = Cena.NOMES.clone(); for (int i = 0; i < n.length; i++) if (!Cena.ha(this, i)) n[i] += "  (descarregar " + Cena.PACOTES[i].peso() + ")"; return n; }
+    private String[] cenarios() {
+        String[] n = new String[Cena.NOMES.length + 1]; boolean s = Sozinho.ligado(this); n[0] = (s ? "✓ " : "") + "Automático, pela hora e pelo tempo";
+        for (int i = 0; i < Cena.NOMES.length; i++) n[i + 1] = (!s && i == qual ? "✓ " : "") + Cena.NOMES[i] + (Cena.ha(this, i) ? "" : "  (descarregar " + Cena.PACOTES[i].peso() + ")");
+        return n;
+    }
+    private void sozinho() { Sozinho.liga(this, true); segue(); aviso("O cenário passa a mudar sozinho, pela hora e pelo tempo em Lisboa, entre os que já tens no telemóvel."); }
+    /** No modo automático, muda para o cenário que a hora e o tempo pedem. Não troca com uma palavra aberta nem a meio de um som. */
+    private void segue() {
+        if (!Sozinho.ligado(this) || !aVista) return;
+        int q = Cena.escolhida(this); if (q != qual && aberta < 0 && !Som.ligado()) muda(q);
+        Sozinho.ve(this, this::segue);
+    }
     /** A cor que se vê durante o instante em que o cenário ainda não desenhou. */
     private void janela() { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Cena.CORES[qual])); }
     private float linha() { return tudo.getHeight() / u; }
@@ -409,8 +420,9 @@ public class Principal extends Activity {
     private void menu() {
         List<String> linhas = new ArrayList<>(); List<Runnable> faz = new ArrayList<>();
         if (temSom()) { linhas.add(cena.frases()[Som.ligado() ? 2 : 1]); faz.add(() -> ouve(!Som.ligado())); }
-        linhas.add("Mudar de cenário"); faz.add(() -> new AlertDialog.Builder(this).setTitle("Cenário").setItems(cenarios(), (d, k) -> muda(k)).show());
+        linhas.add("Mudar de cenário"); faz.add(() -> new AlertDialog.Builder(this).setTitle("Cenário").setItems(cenarios(), (d, k) -> { if (k == 0) sozinho(); else { Sozinho.liga(this, false); muda(k - 1); } }).show());
         linhas.add("Pôr no ecrã bloqueado"); faz.add(this::noBloqueado);
+        if (cena.vibra()) { boolean v = p.getBoolean("vibra", true); linhas.add((v ? "Desligar" : "Ligar") + " a vibração com o som"); faz.add(() -> p.edit().putBoolean("vibra", !v).apply()); }
         linhas.add("Voltar ao ecrã da OPPO"); faz.add(this::escolheInicial);
         linhas.add("Definições do telemóvel"); faz.add(() -> startActivity(new Intent(Settings.ACTION_SETTINGS)));
         if (cena.temForte()) { linhas.add((brilho() ? "Desligar" : "Ligar") + " o brilho forte " + cena.frases()[0]); faz.add(() -> { p.edit().putBoolean("brilho", !brilho()).apply(); cena.querForte(brilho()); }); }
@@ -440,7 +452,7 @@ public class Principal extends Activity {
     private final BroadcastReceiver tempo = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; vaiPara(false); }
-            else { relogio(); lePassos(); }
+            else { relogio(); lePassos(); segue(); }
         }
     };
     @Override protected void onStart() {
@@ -448,7 +460,8 @@ public class Principal extends Activity {
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED); f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_TIME_CHANGED); f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(tempo, f);
         relogio(); poeRecados(); cena.garante(); cena.mostra(); lePassos();
-        int quer = p.getInt("cena", 0); if (quer != qual && quer < Cena.NOMES.length) { if (Cena.ha(this, quer)) h.post(() -> muda(quer)); else if (!Pacote.ocupado() && !Versao.ocupado()) traz(quer); }
+        if (Sozinho.ligado(this)) h.post(this::segue);
+        int quer = p.getInt("cena", 0); if (!Sozinho.ligado(this) && quer != qual && quer < Cena.NOMES.length) { if (Cena.ha(this, quer)) h.post(() -> muda(quer)); else if (!Pacote.ocupado() && !Versao.ocupado()) traz(quer); }
         Versao.ecra = ecra; poeVersao(); if (Versao.pergunta != null) ecra.confirma(); Versao.espreita(this);
         long eu = Versao.esta(this).getLongVersionCode(), antes = p.getLong("versao", 0); if (eu != antes) { p.edit().putLong("versao", eu).apply(); if (antes != 0) aviso("Maré atualizada para a versão " + Versao.esta(this).versionName + "."); }
         if (aAutorizar) { aAutorizar = false; if (getPackageManager().canRequestPackageInstalls()) Versao.atualiza(this); }

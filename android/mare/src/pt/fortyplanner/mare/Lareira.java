@@ -21,6 +21,7 @@ final class Lareira extends Filme {
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender, o lume pega e sobe até à carga que há. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1], a[2] * .35f, a[3]}; }
+    @Override float brilho() { return 4; }
     @Override float fundo() { return lugar[1] + PEDRA; }
     @Override String[] frases() { return new String[]{"das chamas", "Ouvir a lareira", "Calar a lareira", "Toca no lume para o ouvires"}; }
 

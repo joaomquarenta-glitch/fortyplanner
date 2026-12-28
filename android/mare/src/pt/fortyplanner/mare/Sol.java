@@ -41,8 +41,11 @@ final class Sol extends Filme {
         preparaFilme(tex[0]);
     }
 
+    private float antes = -1;
+    @Override boolean vibra() { return true; }
+    @Override float brilho() { return 4; }
     @Override public void onDrawFrame(GL10 g) {
-        imagem();
+        imagem(); float s = Som.relogio(2), t = s < 0 ? -1 : s % VOLTAS[2]; if (t >= 0 && antes >= 0 && passou(antes, t, .2f)) rola(.6f); antes = t; // a onda que cai em cada volta (sol() em som.py)
         float[] l = lugar;
         poeTela(); GLES20.glUniform1f(u("forte"), forte);
         GLES20.glUniform1f(u("tempo"), android.os.SystemClock.uptimeMillis() % 86400000 / 1000f);

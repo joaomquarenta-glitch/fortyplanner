@@ -28,4 +28,5 @@ Foram filtradas, niveladas e postas em laço por `tools/sons.py`. São parte da 
 | cascata (fio, caudal) | nature/river, animals/birds (sounds-for-focus); Adobe Stock (gratuito) 601786608, 601812709, 601795913 |
 | nuvens (brisa, cumes) | nature/wind, nature/howling-wind (sounds-for-focus); Adobe Stock (gratuito) 1925602541 |
 | neve (abrigo, tempestade) | nature/campfire, nature/wind, nature/howling-wind (sounds-for-focus); Adobe Stock (gratuito) 1925602541 |
+| fogo (s0 a s3) | Adobe Stock (gratuito) 2261408970, 1925616596, 1925620899, 601813213; crepitar tirado do som da filmagem 298951187 |
 | lua_musica | Adobe Stock (gratuito) 593919403, «First Light»; os sinos são gerados |

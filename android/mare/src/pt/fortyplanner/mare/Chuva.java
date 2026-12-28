@@ -21,6 +21,7 @@ final class Chuva extends Filme {
             {37.7f, 0, 640, 1, 1}, {52, 2, 640, .95f, 1}, {55.3f, -1, 500, .35f, 1}, {61.5f, 1, 760, 1, -1}, {62.65f, 1, 760, .55f, -1}, {66.7f, -1, 350, .40f, 1}, {69.15f, -1, 480, .50f, 1},
             {75, 3, 900, .95f, -1}, {78.4f, -1, 700, .35f, 1}, {84, -1, 400, .32f, 1}, {87, -1, 300, .42f, 1}};
     private final int[] tex = new int[4];
+    private float relogioSom = -1;
     private final long nasceu = SystemClock.uptimeMillis();
     private volatile float[] lugar = {1010, 1, 1755, 1}; // horizonte, carga, onde começam as palavras, se as há
 
@@ -33,6 +34,8 @@ final class Chuva extends Filme {
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender, a chuva engrossa até à carga que há. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1] * .55f, a[2], a[3]}; }
+    @Override boolean vibra() { return true; }
+    @Override float brilho() { return 3; }
     @Override float fundo() { return lugar[2]; }
     @Override String[] frases() { return new String[]{"dos relâmpagos", "Ouvir a chuva", "Calar a chuva", "Toca na chuva para a ouvires"}; }
 
@@ -55,6 +58,8 @@ final class Chuva extends Filme {
         imagem();
         float[] l = lugar; float relogio = (SystemClock.uptimeMillis() - nasceu) % 3600000 / 1000f, som = Som.relogio(3), agora = som >= 0 ? som % VOLTA : (relogio + 6) % VOLTA;
         // a trovoada afasta-se com a carga, na imagem e no som: primeiro deixam de se ver os raios, depois os clarões
+        if (som >= 0 && relogioSom >= 0 && Som.trovoada(l[1]) > .1f) for (float[] e : CEU) if (passou(relogioSom, agora, e[0] + .06f)) { bate(e[3] * Som.trovoada(l[1])); break; }
+        relogioSom = som >= 0 ? agora : -1;
         float raio = 0, clarao = 0, perto = Som.trovoada(l[1]), nitido = Math.max(0, Math.min(1, (perto - .12f) / .33f)); float[] este = CEU[0];
         if (perto > .01f && ValueAnimator.areAnimatorsEnabled()) for (float[] e : CEU) {
             float t = agora - e[0]; if (t < 0 || t > 2.5f) continue;

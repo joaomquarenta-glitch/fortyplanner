@@ -29,10 +29,12 @@ public final class Som extends Service {
     private MediaPlayer toca, junta; // junta: a trovoada, que segue a bateria
     private Coluna coluna;
     private float carga = 1;
+    private boolean escuta; private int festa; // festa: a gravação do Fogo que está a tocar
     private static MediaPlayer mestre; private static int deQuem = -1;
     private static long lido; private static float em = -1;
     private final BroadcastReceiver bateria = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; poeVolume();
+        if (qual == Fogo.CENA && ligado && toca != null && Fogo.festa(carga) != festa) { festa = Fogo.festa(carga); vai(0, 1200, () -> comeca(qual, em(), android.os.SystemClock.uptimeMillis())); }
     } };
     private MediaSession sessao;
     private AudioFocusRequest vez;
@@ -81,15 +83,17 @@ public final class Som extends Service {
         if (toca != null) vai(0, 350, () -> comeca(nova, momento, pedido)); else comeca(nova, momento, pedido);
         return START_NOT_STICKY;
     }
+    private float em() { try { return toca == null ? 0 : toca.getCurrentPosition() / 1000f; } catch (IllegalStateException e) { return 0; } }
     private void comeca(int nova, float momento, long pedido) {
-        larga(); qual = nova; volume = 0; int sala = getSystemService(AudioManager.class).generateAudioSessionId();
+        larga(); qual = nova; volume = 0; carga = Cena.bateria(this); festa = Fogo.festa(carga); int sala = getSystemService(AudioManager.class).generateAudioSessionId();
         toca = leitor(nova, 0, sala);
         if (toca == null) { acaba(); return; }
         coluna = new Coluna(sala, toca);
         toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(true); toca.setVolume(0, 0);
         if (Cena.VOLTAS[nova] > 0) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
         toca.start();
-        if ((junta = leitor(nova, 1, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); }
+        if ((junta = leitor(nova, 1, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); }
+        if (junta != null || nova == Fogo.CENA) { registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); escuta = true; }
         manda(junta != null && Cena.VOLTAS[nova] == 0 ? junta : toca, nova);
         ligado = true; vai(1, 1400, null);
     }
@@ -100,7 +104,7 @@ public final class Som extends Service {
         if (f == null) { int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, TIPO, sala); }
         if (n >= f.length || !Cena.ha(this, cena)) return null;
         MediaPlayer m = new MediaPlayer();
-        try { m.setAudioAttributes(TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
+        try { m.setAudioAttributes(TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, cena == Fogo.CENA ? "s" + festa + ".ogg" : f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
     }
 
     private Notification aviso(int cena) {
@@ -126,7 +130,7 @@ public final class Som extends Service {
         try { if (toca != null) toca.setVolume(c, c); if (junta != null) junta.setVolume(t, t); } catch (IllegalStateException e) { /* já parou */ }
     }
     private void cala() { ligado = false; vai(0, 500, this::acaba); }
-    private void larga() { manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (junta != null) { unregisterReceiver(bateria); junta.release(); junta = null; } }
+    private void larga() { manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (escuta) { unregisterReceiver(bateria); escuta = false; } if (junta != null) { junta.release(); junta = null; } }
     private void acaba() { ligado = false; larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onDestroy() {
         ligado = false; if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();

@@ -11,6 +11,13 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.view.Display;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -31,22 +38,23 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
-    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira", "Lisboa à noite", "Aurora boreal", "Cascata", "Mar de nuvens", "Neve"};
-    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira", "Lisboa à noite", "A aurora boreal", "A cascata", "O vento nas nuvens", "A neve"};
-    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0, 0, 0, 0, 0};
+    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira", "Lisboa à noite", "Aurora boreal", "Cascata", "Mar de nuvens", "Neve", "Fogo de artifício"};
+    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira", "Lisboa à noite", "A aurora boreal", "A cascata", "O vento nas nuvens", "A neve", "O fogo de artifício"};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0, 0, 0, 0, 0, 0};
     /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
-    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0, 0, 0, 0, 0, 0};
+    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0, 0, 0, 0, 0, 0, 0};
     /** Segundos de uma volta do filme, nos cenários em que as ondas caem com o som: a gravação dura um número certo de voltas. */
-    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f, Lisboa.VOLTA, Aurora.VOLTA, 0, 0, 0};
-    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306, 0xFF05070E, 0xFF030A10, 0xFF0A0F10, 0xFF1A2240, 0xFF090D19};
+    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f, Lisboa.VOLTA, Aurora.VOLTA, 0, 0, 0, Fogo.VOLTA};
+    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306, 0xFF05070E, 0xFF030A10, 0xFF0A0F10, 0xFF1A2240, 0xFF090D19, 0xFF050409};
     /** Os cenários que se descarregam, com o nome dos ficheiros do som: o primeiro ouve-se sempre, o segundo cresce com a carga. */
     static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1df2df8ff2457480e488917e275b80b5204a8290", 29291794, "658a9cdd1cae8bcd748fe5693dffc55a418052a797b7982b19b6beca434e10f0"),
             new Pacote("lisboa", "f79b51f00f3f412e758ef8a6f26b0b21993f2a7b", 5881543, "05fe1b30646914de35a2b5f577f1475f4133a65155c423e040bbdbacdaf09db4"),
             new Pacote("aurora", "68274b16087fbc244165cf40cb9ab805b310249b", 24181221, "76864b576b4c346366886b3e9d7a5fb189f69967cffcbf46d3ffefc3bb38a49b"),
             new Pacote("cascata", "e854b4084d4f65c4ec1c815688c533756dbafb19", 38180840, "ffb221af0dea163095f695c793b5945f706cb9500912c506b146db286235ea16"),
             new Pacote("nuvens", "3a9560aebfc6589dda5e898b84bcb3a046bfb36b", 43227154, "4770e7e11dca59078244298184df6992ee030ab35bca1a97172c67261c19cd9a"),
-            new Pacote("neve", "3a9560aebfc6589dda5e898b84bcb3a046bfb36b", 15175048, "f18a24dcdb552a06952360a44aa6a130a36f5817c132561d9cb29765752f0406")};
-    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}, {"rio.ogg", "cidade.ogg"}, {"noite.ogg", "aurora.ogg"}, {"fio.ogg", "caudal.ogg"}, {"brisa.ogg", "cumes.ogg"}, {"abrigo.ogg", "tempestade.ogg"}};
+            new Pacote("neve", "3a9560aebfc6589dda5e898b84bcb3a046bfb36b", 15175048, "f18a24dcdb552a06952360a44aa6a130a36f5817c132561d9cb29765752f0406"),
+            new Pacote("fogo", "dfb024e6947d2327ac91f81dd1f7cb40f71223b7", 89055110, "bc6c80128a7dc7f3d8432dece8c881637bf8599ed9ccbc5f49c6f5c776f368f8")};
+    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}, {"rio.ogg", "cidade.ogg"}, {"noite.ogg", "aurora.ogg"}, {"fio.ogg", "caudal.ogg"}, {"brisa.ogg", "cumes.ogg"}, {"abrigo.ogg", "tempestade.ogg"}, {"s0.ogg"}}; // o Fogo escolhe a gravação pela carga (Som.leitor)
     /** A carga verdadeira logo ao abrir, para nenhum cenário começar a 100% e só depois ir para o sítio. */
     static float bateria(Context c) {
         android.content.Intent i = c.getApplicationContext().registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (i == null) return 1;
@@ -54,11 +62,11 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
     /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
-    static int escolhida(Context c) { int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
-    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : qual == 5 ? new Lisboa(c) : qual == 6 ? new Aurora(c) : qual == 7 ? new Cascata(c) : qual == 8 ? new Nuvens(c) : qual == 9 ? new Neve(c) : new Mar(c); }
+    static int escolhida(Context c) { if (Sozinho.ligado(c)) return Sozinho.qual(c); int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : qual == 5 ? new Lisboa(c) : qual == 6 ? new Aurora(c) : qual == 7 ? new Cascata(c) : qual == 8 ? new Nuvens(c) : qual == 9 ? new Neve(c) : qual == 10 ? new Fogo(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;
-    static final String VERTICE = "attribute vec2 p; varying vec2 q; void main(){ q=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }";
+    static final String VERTICE = "attribute vec2 p; varying vec2 q; uniform vec4 olha; void main(){ q=vec2(.5)+vec2(p.x,-p.y)*(.5-olha.zw)+olha.xy; gl_Position=vec4(p,0.,1.); }";
     /** Um cenário que desenha noutra superfície, a do fundo animado. */
     static Cena fora(Context c, int qual, SurfaceHolder s) { emprestada = s; try { return nova(c, qual); } finally { emprestada = null; } }
     private static SurfaceHolder emprestada; // só durante a construção, que já pede a superfície
@@ -95,8 +103,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     protected void pausa() { }
 
     // ---------- Brilho e cor do ecrã ----------
-    /** Quanto a espuma pode passar do branco normal, em ecrãs HDR. */
-    private static final float BRILHO = 2f;
+    /** Quantas vezes a luz mais forte pode passar do branco normal, em ecrãs HDR. O ecrã dá o que tiver de folga. */
+    float brilho() { return 2; }
     protected volatile boolean hdr;   // o ecrã aceita cores e brilho acima do normal
     protected volatile float forte = 1;
     private boolean querForte = true;
@@ -144,8 +152,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     private void mede() {
         if (!hdr || Build.VERSION.SDK_INT < 34 || getDisplay() == null) { forte = 1; return; }
         boolean sim = querForte && !getContext().getSystemService(PowerManager.class).isPowerSaveMode();
-        forte = sim ? (float) Math.pow(Math.max(1, Math.min(BRILHO, getDisplay().getHdrSdrRatio())), 1 / 2.2) : 1;
-        SurfaceControl sc = getSurfaceControl(); float pede = sim ? BRILHO : 1;
+        forte = sim ? (float) Math.pow(Math.max(1, Math.min(brilho(), getDisplay().getHdrSdrRatio())), 1 / 2.2) : 1;
+        SurfaceControl sc = getSurfaceControl(); float pede = sim ? brilho() : 1;
         if (sc != null && sc.isValid()) new SurfaceControl.Transaction().setExtendedRangeBrightness(sc, pede, pede).apply();
         requestRender();
     }
@@ -161,8 +169,62 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
     @Override public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int a) { super.surfaceChanged(h, f, w, a); mao.post(() -> { if (visivel) { escuta(true); ritmo(false); } }); }
 
-    void mostra() { visivel = true; onResume(); toca(); requestRender(); }
-    void esconde() { visivel = false; escuta(false); pausa(); onPause(); }
+    // ---------- A mão ----------
+    private Vibrator mao() {
+        if (outra != null || !visivel || !Som.ligado() || !getContext().getSharedPreferences("mare", 0).getBoolean("vibra", true)) return null;
+        Vibrator v = getContext().getSystemService(VibratorManager.class).getDefaultVibrator(); return v.hasVibrator() ? v : null;
+    }
+    /** Uma onda a rebentar: cresce, rola e desfaz-se. */
+    protected void rola(float forca) {
+        Vibrator v = mao(); if (v == null || !v.hasAmplitudeControl()) return;
+        long[] t = new long[14]; int[] a = new int[14]; java.util.Arrays.fill(t, 70);
+        for (int i = 0; i < 14; i++) { float x = i < 3 ? (i + 1) / 3f : (float) Math.exp(-(i - 2) / 4.2f); a[i] = Math.max(1, Math.round(150 * forca * x * (i % 2 == 0 ? 1 : .7f))); }
+        v.vibrate(VibrationEffect.createWaveform(t, a, -1));
+    }
+    /** Um toque na mão, de 0 a 1, no instante em que se ouve um trovão, um estouro ou uma onda. Só no ecrã inicial e com o som ligado. */
+    protected void bate(float forca) {
+        Vibrator v = mao(); if (v == null) return;
+        float f = Math.max(.05f, Math.min(1, forca)); VibrationEffect e;
+        if (v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD, VibrationEffect.Composition.PRIMITIVE_LOW_TICK))
+            e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, f).addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, f * .5f, 40).addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, f * .25f, 70).compose();
+        else if (v.hasAmplitudeControl()) { int a = Math.round(255 * f); e = VibrationEffect.createWaveform(new long[]{35, 60, 110}, new int[]{a, Math.max(1, a / 3), Math.max(1, a / 9)}, -1); }
+        else e = VibrationEffect.createOneShot(Math.round(15 + 30 * f), VibrationEffect.DEFAULT_AMPLITUDE);
+        v.vibrate(e);
+    }
+    /** Se este cenário se sente na mão. */
+    boolean vibra() { return false; }
+    /** Se o instante «quando» ficou entre os dois desenhos; numa volta nova ou depois de um salto não conta. */
+    protected static boolean passou(float antes, float agora, float quando) { return antes < quando && quando <= agora && agora - antes < .4f; }
+
+    // ---------- Profundidade ----------
+    /** Quanto o cenário pode deslizar por trás das palavras quando se inclina o telemóvel, em partes da largura. A Lua tem a sua maneira. */
+    float fundura() { return .014f; }
+    private static final float VAI = .055f; // quanto se inclina até ao fim do curso
+    private volatile float ix, iy; private float dx, dy, cx, cy; private boolean centro; private long sentiu, olhou; private volatile int vez;
+    private final SensorEventListener inclina = new SensorEventListener() {
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+        @Override public void onSensorChanged(SensorEvent e) {
+            float x = e.values[0] / 9.81f, y = e.values[1] / 9.81f, z = x; // o sensor não roda com o ecrã
+            if (vez == 1) { x = -y; y = z; } else if (vez == 3) { x = y; y = -z; } else if (vez == 2) { x = -x; y = -y; }
+            if (!centro) { centro = true; cx = x; cy = y; sentiu = e.timestamp; }
+            float volta = 1 - (float) Math.exp(-Math.max(0, Math.min(.2f, (e.timestamp - sentiu) / 1e9f)) / 7f); sentiu = e.timestamp; // pelo tempo: cada telemóvel manda leituras ao seu ritmo
+            cx += (x - cx) * volta; cy += (y - cy) * volta; // a posição em que o seguras passa a ser o centro
+            ix = curso((x - cx) * .30f); iy = curso((cy - y) * .30f); if (Math.abs(ix - dx) + Math.abs(iy - dy) > .04f) requestRender();
+        }
+    };
+    private static float curso(float v) { v /= VAI * 2; return v / (float) Math.sqrt(1 + v * v); } // nunca bate no fim, abranda até lá
+    private void sente(boolean liga) {
+        SensorManager m = getContext().getSystemService(SensorManager.class); m.unregisterListener(inclina); if (!liga || fundura() == 0 || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        Sensor s = m.getDefaultSensor(Sensor.TYPE_GRAVITY); centro = false; if (s != null) m.registerListener(inclina, s, SensorManager.SENSOR_DELAY_GAME, mao);
+    }
+    private void olha() {
+        float f = fundura(); if (f == 0) return;
+        long t = android.os.SystemClock.uptimeMillis(); float k = 1 - (float) Math.exp(-Math.min(100, t - olhou) / 110f); olhou = t; dx += (ix - dx) * k; dy += (iy - dy) * k;
+        float g = f * largura / Math.max(1, altura); GLES20.glUniform4f(u("olha"), dx * f, dy * g, f, g); if (Math.abs(ix - dx) + Math.abs(iy - dy) > .04f) requestRender();
+    }
+
+    void mostra() { visivel = true; sente(true); onResume(); toca(); requestRender(); }
+    void esconde() { visivel = false; sente(false); escuta(false); pausa(); onPause(); }
 
     protected void compila(String ponto) {
         prog = GLES20.glCreateProgram();
@@ -204,7 +266,7 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
     /** O tamanho do ecrã nas medidas do cenário: o lado mais curto tem sempre 1272 pontos. */
-    protected void poeTela() { float k = LARGO / Math.min(largura, altura); GLES20.glUniform2f(u("tela"), largura * k, altura * k); }
+    protected void poeTela() { float k = LARGO / Math.min(largura, altura); GLES20.glUniform2f(u("tela"), largura * k, altura * k); olha(); }
     protected int u(String n) { return GLES20.glGetUniformLocation(prog, n); }
-    @Override public void onSurfaceChanged(GL10 g, int w, int h) { largura = w; altura = h; GLES20.glViewport(0, 0, w, h); }
+    @Override public void onSurfaceChanged(GL10 g, int w, int h) { largura = w; altura = h; Display d = getDisplay(); vez = d == null ? 0 : d.getRotation(); centro = false; GLES20.glViewport(0, 0, w, h); }
 }

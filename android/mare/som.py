@@ -9,6 +9,7 @@ aurora/noite.ogg e aurora.ogg  Mar ao longe com uma nota grave; e a música, que
 cascata/fio.ogg e caudal.ogg  Água a correr entre pedras, com pássaros ao longe; e o caudal grande, que cresce com a carga
 nuvens/brisa.ogg e cumes.ogg  O vento manso; e o vento nos cumes, que cresce com a carga. As rajadas são as mesmas que empurram as nuvens (Nuvens.java)
 neve/abrigo.ogg e tempestade.ogg  A noite quase calada, com a lareira dentro da cabana; e a tempestade, que cresce com a carga, com as mesmas rajadas
+fogo/s0.ogg a s3.ogg  Uma por festa, da mais pequena ao grande final: um estouro em cada estouro da filmagem, com os segundos de Fogo.java
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -201,6 +202,28 @@ def nuvens():
     p = sum((1 if k % 2 else -1) * .6 * np.tanh(((t - c + n / 2) % n - n / 2) / d) * np.exp(-(((t - c + n / 2) % n - n / 2) / (d * 2)) ** 2) for k, (c, d, f) in enumerate(RAJADAS))
     o = lado(u / rms(u) * (.16 + r ** 1.3)[:, None], p.clip(-.7, .7)) * db(-24) + g / rms(g) * db(-29) * (.35 + .8 * r)[:, None]; grava(o.astype('f4'), 'nuvens/cumes.ogg', -23)
 
+def festa():
+    """Uma gravação por festa: cada estouro da filmagem (tabela de Fogo.java) tem o seu, no mesmo instante e do mesmo lado."""
+    import re; j = (raiz / 'src/pt/fortyplanner/mare/Fogo.java').read_text(); tira = lambda nome: [tuple(float(v.strip(' f')) for v in l.split(',')) for l in re.findall(r'\{([^{}]+)\}', re.search(nome + r' = \{(.+?)\};', j, re.S).group(1))]
+    FESTA, POUCOS = tira('FESTA'), tira('POUCOS'); V = float(re.search(r'VOLTA = ([\d.]+)f', j).group(1)); n = round(V * SR)
+    PARTES = {1: [(14.2, 25.6, 0, 0), (14.2, 25.6, 12.1, 1)], 2: [(0, 25.6, 0, 0)], 3: [(0, 25.6, 0, 0), (0, 25.6, 12.1, 1)]}
+    b = le('2261408970'); tiros = [corta(b, .195, 3.4, .002, 2.2), corta(le('1925616596'), 0, 5.2, .002, 2.6), corta(le('1925620899'), 0, 3.6, .002, 1.8)]
+    tiros = [encorpa(x) / np.abs(x).max() for x in tiros]
+    sobe = passa(le('298951187'), 1800, 9000)  # o crepitar das faíscas, de uma festa verdadeira
+    crepita = corta(sobe, 25.1, 27.4, .1, 1.2)
+    dic = {0: [(*e, 0) for e in POUCOS]}
+    for k, ps in PARTES.items(): dic[k] = [((e[0] - a + em) % V, 1 - e[1] if esp else e[1], e[2], e[0]) for a, z, em, esp in ps for e in FESTA if a <= e[0] < z]
+    rio = passa(volta(le('601813213'), V), 90, 5000); rio /= rms(rio)
+    for k, ev in dic.items():
+        o = rio * db(-46 if k else -42)
+        for i, (t, lx, f, orig) in enumerate(ev):
+            g = f ** 1.7; r = (1.12 - .22 * f) * (.95 + .1 * ((i * .618) % 1)); x = ritmo(tiros[i % 3], r); p = (lx - .5) * 1.5
+            y = longe(x, 5200 + 5000 * f, .22 + .10 * (1 - f), 1.3); y *= g * .62 / np.abs(y).max(); junta(o, lado(y, p), t + .02)
+            # o tiro do morteiro, surdo, antes de o foguete subir
+            m = passa(ritmo(tiros[2][:int(.5 * SR)], .62), 50, 420); m *= np.linspace(1, 0, len(m))[:, None]; junta(o, lado(m * .16 * g / np.abs(m).max(), p * .5), t - 1.55)
+            if f >= .9: c = ritmo(crepita, .9 + .2 * ((i * .37) % 1)); junta(o, lado(c * .075 * g / np.abs(c).max(), p), t + .55)
+        grava(o.astype('f4'), f'fogo/s{k}.ogg', None)
+
 def neve():
     n = NUVENS; t = np.arange(n * SR) / SR; r = sum(f * np.exp(-(((t - c + n / 2) % n - n / 2) / d) ** 2) for c, d, f in RAJADAS).astype('f4')
     # quase silêncio: o ar da noite abafado e, muito ao longe, a lareira que arde dentro da cabana
@@ -211,5 +234,5 @@ def neve():
     p = .45 * np.sin(2 * np.pi * t / 32) + .25 * np.sin(2 * np.pi * t / 12)
     o = lado(u / rms(u), p) * db(-24) * (.30 + .95 * r)[:, None] + v / rms(v) * db(-27) * (.55 + .5 * r)[:, None] + lado(a / rms(a), -p) * db(-41) * (.3 + 1.1 * r)[:, None]; grava(o.astype('f4'), 'neve/tempestade.ogg', -23)
 
-faz = {'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+faz = {'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()
