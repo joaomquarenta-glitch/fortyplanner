@@ -10,20 +10,41 @@ import android.view.Surface;
 
 /** Um cenário feito com uma filmagem que se repete sem corte. O vídeo entra na textura 0. */
 abstract class Filme extends Cena {
-    private final int video;
+    private final int video, qual;
+    private final float volta; // segundos do filme, se tem de andar a par do som; 0 se não
     private final float[] m = new float[16];
     private SurfaceTexture st;
     private volatile boolean chegou, ha;
     private MediaPlayer filme;
     private boolean pronto;
 
-    Filme(Context c, int video) { super(c); this.video = video; }
+    Filme(Context c, int qual, int video) { super(c); this.qual = qual; this.video = video; volta = VOLTAS[qual]; }
 
-    @Override protected void pausa() { if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
-    @Override protected void toca() { if (pronto && visivel) try { filme.start(); } catch (IllegalStateException e) { solta(); } }
+    @Override protected void pausa() { mao.removeCallbacks(acerta); if (pronto) try { filme.pause(); } catch (IllegalStateException e) { solta(); } }
+    @Override protected void toca() { if (pronto && visivel) try { filme.start(); vel = 1; saltou = 0; mao.removeCallbacks(acerta); if (volta > 0) mao.post(acerta); } catch (IllegalStateException e) { solta(); } }
+
+    // ---------- As ondas a par do som ----------
+    private float vel = 1; private long saltou;
+    /** O som manda. Um desacerto grande resolve-se com um salto; um pequeno, com o filme um nada mais depressa ou mais devagar, que não se nota. */
+    private final Runnable acerta = new Runnable() { @Override public void run() {
+        if (!visivel || !pronto) return;
+        try {
+            float s = Som.relogio(qual), v = 1;
+            if (s >= 0) {
+                float falta = (s - filme.getCurrentPosition() / 1000f) % volta; if (falta > volta / 2) falta -= volta; else if (falta < -volta / 2) falta += volta;
+                long agora = android.os.SystemClock.uptimeMillis();
+                if (Math.abs(falta) > .7f) { if (saltou == 0 || agora - saltou > 6000) { saltou = agora; filme.seekTo((long) (((s + .12f) % volta) * 1000), MediaPlayer.SEEK_CLOSEST); } }
+                else if (Math.abs(falta) > .04f) v = 1 + Math.max(-.08f, Math.min(.08f, falta * .4f));
+                if (android.util.Log.isLoggable("Mare", android.util.Log.DEBUG)) android.util.Log.d("Mare", "falta " + falta + " vel " + v);
+            }
+            if (Math.abs(v - vel) > .004f && filme.isPlaying()) { filme.setPlaybackParams(filme.getPlaybackParams().setSpeed(v)); vel = v; }
+        } catch (RuntimeException e) { /* o filme segue no seu passo */ }
+        mao.postDelayed(this, 800);
+    } };
+    @Override float momento() { try { return pronto && volta > 0 ? filme.getCurrentPosition() / 1000f : 0; } catch (IllegalStateException e) { return 0; } }
 
     /** Larga o leitor de vídeo quando o sistema precisa de memória; volta a abri-lo sozinho. */
-    @Override void solta() { if (filme != null) { filme.release(); filme = null; pronto = false; } }
+    @Override void solta() { mao.removeCallbacks(acerta); if (filme != null) { filme.release(); filme = null; pronto = false; } }
     @Override void garante() { if (filme == null && st != null) abre(st); }
 
     private void abre(SurfaceTexture s) {

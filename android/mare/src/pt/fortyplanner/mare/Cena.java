@@ -32,11 +32,12 @@ import javax.microedition.khronos.opengles.GL10;
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva"};
-    /** 0 é um cenário em silêncio. */
-    static final String[] SONS = {"O mar", "", "", "A chuva"};
-    static final int[] GRAVACOES = {R.raw.ondas, 0, 0, R.raw.chuva_som};
+    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva"};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som};
     /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
     static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada};
+    /** Segundos de uma volta do filme, nos cenários em que as ondas caem com o som: a gravação dura um número certo de voltas. */
+    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0};
     static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E};
     static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : new Mar(c); }
 
@@ -68,6 +69,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     boolean claro(float[] alvo) { return false; }
     /** o nome do brilho e, nos cenários com som, ouvir, calar e o convite */
     abstract String[] frases();
+    /** Em que segundo vai o filme, para o som começar no mesmo ponto. */
+    float momento() { return 0; }
     void solta() { }
     void garante() { }
     protected void toca() { }

@@ -31,7 +31,7 @@ final class Mar extends Filme {
     private volatile float sobe, topo = 9999; // recuo da água e onde começam as palavras
     private volatile float[] luz = Luz.DIA;
 
-    Mar(Context c) { super(c, R.raw.mar); }
+    Mar(Context c) { super(c, 0, R.raw.mar); }
 
     // ---------- Maré ----------
     private static final float VAZIA = .36f;

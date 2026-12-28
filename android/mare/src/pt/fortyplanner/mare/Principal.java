@@ -250,9 +250,14 @@ public class Principal extends Activity {
     /** Troca o cenário e guarda a escolha. */
     private void muda(int qual) {
         if (qual == p.getInt("cena", 0)) return;
-        p.edit().putInt("cena", qual).apply(); if (Som.ligado()) { if (temSom()) Som.liga(this, qual); else Som.desliga(this); } if (mare != null) mare.cancel();
-        cena.esconde(); cena.solta(); tudo.removeView(cena); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); tudo.addView(cena, 0); cena.mostra();
-        agora = alvo = null; relogio(); poeRecados(); vaiPara(true);
+        p.edit().putInt("cena", qual).apply(); if (Som.ligado()) Som.liga(this, qual, 0); if (mare != null) mare.cancel();
+        // o cenário escurece até à cor do novo, troca-se, e o novo aparece por trás dela
+        View veu = new View(this); veu.setBackgroundColor(Cena.CORES[qual]); veu.setAlpha(0); tudo.addView(veu, 1);
+        veu.animate().alpha(1).setDuration(260).withEndAction(() -> {
+            cena.esconde(); cena.solta(); tudo.removeView(cena); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); tudo.addView(cena, 0); cena.mostra();
+            agora = alvo = null; relogio(); poeRecados(); vaiPara(true);
+            veu.animate().alpha(0).setStartDelay(350).setDuration(700).withEndAction(() -> tudo.removeView(veu));
+        });
     }
     /** A cor que se vê durante o instante em que o cenário ainda não desenhou. */
     private void janela() { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Cena.CORES[p.getInt("cena", 0)])); }
@@ -400,7 +405,7 @@ public class Principal extends Activity {
         folha.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
         if (!liga) { Som.desliga(this); return; }
         if (!p.getBoolean("ouviu", false)) { p.edit().putBoolean("ouviu", true).apply(); poeRecados(); }
-        try { Som.liga(this, p.getInt("cena", 0)); } catch (RuntimeException e) { aviso("Não consegui ligar o som."); }
+        try { Som.liga(this, p.getInt("cena", 0), cena.momento()); } catch (RuntimeException e) { aviso("Não consegui ligar o som."); }
     }
 
     // ---------- Ecrã bloqueado ----------

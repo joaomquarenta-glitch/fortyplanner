@@ -27,8 +27,9 @@ public final class Som extends Service {
     private static boolean ligado;
     private static final AudioAttributes TIPO = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
     private MediaPlayer toca, junta; // junta: a trovoada, que segue a bateria
+    private Coluna coluna;
     private float carga = 1;
-    private static volatile MediaPlayer trovoes;
+    private static MediaPlayer mestre; private static int deQuem = -1;
     private static long lido; private static float em = -1;
     private final BroadcastReceiver bateria = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; poeVolume();
@@ -40,14 +41,18 @@ public final class Som extends Service {
     private int qual = -1;
 
     static boolean ligado() { return ligado; }
-    /** Em que segundo vai a gravação da trovoada, para o relâmpago vir antes do trovão; -1 se não se ouve. Só a linha que desenha pergunta. */
-    static float trovoada() {
-        MediaPlayer m = trovoes; long agora = android.os.SystemClock.uptimeMillis();
-        if (m == null) { em = -1; lido = 0; return -1; }
-        if (lido == 0 || agora - lido > 1000) { try { em = m.isPlaying() ? m.getCurrentPosition() / 1000f : -1; } catch (IllegalStateException e) { em = -1; } lido = agora; }
+    /** Em que segundo vai o som deste cenário, para a imagem andar a par; -1 se não se ouve. */
+    static synchronized float relogio(int cena) {
+        MediaPlayer m = mestre; long agora = android.os.SystemClock.uptimeMillis();
+        if (m == null || cena != deQuem) return -1;
+        if (lido == 0 || agora - lido > 700) { try { em = m.isPlaying() ? m.getCurrentPosition() / 1000f : -1; } catch (IllegalStateException e) { em = -1; } lido = agora; }
         return em < 0 ? -1 : em + (agora - lido) / 1000f;
     }
-    static void liga(Context c, int cena) { ligado = true; c.startForegroundService(new Intent(c, Som.class).putExtra("cena", cena)); }
+    private static synchronized void manda(MediaPlayer m, int cena) { mestre = m; deQuem = cena; lido = 0; em = -1; }
+    /** Quanto se ouve e se vê da trovoada: tudo a partir de 90% de carga, nada abaixo de um quarto. */
+    static float trovoada(float carga) { float k = Math.max(0, Math.min(1, (carga - .25f) / .65f)); return k * k * (3 - 2 * k); }
+    /** «momento» é o segundo em que vai o filme: o som começa aí. */
+    static void liga(Context c, int cena, float momento) { ligado = true; c.startForegroundService(new Intent(c, Som.class).putExtra("cena", cena).putExtra("momento", momento)); }
     static void desliga(Context c) { if (ligado) c.startService(new Intent(c, Som.class).setAction("cala")); }
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -71,13 +76,22 @@ public final class Som extends Service {
             }).build();
         }
         if (getSystemService(AudioManager.class).requestAudioFocus(vez) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { acaba(); return START_NOT_STICKY; }
-        larga(); qual = nova; volume = 0;
-        toca = MediaPlayer.create(this, Cena.GRAVACOES[nova], TIPO, 0);
-        if (toca == null) { acaba(); return START_NOT_STICKY; }
-        toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(true); toca.setVolume(0, 0); toca.start();
-        if (Cena.CARREGADAS[nova] != 0 && (junta = MediaPlayer.create(this, Cena.CARREGADAS[nova], TIPO, 0)) != null) { junta.setLooping(true); junta.setVolume(0, 0); junta.start(); trovoes = junta; registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); }
-        ligado = true; vai(1, 1400, null);
+        ligado = true; float momento = i.getFloatExtra("momento", 0); long pedido = android.os.SystemClock.uptimeMillis();
+        // de um cenário para outro, um som sai antes de o outro entrar
+        if (toca != null) vai(0, 350, () -> comeca(nova, momento, pedido)); else comeca(nova, momento, pedido);
         return START_NOT_STICKY;
+    }
+    private void comeca(int nova, float momento, long pedido) {
+        larga(); qual = nova; volume = 0; int sala = getSystemService(AudioManager.class).generateAudioSessionId();
+        toca = MediaPlayer.create(this, Cena.GRAVACOES[nova], TIPO, sala);
+        if (toca == null) { acaba(); return; }
+        coluna = new Coluna(sala, toca);
+        toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(true); toca.setVolume(0, 0);
+        if (Cena.VOLTAS[nova] > 0) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
+        toca.start();
+        if (Cena.CARREGADAS[nova] != 0 && (junta = MediaPlayer.create(this, Cena.CARREGADAS[nova], TIPO, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); junta.start(); registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); }
+        manda(junta != null ? junta : toca, nova);
+        ligado = true; vai(1, 1400, null);
     }
 
     private Notification aviso(int cena) {
@@ -99,11 +113,11 @@ public final class Som extends Service {
     }
     /** A chuva ouve-se sempre; a trovoada cresce a partir de um quarto de carga. */
     private void poeVolume() {
-        float k = Math.max(0, Math.min(1, (carga - .25f) / .65f)), t = volume * k * k * (3 - 2 * k), c = junta == null ? volume : volume * (.45f + .55f * Math.min(1, carga / .6f));
+        float t = volume * trovoada(carga), c = junta == null ? volume : volume * (.45f + .55f * Math.min(1, carga / .6f));
         try { if (toca != null) toca.setVolume(c, c); if (junta != null) junta.setVolume(t, t); } catch (IllegalStateException e) { /* já parou */ }
     }
     private void cala() { ligado = false; vai(0, 500, this::acaba); }
-    private void larga() { if (toca != null) { toca.release(); toca = null; } if (junta != null) { trovoes = null; unregisterReceiver(bateria); junta.release(); junta = null; } }
+    private void larga() { manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (junta != null) { unregisterReceiver(bateria); junta.release(); junta = null; } }
     private void acaba() { ligado = false; larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onDestroy() {
         ligado = false; if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();

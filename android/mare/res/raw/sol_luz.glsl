@@ -2,9 +2,9 @@
 precision highp float;
 varying vec2 q;
 uniform samplerExternalOES filme;
-uniform sampler2D areia, primeiro;
+uniform sampler2D areia, primeiro, nuvens;
 uniform mat4 m;
-uniform float alto, ha, forte;
+uniform float alto, ha, forte, tempo;
 uniform vec3 lugar; // horizonte, altura do sol acima dele, carga
 // cinco horas do dia, de cima para o horizonte: cores medidas nas filmagens
 vec3 rampa(vec3 a, vec3 b, vec3 d, vec3 e, float t){ return t<.33 ? mix(a,b,smoothstep(0.,.33,t)) : t<.66 ? mix(b,d,smoothstep(.33,.66,t)) : mix(d,e,smoothstep(.66,1.,t)); }
@@ -25,6 +25,12 @@ void main(){
   vec3 halo=mix(mix(vec3(1.,.80,.30),vec3(1.,.93,.74),dia),vec3(1.,.44,.13),fim);
   float g=.95*exp(-max(r-R,0.)/62.)+.62*exp(-max(r-R,0.)/(230.+190.*dia))*(1.-.35*fim);
   ceu=mix(ceu,halo,clamp(g,0.,1.)); ceu+=halo*.35*exp(-max(r-R,0.)/28.)*(1.-.6*fim);
+  // nuvens finas, fotografadas, a passar muito devagar: brancas de dia, acesas por baixo ao pôr do sol
+  float alem=1.-exp(-max(v,0.)/900.); float n=texture2D(nuvens,vec2(X/mix(3000.,2100.,alem)+.06+mod(tempo*.0011,2.),1.-clamp(v/1500.,.004,.996))).g;
+  n*=smoothstep(8.,130.,v)*(1.-.75*exp(-max(r-R,0.)/70.));
+  float ao=exp(-r/620.); vec3 acesa=mix(mix(vec3(1.,.86,.66),vec3(1.),dia),mix(vec3(.74,.27,.50),vec3(1.,.74,.44),clamp(ao*1.7,0.,1.)),fim);
+  acesa=mix(acesa,mix(vec3(.40,.22,.47),vec3(1.,.56,.40),clamp(ao*1.8,0.,1.)),noite);
+  ceu=mix(ceu,acesa,n*mix(mix(.55,.62,dia),mix(.70,.66,noite),fim));
   float disco=1.-smoothstep(R-2.5,R+2.5,r), baixo=clamp((d.y+R)/(2.*R),0.,1.);
   vec3 cor=mix(mix(vec3(1.,1.,.88),vec3(1.),dia),mix(vec3(1.,.56,.17),vec3(1.,.90,.42),baixo),fim);
   ceu=mix(ceu,cor*(1.+(forte-1.)*(1.-.6*fim)),disco);

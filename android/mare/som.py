@@ -1,37 +1,122 @@
-"""Faz as gravações de res/raw, sem cortar os agudos, em estéreo e com o laço sem corte: ondas.ogg (mar), chuva_som.ogg (chuva)
-e chuva_trovoada.ogg (chuva forte com três trovões; os segundos deles estão em Chuva.java).
-Uso: python3 som.py <pasta package/audio do pacote npm sounds-for-focus 0.1.0>. Direitos: sons/CREDITOS.md."""
+"""Faz as gravações de res/raw, em estéreo, com o laço sem corte e no compasso da imagem.
+ondas.ogg       O mar: cada onda rebenta quando rebenta em mar.mp4 (8 voltas do filme)
+sol_ondas.ogg   O mar do Sol, mais manso: uma onda por volta de sol_mar.mp4 (4 voltas)
+chuva_som.ogg   A chuva
+chuva_trovoada.ogg  Chuva forte com trovões; os segundos dos clarões estão em Chuva.java
+lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
+Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
+Direitos: sons/CREDITOS.md."""
 import pathlib, subprocess, sys
 import numpy as np
 
-SR, CRUZA = 48000, 4
+SR = 48000
+FILME_MAR, FILME_SOL = 660 * 1001 / 60000, 1413 * 1001 / 60000  # segundos de cada volta dos filmes
 raiz = pathlib.Path(__file__).resolve().parent
-def le(de):
-    cru = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(pathlib.Path(sys.argv[1]) / de), '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'], check=True, capture_output=True).stdout
+rng = np.random.default_rng(80)
+
+def le(de, filtro='anull'):
+    f = pathlib.Path(sys.argv[1]) / de if '/' in de else pathlib.Path(sys.argv[2]) / (de + '.wav')
+    cru = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(f), '-af', filtro, '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'], check=True, capture_output=True).stdout
     return np.frombuffer(cru, '<f4').reshape(-1, 2).copy()
-def grava(laco, para, nivel):
-    if nivel is not None: laco = laco * 10 ** (nivel / 20) / np.sqrt((laco ** 2).mean())
-    laco = np.where(np.abs(laco) > .6, np.sign(laco) * (.6 + .32 * np.tanh((np.abs(laco) - .6) / .32)), laco)  # arredonda só os picos
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '7', '-map_metadata', '-1', str(raiz / 'res/raw' / para)], input=laco.astype('<f4').tobytes(), check=True)
-    s = laco.mean(1); d = (laco[:, 0] - laco[:, 1]) / 2
-    print(para, len(laco) / SR, 'pico', round(float(np.abs(laco).max()), 2), 'largura estéreo dB', round(20 * np.log10(d.std() / s.std()), 1), 'salto no laço', round(float(np.abs(laco[0] - laco[-1]).max()), 4))
-def laca(de, para, dur, nivel):
-    x = le(de)[int(.3 * SR):]; c, n = CRUZA * SR, dur * SR
-    k = np.linspace(0, np.pi / 2, c)[:, None]
-    laco = x[:n].copy(); laco[:c] = x[:c] * np.sin(k) + x[n:n + c] * np.cos(k)
-    grava(laco, para, nivel)
-def trovoada(para, dur):
-    """A chuva forte só tem 21 s: cinco voltas cruzadas. Cada trovão entra no seu segundo; o que passar do fim continua no princípio."""
-    n = dur * SR; o = np.zeros((n, 2), 'f4')
-    def junta(x, em, sobe, desce, ganho):
-        x = x * ganho; a, b = int(sobe * SR), int(desce * SR)
-        x[:a] *= np.sin(np.linspace(0, np.pi / 2, a))[:, None]; x[-b:] *= np.cos(np.linspace(0, np.pi / 2, b))[:, None]
-        np.add.at(o, (np.arange(len(x)) + int(em * SR)) % n, x)
-    f = le('rain/heavy-rain.mp3')[int(.3 * SR):][:21 * SR]; g = 10 ** (-23 / 20) / np.sqrt((f ** 2).mean())
-    for i in range(5): junta(f, i * 18, 3, 3, g)
-    t = le('rain/thunder.mp3')
-    for de, ate, em in ((.2, 17, 9.4), (20.2, 37, 37.6), (39.5, 66, 60.2)): junta(t[int(de * SR):int(ate * SR)], em, .05, 3, 1.15)
-    grava(o, para, None)
-laca('nature/waves.mp3', 'ondas.ogg', 90, -20)
-laca('rain/light-rain.mp3', 'chuva_som.ogg', 90, -23)
-trovoada('chuva_trovoada.ogg', 90)
+def db(v): return 10 ** (v / 20)
+def rms(x): return np.sqrt((x ** 2).mean())
+def passa(x, baixo=0, alto=1e9):
+    """Filtro sem atraso, de encostas suaves."""
+    f = np.fft.rfftfreq(len(x), 1 / SR); g = 1 / np.sqrt(1 + (f / alto) ** 4)
+    if baixo: g *= (f / baixo) ** 2 / np.sqrt(1 + (f / baixo) ** 4)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * g[:, None], len(x), axis=0).astype('f4')
+def ritmo(x, r):
+    """r > 1 é mais agudo e mais curto."""
+    i = np.arange(0, len(x) - 1, r); return np.stack([np.interp(i, np.arange(len(x)), x[:, c]) for c in (0, 1)], 1).astype('f4')
+def lado(x, p):
+    """p de -1 (esquerda) a 1 (direita); pode variar ao longo do som."""
+    a = (np.broadcast_to(p, len(x)) + 1) * np.pi / 4; return x * np.stack([np.cos(a), np.sin(a)], 1).astype('f4') * 2 ** .5
+def volta(x, dur, cruza=4):
+    """Um laço sem corte de «dur» segundos, repetindo a gravação o que for preciso."""
+    n, c = round(dur * SR), int(cruza * SR); passo = len(x) - c; vezes = max(1, int(np.ceil(n / passo))); passo = n // vezes
+    o = np.zeros((n, 2), 'f4'); k = np.linspace(0, np.pi / 2, c)[:, None]; y = x[:passo + c].copy(); y[:c] *= np.sin(k); y[-c:] *= np.cos(k)
+    for i in range(vezes): junta(o, y, i * passo / SR)
+    return o
+def junta(o, x, em):
+    """Soma x a partir do segundo «em»; o que passar do fim continua no princípio."""
+    np.add.at(o, (np.arange(len(x)) + round(em * SR)) % len(o), x)
+def corta(x, de, ate, sobe, desce):
+    x = x[max(0, int(de * SR)):int(ate * SR)].copy(); a, b = int(sobe * SR), int(desce * SR)
+    x[:a] *= (np.sin(np.linspace(0, np.pi / 2, a)) ** 1.5)[:, None]; x[-b:] *= (np.cos(np.linspace(0, np.pi / 2, b)) ** 1.5)[:, None]; return x
+def grava(o, para, nivel, q=6):
+    """nivel: média em dB; os picos são arredondados, nunca cortados."""
+    if nivel is not None: o = o * db(nivel) / rms(o)
+    o = np.where(np.abs(o) > .55, np.sign(o) * (.55 + .36 * np.tanh((np.abs(o) - .55) / .36)), o)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), '-map_metadata', '-1', str(raiz / 'res/raw' / para)], input=o.astype('<f4').tobytes(), check=True)
+    s = o.mean(1); d = (o[:, 0] - o[:, 1]) / 2
+    print(para, round(len(o) / SR, 3), 's, pico', round(float(np.abs(o).max()), 2), 'largura dB', round(20 * np.log10(d.std() / s.std()), 1), 'salto no laço', round(float(np.abs(o[0] - o[-1]).max()), 4))
+
+# (gravação, segundo em que a crista cai, antes, depois)
+QUEDAS = [('1925596037', 9.0, 2.2, 4.4), ('1925588919', 18.0, 2.4, 4.6), ('1925596037', 14.9, 1.6, 6.5), ('608869734', 11.2, 2.0, 4.2), ('1925588919', 21.0, 2.0, 5.6), ('608869734', 20.6, 2.0, 4.0)]
+def quedas(): return [(le(n), t, a, d) for n, t, a, d in QUEDAS]
+def queda(q, r, ganho, p, dura=1):
+    x, t, a, d = q; y = ritmo(corta(x, t - a, t + d * dura, a * .9, d * dura * .75), r); y *= ganho / rms(y[int(a / r * SR):int((a / r + 1.5) * SR)])
+    return lado(y, np.linspace(p[0], p[1], len(y))), a / r
+
+def mar():
+    n, voltas = round(8 * FILME_MAR * SR), 8; o = np.zeros((n, 2), 'f4'); Q = quedas()
+    # o rumor de fundo, com um momento diferente em cada lado para soar largo
+    f = le('608869734'); f = np.stack([f[:, 0], np.roll(f[:, 0], 13 * SR)], 1); f = volta(f, n / SR); o += f * db(-33) / rms(f)
+    f = passa(volta(le('1925592171'), n / SR), 700); o += f * db(-35) / rms(f)
+    for v in range(voltas):
+        t0 = v * FILME_MAR
+        for em, i, nivel, p, dura in ((.45, v * 2 + 1, -20.5, (-.45, .1), 1), (3.5, v + 3, -28, (.5, .3), .6), (7.0, v * 2, -17, (-.4, .45), 1)):
+            y, a = queda(Q[i % 6], rng.uniform(.93, 1.05), db(nivel + rng.uniform(-1, 1)), p, dura); junta(o, y, t0 + em - a)
+    grava(o, 'ondas.ogg', -18)
+
+def sol():
+    n = round(4 * FILME_SOL * SR); o = np.zeros((n, 2), 'f4')
+    f = passa(volta(le('1925592171'), n / SR), 160, 5200); o += f * db(-29) / rms(f)  # água a lamber a areia, perto
+    s = passa(le('1925586098'), 45, 4200); g = passa(le('1925596037'), 60, 3600)
+    for v in range(4):
+        t0 = v * FILME_SOL; r = (.92, .97, .9, .95)[v]
+        # a onda enrola da direita para a esquerda aos 22,6 e cai no princípio da volta; depois dois salpicos e a água a escorrer
+        y, a = queda((s, (18.2, 4.2)[v % 2], 2.6, 6.5), r, db(-19.5), (.45, -.35)); junta(o, y, t0 + .2 - a)
+        for em, p in ((4.2, -.5), (5.2, .5)):
+            y, a = queda((g, 9.0, .9, 2.6), r, db(-28), (p, p * .6)); junta(o, y, t0 + em - a)
+        y = ritmo(corta(g, 17.5, 25.5, 2.5, 5), r); junta(o, y * db(-29) / rms(y[:3 * SR]), t0 + 3)
+    grava(o, 'sol_ondas.ogg', -20)
+
+def chuva(): grava(volta(le('rain/light-rain.mp3')[int(.3 * SR):], 90), 'chuva_som.ogg', -23)
+
+def encorpa(x):
+    """As colunas de um telemóvel não dão os graves do trovão: junta-lhe as notas de cima desses graves, que elas já dão."""
+    b = passa(x, 45, 150); b = b / (np.abs(b).max() + 1e-6); h = np.tanh(4 * b + .5) - np.tanh(.5); return x + passa(h.astype('f4'), 140, 700) * rms(x) / rms(h) * .55
+# clarão, gravação, segundo em que o trovão começa nela, até, ganho, velocidade
+TROVOES = [(3.0, '1925599230', 3.72, 14, .55, 1), (9.2, '2261413000', .5, 7.1, .95, 1), (16.0, '1925598472', .05, 8.5, .75, 1), (22.5, '601812260', .4, 11, .95, 1),
+           (30.0, '1925599230', 3.72, 14, .6, .9), (37.7, 'rain/thunder.mp3', 21.25, 37, 1.0, 1), (52.0, '2261413000', .5, 7.1, .85, .84), (61.5, 'rain/thunder.mp3', 41.88, 58, 1.1, 1),
+           (75.0, 'rain/thunder.mp3', .85, 14, 1.15, 1), (84.0, '1925598472', .05, 8.5, .7, .88)]
+def trovoada():
+    n = 90 * SR; f = volta(le('rain/heavy-rain.mp3')[int(.3 * SR):], 90, 3); o = f * db(-22) / rms(f)
+    for em, de, a, b, g, r in TROVOES:
+        x = le(de); mono = np.abs(x[:, 0] - x[:, 1]).max() < 1e-4
+        if mono: x = np.stack([x[:, 0], np.roll(x[:, 0], int(.011 * SR))], 1)
+        y = encorpa(ritmo(corta(x, a, b, .012, min(3, (b - a) / 2)), r)); junta(o, y * g * .8 / np.abs(y).max(), em + .06)
+    grava(o, 'chuva_trovoada.ogg', None)
+
+SOLTA = 183.038  # a música repete-se ao fim deste tempo
+def lua():
+    x = le('593919403'); n, c = round(SOLTA * SR), 3 * SR; k = np.linspace(0, np.pi / 2, c)[:, None]; de = 12 * SR
+    m = x[de:de + n].copy(); m[:c] = x[de:de + c] * np.sin(k) ** 2 + x[de + n:de + n + c] * np.cos(k) ** 2; m = passa(m, 55); o = m * db(-22) / rms(m)
+    # em cada momento, a nota do acorde que mais se ouve, só entre sol, lá, si, ré e mi, que ficam sempre bem umas com as outras
+    s = m.mean(1); W = 1 << 16; fr = np.fft.rfftfreq(W, 1 / SR); u = (fr > 110) & (fr < 1500); pc = np.round(12 * np.log2(fr[u] / 261.6256)).astype(int) % 12
+    notas, t, antes = [], 3.0, -1; sinos = np.zeros((n, 2), 'f4')
+    while t < SOLTA - 4:
+        i = int(t * SR); X = np.abs(np.fft.rfft(np.roll(s, -i)[:W] * np.hanning(W)))[u]; peso = {p: X[pc == p].sum() * (.45 if p == antes else 1) for p in (7, 9, 11, 2, 4)}
+        p = max(peso, key=peso.get); antes = p; f = 261.6256 * 2 ** ((p + (12 if p in (2, 4) else 0) + (12 if rng.random() < .25 else 0)) / 12)
+        d = 7.0; q = np.arange(int(d * SR)) / SR; y = sum(a * np.sin(2 * np.pi * f * h * q + j) * np.exp(-q / z) for h, a, z, j in ((1, 1, 2.0, 0), (1.0018, .5, 2.2, 1), (2.004, .22, 1.0, 0), (2.98, .07, .5, 0), (5.3, .02, .18, 0)))
+        y *= np.clip(q / .018, 0, 1) ** 2 * np.clip((d - q) / 1.5, 0, 1); força = rng.uniform(.7, 1)
+        junta(sinos, lado(np.stack([y, y], 1).astype('f4') * força, rng.uniform(-.55, .55)), t); notas.append((t, força)); t += rng.choice([4.2, 5.4, 6.6, 7.8])
+    # sala grande e macia
+    q = np.arange(int(3.6 * SR)) / SR; eco = passa((rng.normal(size=(len(q), 2)) * np.exp(-q / .8)[:, None]).astype('f4'), 200, 2200); eco /= np.sqrt((eco ** 2).sum(0))
+    E = np.fft.irfft(np.fft.rfft(sinos, axis=0) * np.fft.rfft(eco, n, axis=0), n, axis=0); mix = sinos + .55 * E
+    o += mix * db(-27) / rms(mix); grava(o.astype('f4'), 'lua_musica.ogg', -20, 5)
+    (raiz / 'res/raw/lua_notas.txt').write_text('\n'.join(f'{t:.2f} {f:.2f}' for t, f in notas) + '\n'); print(len(notas), 'notas')
+
+faz = {'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+for q in sys.argv[3:] or faz: faz[q]()

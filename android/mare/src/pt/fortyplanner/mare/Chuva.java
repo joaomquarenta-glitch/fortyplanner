@@ -14,16 +14,17 @@ final class Chuva extends Filme {
     private static final float AGUA = 745;
     /** Segundos de uma volta da gravação da trovoada (som.py). */
     private static final float VOLTA = 90;
-    /** Segundo, raio (-1 é só o clarão nas nuvens), centro, força, espelhado, carga a partir da qual acontece. Os três com força 1 vêm antes dos trovões gravados. */
+    /** Segundo, raio (-1 é só o clarão nas nuvens), centro, força, espelhado. Cada um tem o seu trovão na gravação, no mesmo segundo (TROVOES em som.py). */
     private static final float[][] CEU = {
-            {3, -1, 950, .35f, 1, .55f}, {9.2f, 1, 560, 1, 1, .42f}, {16, -1, 300, .30f, 1, .75f}, {22.5f, 3, 380, .8f, 1, .80f},
-            {29, -1, 900, .40f, 1, .50f}, {37.7f, 0, 640, 1, 1, .50f}, {45, -1, 250, .35f, 1, .70f}, {52, 2, 640, .9f, 1, .75f},
-            {61.5f, 1, 760, 1, -1, .42f}, {68, -1, 900, .35f, 1, .60f}, {75, 3, 900, .8f, -1, .85f}, {83, -1, 400, .40f, 1, .50f}};
+            {3, -1, 950, .50f, 1}, {3.75f, -1, 820, .35f, 1}, {9.2f, 1, 560, 1, 1}, {12, -1, 700, .35f, 1}, {16, -1, 300, .32f, 1}, {18.7f, -1, 380, .45f, 1},
+            {22.5f, 3, 380, .85f, 1}, {23.35f, 3, 380, .6f, 1}, {24.1f, -1, 420, .45f, 1}, {30, -1, 900, .45f, 1}, {30.8f, -1, 760, .35f, 1},
+            {37.7f, 0, 640, 1, 1}, {52, 2, 640, .95f, 1}, {55.3f, -1, 500, .35f, 1}, {61.5f, 1, 760, 1, -1}, {62.65f, 1, 760, .55f, -1}, {66.7f, -1, 350, .40f, 1}, {69.15f, -1, 480, .50f, 1},
+            {75, 3, 900, .95f, -1}, {78.4f, -1, 700, .35f, 1}, {84, -1, 400, .32f, 1}, {87, -1, 300, .42f, 1}};
     private final int[] tex = new int[4];
     private final long nasceu = SystemClock.uptimeMillis();
     private volatile float[] lugar = {1010, 1, 1755, 1}; // horizonte, carga, onde começam as palavras, se as há
 
-    Chuva(Context c) { super(c, R.raw.chuva_agua); }
+    Chuva(Context c) { super(c, 3, R.raw.chuva_agua); }
 
     /** Com uma lista aberta a câmara baixa-se e o céu sai por cima. */
     @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) { float p = Math.min(repouso, topo); return new float[]{p - AGUA, carga, p, 1}; }
@@ -51,11 +52,13 @@ final class Chuva extends Filme {
 
     @Override public void onDrawFrame(GL10 g) {
         imagem();
-        float[] l = lugar; float relogio = (SystemClock.uptimeMillis() - nasceu) % 3600000 / 1000f, som = Som.trovoada(), agora = som >= 0 ? som : (relogio + 6) % VOLTA;
-        float raio = 0, clarao = 0; float[] este = CEU[0];
-        if (ValueAnimator.areAnimatorsEnabled()) for (float[] e : CEU) {
-            float t = agora - e[0]; if (t < 0 || t > 2.5f || l[1] < e[5]) continue;
-            este = e; float f = e[3] * (.6f + .4f * l[1]); clarao = f * pulso(t, .26f); raio = e[1] < 0 ? 0 : f * pulso(t, .17f);
+        float[] l = lugar; float relogio = (SystemClock.uptimeMillis() - nasceu) % 3600000 / 1000f, som = Som.relogio(3), agora = som >= 0 ? som % VOLTA : (relogio + 6) % VOLTA;
+        // a trovoada afasta-se com a carga, na imagem e no som: primeiro deixam de se ver os raios, depois os clarões
+        float raio = 0, clarao = 0, perto = Som.trovoada(l[1]), nitido = Math.max(0, Math.min(1, (perto - .12f) / .33f)); float[] este = CEU[0];
+        if (perto > .01f && ValueAnimator.areAnimatorsEnabled()) for (float[] e : CEU) {
+            float t = agora - e[0]; if (t < 0 || t > 2.5f) continue;
+            float f = e[3] * (.30f + .70f * perto), c = f * pulso(t, .26f);
+            if (c > clarao) { clarao = c; este = e; raio = e[1] < 0 ? 0 : f * nitido * pulso(t, .17f); }
         }
         GLES20.glUniform1f(u("alto"), LARGO * altura / largura); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), relogio);
         GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform4f(u("raio"), Math.max(0, este[1]), este[2], raio, este[4]); GLES20.glUniform2f(u("clarao"), este[2], clarao);
