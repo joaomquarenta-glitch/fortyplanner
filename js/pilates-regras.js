@@ -12,13 +12,13 @@ const media = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : n
 
 // ---------- ler um exame ----------
 // Cada regra procura uma palavra numa frase do relatório. Se a frase a negar («sem sinais de»), não conta.
-const CERV = /cervic|\bc ?[1-7]\b|\bc[1-7] ?[-/a]? ?[cd]?\d/, LOMB = /lomb|sagrad|\bl ?[1-5]\b|\bl[1-5] ?[-/a]? ?[ls]\d|\bs1\b/;
-const REGRAS = [
+export const CERV = /cervic|\bc ?[1-7]\b|\bc[1-7] ?[-/a]? ?[cd]?\d/, LOMB = /lomb|sagrad|\bl ?[1-5]\b|\bl[1-5] ?[-/a]? ?[ls]\d|\bs1\b/;
+export const REGRAS = [
   ['fusao', /artrodese|fus(ao|oes) (inter|verteb|lomb|cervic|poster|anter|cirurg|ossea|circunf)|\b[atp]lif\b|\bacdf\b|parafusos? (trans)?pedicular|(placa|barras?|hastes?)( metalic\w+)? e parafusos|material de (osteossintese|fixacao|artrodese)|instrumentacao|espacador(es)? (inter)|\bcages?\b|cirurgia de fixacao/],
   ['medula', /mielopat|compress(ao|iva) (da )?medul|sofrimento medular|(hipersinal|alteracao de sinal|lesao) (da medula|medular|intramedular)|mielomalacia/],
   ['operada', /laminectomi|hemilaminectomi|discectomi|microdiscectomi|foraminotomi|laminoplast/],
   ['estenose', /estenose (do |de )?(canal|foram|central|recess|degener|lomb|cervic|raquid)|canal (raquidiano |vertebral |lombar |cervical )?(estreito|estenos|apertado)|(reducao|diminuicao) (do calibre )?do canal/],
-  ['hernia', /hernia(s|cao)? (disca|do disco|do nucleo|extru|foram|(postero|centro|para|medi)|c\d|l\d)|(protrus|extrus)(ao|oes)|abaulamento|procidencia/],
+  ['hernia', /hernia(s|cao)? (disca|do disco|do nucleo|extru|foram|(postero|centro|para|medi)|c\d|l\d)|(protr?us|extrus|procid)(ao|oes)|abaulamento|procidencia/],
   ['listese', /(espondilo|antero|retro|antero-|retro-)listese/],
   ['ossos', /osteopor|osteopeni|fratura (de |por )(fragilidade|compressao)|fratura vertebral|acunhamento/],
   ['desgaste', /espondilose|espondiloartro|artrose (inter|facet|das? faceta|verteb|da coluna|lomb|cervic)|discopati|degenerescencia disc|desidratacao disc|osteofit|uncartros|(alteracoes|fenomenos) (disco)?degenerativ/],
@@ -33,7 +33,10 @@ const REGRAS = [
   ['barriga', /hernia (inguin|umbil|incision|epigastr|da parede|ventral|abdominal|crural)|eventracao|diastase/],
 ];
 const NEGA = /(^|[\s,;(])(sem|nao|nem|ausencia|ausente|exclu\w*|descarta\w*|inexist\w*|nega|livre)([\s,]|$)/, VIRA = /\b(mas|contudo|porem|no entanto|apesar|embora|exceto|salvo)\b/;
-const frases = (t) => String(t).normalize('NFC').replace(/([^\n.:;])\n(?=\s*[a-zà-ú(])/g, '$1 ').split(/\n+|(?<=[.;])\s+(?=[A-ZÀ-Ú\d-])/).map((f) => f.replace(/\s+/g, ' ').trim()).filter((f) => f.length > 5);
+export const frases = (t) => String(t).normalize('NFC').replace(/([^\n.:;])\n(?=\s*[a-zà-ú(])/g, '$1 ').split(/\n+|(?<=[.;])\s+(?=[A-ZÀ-Ú\d-])/).map((f) => f.replace(/\s+/g, ' ').trim()).filter((f) => f.length > 5);
+const negado = (antes, depois) => NEGA.test(antes.slice(-90)) || /^\s*(ausente|nao (se )?(observ|identif|visual|evidenc)|excluid)/.test(depois) || /\b(pesquisa|suspeita|despiste|exclusao|rastreio) (de |da |do )?$/.test(antes);
+/** A palavra encontrada em `m` está negada nesta frase? («sem sinais de hérnia») */
+export const negada = (s, m) => negado(s.slice(0, m.index).split(VIRA).at(-1), s.slice(m.index + m[0].length, m.index + m[0].length + 34));
 /** O que o relatório diz e que muda o treino: [{id, frase}]. Só o que está escrito e não está negado. */
 export function acharNoExame(texto, titulo = '') {
   const out = new Map(), tt = semAcentos(titulo); let zona = CERV.test(tt) ? 'c' : LOMB.test(tt) ? 'l' : '';
@@ -42,7 +45,7 @@ export function acharNoExame(texto, titulo = '') {
     for (const [id, re] of REGRAS) {
       const m = s.match(re); if (!m) continue;
       const antes = s.slice(0, m.index).split(VIRA).at(-1), depois = s.slice(m.index + m[0].length, m.index + m[0].length + 34);
-      if (NEGA.test(antes.slice(-90)) || /^\s*(ausente|nao (se )?(observ|identif|visual|evidenc)|excluid)/.test(depois) || /\b(pesquisa|suspeita|despiste|exclusao|rastreio) (de |da |do )?$/.test(antes)) continue;
+      if (negado(antes, depois)) continue;
       const z = c && !l ? 'c' : l && !c ? 'l' : zona; let k = id;
       if (id === 'fusao') k = z === 'c' ? 'fusaoC' : 'fusaoL'; else if (id === 'hernia' && z === 'c') k = 'herniaC';
       if (!out.has(k)) out.set(k, { id: k, frase: f.length > 240 ? f.slice(Math.max(0, m.index - 100), m.index + 130).trim() : f });
