@@ -20,7 +20,7 @@ let mau = 0; const ok = (t, v, x = '') => { console.log((v ? '✓ ' : '✗ FALHO
     ok(`${tag}: niveladas e nada sai do ecrã`, m.sai <= 0 && (w < 861 || (m.topos === 1 && m.fundos === 1)), m);
     if (process.env.FOTOS) { await p.locator('.cs-rot-bar').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollTo(0, document.querySelector('.cs-rot-bar').getBoundingClientRect().top + scrollY - 80)); await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.FOTOS}/casa-${tag}.png` }); }
     const antes = await p.evaluate(() => { const i = document.querySelector('.cs-rot .re img.on'); i.dataset.mesma = '1'; return true; });
-    await p.locator('.cs-rot [data-rot]').first().click(); await p.waitForTimeout(150);
+    await p.locator('.cs-rot [data-rot]').first().click(); await p.waitForFunction(() => /^1 de 5/.test(document.querySelector('.cs-rot-h small')?.textContent), null, { timeout: 5000 }).catch(() => {});
     ok(`${tag}: marcar uma tarefa conta e a fotografia não pisca`, antes && await p.evaluate(() => !!document.querySelector('.cs-rot .re img.on[data-mesma]') && /^1 de 5/.test(document.querySelector('.cs-rot-h small').textContent)));
     await p.click('[data-a=editrot]'); await p.waitForTimeout(150);
     ok(`${tag}: a editar as listas nada sai do ecrã`, await p.evaluate(() => document.querySelectorAll('[data-rotnome]').length === 16 && document.documentElement.scrollWidth <= innerWidth));
