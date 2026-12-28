@@ -15,7 +15,7 @@ void main(){
   vec3 chao=clamp(L*.62+.361,0.,.973)*ca, agua=(c*.88+L*.12)*cm; float b=pow(clamp((L-.588)/.353,0.,1.),1.15)*.92;
   agua=mix(vec3(dot(agua,vec3(.2126,.7152,.0722))),agua,1.+.14*vivo); agua=mix(agua,cf*L,b); vec3 o=mix(agua,chao,a)*k;
   // a areia seca ou molhada, onde não há água por cima, é a fotografia de uma praia verdadeira; a espuma fina deixa ver o relevo por baixo
-  float dia=smoothstep(.2,.8,ca.r), U=q.x*tela.x, V=d?sobe*tela.x/2160.+Y:Y+sobe; if(U>1272.) U=2544.-U; U=clamp(U,0.,1272.); V-=d?500.:860.; if(V>3600.) V=7200.-V;
+  float dia=smoothstep(.2,.8,ca.r), U=q.x*tela.x, V=d?sobe*tela.x/2160.+Y:Y+sobe; U=abs(mod(U+1272.,2544.)-1272.); V-=d?500.:860.; if(V>3600.) V=7200.-V;
   float palavra=d?smoothstep(topo-200.,topo+200.,q.x*tela.x):smoothstep(topo-200.,topo+100.,Y), g=mix(texture2D(areia,vec2(U/1272.,clamp(V/3600.,0.,1.))).r*1.992,1.,.35*palavra);
   vec3 B=mix(texture2D(base,e).rgb,vec3(.829,.735,.555),d?0.:smoothstep(.86,1.3,y)); vec3 D=abs(c-B);
   float puro=max(1.-smoothstep(.035,.10,max(D.r,max(D.g,D.b))),d?0.:smoothstep(.95,.985,y));
