@@ -1,7 +1,9 @@
 package pt.fortyplanner.plateia;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
+import android.view.Window;
+import android.graphics.drawable.ColorDrawable;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.SurfaceTexture;
@@ -86,7 +88,13 @@ public final class Principal extends Activity {
         if (a < 6 && b < 6) s.append("Ainda não medi. Vê um filme sem o telemóvel ligado à corrente e volta aqui."); else { if (a >= 6) s.append(String.format(Ui.PT, "Com filtros: %.1f W", g.p.getFloat("w:com", 0) / a)); if (b >= 6) s.append(s.length() > 0 ? "\n" : "").append(String.format(Ui.PT, "Sem filtros: %.1f W", g.p.getFloat("w:sem", 0) / b)); s.append("\nÉ o telemóvel inteiro, com o ecrã aceso."); }
         if (im > 0) s.append(String.format(Ui.PT, "\nÚltimo filme: %d imagens falhadas em %,d", pe, im)); return s.toString();
     }
-    private void repoe() { new AlertDialog.Builder(this).setTitle("Repor tudo?").setMessage("Volta tudo a como estava quando instalaste. Os sítios onde ficaste em cada filme não se perdem.").setPositiveButton("Repor", (d, x) -> { g.repoe(); monta(); }).setNegativeButton("Cancelar", null).show(); }
+    private void repoe() {
+        Dialog d = new Dialog(this); LinearLayout c = Ui.coluna(this); int f = Ui.dp(this, 24); c.setPadding(f, f, f, f); c.setBackground(Ui.forma(this, Ui.CARTAO, 24));
+        c.addView(Ui.texto(this, "Repor tudo?", 21, 600, Ui.BRANCO)); TextView t = Ui.texto(this, "Volta tudo a como estava quando instalaste. Os sítios onde ficaste em cada filme não se perdem.", 16, 400, Ui.SUAVE); c.addView(t, Ui.todo(this, 10));
+        LinearLayout b = Ui.fila(this); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.leftMargin = Ui.dp(this, 12);
+        b.addView(Ui.botao(this, "Cancelar", false, d::dismiss), new LinearLayout.LayoutParams(0, -2, 1)); b.addView(Ui.botao(this, "Repor", true, () -> { d.dismiss(); g.repoe(); monta(); }), p); c.addView(b, Ui.todo(this, 24));
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE); d.setContentView(c); Window w = d.getWindow(); w.setBackgroundDrawable(new ColorDrawable(0)); w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 40), Ui.dp(this, 440)), -2); d.show();
+    }
     private void versao() { if (versao == null) return; versao.setText("Versão " + Versao.esta(this).versionName + (Versao.estado.isEmpty() ? "" : "\n" + Versao.estado)); bVersao.setText(Versao.pergunta != null ? "Confirmar" : "Atualizar"); bVersao.setEnabled(!Versao.ocupado); bVersao.setAlpha(Versao.ocupado ? .5f : 1); }
     @Override protected void onActivityResult(int q, int r, Intent i) { super.onActivityResult(q, r, i); if (q == ABRE && r == RESULT_OK && i != null && i.getData() != null) startActivity(new Intent(this, Sala.class).setAction(Intent.ACTION_VIEW).setDataAndType(i.getData(), "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); }
 }
