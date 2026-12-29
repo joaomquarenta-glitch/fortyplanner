@@ -7,6 +7,8 @@ Vídeos, sem som e em círculo, feitos com `python3 tools/reais/videos.py` a par
 As imagens com o mesmo nome são a primeira imagem do vídeo: `nome.webp`, `-p` (1000 px), `-m` (480), `-t` e `-c` (ao alto).
 Os `som-*` são os quadros dos sons de Relaxar, feitos com `tools/reais/sons.sh`. Os `som-*-t` (ao alto) e `som-*-l` (ao largo) são os mesmos em ecrã inteiro, feitos com `tools/reais/sons-ecra.sh`.
 Se trocares uma imagem, muda o número de `REAIS` no `sw.js`; se trocares um vídeo, o de `VIDEOS`.
+Exceção: `tools/reais/aliviar.py` passa um vídeo para AV1 sem mudar a imagem. Aí o número fica, para o telemóvel não descarregar tudo outra vez.
+Os vídeos têm de ter cor 4:2:0 (`yuv420p` ou `yuv420p10le`): o `tests/test-reais.js` confirma.
 
 | Ficheiro | Número no Adobe Stock |
 |---|---|

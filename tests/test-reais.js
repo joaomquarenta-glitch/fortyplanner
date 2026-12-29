@@ -14,6 +14,11 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
   ok('todas as imagens e vídeos existem', usados.size > 30 && !faltam.length, faltam.join(' '));
   ok('todas as secções e destinos têm vídeo', [...usados].every((n) => ha.has(n)), [...usados].filter((n) => !ha.has(n)).join(' '));
 
+  // H.264 com cor 4:4:4 (perfil 244): os telemóveis não o leem no processador de vídeo.
+  const perfil = (f) => { const t = fs.readFileSync(D + '/img/real/' + f), i = t.indexOf('avcC'); return i < 0 ? 0 : t[i + 5]; };
+  const pesados = fs.readdirSync(D + '/img/real').filter((f) => f.endsWith('.mp4') && perfil(f) === 244);
+  ok('todos os vídeos têm cor que o telemóvel lê (4:2:0)', !pesados.length, pesados.join(' '));
+
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const abre = async (w, h) => {
     const c = await b.newContext({ viewport: { width: w, height: h }, locale: 'pt-PT' }); const pedidos = [];
@@ -99,6 +104,14 @@ const vista = (sel) => `[...document.querySelectorAll('${sel}')].filter((i) => i
       const g = !!(await (await caches.open('fortyplanner-videos-1')).match(u)), b = await pede('bytes=100-199'), t = new Uint8Array(await b.arrayBuffer());
       return { g, s: b.status, cr: b.headers.get('content-range') === `bytes 100-199/${a.byteLength}`, igual: t.length === 100 && t.every((x, i) => x === new Uint8Array(a)[100 + i]) };
     });
+    // Uma versão nova larga as cópias antigas em 4:4:4 e fica com as outras.
+    const l = await p.evaluate(async () => {
+      const txt = await (await fetch('sw.js')).text(), f = new Function('caches', 'VIDEOS', txt.match(/async function largaPesados[\s\S]*?\n}\n/)[0] + 'return largaPesados();');
+      const c = await caches.open('ensaio'), faz = (x) => new Response(new Uint8Array([0, 0, 97, 118, 99, 67, 1, x, 0, 0, 0, 0]));
+      await c.put('velho.mp4', faz(244)); await c.put('bom.mp4', faz(100)); await c.put('av1.mp4', new Response(new Uint8Array(90000)));
+      await f(caches, 'ensaio'); const n = (await c.keys()).map((k) => k.url.split('/').pop()).join(); await caches.delete('ensaio'); return n;
+    });
+    ok('as cópias antigas em 4:4:4 saem do telemóvel, as outras ficam', l === 'bom.mp4,av1.mp4', l);
     ok('o vídeo visto fica guardado e sai da cópia aos bocados', r.g && r.s === 206 && r.cr && r.igual, JSON.stringify(r)); await c.close();
   }
   await b.close(); process.exit(mal);

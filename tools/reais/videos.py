@@ -36,23 +36,25 @@ def corre(*a): subprocess.run(['ffmpeg', '-v', 'error', '-y', *a], check=True)
 def filtro(l, a, x, y, d, n, extra=''):
     return (f"{'hflip,' if extra == 'hflip,' else ''}crop='min(iw,ih*{l}/{a})':'min(ih,iw*{a}/{l})':'(iw-ow)*{x}':'(ih-oh)*{y}',scale={l}:{a}:flags=lanczos,{'' if extra == 'hflip,' else extra}fps=25,format=yuv420p,split[a{n}][b{n}];"
             f"[a{n}]trim=1:{d + 1},setpts=PTS-STARTPTS[m{n}];[b{n}]trim=0:1,setpts=PTS-STARTPTS[i{n}];[m{n}][i{n}]xfade=duration=1:offset={d - 1}[v{n}]")
-X264 = ['-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '25', '-maxrate', '3600k', '-bufsize', '7M', '-movflags', '+faststart']
+# AV1 de 10 bits: com o mesmo peso fica muito mais nítido do que H.264. O pix_fmt tem de ir aqui também: a mistura (xfade) devolve 4:4:4, que os telemóveis não leem no processador de vídeo.
+def av1(crf): return ['-an', '-c:v', 'libsvtav1', '-preset', '5', '-crf', str(crf), '-pix_fmt', 'yuv420p10le', '-svtav1-params', 'tune=0', '-g', '60', '-movflags', '+faststart']
+AV1 = av1(36)
 
 def pequenos(nome):
     """As cópias para botões e cartões: nome-c.mp4 (640x762) e nome-m.mp4 (800x450)."""
     for de, para, t in (('-t', '-c', '640:762'), ('', '-m', '800:450')):
         if os.path.exists(f'{REAL}/{nome}{de}.mp4'):
-            corre('-i', f'{REAL}/{nome}{de}.mp4', '-vf', f'scale={t}:flags=lanczos', '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-maxrate', '1100k', '-bufsize', '2M', '-movflags', '+faststart', f'{REAL}/{nome}{para}.mp4')
+            corre('-i', f'{REAL}/{nome}{de}.mp4', '-vf', f'scale={t}:flags=lanczos', *av1(36), f'{REAL}/{nome}{para}.mp4')
 
 def um(arg):
     nome, pasta = arg; x, y, s, d = CORTES[nome]; f = f'{pasta}/{nome}.mov'; e = AJUSTE.get(nome, ''); b = f'{REAL}/{nome}'
     outro = f'{pasta}/{nome}-largo.mov'; largo = nome not in SO_ALTO; dois = largo and os.path.exists(outro)
     corte = ['-ss', str(s), '-t', str(d + 1)]
     if largo and not dois:
-        corre(*corte, '-i', f, '-filter_complex', '[0:v]split[p][q];[p]' + filtro(*ALTO, x, .5, d, 1, e) + ';[q]' + filtro(*LARGO, .5, y, d, 2, e), '-map', '[v1]', *X264, b + '-t.mp4', '-map', '[v2]', *X264, b + '.mp4')
+        corre(*corte, '-i', f, '-filter_complex', '[0:v]split[p][q];[p]' + filtro(*ALTO, x, .5, d, 1, e) + ';[q]' + filtro(*LARGO, .5, y, d, 2, e), '-map', '[v1]', *AV1, b + '-t.mp4', '-map', '[v2]', *AV1, b + '.mp4')
     else:
-        corre(*corte, '-i', f, '-filter_complex', '[0:v]' + filtro(*ALTO, x, .5, d, 1, e), '-map', '[v1]', *X264, b + '-t.mp4')
-        if dois: corre('-ss', '1', '-t', str(d + 1), '-i', outro, '-filter_complex', '[0:v]' + filtro(*LARGO, .5, .5, d, 2, e), '-map', '[v2]', *X264, b + '.mp4')
+        corre(*corte, '-i', f, '-filter_complex', '[0:v]' + filtro(*ALTO, x, .5, d, 1, e), '-map', '[v1]', *AV1, b + '-t.mp4')
+        if dois: corre('-ss', '1', '-t', str(d + 1), '-i', outro, '-filter_complex', '[0:v]' + filtro(*LARGO, .5, .5, d, 2, e), '-map', '[v2]', *AV1, b + '.mp4')
     w = ['-frames:v', '1', '-c:v', 'libwebp', '-quality']
     corre('-i', b + '-t.mp4', *w, '84', b + '-t.webp'); corre('-i', b + '-t.mp4', '-vf', 'scale=554:660:flags=lanczos', *w, '80', b + '-c.webp')
     if largo:
