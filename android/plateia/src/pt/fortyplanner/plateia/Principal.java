@@ -53,7 +53,8 @@ public final class Principal extends Activity {
         s.setOnApplyWindowInsetsListener((w, i) -> { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); tudo.setPadding(l + b.left / 2, 0, l + b.right / 2, l + b.bottom); return i; }); setContentView(s); versao(); mudou(); s.post(() -> s.scrollTo(0, onde));
     }
     private View abertura() {
-        FrameLayout f = new FrameLayout(this); TextureView t = new TextureView(this); f.addView(t, -1, -1);
+        FrameLayout f = new FrameLayout(this); FrameLayout dentro = new FrameLayout(this); FrameLayout.LayoutParams d = new FrameLayout.LayoutParams(-1, -1); d.bottomMargin = 3; f.addView(dentro, d); // o véu passa um pouco para lá do vídeo
+        android.widget.ImageView antes = new android.widget.ImageView(this); antes.setImageResource(R.drawable.abertura); antes.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP); dentro.addView(antes, -1, -1); TextureView t = new TextureView(this); t.setOpaque(false); dentro.addView(t, -1, -1);
         t.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) { try { larga(); filme = new MediaPlayer(); filme.setDataSource(Principal.this, Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.abertura)); filme.setSurface(new Surface(s)); filme.setVolume(0, 0); filme.setLooping(true); filme.setOnErrorListener((m, a, b) -> true); filme.setOnPreparedListener(m -> { if (m == filme) { corta(t, w, h, m.getVideoWidth(), m.getVideoHeight()); m.start(); } }); filme.prepareAsync(); } catch (Exception x) { larga(); } }
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) { if (filme != null) corta(t, w, h, 1920, 1080); }

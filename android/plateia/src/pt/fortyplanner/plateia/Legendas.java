@@ -32,7 +32,7 @@ import java.util.zip.GZIPInputStream;
 /** Legendas em ficheiro à parte: lê-as, e procura-as em português de Portugal pelo nome do filme. */
 final class Legendas {
     static final class Fala { final long de, ate; final CharSequence diz; Fala(long de, long ate, CharSequence d) { this.de = de; this.ate = ate; diz = d; } }
-    static final class Achada { final String url, nome; final boolean brasil; Achada(String u, String n, boolean b) { url = u; nome = n; brasil = b; } }
+    static final class Achada { final String url; String nome, mais; final boolean brasil; int pontos; Achada(String u, String n, boolean b) { url = u; nome = n; brasil = b; } }
 
     // ---- ler ----
     static String letras(byte[] b) throws IOException {
@@ -43,12 +43,13 @@ final class Legendas {
         catch (CharacterCodingException x) { return new String(b, Charset.forName("windows-1252")); } // muitas legendas portuguesas antigas vêm assim
     }
     private static final Pattern TEMPO = Pattern.compile("(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[,.](\\d{1,3})\\s*-->\\s*(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[,.](\\d{1,3})");
+    private static final Pattern ANUNCIO = Pattern.compile("(?i)opensubtitles|www\\.|https?://|advertise your product|osdb\\.link"); // publicidade metida nas legendas
     static List<Fala> parte(String s) {
         List<Fala> l = new ArrayList<>(); String[] t = s.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
         for (int i = 0; i < t.length; i++) {
             Matcher m = TEMPO.matcher(t[i]); if (!m.find()) continue; StringBuilder b = new StringBuilder(); int j = i + 1;
             for (; j < t.length && !t[j].trim().isEmpty(); j++) { if (TEMPO.matcher(t[j]).find()) { j--; break; } if (b.length() > 0) b.append('\n'); b.append(t[j].trim()); }
-            long de = ms(m, 1), ate = ms(m, 5); String diz = b.toString(); if (ate > de && !diz.isEmpty()) l.add(new Fala(de, ate, enfeita(diz))); i = j;
+            long de = ms(m, 1), ate = ms(m, 5); String diz = b.toString(); if (ate > de && !diz.isEmpty() && !ANUNCIO.matcher(diz).find()) l.add(new Fala(de, ate, enfeita(diz))); i = j;
         }
         l.sort((a, b) -> Long.compare(a.de, b.de)); return l;
     }
@@ -97,14 +98,36 @@ final class Legendas {
         return so;
     }
     /** As portuguesas primeiro; as do Brasil vêm no fim e só entram se forem escolhidas à mão. */
-    static List<Achada> procura(String id, Nome n, long bytes, String marca) throws IOException, JSONException {
-        String s = "https://opensubtitles-v3.strem.io/subtitles/" + (n.eSerie() ? "series/" + id + "%3A" + n.serie + "%3A" + n.episodio : "movie/" + id) + (marca == null ? "" : "/videoHash=" + marca + "&videoSize=" + bytes) + ".json"; return lista(new JSONObject(pede(s)).optJSONArray("subtitles"));
+    static List<Achada> procura(String id, Nome n, long bytes, String marca, String ficheiro, float fps) throws IOException, JSONException {
+        String s = "https://opensubtitles-v3.strem.io/subtitles/" + (n.eSerie() ? "series/" + id + "%3A" + n.serie + "%3A" + n.episodio : "movie/" + id) + (marca == null ? "" : "/videoHash=" + marca + "&videoSize=" + bytes) + ".json"; return lista(new JSONObject(pede(s)).optJSONArray("subtitles"), ficheiro, fps);
     }
-    static List<Achada> lista(JSONArray a) {
+    static List<Achada> lista(JSONArray a, String ficheiro, float fps) {
         List<Achada> pt = new ArrayList<>(), br = new ArrayList<>();
-        for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; String l = o.optString("lang").toLowerCase(java.util.Locale.ROOT), u = o.optString("url"); if (!u.startsWith("http")) continue; if (l.equals("por") || l.equals("pt") || l.equals("pt-pt")) pt.add(new Achada(u, "Português " + (pt.size() + 1), false)); else if (l.equals("pob") || l.equals("pt-br")) br.add(new Achada(u, "Português do Brasil " + (br.size() + 1), true)); }
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i); if (o == null) continue; String l = o.optString("lang").toLowerCase(java.util.Locale.ROOT), u = o.optString("url"); if (!u.startsWith("http")) continue;
+            boolean p = l.equals("por") || l.equals("pt") || l.equals("pt-pt"), b = l.equals("pob") || l.equals("pt-br"); if (!p && !b) continue;
+            String f = o.optString("subtitleFileName"), v = o.optString("movieReleaseName", f); Achada x = new Achada(u, "", b); x.mais = v.isEmpty() ? null : v; x.pontos = pontos(v + " " + f, ficheiro, o.optInt("fpsMilli") / 1000f, fps, o.optString("m")); (b ? br : pt).add(x);
+        }
+        java.util.Comparator<Achada> c = (x, y) -> y.pontos - x.pontos; pt.sort(c); br.sort(c); for (int i = 0; i < pt.size(); i++) pt.get(i).nome = "Português " + (i + 1); for (int i = 0; i < br.size(); i++) br.get(i).nome = "Português do Brasil " + (i + 1);
         pt.addAll(br); return pt;
     }
+    private static final Pattern CORTADA = Pattern.compile("(?i)\\b(cd ?[12]|[12] ?of ?2|parte ?[12])\\b");
+    private static final String[][] ORIGEM = {{"bluray", "bdrip", "brrip", "hddvd", "uhd", "remux"}, {"webdl", "webrip", "web", "amzn", "nflx"}, {"hdtv", "pdtv"}, {"dvdrip", "dvd"}, {"extended", "directorscut", "unrated"}};
+    /** A legenda certa é a feita para a mesma cópia do filme: mesma cadência, mesma origem, mesmo grupo. */
+    static int pontos(String legenda, String ficheiro, float f, float fps, String como) {
+        int n = como.equals("h") ? 200 : 0; if (CORTADA.matcher(legenda).find()) n -= 120;
+        float v = fps > 0 ? fps : 23.976f; if (f > 0) n += Math.abs(f / v - 1) < .004f ? 40 : fps > 0 ? -60 : -30;
+        if (ficheiro == null) return n; String l = raso(legenda), k = raso(ficheiro); int a = -1, b = -1;
+        for (int i = 0; i < 4; i++) for (String o : ORIGEM[i]) { if (a < 0 && l.contains(o)) a = i; if (b < 0 && k.contains(o)) b = i; } if (a >= 0 && b >= 0) n += a == b ? 25 : -15;
+        boolean e = false, g = false; for (String o : ORIGEM[4]) { e |= l.contains(o); g |= k.contains(o); } if (e != g) n -= 40;
+        java.util.Set<String> t = new java.util.HashSet<>(java.util.Arrays.asList(legenda.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9]+"))); for (String q : new java.util.HashSet<>(java.util.Arrays.asList(ficheiro.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9]+")))) if (q.length() > 1 && t.contains(q)) n += 3;
+        return n;
+    }
+    private static final Pattern DO_BRASIL = Pattern.compile("(?iu)(?<!\\p{L})(?:vocês?|pr[ao]s?|est(?:á|ou|ão|amos|ava|avam)\\s\\p{L}+[aei]ndo|a gente)(?!\\p{L})"), DE_PORTUGAL = Pattern.compile("(?iu)(?<!\\p{L})(?:est(?:á|ou|ão|ás|amos|ava|avam|avas)\\sa\\s\\p{L}+r|(?:tu|estás|és|tens|queres|sabes|podes|contigo|convosco|connosco))(?!\\p{L})");
+    /** Há legendas do Brasil arrumadas como portuguesas: conhecem-se pela maneira de falar. */
+    static boolean brasileira(List<Fala> l) { int b = 0, p = 0; for (Fala f : l) { Matcher m = DO_BRASIL.matcher(f.diz); while (m.find()) b++; m = DE_PORTUGAL.matcher(f.diz); while (m.find()) p++; } return b > 8 && b > 2 * p; }
+    /** Uma legenda que acaba muito antes ou depois do filme é de outra cópia. */
+    static boolean cabe(List<Fala> l, long duracao) { if (l.isEmpty()) return false; if (duracao <= 0) return true; long u = l.get(l.size() - 1).de; return u <= duracao && u >= duracao * .7; }
     /** A impressão digital que o OpenSubtitles usa: o tamanho e os primeiros e últimos 64 KB. Devolve {tamanho, marca} ou null. */
     static String[] marca(String url) {
         try {
