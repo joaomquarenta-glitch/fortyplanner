@@ -3,6 +3,7 @@
 import * as C from './as-conta.js';
 import { ceuGL, dir, luz } from './as-gl.js';
 import { vibra } from './toque.js';
+import * as ritmo from './ritmo.js';
 
 const R = C.R, LIB = new URL('../lib/ceu/', import.meta.url).href, lim = (v, a, b) => Math.min(b, Math.max(a, v)), curto = (a) => ((a + 540) % 360 + 360) % 360 - 180, esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const I = { fechar: 'M6 6l12 12M18 6L6 18', ceu: 'M3 18h18M12 14a5 5 0 1 0-4-8 6 6 0 0 1 4 8zM18 4v3M16.500 5.500h3M5 9v2M4 10h2', noites: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 18a2.500 2.500 0 1 0 0-5 4 4 0 0 1 0 5z', encontrar: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 1v5M12 18v5M1 12h5M18 12h5', contas: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', camara: 'M3 8h4l2-3h6l2 3h4v11H3zM12 17a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z', sitio: 'M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', linhas: 'M4 18l5-9 6 3 5-8M4 18h.01M9 9h.01M15 12h.01M20 4h.01', olho: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', antes: 'M15 5l-7 7 7 7', depois: 'M9 5l7 7-7 7', agora: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', mais: 'M12 5v14M5 12h14' };
@@ -26,7 +27,7 @@ export async function abreAstro({ quando = null } = {}) {
     <p class="as-olha" role="status"></p><div class="as-op ed-seg" hidden></div>
     <section class="as-tempo"><header><button data-dia="-1" aria-label="Noite anterior">${ic('antes')}</button><div><b></b><span></span></div><button data-dia="1" aria-label="Noite seguinte">${ic('depois')}</button></header><div class="as-fita"><canvas role="slider" tabindex="0" aria-label="Hora"></canvas></div><p class="as-diz"></p></section>
     <div class="as-folha" hidden></div><nav class="as-abas" aria-label="Partes">${[['ceu', 'Céu'], ['noites', 'Noites'], ['encontrar', 'Encontrar'], ['contas', 'Contas']].map(([k, n]) => `<button data-aba="${k}">${ic(k)}<span>${n}</span></button>`).join('')}</nav><div class="ed-aviso" role="status" aria-live="polite"></div>`;
-  document.body.append(d); aberto = d; const $ = (s) => d.querySelector(s), [tela, cima] = d.querySelectorAll('.as-ceu canvas'), g = cima.getContext('2d'), fita = $('.as-fita canvas'), fg = fita.getContext('2d'), folha = $('.as-folha'), vid = $('video');
+  document.body.append(d); aberto = d; const $ = (s) => d.querySelector(s), [tela, cima] = [...d.querySelectorAll('.as-ceu canvas')].map(ritmo.solta), g = cima.getContext('2d'), fita = $('.as-fita canvas'), fg = fita.getContext('2d'), folha = $('.as-folha'), vid = $('video');
   const guardado = JSON.parse(localStorage.getItem('fp-astro') || '{}'), o = { lat: 38.72, lon: -9.14, nome: 'Lisboa', linhas: true, verm: false, lente: 'p', ...guardado }, guarda = () => localStorage.setItem('fp-astro', JSON.stringify({ lat: o.lat, lon: o.lon, nome: o.nome, linhas: o.linhas, lente: o.lente, mq: o.mq }));
   let t = quando ? +quando : Date.now(), vivoT = !quando, vivo = true, G = null, dados = null, W = 0, H = 0, dpr = 1, raf = 0, fk = '', ft = 0, az = 180, alt = 14, f35 = 22, giro = null, acerto = 0, ar = false, st = null, N = null, Nk = '', aba = 'ceu', mira = false, voa = null, contar = null, px = null; const T0 = performance.now();
   const aviso = (m) => { const a = $('.ed-aviso'); a.textContent = m; a.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove('on'), 3400); };
@@ -42,7 +43,7 @@ export async function abreAstro({ quando = null } = {}) {
   /** O centro da vista fica a meio do que se vê, e não atrás do painel de baixo. */
   const centra = () => { if (!H) return; const p = aba === 'ceu' ? $('.as-tempo') : folha, r = p.getBoundingClientRect(), b = r.height && r.width > W * .6 ? r.top : aba !== 'ceu' && r.height ? H : $('.as-abas').getBoundingClientRect().top; oy = lim((H - b - 56) / H, 0, .5); };
   function quadro(n) {
-    raf = 0; if (!vivo) return; raf = requestAnimationFrame(quadro); if (document.hidden) return; const dt = n - ant; ant = n; if (dt > 26 && dt < 200) { if (++lento > 24 && escala > .5) { escala = Math.max(.5, escala * .82); lento = 0; } } else if (lento > 0) lento -= .5;
+    raf = 0; if (!vivo) return; raf = ritmo.pede(quadro); if (document.hidden) return; const dt = n - ant; ant = n; if (dt > 26 && dt < 200) { if (++lento > 24 && escala > .5) { escala = Math.max(.5, escala * .82); lento = 0; } } else if (lento > 0) lento -= .5;
     if (vivoT) t = Date.now(); if (voa) { const k = lim((n - voa.t0) / 900, 0, 1), s = k * k * (3 - 2 * k); az = (voa.az + voa.d * s + 360) % 360; alt = voa.alt + (voa.b - voa.alt) * s; if (k === 1) voa = null; }
     const q = new Date(t), S = C.sol(q, o.lat, o.lon), L = C.lua(t, o.lat, o.lon), m = C.matriz(t, o.lat, o.lon), B = base();
     G?.pinta({ ...B, sol: S, lua: L, m, t: (n - T0) / 1000, ar, W, H, dpr: dpr * escala }); desenha(B, S, L, m); linhaT(); if (mira) olhar();
@@ -162,13 +163,13 @@ export async function abreAstro({ quando = null } = {}) {
   }
 
   // ---------- comandos ----------
-  function sai() { if (!vivo) return; vivo = false; cancelAnimationFrame(raf); if (contar) clearInterval(contar.i); clearInterval(ro); if (st) desligaAr(); removeEventListener('resize', mede); G?.fim(); d.close(); d.remove(); aberto = null; }
+  function sai() { if (!vivo) return; vivo = false; ritmo.larga(raf); if (contar) clearInterval(contar.i); clearInterval(ro); if (st) desligaAr(); removeEventListener('resize', mede); G?.fim(); d.close(); d.remove(); aberto = null; }
   d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const f = b.dataset.f; if (b.dataset.aba) { vibra('leve'); mostra(b.dataset.aba); } else if (b.dataset.o) { vibra('leve'); atalho(b.dataset.o); } else if (b.dataset.dia) { vibra('leve'); const q = new Date(t); q.setDate(q.getDate() + +b.dataset.dia); vaiT(+q); } else if (f === 'fechar') sai(); else if (f === 'sitio') sitio(); else if (f === 'linhas') { o.linhas = !o.linhas; guarda(); botoes(); } else if (f === 'verm') { o.verm = !o.verm; botoes(); } else if (f === 'ar') ar ? desligaAr() : ligaAr(); });
   d.addEventListener('cancel', (e) => { e.preventDefault(); aba === 'ceu' ? sai() : mostra('ceu'); });
   addEventListener('resize', mede); d.showModal(); d.focus({ preventScroll: true }); botoes(); mede(); const S0 = C.sol(new Date(t), o.lat, o.lon), L0 = C.lua(t, o.lat, o.lon), c0 = C.centro(t, o.lat, o.lon); if (S0.alt > -8) { az = S0.az; alt = Math.max(12, S0.alt * .55); } else if (c0.alt > 5) { az = c0.az; alt = c0.alt + 12; } else if (L0.alt > 2) { az = L0.az; alt = Math.max(14, L0.alt * .75); }
   const ro = setInterval(() => { if (aba === 'ceu') opcoes(); }, 5000); mostra('ceu');
   await Promise.all([ceuGL(tela, LIB).then((x) => { if (!vivo) { x.fim(); return; } G = x; }), fetch(LIB + 'linhas.json').then((r) => r.json()).then((x) => { dados = x; })]).catch((e) => { console.warn(e); d.classList.add('sem-gl'); if (vivo) aviso('Não consegui desenhar o céu. As horas e as contas funcionam na mesma.'); });
-  if (vivo) raf = requestAnimationFrame(quadro);
+  if (vivo) raf = ritmo.pede(quadro);
   d.as = { estado: () => ({ t, az, alt, f35, ar, aba, escala, nome: o.nome }), vaiT, olha: (a, b, z) => { olha(a, b, z); }, mostra, sai }; return d;
 }
 const FL = [8, 10, 12, 14, 16, 18, 20, 24, 28, 35, 40, 50, 60, 70, 85, 100, 135, 200, 300, 400, 600], AL = [.3, .5, 1, 1.75, 3, 5, 8, 12, 20, 30, 45, 60, 80, 110, 150];

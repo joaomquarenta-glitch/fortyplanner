@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 (async () => {
   let mal = 0; const ok = (n, c, x) => { console.log((c ? 'OK   ' : 'FALHA ') + n, c ? '' : JSON.stringify(x)); if (!c) mal++; };
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), errs = [], envios = [];
-  const ctx = await b.newContext({ viewport: { width: 424, height: 900 }, hasTouch: true, isMobile: true, locale: 'pt-PT', timezoneId: 'Europe/Lisbon' }); await ctx.route(/^https:/, (r) => { if (r.request().method() !== 'GET') envios.push(r.request().url()); r.abort(); });
+  const ctx = await b.newContext({ viewport: { width: 424, height: 900 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', locale: 'pt-PT', timezoneId: 'Europe/Lisbon' }); await ctx.route(/^https:/, (r) => { if (r.request().method() !== 'GET') envios.push(r.request().url()); r.abort(); });
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(20000);
   const T = (s) => p.locator(s).first().click(), espera = (t) => p.waitForTimeout(t), E = () => p.evaluate(() => window.as.estado());
 
