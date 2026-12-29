@@ -71,8 +71,10 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         ALTAS[3] = new Pacote("alta-chuva", "960a6ecb909d35d1fcd047ba8c27d57e02dd0104", 38829010, "17903367fd1202f9c7833645238f5f1d42678331ddc43acd9af46b1032eaa295");
         ALTAS[4] = new Pacote("alta-lareira", "c084149cdf1b0ac60934e68246164715d7c8b53c", 22708711, "7d7de62065f9dbf9248ff4eb3013b389f8acf0d1995f5100cffa6f1bcd7ab26c");
         ALTAS[5] = new Pacote("guitarra", "bf7062b65aeb7b24e4cfcd9c9dae25de55963f7c", 44449032, "ef9b53683da31f10622c9d51d4ffc8791b366a3872fede5f664de587ffc836a6"); // Lisboa é desenhada a 120: o que vem à parte é a música
+        ALTAS[6] = new Pacote("alta-aurora", "7d593669d6b1f8ca94c1b018f99e83dad90d0076", 28660901, "f63394980655982bdb8555397f7dd80a0be03471658869e080a61c7681b6eeae");
         ALTAS[7] = new Pacote("alta-cascata", "b3fa7f2d3ec27ccead6dac1e30f3881d75f21132", 71116601, "0e6540f42b0d88a190b071ad0a59e17d7669632446710497af89d5c1cb425295");
         ALTAS[10] = new Pacote("alta-fogo", "7a6d735fb801b691e3fda9a9702b79ab2ce399b7", 85345755, "5e2d4cb80f6631e6fc595666346082095f60ef96395e2a9e87dd751d7be2935b").mais(new Pacote("alta-fogo-2", "7a6d735fb801b691e3fda9a9702b79ab2ce399b7", 81498794, "008735feb6e308e0691454d900c8497478adce1e7a413eb58b044c89a91d4f69").mais(new Pacote("alta-fogo-3", "697b2c78077ec28e712229694fc034268deda050", 57014316, "6f13e1ec872433d3d705fdfb6921739cf65aa2e3655d21a171eb09dc5db75449")));
+        ALTAS[11] = new Pacote("alta-vulcao", "8fd28555a6439a8de2dfdb79583fe1f637370477", 39142056, "a2a3512cde8b1af228a851e25abe6ff52242d3da673a77d0a34ba784bf739ec7");
     }
     static boolean faltaAlta(Context c, int qual) { return ALTAS[qual] != null && ha(c, qual) && !ALTAS[qual].ha(c); }
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
