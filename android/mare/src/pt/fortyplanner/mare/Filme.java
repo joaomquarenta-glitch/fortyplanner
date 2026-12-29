@@ -98,19 +98,21 @@ abstract class Filme extends Cena {
         if (s != st) return; // entretanto já há outra mais nova
         solta();
         String alto = alto(); rapido = alto != null; fracas = 0; ritmo(false);
-        try {
-            filme = new MediaPlayer();
-            if (alto != null) filme.setDataSource(alto);
-            else if (video == 0) filme.setDataSource(ficheiro(nomeFilme()));
-            else { AssetFileDescriptor f = getResources().openRawResourceFd(deitada ? largo : video);
-            filme.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close(); }
-            Surface sup = new Surface(s); filme.setSurface(sup); sup.release();
-            filme.setLooping(true); filme.setVolume(0, 0);
-            filme.setOnPreparedListener(p -> { if (p == filme) { pronto = true; toca(); } });
-            filme.setOnErrorListener((p, a, b) -> { if (p == filme) solta(); return true; }); // fica a imagem que lá está, e «guarda» volta a tentar
-            filme.prepareAsync();
-        } catch (Exception e) { solta(); }
+        String caminho = alto != null ? alto : video == 0 ? ficheiro(nomeFilme()) : null; int dentro = deitada ? largo : video;
+        MediaPlayer novo = filme = new MediaPlayer();
+        novo.setOnPreparedListener(p -> { if (p == filme) { pronto = true; toca(); } });
+        novo.setOnErrorListener((p, a, b) -> { if (p == filme) solta(); return true; }); // fica a imagem que lá está, e «guarda» volta a tentar
+        ABRE.execute(() -> {
+            try {
+                if (caminho != null) novo.setDataSource(caminho);
+                else { AssetFileDescriptor f = getResources().openRawResourceFd(dentro); novo.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close(); }
+                Surface sup = new Surface(s); novo.setSurface(sup); sup.release();
+                novo.setLooping(true); novo.setVolume(0, 0); novo.prepareAsync();
+            } catch (Exception e) { mao.post(() -> { if (novo == filme) solta(); }); } // também acontece se entretanto se largou este leitor
+        });
     }
+    /** Abrir um filme ou um som obriga a falar com o serviço de ficheiros do Android, que às vezes está a dormir e demora muitos segundos. Fora do fio principal, o telemóvel continua a responder. */
+    static final java.util.concurrent.ExecutorService ABRE = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     /** Prepara a textura do vídeo e começa a passá-lo. */
     protected void preparaFilme(int textura) {

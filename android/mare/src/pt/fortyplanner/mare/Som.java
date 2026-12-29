@@ -141,15 +141,22 @@ public final class Som extends Service {
     private float em() { try { return toca == null ? 0 : toca.getCurrentPosition() / 1000f; } catch (IllegalStateException e) { return 0; } }
     private void comeca(int nova, float momento, long pedido) {
         larga(); qual = nova; volume = 0; carga = Cena.bateria(this); festa = escolhida(nova, acorda ? Math.max(.5f, carga) : carga); int sala = getSystemService(AudioManager.class).generateAudioSessionId();
-        toca = leitor(nova, 0, sala);
-        if (toca == null && acorda && nova != 0) { qual = nova = 0; toca = leitor(0, 0, sala); } // para acordar há sempre o mar
-        if (toca == null) { acaba(); return; }
+        int n = ordem; // se entretanto se calar ou se pedir outro som, o que se abriu deita-se fora
+        Filme.ABRE.execute(() -> {
+            int c = nova; MediaPlayer um = leitor(c, 0, sala); if (um == null && acorda && c != 0) um = leitor(c = 0, 0, sala); // para acordar há sempre o mar
+            MediaPlayer dois = um == null ? null : leitor(c, 1, sala), primeiro = um; int este = c;
+            h.post(() -> { if (n != ordem) { if (primeiro != null) primeiro.release(); if (dois != null) dois.release(); } else entra(este, primeiro, dois, sala, momento, pedido); });
+        });
+    }
+    private int ordem;
+    private void entra(int nova, MediaPlayer um, MediaPlayer dois, int sala, float momento, long pedido) {
+        qual = nova; toca = um; if (toca == null) { acaba(); return; }
         coluna = new Coluna(sala, toca);
         boolean m = musica(nova);
         toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(!m); toca.setVolume(0, 0);
         if (Cena.VOLTAS[nova] > 0 && !m) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
         toca.start();
-        if ((junta = leitor(nova, 1, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); }
+        if ((junta = dois) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); }
         if (junta != null || escolhe(nova)) { registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); escuta = true; }
         manda(junta != null && Cena.VOLTAS[nova] == 0 ? junta : toca, nova);
         ligado = true; vai(1, 1400, null);
@@ -185,8 +192,11 @@ public final class Som extends Service {
     /** Acabou uma música: começa a que vem a seguir, e depois da última volta à primeira. */
     private void seguinte() {
         faixa = (faixa + 1) % MUSICAS.length; MediaPlayer velho = toca; if (coluna != null) { coluna.solta(); coluna = null; } manda(null, -1);
-        toca = guitarra(daSala); velho.release(); if (toca == null) { acaba(); return; }
-        coluna = new Coluna(daSala, toca); toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); poeVolume(); toca.start(); manda(toca, qual); titulo(qual); getSystemService(NotificationManager.class).notify(1, aviso(qual));
+        toca = null; int n = ++ordem, sala = daSala; velho.release();
+        Filme.ABRE.execute(() -> { MediaPlayer nova = guitarra(sala); h.post(() -> {
+            if (n != ordem) { if (nova != null) nova.release(); return; } toca = nova; if (toca == null) { acaba(); return; }
+            coluna = new Coluna(daSala, toca); toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); poeVolume(); toca.start(); manda(toca, qual); titulo(qual); getSystemService(NotificationManager.class).notify(1, aviso(qual));
+        }); });
     }
     private void titulo(int cena) {
         boolean g = musica(cena); sessao.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, g ? MUSICAS[faixa][1] : Cena.SONS[cena]).putString(MediaMetadata.METADATA_KEY_ARTIST, g ? "Alexandre Bateiras" : "Maré").build());
@@ -222,7 +232,7 @@ public final class Som extends Service {
         try { if (toca != null) toca.setVolume(c, c); if (junta != null) junta.setVolume(t, t); } catch (IllegalStateException e) { /* já parou */ }
     }
     private void cala() { ligado = false; para = 0; h.removeCallbacks(desce); vai(0, 500, this::acaba); }
-    private void larga() { manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (escuta) { unregisterReceiver(bateria); escuta = false; } if (junta != null) { junta.release(); junta = null; } }
+    private void larga() { ordem++; manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (escuta) { unregisterReceiver(bateria); escuta = false; } if (junta != null) { junta.release(); junta = null; } }
     private void acaba() { ligado = false; acordado(); para = 0; h.removeCallbacks(desce); larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onDestroy() {
         ligado = false; acordado(); para = 0; h.removeCallbacks(desce); if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();
