@@ -566,7 +566,7 @@ public class Principal extends Activity {
             linhas.add(a ? "Desligar a passagem de ano" : "Ligar a passagem de ano"); faz.add(() -> { Ano.liga(this, !a); poeRecados(); ano(); });
         }
         linhas.add("Pôr no ecrã bloqueado"); faz.add(this::noBloqueado);
-        if (cena.vibra()) { boolean v = p.getBoolean("vibra", true); linhas.add((v ? "Desligar" : "Ligar") + " a vibração com o som"); faz.add(() -> p.edit().putBoolean("vibra", !v).apply()); }
+        if (cena.vibra()) { boolean v = p.getBoolean("vibra", true); linhas.add((v ? "Desligar" : "Ligar") + " a vibração com o som"); faz.add(() -> { p.edit().putBoolean("vibra", !v).apply(); if (!v) cena.prova(); }); }
         boolean noite = Noite.ligada(this); linhas.add((noite ? "Desligar" : "Ligar") + " a atualização de noite"); faz.add(() -> Noite.liga(this, !noite));
         linhas.add("Voltar ao ecrã da OPPO"); faz.add(this::escolheInicial);
         linhas.add("Definições do telemóvel"); faz.add(() -> startActivity(new Intent(Settings.ACTION_SETTINGS)));

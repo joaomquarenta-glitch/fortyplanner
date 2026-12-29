@@ -212,8 +212,23 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         Vibrator v = mao(); if (v == null || !v.hasAmplitudeControl()) return;
         long[] t = new long[14]; int[] a = new int[14]; java.util.Arrays.fill(t, 70);
         for (int i = 0; i < 14; i++) { float x = i < 3 ? (i + 1) / 3f : (float) Math.exp(-(i - 2) / 4.2f); a[i] = Math.max(1, Math.round(150 * forca * x * (i % 2 == 0 ? 1 : .7f))); }
-        v.vibrate(VibrationEffect.createWaveform(t, a, -1));
+        treme(v, VibrationEffect.createWaveform(t, a, -1));
     }
+    /** Um trovão inteiro: «forcas» diz a força de 80 em 80 ms, de 0 a 9. */
+    protected void ronca(String forcas, float forca) {
+        Vibrator v = mao(); if (v == null) return; boolean gradua = v.hasAmplitudeControl(); int n = forcas.length(); long[] t = new long[n]; int[] a = new int[n]; java.util.Arrays.fill(t, 80);
+        for (int i = 0; i < n; i++) { float x = (forcas.charAt(i) - '0') / 9f; a[i] = !gradua ? (x * forca > .4f ? VibrationEffect.DEFAULT_AMPLITUDE : 0) : x == 0 ? 0 : Math.max(30, Math.min(255, Math.round(255 * x * forca))); }
+        for (int x : a) if (x != 0) { treme(v, VibrationEffect.createWaveform(t, a, -1)); treme = true; return; }
+    }
+    private volatile boolean treme;
+    /** Calou-se o som ou saiu-se do ecrã a meio de um trovão. */
+    protected void sossega() { if (treme) { treme = false; getContext().getSystemService(VibratorManager.class).getDefaultVibrator().cancel(); } }
+    /** Diz-se ao Android que a vibração faz parte do som. Sem isso, ele toma as curtas por toques nas teclas e corta-as a quem desligou a vibração ao toque. */
+    private static void treme(Vibrator v, VibrationEffect e) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) v.vibrate(e, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_MEDIA)); else v.vibrate(e);
+    }
+    /** Para se sentir logo, ao ligar a vibração no menu. */
+    void prova() { Vibrator v = getContext().getSystemService(VibratorManager.class).getDefaultVibrator(); if (v.hasVibrator()) treme(v, VibrationEffect.createWaveform(new long[]{120, 160, 220, 260}, v.hasAmplitudeControl() ? new int[]{255, 170, 110, 50} : new int[]{-1, 0, -1, 0}, -1)); }
     /** Um toque na mão, de 0 a 1, no instante em que se ouve um trovão, um estouro ou uma onda. Só no ecrã inicial e com o som ligado. */
     protected void bate(float forca) {
         Vibrator v = mao(); if (v == null) return;
@@ -222,7 +237,7 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
             e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, f).addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, f * .5f, 40).addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, f * .25f, 70).compose();
         else if (v.hasAmplitudeControl()) { int a = Math.round(255 * f); e = VibrationEffect.createWaveform(new long[]{35, 60, 110}, new int[]{a, Math.max(1, a / 3), Math.max(1, a / 9)}, -1); }
         else e = VibrationEffect.createOneShot(Math.round(15 + 30 * f), VibrationEffect.DEFAULT_AMPLITUDE);
-        v.vibrate(e);
+        treme(v, e);
     }
     /** Se este cenário se sente na mão. */
     boolean vibra() { return false; }

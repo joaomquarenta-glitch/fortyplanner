@@ -20,6 +20,20 @@ final class Chuva extends Filme {
             {22.5f, 3, 380, .85f, 1}, {23.35f, 3, 380, .6f, 1}, {24.1f, -1, 420, .45f, 1}, {30, -1, 900, .45f, 1}, {30.8f, -1, 760, .35f, 1},
             {37.7f, 0, 640, 1, 1}, {52, 2, 640, .95f, 1}, {55.3f, -1, 500, .35f, 1}, {61.5f, 1, 760, 1, -1}, {62.65f, 1, 760, .55f, -1}, {66.7f, -1, 350, .40f, 1}, {69.15f, -1, 480, .50f, 1},
             {75, 3, 900, .95f, -1}, {78.4f, -1, 700, .35f, 1}, {84, -1, 400, .32f, 1}, {87, -1, 300, .42f, 1}};
+    /** O que a mão sente: o segundo em que cada trovão começa na gravação e a força dele de 80 em 80 ms, de 0 a 9, medida nos graves de chuva_trovoada.ogg. */
+    private static final Object[][] MAO = {
+            {9.28f, "2999886766655658557642230245423232524335531323100224"},
+            {16.16f, "23230432202001132322323344545655754334223344323021222221002"},
+            {22.72f, "544653402536303555734231653010032"},
+            {37.84f, "12256465552435444433433332553222001"},
+            {52.16f, "999988676566535657646664223312445332232061423255303204"},
+            {61.60f, "776538845404384346755047730203433"},
+            {65.84f, "210032"},
+            {67.04f, "2004435433132334232223222056210101"},
+            {75.20f, "4528879877565864322344444532003321"},
+            {78.96f, "2454332202"},
+            {84.16f, "132220431202"},
+            {85.36f, "103113233223244434655665322232323434222"}};
     private final int[] tex = new int[4];
     private float relogioSom = -1;
     private final long nasceu = SystemClock.uptimeMillis();
@@ -35,6 +49,7 @@ final class Chuva extends Filme {
     /** Ao acender, a chuva engrossa até à carga que há. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1] * .55f, a[2], a[3]}; }
     @Override boolean vibra() { return true; }
+    @Override protected void pausa() { super.pausa(); sossega(); }
     @Override float brilho() { return 3; }
     @Override float fundo() { return lugar[2]; }
     @Override String[] frases() { return new String[]{"dos relâmpagos", "Ouvir a chuva", "Calar a chuva", "Toca na chuva para a ouvires"}; }
@@ -58,7 +73,9 @@ final class Chuva extends Filme {
         imagem();
         float[] l = lugar; float relogio = (SystemClock.uptimeMillis() - nasceu) % 3600000 / 1000f, som = Som.relogio(3), agora = som >= 0 ? som % VOLTA : (relogio + 6) % VOLTA;
         // a trovoada afasta-se com a carga, na imagem e no som: primeiro deixam de se ver os raios, depois os clarões
-        if (som >= 0 && relogioSom >= 0 && Som.trovoada(l[1]) > .1f) for (float[] e : CEU) if (passou(relogioSom, agora, e[0] + .06f)) { bate(e[3] * Som.trovoada(l[1])); break; }
+        // na mão não desce tanto como no som: uma vibração muito fraca não se sente
+        if (som >= 0 && relogioSom >= 0 && Som.trovoada(l[1]) > .03f) { for (Object[] e : MAO) if (passou(relogioSom, agora, (float) e[0])) { ronca((String) e[1], .45f + .55f * Som.trovoada(l[1])); break; } }
+        else if (som < 0 && relogioSom >= 0) sossega();
         relogioSom = som >= 0 ? agora : -1;
         float raio = 0, clarao = 0, perto = Som.trovoada(l[1]), nitido = Math.max(0, Math.min(1, (perto - .12f) / .33f)); float[] este = CEU[0];
         if (perto > .01f && ValueAnimator.areAnimatorsEnabled()) for (float[] e : CEU) {
