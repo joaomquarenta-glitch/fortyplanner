@@ -1,9 +1,9 @@
 {
- "codigo": 1,
- "nome": "1.0",
- "bytes": 392179,
- "sha256": "98221c51e0a93cd026c2c492eeff2e3d14aad9f33f7a794a8cbcf22f02dcecca",
+ "codigo": 2,
+ "nome": "1.1",
+ "bytes": 393591,
+ "sha256": "fa41e3ded873f55dcd0cfd7c725223dccc7077aad9e82050db3df235f799b9ad",
  "url": [
-  "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/c3ef1ff4f53232441c613d4658aa1d1ac2c6841b/app/forty-timbre.apk"
+  "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/db1159c26df71f1212d3ff799c2bb75499d66aa1/app/forty-timbre.apk"
  ]
 }
