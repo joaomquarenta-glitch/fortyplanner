@@ -1,6 +1,7 @@
 // Relaxar: respiração guiada, sons para acalmar (gravações da natureza e sons gerados), meditação com sinos, relaxamentos guiados
 // com voz em português de Portugal, paisagens animadas, vídeos guardados por link e registo do progresso.
 // Registo em settings 'relax:YYYY-MM-DD' {min, s:[{tipo,nome,min,antes,depois,h}]}; vídeos em settings 'relax-videos'.
+import { pede, larga, solta } from './ritmo.js';
 import { re } from './reais.js';
 import { comAnular } from './anular.js';
 import { db } from './db.js';
@@ -96,7 +97,7 @@ function cena(id) {
   const st = { t0: performance.now(), stars: [], drops: [], bokeh: [], cad: null };
   const R = (a, b) => a + Math.random() * (b - a);
   return function draw(g, w, h, t, extra) {
-    const s = (t - st.t0) / 1000; const m = reduzido() ? 0.15 : 1; const T = s * m;
+    const s = (t - st.t0) / 1000; const m = reduzido() ? 0.15 : 1; const T = s * m; const q = Math.min(3, (t - (st.ta ?? t)) / (1000 / 60)); st.ta = t; // q: quantas imagens de 60 Hz passaram
     if (!st.stars.length) { for (let i = 0; i < 260; i++) st.stars.push([Math.random(), Math.random() * 0.75, R(0.3, 1.6), R(0, 6.28), R(0.2, 1)]); for (let i = 0; i < 26; i++) st.bokeh.push([Math.random(), Math.random(), R(20, 90), ['#6d5dfc', '#2dd4bf', '#f472b6', '#38bdf8', '#a78bfa', '#e879f9'][i % 6], R(0.1, 0.32)]); }
     const ceu = (c1, c2) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
     const estrelas = (a = 1) => { for (const [x, y, r, ph, b] of st.stars) { g.globalAlpha = a * b * (0.55 + 0.45 * Math.sin(T * 1.3 + ph)); g.fillStyle = '#fff'; g.beginPath(); g.arc(((x + T * 0.002) % 1) * w, y * h, r * devicePixelRatio * 0.7, 0, 6.28); g.fill(); } g.globalAlpha = 1; };
@@ -150,8 +151,8 @@ function cena(id) {
       g.save(); g.translate(w / 2, h / 2); g.rotate(-0.5); const gm = g.createLinearGradient(0, -h * 0.25, 0, h * 0.25); gm.addColorStop(0, 'rgba(167,139,250,0)'); gm.addColorStop(0.5, 'rgba(167,139,250,.16)'); gm.addColorStop(1, 'rgba(56,189,248,0)'); g.fillStyle = gm; g.fillRect(-w, -h * 0.25, w * 2, h * 0.5); g.restore();
       for (const st2 of st.stars) st2[1] = st2[1] > 0.99 ? st2[1] : st2[1];
       estrelas(1);
-      if (!st.cad && Math.random() < 0.004 * m) st.cad = { x: R(0.2, 0.9) * w, y: R(0.05, 0.4) * h, t: 0 };
-      if (st.cad) { const c = st.cad; c.t += 0.016; const len = w * 0.12; const x = c.x - c.t * w * 0.5, y = c.y + c.t * h * 0.3; const gr = g.createLinearGradient(x, y, x + len, y - len * 0.6); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = gr; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y - len * 0.6); g.stroke(); if (c.t > 0.8) st.cad = null; }
+      if (!st.cad && Math.random() < 0.004 * m * q) st.cad = { x: R(0.2, 0.9) * w, y: R(0.05, 0.4) * h, t: 0 };
+      if (st.cad) { const c = st.cad; c.t += 0.016 * q; const len = w * 0.12; const x = c.x - c.t * w * 0.5, y = c.y + c.t * h * 0.3; const gr = g.createLinearGradient(x, y, x + len, y - len * 0.6); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = gr; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y - len * 0.6); g.stroke(); if (c.t > 0.8) st.cad = null; }
       g.fillStyle = '#01020a'; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += w / 50) g.lineTo(x, h * 0.9 - Math.sin(x / w * 4 + 1) * h * 0.04 - Math.abs(Math.sin(x / w * 13)) * h * 0.02); g.lineTo(w, h); g.fill();
       return;
     }
@@ -161,7 +162,7 @@ function cena(id) {
       g.globalAlpha = 1;
       if (st.drops.length < 140) st.drops.push([Math.random() * w, -20, R(4, 11) * devicePixelRatio, R(0.4, 1)]);
       g.strokeStyle = 'rgba(200,215,255,.35)'; g.lineWidth = 1 * devicePixelRatio;
-      for (const d of st.drops) { d[1] += d[2] * m; if (d[1] > h) { d[1] = -20; d[0] = Math.random() * w; } g.globalAlpha = d[3] * 0.6; g.beginPath(); g.moveTo(d[0], d[1]); g.lineTo(d[0] - 1, d[1] + d[2] * 2.2); g.stroke(); }
+      for (const d of st.drops) { d[1] += d[2] * m * q; if (d[1] > h) { d[1] = -20; d[0] = Math.random() * w; } g.globalAlpha = d[3] * 0.6; g.beginPath(); g.moveTo(d[0], d[1]); g.lineTo(d[0] - 1, d[1] + d[2] * 2.2); g.stroke(); }
       g.globalAlpha = 1;
       return;
     }
@@ -180,7 +181,7 @@ function imersivo(cfg) {
     <div class="rx-fim" hidden><h2>Muito bem.</h2><p class="rx-q">Como te sentes agora?</p><div class="rx-caras" data-g="depois">${CARAS.map((c, i) => `<button data-v="${i + 1}" aria-label="${i + 1} de 5">${c}</button>`).join('')}</div><button class="btn ghost" data-x="1">Fechar</button></div>`;
   if (cfg.tipo === 'guiado') ov.dataset.tipo = 'guiado';
   document.body.appendChild(ov); document.body.classList.add('rx-on');
-  const cv = ov.querySelector('.rx-cv'); const g = cv.getContext('2d'); const desenha = cena(cfg.cena || 'orb');
+  const cv = solta(ov.querySelector('.rx-cv')); const g = cv.getContext('2d'); const desenha = cena(cfg.cena || 'orb');
   const $ = (s) => ov.querySelector(s);
   let raf = 0, inicio = 0, pausaEm = 0, pausado = 0, corre = false, acabou = false, antes = null, wake = null, mute = false, faseIdx = -1, passoIdx = -1, ultimoSino = 0;
   const tempo = () => (corre ? ((pausaEm || performance.now()) - inicio - pausado) / 1000 : 0);
@@ -217,7 +218,7 @@ function imersivo(cfg) {
     if (corre) $('.rx-tempo').textContent = total ? mmss(Math.max(0, total - s)) : mmss(s);
     desenha(g, w, h, t, extra);
     if (corre && total && s >= total && !acabou) termina(true);
-    raf = requestAnimationFrame(frame);
+    raf = pede(frame);
   }
   async function comecar() {
     ov.classList.add('a-correr'); $('.rx-intro').hidden = true; corre = true; inicio = performance.now();
@@ -236,7 +237,7 @@ function imersivo(cfg) {
     ov.dataset.min = min;
   }
   async function fecha(depois = null) {
-    cancelAnimationFrame(raf); speechSynthesis?.cancel?.(); if (cfg.som) parar(cfg.som[0], 1.5); wake?.release?.().catch(() => {});
+    larga(raf); speechSynthesis?.cancel?.(); if (cfg.som) parar(cfg.som[0], 1.5); wake?.release?.().catch(() => {});
     const min = Number(ov.dataset.min || (Math.round(tempo() / 6) / 10));
     if (corre && min >= 0.1) await regista({ tipo: cfg.tipo, nome: cfg.nome, min, antes, depois });
     document.removeEventListener('keydown', onKey); ov.classList.add('sai'); document.body.classList.remove('rx-on');
@@ -259,7 +260,7 @@ function imersivo(cfg) {
     }
     if (b.dataset.mute) { mute = !mute; b.classList.toggle('off', mute); if (mute) { speechSynthesis?.cancel?.(); if (cfg.som) parar(cfg.som[0], 0.6); } else somOn(); }
   });
-  raf = requestAnimationFrame(frame);
+  raf = pede(frame);
   $('.rx-go').focus();
   return ov;
 }

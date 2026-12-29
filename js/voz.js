@@ -1,6 +1,7 @@
 // Angel, a assistente de voz (versão grátis): ouve em português de Portugal com o reconhecimento de voz
 // do navegador, percebe comandos da app e responde por escrito e em voz (só com voz pt-PT).
 // Pensado para, mais tarde, mandar o que não perceber para o Claude (Edge Function).
+import { pede, larga, solta } from './ritmo.js';
 import { db } from './db.js';
 import { callFunction } from './sync.js';
 import { holidays } from './feriados.js';
@@ -639,13 +640,13 @@ export function initVoz() {
   };
 
   // ---- Esfera de partículas + onda (canvas, ao ritmo do ecrã) ----
-  const cv = $('.voz-canvas'); const ctx = cv.getContext('2d');
+  const cv = $('.voz-canvas'); const folha = solta(cv); const ctx = folha.getContext('2d');
   const N = 900; const pts = [];
   for (let k = 0; k < N; k++) { const y = 1 - (k / (N - 1)) * 2; const r = Math.sqrt(1 - y * y); const th = k * 2.399963; pts.push([Math.cos(th) * r, y, Math.sin(th) * r]); }
   let amp = 0.08; let ampT = 0.08; let kick = 0; let rot = 0; let raf = 0; let last = 0; let W = 0; let H = 0; let dpr = 1;
   const bump = () => { kick = Math.min(1, kick + 0.55); };
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const resize = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); };
+  const resize = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; folha.width = Math.round(W * dpr); folha.height = Math.round(H * dpr); };
   const frame = (t) => {
     const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
     const base = { idle: 0.06, listening: 0.3, thinking: 0.16, speaking: 0.32 }[state];
@@ -705,10 +706,10 @@ export function initVoz() {
     c2.addColorStop(0, `rgba(200,240,255,${0.18 + amp * 0.3})`); c2.addColorStop(1, 'rgba(120,200,255,0)');
     ctx.fillStyle = c2; ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, 6.2832); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    raf = requestAnimationFrame(frame);
+    raf = pede(frame);
   };
-  const animStart = () => { if (raf) return; resize(); last = 0; raf = requestAnimationFrame(frame); };
-  const animStop = () => { cancelAnimationFrame(raf); raf = 0; };
+  const animStart = () => { if (raf) return; resize(); last = 0; raf = pede(frame); };
+  const animStop = () => { larga(raf); raf = 0; };
   if ('ResizeObserver' in window) new ResizeObserver(() => { if (dlg.open) resize(); }).observe(cv);
   else window.addEventListener('resize', () => { if (dlg.open) resize(); });
 
