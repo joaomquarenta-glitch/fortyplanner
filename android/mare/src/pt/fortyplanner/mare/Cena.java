@@ -47,9 +47,9 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f, Lisboa.VOLTA, Aurora.VOLTA, 0, 0, 0, Fogo.VOLTA, Vulcao.VOLTA, 0, 0};
     static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306, 0xFF05070E, 0xFF030A10, 0xFF0A0F10, 0xFF1A2240, 0xFF090D19, 0xFF050409, 0xFF060102, 0xFF06203A, 0xFF030818};
     /** Os cenários que se descarregam, com o nome dos ficheiros do som: o primeiro ouve-se sempre, o segundo cresce com a carga. */
-    static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1df2df8ff2457480e488917e275b80b5204a8290", 29291794, "658a9cdd1cae8bcd748fe5693dffc55a418052a797b7982b19b6beca434e10f0"),
+    static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1d82b977455d350ded2abca233f7b3e00e1ffd5f", 25830949, "b02dcecee13b54702517c0332424eab285cf58d573d4fec5e91c8771da804e9b"),
             new Pacote("lisboa", "f79b51f00f3f412e758ef8a6f26b0b21993f2a7b", 5881543, "05fe1b30646914de35a2b5f577f1475f4133a65155c423e040bbdbacdaf09db4"),
-            new Pacote("aurora", "68274b16087fbc244165cf40cb9ab805b310249b", 24181221, "76864b576b4c346366886b3e9d7a5fb189f69967cffcbf46d3ffefc3bb38a49b"),
+            new Pacote("aurora", "1d82b977455d350ded2abca233f7b3e00e1ffd5f", 36593853, "1b93a90479315e544409d56cc754f572291134e5857713b893d869926a0d5838"),
             new Pacote("cascata", "a4ea73a707b06e1c76359218659ceb14dd325ec4", 70817102, "f7125ac70e83190adb5c437f9a1b22e7e274788cd77d2135c04495bbdde7ed5e"),
             new Pacote("nuvens", "a4ea73a707b06e1c76359218659ceb14dd325ec4", 34845004, "060dbb14d3d86850071f81bed6d639143edbef071380a38813546e36703cd16a"),
             new Pacote("neve", "3a9560aebfc6589dda5e898b84bcb3a046bfb36b", 15175048, "f18a24dcdb552a06952360a44aa6a130a36f5817c132561d9cb29765752f0406"),
