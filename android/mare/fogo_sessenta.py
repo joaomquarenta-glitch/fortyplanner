@@ -1,10 +1,10 @@
-# fogo_sessenta.py entrada largura altura t0 t1 saida : 60 imagens/s por fluxo ótico, 10 bits, quase sem perdas. t0,t1 em segundos do filme
-import sys,subprocess,numpy as np,cv2
+# fogo_sessenta.py entrada largura altura t0 t1 saida : 60 imagens/s por fluxo ótico, 10 bits, quase sem perdas. t0,t1 em segundos do filme. CORTE=l:a:x:y corta antes de mudar o tamanho
+import os,sys,subprocess,numpy as np,cv2
 from fractions import Fraction
 cv2.setNumThreads(1)
 f,L,A,t0,t1,o=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),float(sys.argv[4]),float(sys.argv[5]),sys.argv[6]
 fps=Fraction(subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=r_frame_rate','-of','csv=p=0',f],capture_output=True,text=True).stdout.strip().strip(','))
-i0=int(t0*fps); a=subprocess.Popen(['ffmpeg','-v','error','-threads','2','-ss',str(float(max(0,i0-.4)/fps)),'-i',f,'-an','-vf',f'scale={L}:{A}:flags=lanczos,format=gbrp10le,format=rgb48le','-f','rawvideo','-'],stdout=subprocess.PIPE,bufsize=1<<26)
+i0=int(t0*fps); a=subprocess.Popen(['ffmpeg','-v','error','-threads','2','-ss',str(float(max(0,i0-.4)/fps)),'-i',f,'-an','-vf',(f"crop={os.environ['CORTE']}," if os.environ.get('CORTE') else '')+f'scale={L}:{A}:flags=lanczos,format=gbrp10le,format=rgb48le','-f','rawvideo','-'],stdout=subprocess.PIPE,bufsize=1<<26)
 s=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le','-s',f'{L}x{A}','-r','60','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv444p10le','-c:v','libx264','-preset','ultrafast','-qp','6','-threads','2',o],stdin=subprocess.PIPE)
 n=L*A*6
 def le():

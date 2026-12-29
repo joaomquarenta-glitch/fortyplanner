@@ -209,7 +209,7 @@ def festa():
     """Uma gravação por festa: cada estouro da filmagem (tabela de Fogo.java) tem o seu, no mesmo instante e do mesmo lado."""
     import re; j = (raiz / 'src/pt/fortyplanner/mare/Fogo.java').read_text(); tira = lambda nome: [tuple(float(v.strip(' f')) for v in l.split(',')) for l in re.findall(r'\{([^{}]+)\}', re.search(nome + r' = \{(.+?)\};', j, re.S).group(1))]
     FESTA, POUCOS = tira('FESTA'), tira('POUCOS'); V = float(re.search(r'VOLTA = ([\d.]+)f', j).group(1)); n = round(V * SR)
-    PARTES = {1: [(14.2, 25.6, 0, 0), (14.2, 25.6, 12.1, 1)], 2: [(0, 25.6, 0, 0)], 3: [(0, 25.6, 0, 0), (0, 25.6, 12.1, 1)]}
+    PARTES = {1: [(12.8, 25.6, 0, 0), (12.8, 25.6, 12.1, 0)], 2: [(0, 25.6, 0, 0)], 3: [(0, 25.6, 0, 0), (0, 25.6, 12.1, 0)]}
     b = le('2261408970'); tiros = [corta(b, .195, 3.4, .002, 2.2), corta(le('1925616596'), 0, 5.2, .002, 2.6), corta(le('1925620899'), 0, 3.6, .002, 1.8)]
     tiros = [encorpa(x) / np.abs(x).max() for x in tiros]
     sobe = passa(le('298951187'), 1800, 9000)  # o crepitar das faíscas, de uma festa verdadeira

@@ -7,7 +7,7 @@ import android.os.SystemClock;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** Fogo de artifício filmado sobre o mar, com o reflexo na água. A carga é o tamanho da festa: grande final, espetáculo, estouros dourados e, no fim, um foguete de vez em quando. */
+/** Fogo de artifício filmado sobre uma baía; a filmagem enche o ecrã todo, ao alto e deitado. A carga é o tamanho da festa: grande final, espetáculo, estouros dourados e, no fim, um foguete de vez em quando. */
 final class Fogo extends Filme {
     static final int CENA = 10;
     /** Segundos de uma volta, igual em todos os filmes e em todas as gravações. */
@@ -18,10 +18,9 @@ final class Fogo extends Filme {
             {8.43f, .37f, .9f}, {9.88f, .33f, .65f}, {10.62f, .57f, 1}, {11.68f, .42f, .65f}, {12.26f, .44f, .9f}, {13.18f, .36f, .65f}, {15.31f, .19f, .7f}, {15.56f, .52f, 1}, {16.02f, .40f, .45f}, {17.14f, .41f, .4f},
             {18.39f, .34f, 1}, {19.47f, .48f, 1}, {21.35f, .37f, 1}, {21.77f, .40f, .45f}, {22.56f, .42f, .7f}, {24.11f, .40f, .9f}};
     /** O que cada filme leva: {segundo da filmagem em que começa, segundo em que acaba, quando entra na volta, 1 se vem ao espelho}. */
-    private static final float[][][] PARTES = {null, {{14.2f, 25.6f, 0, 0}, {14.2f, 25.6f, 12.1f, 1}}, {{0, 25.6f, 0, 0}}, {{0, 25.6f, 0, 0}, {0, 25.6f, 12.1f, 1}}};
+    private static final float[][][] PARTES = {null, {{12.8f, 25.6f, 0, 0}, {12.8f, 25.6f, 12.1f, 0}}, {{0, 25.6f, 0, 0}}, {{0, 25.6f, 0, 0}, {0, 25.6f, 12.1f, 0}}};
     /** Com pouca carga, um foguete de cada vez, uns perto e outros longe. */
     private static final float[][] POUCOS = {{2.4f, .56f, 1}, {8.63f, .30f, .5f}, {14.5f, .36f, .75f}, {19.97f, .70f, .42f}};
-    private static final float L = 1560, A = 2774, HORIZONTE = 2645;
     static final float[][][] ESTOUROS = {POUCOS, junta(1), junta(2), junta(3)};
     private static float[][] junta(int n) {
         java.util.List<float[]> o = new java.util.ArrayList<>();
@@ -33,7 +32,7 @@ final class Fogo extends Filme {
 
     private final int[] tex = new int[1];
     private volatile float[] lugar = {1755, 1, 1}; // onde começam as palavras, luz, se as há
-    private volatile float carga; private int esta = -1; private volatile String nome = "f3.mp4";
+    private volatile float carga; private int esta = -1; private boolean largo; private volatile String nome = "f3-p.mp4";
     private float veu; private boolean espera; private long antes; private float relogio = -1;
 
     Fogo(Context c) { super(c, CENA); carga = bateria(c); }
@@ -52,13 +51,15 @@ final class Fogo extends Filme {
 
     @Override public void onSurfaceCreated(GL10 g, EGLConfig cfg) {
         compila(programa(R.raw.fogo_luz)); GLES20.glGenTextures(1, tex, 0);
-        esta = festa(carga); nome = "f" + esta + ".mp4"; veu = 0; espera = false; relogio = -1;
+        escolhe(festa(carga)); veu = 0; espera = false; relogio = -1;
         GLES20.glUniform1i(u("filme"), 0); preparaFilme(tex[0]);
     }
-    /** Quando a carga muda de festa, o céu escurece, o filme troca e a festa nova começa. */
+    private void escolhe(int q) { esta = q; largo = largura > altura; nome = "f" + q + (largo ? "-d.mp4" : "-p.mp4"); }
+    /** Quando a carga muda de festa, o céu escurece, o filme troca e a festa nova começa. Ao virar o telemóvel troca-se logo, às escuras. */
     private void festas() {
         long t = SystemClock.uptimeMillis(); float d = antes == 0 ? 0 : Math.min(.1f, (t - antes) / 1000f); antes = t; int quer = festa(carga);
-        if (quer != esta) { veu = Math.min(1, veu + d / 1.2f); if (veu == 1 && !espera) { esta = quer; nome = "f" + esta + ".mp4"; espera = true; troca(); } requestRender(); }
+        if (largo != largura > altura) { escolhe(quer); veu = 1; espera = true; troca(); requestRender(); }
+        else if (quer != esta) { veu = Math.min(1, veu + d / 1.2f); if (veu == 1 && !espera) { escolhe(quer); espera = true; troca(); } requestRender(); }
         else if (!espera && veu > 0) { veu = Math.max(0, veu - d / 1.2f); requestRender(); }
     }
     /** O clarão dos estouros deste instante, que ilumina o fumo e a água; e um toque na mão, se o som se ouvir. */
@@ -72,11 +73,11 @@ final class Fogo extends Filme {
     }
     @Override public void onDrawFrame(GL10 g) {
         imagem(); festas(); float[] l = lugar; poeTela();
-        float k = LARGO / Math.min(largura, altura), w = largura * k, h = altura * k; boolean d = w > h;
-        // de pé, a filmagem toda por cima da água; deitado, à esquerda, com o céu ao espelho por baixo das palavras
-        float z = d ? 1 : w / L, y = d ? -40 : 0, agua = d ? h - 150 : Math.min(HORIZONTE * z, h - 330);
+        float k = LARGO / Math.min(largura, altura), w = largura * k, h = altura * k;
+        // a filmagem já vem com a forma do ecrã; se ele tiver outra, corta-se o que sobra dos lados ou em baixo
+        float L = largo ? 2160 : 1272, A = largo ? 992 : 2772, z = Math.max(w / L, h / A);
         float s = Som.relogio(CENA), agora = s >= 0 ? s % VOLTA : segundo();
-        GLES20.glUniform4f(u("lugar"), 0, d ? y : agua - HORIZONTE * z, z, agua); GLES20.glUniform4f(u("palavras"), l[0], l[1] * (1 - veu * veu * (3 - 2 * veu)), l[2], clarao(agora));
+        GLES20.glUniform2f(u("escala"), w / (L * z), h / (A * z)); GLES20.glUniform4f(u("palavras"), l[0], l[1] * (1 - veu * veu * (3 - 2 * veu)), l[2], clarao(agora));
         GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), SystemClock.uptimeMillis() % 3600000 / 1000f);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
