@@ -84,7 +84,7 @@ export function renderFotografia(main) {
       <div><h1 class="title">Fotografia</h1><div class="subtitle">As tuas fotos por ano, dia, lugar e categoria, e o que fotografaste neste dia noutros anos.</div></div>
       <div class="wk-head-actions">
         <div class="seg" role="tablist" aria-label="Vista">${[['anos', 'Anos'], ['calendario', 'Calendário'], ['lugares', 'Lugares'], ['albuns', 'Categorias'], ['todas', 'Todas']].map(([v, l]) => `<button role="tab" data-tab="${v}">${l}</button>`).join('')}</div>
-        <button type="button" class="btn ghost" data-editor>Editor</button><label class="btn" id="ft-add-l">Juntar fotos<input type="file" id="ft-add" accept="image/*" multiple hidden></label>
+        <button type="button" class="btn ghost" data-editor>Editor</button><button type="button" class="btn ghost" data-video>Vídeo</button><label class="btn" id="ft-add-l">Juntar fotos<input type="file" id="ft-add" accept="image/*" multiple hidden></label>
       </div>
     </div>
     <div id="ft-gal"></div>
@@ -445,6 +445,7 @@ export function renderFotografia(main) {
     if (b.dataset.tab) { st.tab = b.dataset.tab; st.ano = st.mes = st.lugar = ''; if (velha) { sessionStorage.setItem('fp-foto-tab', st.tab); load(); return; } sessionStorage.setItem('fp-foto-tab', st.tab); paint(); return; }
     if (b.dataset.mes) { const k = Number(b.dataset.mes); st.ym = k ? (() => { const d = new Date(st.ym[0], st.ym[1] + k, 1); return [d.getFullYear(), d.getMonth()]; })() : [now.getFullYear(), now.getMonth()]; st.dia = null; paint(); return; }
     if (b.dataset.dia) { st.dia = st.dia === b.dataset.dia ? null : b.dataset.dia; paint(); if (st.dia) $('.ft-diasel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    if (b.dataset.video !== undefined) { import('./video.js').then((m) => m.abreVideo()).catch(() => toast('Não consegui abrir o editor de vídeo. Confirma a internet.')); return; }
     if (b.dataset.editor !== undefined) { edita({ feito: () => load() }).catch(() => toast('Não consegui abrir o editor. Confirma a internet.')); return; }
     if (b.dataset.dados) { comDados = true; gal.ve(() => !disposed, true, true); return; }
     if (b.dataset.escolher) { sel = sel ? null : new Set(); paint(); return; }
