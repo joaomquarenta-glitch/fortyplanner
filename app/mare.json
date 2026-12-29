@@ -1,92 +1,98 @@
 {
- "codigo": 28,
- "nome": "1.27",
- "bytes": 126760960,
- "sha256": "f4c6355af75a2605ecc16c3849e69e59d36094a849e82512a37c36c0a7dc8139",
+ "codigo": 29,
+ "nome": "1.28",
+ "bytes": 133107476,
+ "sha256": "b6d06711d4cc47031fdb95c3b4484073c1678aac6fb75562d5345a5817ebe4e2",
  "url": [],
  "mudou": {
   "14": {
-   "bytes": 7269530,
+   "bytes": 13596347,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-14.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-14.bin"
    ]
   },
   "15": {
-   "bytes": 7269529,
+   "bytes": 13596348,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-15.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-15.bin"
    ]
   },
   "16": {
-   "bytes": 7220437,
+   "bytes": 13547325,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-16.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-16.bin"
    ]
   },
   "17": {
-   "bytes": 6543996,
+   "bytes": 12871023,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-17.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-17.bin"
    ]
   },
   "18": {
-   "bytes": 6543994,
+   "bytes": 12871018,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-18.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-18.bin"
    ]
   },
   "19": {
-   "bytes": 6543994,
+   "bytes": 12871021,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-19.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-19.bin"
    ]
   },
   "20": {
-   "bytes": 6543997,
+   "bytes": 12871029,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-20.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-20.bin"
    ]
   },
   "21": {
-   "bytes": 6543990,
+   "bytes": 12871021,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-21.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-21.bin"
    ]
   },
   "22": {
-   "bytes": 3258436,
+   "bytes": 9901289,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-22.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-22.bin"
    ]
   },
   "23": {
-   "bytes": 3258437,
+   "bytes": 9901288,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-23.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-23.bin"
    ]
   },
   "24": {
-   "bytes": 3258438,
+   "bytes": 9901284,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-24.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-24.bin"
    ]
   },
   "25": {
-   "bytes": 706013,
+   "bytes": 7348903,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-25.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-25.bin"
    ]
   },
   "26": {
-   "bytes": 117911,
+   "bytes": 6762854,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-26.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-26.bin"
    ]
   },
   "27": {
-   "bytes": 117912,
+   "bytes": 6762858,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/7f7f938dd6213de1bdfd1b7140135c93472ca575/app/mare-de-27.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-27.bin"
+   ]
+  },
+  "28": {
+   "bytes": 6762862,
+   "url": [
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/bd28447472f4121afc1797ac8427afc0c1770c1c/app/mare-de-28.bin"
    ]
   }
  }
