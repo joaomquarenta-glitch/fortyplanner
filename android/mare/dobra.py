@@ -1,4 +1,4 @@
-"""O dobro das imagens por segundo, para o ecrã de 120: python3 -I dobra.py FILME SAIDA CRF [preset]
+"""O dobro das imagens por segundo, para o ecrã de 120: python3 -I dobra.py FILME SAIDA CRF [preset [FAIXA.py ORIGINAL]]
 Entre cada duas imagens do filme mete a que falta: segue a água (ou a luz, ou os peixes) de uma para a outra e põe-na a meio do caminho.
 O filme é um laço, por isso a última liga à primeira. As imagens que já lá estavam ficam iguais. Sai em 10 bits."""
 import subprocess, sys, json, collections, numpy as np, cv2
@@ -25,7 +25,14 @@ def meio(a, b):
         u = cv2.remap(a[i], x - f[..., 0], y - f[..., 1], cv2.INTER_CUBIC if i == 0 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); v = cv2.remap(b[i], x - t[..., 0], y - t[..., 1], cv2.INTER_CUBIC if i == 0 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         o.append(np.minimum(cv2.addWeighted(u, .5, v, .5, 0), 1023))
     return o
-def poe(q): x.stdin.write(q[0].tobytes()); x.stdin.write(q[1][..., 0].tobytes()); x.stdin.write(q[1][..., 1].tobytes())
+faixa = None
+if len(sys.argv) > 5:
+    import importlib.util as u; e_ = u.spec_from_file_location('faixa', sys.argv[5]); m_ = u.module_from_spec(e_); e_.loader.exec_module(m_); faixa = m_.Faixa(sys.argv[6])
+conta = 0
+def poe(q):
+    global conta
+    y = faixa.poe(q[0], conta) if faixa else q[0]; conta += 1
+    x.stdin.write(y.tobytes()); x.stdin.write(q[1][..., 0].tobytes()); x.stdin.write(q[1][..., 1].tobytes())
 gama = 'full' if s.get('color_range') == 'pc' else 'limited'
 x = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p10le', '-s', f'{L}x{A}', '-r', f'{2 * n}/{d}', '-i', '-', '-c:v', 'libx265', '-preset', PRE, '-crf', CRF, '-x265-params', f'log-level=error:keyint=240:min-keyint=60:open-gop=0:aq-mode=1:colorprim=bt709:transfer=bt709:colormatrix=bt709:range={gama}', '-tag:v', 'hvc1', '-movflags', '+faststart', SAI], stdin=subprocess.PIPE)
 with ThreadPoolExecutor(4) as ex:
