@@ -11,7 +11,7 @@ import android.view.View;
 /** As legendas: letra larga e limpa, com um contorno fino e uma sombra macia, para se lerem tanto na neve como na noite. */
 final class Dizer extends View {
     private final TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG); private CharSequence s = ""; private StaticLayout l; private int tapado; private float tamanho = .06f, baixo = .07f, agora = .07f;
-    Dizer(Context c) { super(c); p.setTypeface(c.getResources().getFont(R.font.letra)); p.setFontVariationSettings("'wght' 600"); p.setLetterSpacing(.005f); p.setStrokeJoin(Paint.Join.ROUND); setWillNotDraw(false); }
+    Dizer(Context c) { super(c); p.setTypeface(Ui.letra(c, 600)); p.setLetterSpacing(.005f); p.setStrokeJoin(Paint.Join.ROUND); setWillNotDraw(false); }
     void poe(CharSequence c) { String t = apura(c.toString()); if (t.contentEquals(s)) return; s = t; l = null; setContentDescription(t); invalidate(); }
     boolean vazio() { return s.length() == 0; }
     boolean diz(String t) { return apura(t).contentEquals(s); }

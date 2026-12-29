@@ -30,8 +30,14 @@ final class Ui {
     static final PathInterpolator MOLA = new PathInterpolator(.2f, .9f, .2f, 1);
     static int dp(Context c, float x) { return Math.round(x * c.getResources().getDisplayMetrics().density); }
 
+    private static final android.util.SparseArray<android.graphics.Typeface> LETRAS = new android.util.SparseArray<>();
+    /** A letra com o peso pedido. Prepará-la demora, por isso cada peso só se prepara uma vez. */
+    static android.graphics.Typeface letra(Context c, int peso) {
+        android.graphics.Typeface t = LETRAS.get(peso); if (t != null) return t;
+        android.graphics.Paint p = new android.graphics.Paint(); p.setTypeface(c.getResources().getFont(R.font.letra)); p.setFontVariationSettings("'wght' " + peso); LETRAS.put(peso, p.getTypeface()); return p.getTypeface();
+    }
     static TextView texto(Context c, CharSequence s, float sp, int peso, int cor) {
-        TextView t = new TextView(c); t.setText(s); t.setTextSize(sp); t.setTextColor(cor); t.setTypeface(c.getResources().getFont(R.font.letra)); t.setFontVariationSettings("'wght' " + peso);
+        TextView t = new TextView(c); t.setText(s); t.setTextSize(sp); t.setTextColor(cor); t.setTypeface(letra(c, peso));
         t.setLineSpacing(0, 1.12f); t.setIncludeFontPadding(false); t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED); return t;
     }
     static GradientDrawable forma(Context c, int cor, float raio) { GradientDrawable g = new GradientDrawable(); g.setColor(cor); g.setCornerRadius(dp(c, raio)); return g; }
