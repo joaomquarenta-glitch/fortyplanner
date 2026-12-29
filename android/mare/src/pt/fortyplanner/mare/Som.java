@@ -44,6 +44,31 @@ public final class Som extends Service {
 
     static boolean ligado() { return ligado; }
 
+    // ---------- Para acordar ----------
+    private static final AudioAttributes ALARME = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+    private boolean acorda; private long acordou; private float leva; private int volumeAntes = -1; // volumeAntes: o do despertador, para o devolver no fim
+    /** Segundos que o som e a luz levam a subir. */
+    static float subida(boolean ensaio) { return ensaio ? 20 : 300; }
+    static void acorda(Context c, int cena, boolean ensaio) { ligado = true; c.startForegroundService(new Intent(c, Som.class).putExtra("cena", cena).putExtra("acorda", subida(ensaio))); }
+    /** Ouve-se logo, muito baixinho, e sobe sempre; depois de estar todo, junta-se um toque na mão de quatro em quatro segundos. Ao fim de meia hora desiste. */
+    private final Runnable sobe = new Runnable() { @Override public void run() {
+        if (!acorda) return; float s = (android.os.SystemClock.elapsedRealtime() - acordou) / 1000f, x = Math.min(1, s / leva);
+        if (s > leva + 1500) { cala(); return; }
+        sono = .04f + .96f * x * x; poeVolume();
+        if (x == 1) getSystemService(android.os.VibratorManager.class).getDefaultVibrator().vibrate(android.os.VibrationEffect.createWaveform(new long[]{0, 500, 250, 500}, -1), new android.os.VibrationAttributes.Builder().setUsage(android.os.VibrationAttributes.USAGE_ALARM).build());
+        h.postDelayed(this, x < 1 ? 250 : 4000);
+    } };
+    /** Um despertador que ficou quase sem volume não acordava ninguém: enquanto toca, fica pelo menos a três quartos. */
+    private void volumeDeAcordar() {
+        AudioManager a = getSystemService(AudioManager.class); int v = a.getStreamVolume(AudioManager.STREAM_ALARM), quer = Math.round(a.getStreamMaxVolume(AudioManager.STREAM_ALARM) * .75f);
+        if (v < quer) try { a.setStreamVolume(AudioManager.STREAM_ALARM, quer, 0); volumeAntes = v; } catch (RuntimeException e) { /* fica como está */ }
+    }
+    private void acordado() {
+        if (!acorda) return; acorda = false; h.removeCallbacks(sobe); sono = 1;
+        if (volumeAntes >= 0) try { getSystemService(AudioManager.class).setStreamVolume(AudioManager.STREAM_ALARM, volumeAntes, 0); } catch (RuntimeException e) { /* fica como está */ }
+        volumeAntes = -1;
+    }
+
     // ---------- Para adormecer ----------
     private static long para, desde; // a que horas se cala, e quando começou a baixar (relógio que não para); 0 se não há hora marcada
     private float sono = 1; private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -79,8 +104,11 @@ public final class Som extends Service {
     @Override public int onStartCommand(Intent i, int f, int id) {
         if (i == null || "cala".equals(i.getAction())) { if (toca == null) { ligado = false; stopSelf(); } else cala(); return START_NOT_STICKY; }
         if ("sono".equals(i.getAction())) { if (toca == null && !ligado) stopSelf(); else marca(i.getIntExtra("minutos", 0)); return START_NOT_STICKY; }
-        if (para == 0) sono = 1;
-        int nova = i.getIntExtra("cena", 0);
+        int nova = i.getIntExtra("cena", 0); float acordar = i.getFloatExtra("acorda", 0);
+        if (acordar > 0) { // o despertador começa sempre do princípio, mesmo que já se ouvisse o cenário para adormecer
+            larga(); qual = -1; para = 0; h.removeCallbacks(desce); h.removeCallbacks(sobe); if (vez != null) { getSystemService(AudioManager.class).abandonAudioFocusRequest(vez); vez = null; }
+            if (!acorda) volumeDeAcordar(); acorda = true; acordou = android.os.SystemClock.elapsedRealtime(); leva = acordar; sono = 0; h.post(sobe);
+        } else if (para == 0 && !acorda) sono = 1;
         if (sessao == null) {
             sessao = new MediaSession(this, "Maré");
             sessao.setCallback(new MediaSession.Callback() { @Override public void onPause() { cala(); } @Override public void onStop() { cala(); } });
@@ -92,12 +120,12 @@ public final class Som extends Service {
         if (nova == qual && toca != null) { ligado = true; vai(1, 600, null); return START_NOT_STICKY; }
         if (vez == null) {
             // Uma chamada ou um vídeo calam o som; a voz da navegação só o baixa, e isso o sistema já faz.
-            vez = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(TIPO).setOnAudioFocusChangeListener(q -> {
+            vez = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(acorda ? ALARME : TIPO).setOnAudioFocusChangeListener(q -> {
                 if (toca == null) return;
                 try { if (q == AudioManager.AUDIOFOCUS_LOSS) cala(); else if (q == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { toca.pause(); if (junta != null) junta.pause(); } else if (q == AudioManager.AUDIOFOCUS_GAIN) { toca.start(); if (junta != null) junta.start(); } } catch (IllegalStateException x) { acaba(); }
             }).build();
         }
-        if (getSystemService(AudioManager.class).requestAudioFocus(vez) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { acaba(); return START_NOT_STICKY; }
+        if (getSystemService(AudioManager.class).requestAudioFocus(vez) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED && !acorda) { acaba(); return START_NOT_STICKY; }
         ligado = true; float momento = i.getFloatExtra("momento", 0); long pedido = android.os.SystemClock.uptimeMillis();
         // de um cenário para outro, um som sai antes de o outro entrar
         if (toca != null) vai(0, 350, () -> comeca(nova, momento, pedido)); else comeca(nova, momento, pedido);
@@ -107,6 +135,7 @@ public final class Som extends Service {
     private void comeca(int nova, float momento, long pedido) {
         larga(); qual = nova; volume = 0; carga = Cena.bateria(this); festa = Fogo.festa(carga); int sala = getSystemService(AudioManager.class).generateAudioSessionId();
         toca = leitor(nova, 0, sala);
+        if (toca == null && acorda && nova != 0) { qual = nova = 0; toca = leitor(0, 0, sala); } // para acordar há sempre o mar
         if (toca == null) { acaba(); return; }
         coluna = new Coluna(sala, toca);
         toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(true); toca.setVolume(0, 0);
@@ -121,10 +150,10 @@ public final class Som extends Service {
     /** A primeira gravação do cenário, ou a segunda, que cresce com a carga; null se não a tem. */
     private MediaPlayer leitor(int cena, int n, int sala) {
         String[] f = Cena.SONS_DO_PACOTE[cena];
-        if (f == null) { int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, TIPO, sala); }
+        if (f == null) { int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, acorda ? ALARME : TIPO, sala); }
         if (n >= f.length || !Cena.ha(this, cena)) return null;
         MediaPlayer m = new MediaPlayer();
-        try { m.setAudioAttributes(TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, cena == Fogo.CENA ? "s" + festa + ".ogg" : f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
+        try { m.setAudioAttributes(acorda ? ALARME : TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, cena == Fogo.CENA ? "s" + festa + ".ogg" : f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
     }
 
     private Notification aviso(int cena) {
@@ -146,15 +175,16 @@ public final class Som extends Service {
     }
     /** A chuva ouve-se sempre; a trovoada cresce a partir de um quarto de carga. */
     private void poeVolume() {
+        float carga = acorda ? 1 : this.carga; // a dormir com pouca bateria, o despertador ouve-se na mesma
         float t = volume * (qual == 3 ? trovoada(carga) : (float) Math.sqrt(Math.max(0, Math.min(1, (carga - .08f) / .92f)))), c = junta == null ? volume : volume * (.45f + .55f * Math.min(1, carga / .6f));
         t *= sono; c *= sono;
         try { if (toca != null) toca.setVolume(c, c); if (junta != null) junta.setVolume(t, t); } catch (IllegalStateException e) { /* já parou */ }
     }
     private void cala() { ligado = false; para = 0; h.removeCallbacks(desce); vai(0, 500, this::acaba); }
     private void larga() { manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (escuta) { unregisterReceiver(bateria); escuta = false; } if (junta != null) { junta.release(); junta = null; } }
-    private void acaba() { ligado = false; para = 0; h.removeCallbacks(desce); larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
+    private void acaba() { ligado = false; acordado(); para = 0; h.removeCallbacks(desce); larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onDestroy() {
-        ligado = false; para = 0; h.removeCallbacks(desce); if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();
+        ligado = false; acordado(); para = 0; h.removeCallbacks(desce); if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();
         if (vez != null) getSystemService(AudioManager.class).abandonAudioFocusRequest(vez);
         if (sessao != null) sessao.release();
         super.onDestroy();

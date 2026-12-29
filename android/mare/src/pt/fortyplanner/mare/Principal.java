@@ -516,6 +516,7 @@ public class Principal extends Activity {
         if (temSom()) { linhas.add(cena.frases()[Som.ligado() ? 2 : 1]); faz.add(() -> ouve(!Som.ligado())); }
         linhas.add("Mudar de cenário"); faz.add(this::escolhe);
         if (temSom()) { linhas.add(Som.adormece() ? "Tirar a hora de adormecer" : "Som para adormecer"); faz.add(() -> { if (Som.adormece()) Som.adormece(this, 0); else adormece(); }); }
+        linhas.add(Acorda.ligado(this) ? "Acordar às " + Acorda.horas(Acorda.minutos(this)) : "Acordar com o som"); faz.add(() -> { if (Acorda.ligado(this)) acordar(); else acordaAs(); });
         if (Ano.epoca()) {
             boolean a = Ano.ligado(this); if (a) { linhas.add("Ver já a passagem de ano"); faz.add(this::ensaia); }
             linhas.add(a ? "Desligar a passagem de ano" : "Ligar a passagem de ano"); faz.add(() -> { Ano.liga(this, !a); poeRecados(); ano(); });
@@ -547,6 +548,21 @@ public class Principal extends Activity {
             ouve(true); if (!Som.ligado()) return; Som.adormece(this, m[i]);
             aviso("O som vai baixando e cala-se daqui a " + m[i] + " minutos. Podes bloquear o telemóvel.");
         }).show();
+    }
+
+    // ---------- Acordar ----------
+    private void acordar() {
+        new AlertDialog.Builder(this).setTitle("Acordar às " + Acorda.horas(Acorda.minutos(this)) + DIAS[Acorda.dias(this)].toLowerCase(Palavras.PT)).setItems(new String[]{"Mudar a hora", "Experimentar já", "Desligar"}, (d, i) -> {
+            if (i == 0) acordaAs(); else if (i == 1) Acorda.toca(this, true); else { Acorda.desliga(this); aviso("O despertador do Maré ficou desligado."); }
+        }).show();
+    }
+    private static final String[] DIAS = {"", ", todos os dias", ", de segunda a sexta", ", só uma vez"};
+    private void acordaAs() {
+        int m = Acorda.minutos(this);
+        new android.app.TimePickerDialog(this, (v, hora, min) -> new AlertDialog.Builder(this).setTitle("Acordar às " + Acorda.horas(hora * 60 + min)).setItems(new String[]{"Todos os dias", "De segunda a sexta", "Só na próxima vez"}, (d, i) -> {
+            Acorda.liga(this, hora * 60 + min, i + 1); long falta = (Acorda.proxima(this) - System.currentTimeMillis() + 59_000) / 60_000;
+            aviso("O som sobe devagar a partir das " + Acorda.horas(hora * 60 + min) + ". Faltam " + (falta >= 1440 ? falta / 1440 + (falta < 2880 ? " dia e " : " dias e ") : "") + falta % 1440 / 60 + " h e " + falta % 60 + " min.");
+        }).show(), m / 60, m % 60, true).show();
     }
 
     // ---------- Ecrã bloqueado ----------

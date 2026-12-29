@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Sentir na mão os trovões, as ondas e os estouros. O sistema dá-a sem perguntar. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Acordar com o som do cenário: tocar à hora certa, e voltar a marcar a hora depois de o telemóvel reiniciar. O sistema dá-as sem perguntar. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- O botão «Atualizar»: descarregar a versão nova e instalá-la por cima. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -30,6 +34,9 @@
             <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE" /><category android:name="android.intent.category.HEALTH_PERMISSIONS" /></intent-filter>
         </activity>
         <receiver android:name=".Versao" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
+        <activity android:name=".Amanhecer" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|fontScale" />
+        <receiver android:name=".Acorda" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".Noite" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Som" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".Fundo" android:exported="true" android:label="Maré" android:permission="android.permission.BIND_WALLPAPER">

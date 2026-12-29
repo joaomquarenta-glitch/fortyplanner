@@ -45,6 +45,7 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só
 - **Escolher o cenário** (`Montra.java`): fotografias tiradas do próprio Maré, sem palavras, em `assets/cenas/<número>p.webp` e `<número>d.webp`. Um cenário novo, ou mudado, precisa das duas.
 - **De noite** (`Noite.java`): entre a 1 e as 7, a carregar, em Wi-Fi e com o ecrã apagado, traz o que faltar do cenário escolhido e instala a versão nova. Se o Android quiser perguntar alguma coisa, desiste e fica para o botão.
 - **Passagem de ano** (`Ano.java`): à meia-noite de 31 de dezembro conta de 10 a 1, mostra o fogo de artifício no grande final e o ano novo escrito, com som durante 10 minutos se o telemóvel não estiver em silêncio nem a tocar outra coisa. Às 8:00 volta o cenário escolhido. «Ver já a passagem de ano» no menu acerta o relógio da app, e não o do telemóvel, para ensaiar a qualquer hora.
+- **Acordar com o som** (`Acorda.java`, `Amanhecer.java`, `Som.acorda`): marca-se como um despertador do Android (`setAlarmClock`), toca pelo volume dos alarmes mesmo em silêncio, sobe durante 5 minutos com a luz do ecrã e desiste ao fim de meia hora. Se o volume dos alarmes estiver abaixo de três quartos, sobe-o enquanto toca e devolve-o no fim. Sem o cenário no telemóvel, toca o mar.
 - **Adormecer** (`Som.adormece`): o som desce sempre até parar aos 15, 30 ou 60 minutos.
 - **Passos** (`Passos.java`): lidos no Health Connect enquanto o ecrã está à vista; não saem do telemóvel.
 
