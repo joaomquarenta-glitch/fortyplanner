@@ -8,7 +8,7 @@ if [ "$H" -ge 2772 ]; then TL=1272; TA=2772; else TA=$H; TL=$((H * 1272 / 2772 /
 faz() { # sufixo largura altura x y
   ffmpeg -v error -y -ss "$S" -t "$(echo "$D + 1" | bc)" -i "$P/$N.mov" -an -filter_complex \
 "[0:v]crop='min(iw,ih*$2/$3)':'min(ih,iw*$3/$2)':'(iw-ow)*$4':'(ih-oh)*$5',scale=$2:$3:flags=lanczos,format=yuv420p,setpts=PTS-STARTPTS,split[a][b];[a]trim=start=1,setpts=PTS-STARTPTS[m];[b]trim=end=1,setpts=PTS-STARTPTS[i];[m][i]xfade=duration=1:offset=$(echo "$D - 1" | bc)[v]" \
-  -map '[v]' -c:v libx264 -preset medium -crf 24 -maxrate 6M -bufsize 12M -movflags +faststart "$R/som-$N-$1.mp4"
+  -map '[v]' -c:v libx264 -pix_fmt yuv420p -preset medium -crf 24 -maxrate 6M -bufsize 12M -movflags +faststart "$R/som-$N-$1.mp4"
   ffmpeg -v error -y -i "$R/som-$N-$1.mp4" -frames:v 1 -c:v libwebp -quality 82 "$R/som-$N-$1.webp"
 }
 faz t $TL $TA "$3" "$4" & faz l 1920 1080 "$5" "$6" & wait

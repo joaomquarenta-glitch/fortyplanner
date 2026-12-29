@@ -1,6 +1,6 @@
 // Funciona sem internet: guarda a app no aparelho.
 // Muda VERSION a cada publicação: a app avisa que há uma versão nova.
-const VERSION = '2026.12.29-187';
+const VERSION = '2026.12.29-188';
 const CACHE = 'fortyplanner-' + VERSION;
 const BIBLIA = 'fortyplanner-biblia-1'; // os livros da Bíblia não mudam: ficam guardados entre versões (muda o número se o texto mudar)
 const VE = 'fortyplanner-ve-1'; // o modelo que vê as fotografias (js/gal-ve.js): 100 MB, não se descarregam outra vez a cada versão
@@ -38,8 +38,16 @@ async function confere(espera) {
   await c.delete(GUARDADA);
 }
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== BIBLIA && k !== VE && k !== REAIS && k !== SONS && k !== VIDEOS && k !== CORPO && k !== EDITOR && k !== PARTILHA).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== BIBLIA && k !== VE && k !== REAIS && k !== SONS && k !== VIDEOS && k !== CORPO && k !== EDITOR && k !== PARTILHA).map((k) => caches.delete(k)))).then(() => self.clients.claim()).then(() => largaPesados().catch(() => {})));
 });
+// Até 28 de dezembro de 2026 muitos vídeos estavam em H.264 com cor 4:4:4, que os telemóveis não leem no processador de vídeo. Os do site já mudaram, com o mesmo nome: as cópias antigas saem, só essas.
+async function largaPesados() {
+  const c = await caches.open(VIDEOS);
+  for (const k of await c.keys()) {
+    const r = await c.match(k), b = r && new Uint8Array(await (await r.blob()).slice(0, 65536).arrayBuffer()); if (!b) continue;
+    for (let i = 0; i < b.length - 5; i++) if (b[i] === 97 && b[i + 1] === 118 && b[i + 2] === 99 && b[i + 3] === 67) { if (b[i + 5] === 244) await c.delete(k); break; } // «avcC», versão, perfil: 244 é o 4:4:4
+  }
+}
 self.addEventListener('message', (e) => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
   // Ao abrir: se só há esta janela, a versão nova entra já. Com outra janela aberta fica o aviso, para não apagar o que lá se escreve.
