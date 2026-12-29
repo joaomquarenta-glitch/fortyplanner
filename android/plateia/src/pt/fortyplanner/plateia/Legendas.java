@@ -82,13 +82,25 @@ final class Legendas {
         if (q > 0) fim = Math.min(fim, q);
         n.titulo = s.substring(0, fim).replaceAll("[\\s\\-–:(\\[]+$", "").trim(); return n;
     }
-    private static final Pattern SO_TEMPORADA = Pattern.compile("(?i)[ \\-–:,(]+(?:s|season|temporada) ?(\\d{1,2})\\)?$"), SO_EPISODIO = Pattern.compile("(?i)(?:^|[^a-z0-9])(?:e|ep|episode|episodio|episódio)[ ._]?(\\d{1,3})(?!\\d)");
-    static boolean soTemporada(String t) { return t != null && !nome(t).eSerie() && SO_TEMPORADA.matcher(t.trim()).find(); }
-    /** O Stremio às vezes diz só «Patience S01». O episódio vem então do nome do ficheiro. Devolve o nome completo, ou o que havia. */
-    static String junta(String t, String ficheiro) {
-        if (t == null) return ficheiro; Nome n = nome(t); if (ficheiro == null || n.eSerie() || n.ano > 0) return t; Matcher m = SO_TEMPORADA.matcher(t.trim()); int temporada = m.find() ? Integer.parseInt(m.group(1)) : -1; String so = temporada < 0 ? n.titulo : t.trim().substring(0, m.start()).trim();
-        Nome f = nome(ficheiro); int s = f.serie, e = f.episodio; if (!f.eSerie()) { Matcher q = SO_EPISODIO.matcher(ficheiro); if (temporada < 0 || !q.find()) return t; s = temporada; e = Integer.parseInt(q.group(1)); }
-        return so.isEmpty() ? t : String.format(java.util.Locale.ROOT, "%s S%02dE%02d", so, temporada < 0 ? s : temporada, e);
+    private static final Pattern TEMPORADA = Pattern.compile("(?i)[ (\\[,:](?:s|season|temporada) ?(\\d{1,2})(?=[ )\\],]|$)(?! ?- ?s?\\d)"), SO_EPISODIO = Pattern.compile("(?i)(?:^|[^a-z0-9])(?:e|ep|episode|episodio|episódio)[ ._]?(\\d{1,3})(?!\\d)"), NUMERO = Pattern.compile("^(\\d{1,2})(?= ?- | |$)");
+    private static String limpo(String s) { return " " + s.replaceAll("(?i)\\.(mkv|mp4|avi|m4v|ts|webm|mov|m3u8)$", "").replaceAll("^\\[[^\\]]*\\]\\s*", "").replaceAll("[._]", " ").replaceAll("\\s+", " ").trim(); }
+    /** O número da temporada em «Patience S01» ou «Patience.S01.1080p.WEB», ou -1. Um pacote com várias temporadas não diz qual é. */
+    static int temporada(String s) { if (s == null) return -1; Matcher m = TEMPORADA.matcher(limpo(s)); return m.find() ? Integer.parseInt(m.group(1)) : -1; }
+    /** Só o nome da série, sem ano, temporada nem o resto. */
+    static String serie(String s) { String l = limpo(s); Matcher m = TEMPORADA.matcher(l); return nome(m.find() ? l.substring(0, m.start()) : s).titulo; }
+    static boolean soTemporada(String t) { return t != null && !nome(t).eSerie() && temporada(t) >= 0; }
+    /** O episódio que o nome de um ficheiro diz: «S01E03», «E03», «03 - Título» ou «103». O segundo número é a temporada, ou -1 se não a diz. */
+    static int[] episodio(String f, int temporada) {
+        if (f == null) return null; Nome n = nome(f); if (n.eSerie()) return new int[]{n.episodio, n.serie}; if (temporada < 0) return null; String l = limpo(f).trim(); Matcher m = SO_EPISODIO.matcher(l); if (m.find()) return new int[]{Integer.parseInt(m.group(1)), -1};
+        m = NUMERO.matcher(l); if (m.find()) return new int[]{Integer.parseInt(m.group(1)), -1}; m = Pattern.compile("(?:^| )" + temporada + "(\\d\\d)(?= |$)").matcher(l); return m.find() ? new int[]{Integer.parseInt(m.group(1)), -1} : null;
+    }
+    static String junta(String t, String ficheiro) { return junta(t, ficheiro, null); }
+    /** O Stremio às vezes diz só «Patience S01», ou só o nome do pacote com a temporada inteira. O episódio vem então do nome do ficheiro. Devolve o nome completo, ou o que havia. */
+    static String junta(String t, String ficheiro, String pacote) {
+        int s = temporada(t); if (t != null) { Nome n = nome(t); if (n.eSerie() || n.ano > 0 && s < 0) return t; } if (s < 0) s = temporada(pacote);
+        int[] e = episodio(ficheiro, s); if (e == null) return t != null ? t : ficheiro == null || pacote != null && nome(ficheiro).ano == 0 ? (pacote != null ? pacote : ficheiro) : ficheiro;
+        String so = t != null ? serie(t) : e[1] >= 0 ? nome(ficheiro).titulo : ""; if (so.isEmpty() && pacote != null) so = serie(pacote); if (so.isEmpty()) return t != null ? t : ficheiro;
+        return String.format(java.util.Locale.ROOT, "%s S%02dE%02d", so, temporada(t) >= 0 || e[1] < 0 ? s : e[1], e[0]);
     }
     static String raso(String s) { return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).replace("&", "and").replaceAll("[^a-z0-9]+", ""); }
     /** O código do filme no IMDb. Sem certeza no nome, devolve null: legendas do filme errado são piores do que nenhumas. */
