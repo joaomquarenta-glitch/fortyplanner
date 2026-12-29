@@ -56,7 +56,7 @@ final class Sporting extends Cena {
         return new float[]{636, Math.min(150 + livre / 2, topo - 40 - h), h, carga, topo};
     }
     @Override float[] deitado(float largo, float carga) { return new float[]{largo / 2 - 640, 632, 610, carga, 9999}; }
-    @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .57f, 800, carga, 9999}; }
+    @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .5f, 800, carga, 9999}; }
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1] + 30, a[2] * .9f, a[3] * .3f, a[4]}; }
     @Override float fundo() { return lugar[1] + lugar[2]; }

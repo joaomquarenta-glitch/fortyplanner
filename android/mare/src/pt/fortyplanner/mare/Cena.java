@@ -66,7 +66,9 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     /** Os mesmos filmes a 120 imagens por segundo (dobra.py). Vêm à parte e sozinhos quando o cenário está à vista; até lá, e com pouca bateria, passa o de 60. */
     static final Pacote[] ALTAS = new Pacote[NOMES.length];
     static {
+        ALTAS[0] = new Pacote("alta-mar", "d23892b756d93b5dc1edac31adaffc0de0a98e15", 67541979, "33abefbf7e6c5821bc37a3feab97a40ec119838ac9e89cfdd6327f83060a5b1b");
         ALTAS[2] = new Pacote("alta-sol", "c998d68e86c8fdfe8adf53668399ea118f78f1f8", 33238576, "0b533999d8a12d7e755283c044c97754c121882627cae123d9763ae9131eb06e");
+        ALTAS[3] = new Pacote("alta-chuva", "960a6ecb909d35d1fcd047ba8c27d57e02dd0104", 38829010, "17903367fd1202f9c7833645238f5f1d42678331ddc43acd9af46b1032eaa295");
     }
     static boolean faltaAlta(Context c, int qual) { return ALTAS[qual] != null && ha(c, qual) && !ALTAS[qual].ha(c); }
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }

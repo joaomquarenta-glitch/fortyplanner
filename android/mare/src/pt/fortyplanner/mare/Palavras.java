@@ -19,7 +19,7 @@ final class Palavras {
     static final int TUDO = 9;
     static final Locale PT = new Locale("pt", "PT");
 
-    static final class App { String nome, limpo, id; LauncherActivityInfo info; int palavra = -1; int ordem = 999; float uso; }
+    static final class App { String nome, limpo, id; LauncherActivityInfo info; int palavra = -1; int ordem = 999; float uso; float[] horas; }
 
     // Cada linha: palavra e pedaços do nome ou do pacote, pela ordem em que aparecem na lista.
     private static final Object[][] REGRAS = {
@@ -47,7 +47,7 @@ final class Palavras {
             arruma(a, pac.toLowerCase(Locale.ROOT), i.getApplicationInfo().category);
             a.palavra = p.getInt("palavra:" + a.id, a.palavra);
             if (p.contains("primeira:" + a.id)) a.ordem = -1;
-            a.uso = uso(p, a.id);
+            a.uso = uso(p, a.id); a.horas = horas(p, a.id);
             r.add(a);
         }
         distingue(r);
@@ -63,9 +63,28 @@ final class Palavras {
         return n == 0 ? 0 : (float) (n * Math.pow(.5, Math.max(0, System.currentTimeMillis() - p.getLong("quando:" + id, 0)) / METADE));
     }
     static void usou(SharedPreferences p, App a) {
-        a.uso = uso(p, a.id) + 1;
+        // cada abertura fica também na sua hora, com os dias de trabalho separados do fim de semana; as antigas vão perdendo peso como o resto
+        float antes = p.getFloat("uso:" + a.id, 0), fica = antes == 0 ? 1 : uso(p, a.id) / antes; float[] h = horas(p, a.id); for (int i = 0; i < h.length; i++) h[i] *= fica;
+        h[casa(java.util.Calendar.getInstance())]++; a.horas = h; StringBuilder t = new StringBuilder(); for (float x : h) t.append(x < .01f ? "0" : String.format(Locale.ROOT, "%.2f", x)).append(' ');
+        p.edit().putString("horas:" + a.id, t.toString().trim()).apply(); a.uso = uso(p, a.id) + 1;
         p.edit().putFloat("uso:" + a.id, a.uso).putLong("quando:" + a.id, System.currentTimeMillis()).apply();
     }
+
+    // ---------- As da hora ----------
+    /** 24 horas dos dias de trabalho e depois 24 do fim de semana. */
+    static int casa(java.util.Calendar c) { int d = c.get(java.util.Calendar.DAY_OF_WEEK); return c.get(java.util.Calendar.HOUR_OF_DAY) + (d == java.util.Calendar.SATURDAY || d == java.util.Calendar.SUNDAY ? 24 : 0); }
+    static float[] horas(SharedPreferences p, String id) {
+        float[] h = new float[48]; String[] t = p.getString("horas:" + id, "").split(" "); if (t.length == 48) for (int i = 0; i < 48; i++) try { h[i] = Float.parseFloat(t[i]); } catch (NumberFormatException e) { h[i] = 0; }
+        return h;
+    }
+    /** Quanto se costuma abrir a esta hora, a contar também a hora antes e a seguinte, e um pouco o outro tipo de dia. */
+    static float daHora(float[] h, int casa) {
+        if (h == null) return 0; int q = casa % 24, d = casa - q; float s = 0;
+        for (int k = -1; k <= 1; k++) { int i = (q + k + 24) % 24; s += (k == 0 ? 1 : .55f) * (h[d + i] + .3f * h[24 - d + i]); }
+        return s;
+    }
+    /** O que decide a ordem: o hábito desta hora vale quatro vezes mais do que o uso geral, mas uma só abertura não chega para trocar o costume. */
+    static float peso(App a, int casa) { float h = daHora(a.horas, casa); return a.uso + (h < 1.5f ? 0 : 4 * h); }
 
     /** Duas aplicações com o mesmo nome passam a dizer de quem são. */
     private static void distingue(List<App> t) {
@@ -106,7 +125,8 @@ final class Palavras {
     static List<App> de(List<App> t, int palavra) {
         List<App> r = new ArrayList<>();
         for (App a : t) if (palavra == TUDO || a.palavra == palavra) r.add(a);
-        if (palavra != TUDO) r.sort((x, y) -> x.ordem < 0 != y.ordem < 0 ? Integer.compare(x.ordem, y.ordem) : x.uso != y.uso ? Float.compare(y.uso, x.uso) : Integer.compare(x.ordem, y.ordem));
+        int casa = casa(java.util.Calendar.getInstance()); java.util.Map<App, Float> w = new java.util.HashMap<>(); for (App a : r) w.put(a, peso(a, casa));
+        if (palavra != TUDO) r.sort((x, y) -> x.ordem < 0 != y.ordem < 0 ? Integer.compare(x.ordem, y.ordem) : !w.get(x).equals(w.get(y)) ? Float.compare(w.get(y), w.get(x)) : Integer.compare(x.ordem, y.ordem));
         return r;
     }
 }
