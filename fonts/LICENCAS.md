@@ -6,3 +6,5 @@ Letras do leitor dos Livros, todas com a licença SIL Open Font License 1.1 (htt
 Letras do editor de fotografias (fonts/ed), dos pacotes npm da Fontsource:
 - SIL Open Font License 1.1: Bebas Neue, Anton, Archivo Black, Playfair Display, Abril Fatface, Righteous, Monoton, Pacifico, Dancing Script, Caveat
 - Apache License 2.0: Special Elite, Permanent Marker
+
+Letra do guião: Courier Prime, The Courier Prime Project Authors, SIL Open Font License 1.1 (@fontsource/courier-prime 6.0.0)

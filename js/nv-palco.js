@@ -78,7 +78,7 @@ const fila = (cartoes) => cartoes.map((c, i) => `<a class="nv-foto t${i % 3}${c.
 
 // Por baixo vai outra fila com o mesmo número de cartões: as secções que ainda não estão na primeira nem na barra do telemóvel, pela ordem do menu.
 const FRASE = {
-  instagram: 'Publicações', trabalho: 'As tuas tarefas', reunioes: 'Grava e resume', casa: 'Compras e mesa', saude: 'Consultas e tomas', gold: 'A tua equipa', pilates: 'O teu treinador', oppo: 'Cinema, som e câmara', relaxar: 'Pára um bocadinho',
+  instagram: 'Publicações', trabalho: 'As tuas tarefas', reunioes: 'Grava e resume', casa: 'Compras e mesa', saude: 'Consultas e tomas', gold: 'A tua equipa', pilates: 'O teu treinador', oppo: 'Cinema, som e câmara', criar: 'Foto, vídeo e som', relaxar: 'Pára um bocadinho',
   religiao: 'Orações e Bíblia', dinheiro: 'Entradas e saídas', mente: 'Tudo o que és', sonhos: 'O que vais viver', herois: 'Os teus pais', podcast: 'O teu programa', calendario: 'Os teus dias',
   revisao: 'Como correu o mês', musica: 'O que ouvir agora', festivais: 'Os concertos'
 };
