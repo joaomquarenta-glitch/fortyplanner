@@ -9,8 +9,8 @@ const { chromium } = require('playwright');
   const fechaFolha = async () => { await p.evaluate(() => document.querySelector('.gu .ed-folha').click()); };
 
   // ---- a página «Criar» ----
-  await p.goto('http://localhost:8765/#/criar'); await p.waitForSelector('.cr [data-abre]', { timeout: 40000 }); ok('«Criar» tem as cinco ferramentas', await p.locator('.cr [data-abre]').count() === 5);
-  for (const [k, s] of [['fotografia', '.ed[open]'], ['video', '.vd[open]'], ['som', '.es[open]'], ['guiao', '.gu[open]']]) { await T(`[data-abre=${k}]`); await p.waitForSelector(s); ok(`abre ${k}`, true); await T(`${s} [data-f=fechar]`); await p.waitForFunction(() => !document.querySelector('dialog.ed')); }
+  await p.goto('http://localhost:8765/#/criar'); await p.waitForSelector('.cr [data-abre]', { timeout: 40000 }); ok('«Criar» tem as seis ferramentas', await p.locator('.cr [data-abre]').count() === 6);
+  for (const [k, s] of [['fotografia', '.ed[open]'], ['video', '.vd[open]'], ['som', '.es[open]'], ['guiao', '.gu[open]'], ['ceu', '.as[open]']]) { await T(`[data-abre=${k}]`); await p.waitForSelector(s); ok(`abre ${k}`, true); await T(`${s} [data-f=fechar]`); await p.waitForFunction(() => !document.querySelector('dialog.ed')); }
 
   // ---- escrever ----
   await p.evaluate(async () => { window.gu = await (await import('./js/guiao.js')).abreGuiao(); }); await T('[data-f=novo]'); await p.waitForSelector('.gu-folha');
@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
   await T('[data-aba=quadro]'); await T('[data-poe=nota]'); await K('Uma ideia nova'); await espera(900); ok('o quadro guarda a nota', await p.evaluate(() => JSON.stringify(window.gu.P.q).includes('Uma ideia nova')));
 
   // ---- teleponto ----
-  await T('[data-aba=texto]'); await T('[data-g=tele]'); await p.waitForSelector('.gu-tt > div'); const y = () => p.evaluate(() => document.querySelector('.gu-tt > div').style.transform), y0 = await y(); await T('.gu-tele [data-c=toca]'); await espera(3600); ok('o teleponto anda', await y() !== y0); await T('.gu-tt'); await T('.gu-tele [data-c=fim]');
+  await T('[data-aba=texto]'); await T('[data-g=tele]'); await p.waitForSelector('.gu-tt > div'); const y = () => p.evaluate(() => getComputedStyle(document.querySelector('.gu-tt > div')).transform), y0 = await y(); await T('.gu-tele [data-c=toca]'); await espera(3600); ok('o teleponto anda', await y() !== y0); await T('.gu-tt'); await T('.gu-tele [data-c=fim]');
 
   // ---- ficheiros ----
   const sai = {}; for (const k of ['pdfn', 'fdx', 'fountain', 'planos', 'dia']) { await T('[data-f=guardar]'); const [d] = await Promise.all([p.waitForEvent('download'), T(`[data-sai=${k}]`)]); sai[k] = { name: d.suggestedFilename(), mimeType: 'application/octet-stream', buffer: require('fs').readFileSync(await d.path()) }; await p.waitForFunction(() => document.querySelector('.gu .ed-folha').hidden); }

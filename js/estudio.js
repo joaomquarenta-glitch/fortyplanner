@@ -1,6 +1,7 @@
 // O estúdio de som: gravar, cortar, limpar o ruído, dar estilo e guardar. Tudo dentro do aparelho; a gravação original nunca muda.
 //   es-doc  os pedaços, a cadeia de efeitos e o ficheiro final     es-conta + es-w  as contas pesadas, fora do ecrã
 import { vibra } from './toque.js';
+import * as ritmo from './ritmo.js';
 import * as D from './es-doc.js';
 import { afina } from './es-conta.js';
 import { descarrega } from './ed-exporta.js';
@@ -61,11 +62,12 @@ export async function abreEstudio({ ficheiros = null } = {}) {
   function botaoT() { const b = $('[data-f=toca]'); b.innerHTML = ic(toca ? 'pausa' : 'toca'); b.setAttribute('aria-label', toca ? 'Parar' : 'Tocar'); }
 
   // ---------- desenhar ----------
-  const tela = (c) => { const k = Math.min(devicePixelRatio || 1, 3), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w / k, h / k); return [x, w / k, h / k]; }, pico = (a, b) => { let s = 0; const e = Math.min(pic.length, Math.max(a * 200 + 1, b * 200)); for (let i = Math.max(0, a * 200 | 0); i < e; i++) if (pic[i] > s) s = pic[i]; return s; };
+  const soltas = new WeakMap(), tela = (e) => { let c = soltas.get(e); if (!c) soltas.set(e, c = ritmo.solta(e)); const k = Math.min(devicePixelRatio || 1, 3), w = Math.round(e.clientWidth * k), h = Math.round(e.clientHeight * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w / k, h / k); return [x, w / k, h / k]; }, pico = (a, b) => { let s = 0; const e = Math.min(pic.length, Math.max(a * 200 + 1, b * 200)); for (let i = Math.max(0, a * 200 | 0); i < e; i++) if (pic[i] > s) s = pic[i]; return s; };
   const TETO = 26, faixas = () => (g ? g.d.cima.length : 0), chao = (h) => h - Math.min(h * .35, faixas() * 34), X = (t, w) => (t - v0) / (v1 - v0) * w;
   function segue() { const l = v1 - v0, D0 = dur(); if (pos < v0 || pos > v1) { v0 = lim(pos - l * .1, 0, Math.max(0, D0 - l)); v1 = v0 + l; } }
+  let quando = 0;
   function pinta() {
-    const D0 = dur(), t = agora(); if (toca) { pos = t; const l = v1 - v0; if (l < D0 - .01 && !gesto) { const alvo = lim(t - l / 2, 0, D0 - l); v0 += (alvo - v0) * .14; v1 = v0 + l; } } const cor = getComputedStyle(d).getPropertyValue('--a').trim();
+    const D0 = dur(), t = agora(); if (toca) { pos = t; const l = v1 - v0; if (l < D0 - .01 && !gesto) { const alvo = lim(t - l / 2, 0, D0 - l); v0 += (alvo - v0) * (1 - .86 ** (lim(performance.now() - quando, 0, 100) * .06)); v1 = v0 + l; } } quando = performance.now(); const cor = getComputedStyle(d).getPropertyValue('--a').trim();
     { const [x, w, h] = tela(geral), n = Math.floor(w / 3); for (let i = 0; i < n; i++) { const a = i / n * D0, b = (i + 1) / n * D0, z = Math.max(1.5, pico(a, b) / pic.mx * (h - 6)); x.fillStyle = a >= v0 - .001 && b <= v1 + D0 / n ? 'rgba(243,243,245,.8)' : 'rgba(243,243,245,.26)'; x.fillRect(i * 3, (h - z) / 2, 1.8, z); } if (v1 - v0 < D0 * .995) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.roundRect(v0 / D0 * w + 1, 1, Math.max(8, (v1 - v0) / D0 * w - 2), h - 2, 7); x.stroke(); } x.fillStyle = cor; x.fillRect(t / D0 * w - 1, 0, 2, h); }
     const [x, w, h] = tela(onda), H = chao(h), l = v1 - v0, me = TETO + (H - TETO) / 2, alt = (H - TETO) / 2 - 6; x.font = '11px Inter, sans-serif'; x.textAlign = 'center'; const pa = [.01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s / l * w >= 64) || 1200; x.fillStyle = '#a9abb1'; for (let q = Math.ceil(v0 / pa) * pa; q <= v1; q += pa) { const u = X(q, w); if (u > 22 && u < w - 22) x.fillText(pa < 1 ? hora(q) + ',' + (pa < .1 ? dois(Math.round(q * 100) % 100) : Math.round(q * 10) % 10) : hora(q), u, 14); }
     if (sel) { x.fillStyle = 'rgba(255,255,255,.09)'; x.fillRect(X(sel[0], w), TETO, X(sel[1], w) - X(sel[0], w), H - TETO); }
@@ -76,7 +78,7 @@ export async function abreEstudio({ ficheiros = null } = {}) {
     if (sel) for (const q of sel) { const u = X(q, w); x.fillStyle = '#fff'; x.fillRect(u - 1, TETO, 2, H - TETO); x.beginPath(); x.arc(u, me, 9, 0, 7); x.fill(); }
     x.fillStyle = '#fff'; x.fillRect(X(t, w) - 1, TETO - 6, 2, H - TETO + 6); const q = sel ? sel[1] - sel[0] : 0; $('.vd-toque > span').innerHTML = sel && !toca ? `<b>${dec(q, q < 10 ? 2 : 1)} s</b> escolhidos` : `<b>${hora(t / g.d.fx.vel)}</b> / ${hora(D0 / g.d.fx.vel)}`;
   }
-  const roda = () => { if (!vivo) return; requestAnimationFrame(roda); if (rec) rec.pinta?.(); else if (g && pic && (toca || sujo)) { sujo = false; pinta(); } }; const olha = new ResizeObserver(() => { sujo = true; }); olha.observe(onda);
+  const roda = () => { if (!vivo) return; ritmo.pede(roda); if (rec) rec.pinta?.(); else if (g && pic && (toca || sujo)) { sujo = false; pinta(); } }; const olha = new ResizeObserver(() => { sujo = true; }); olha.observe(onda);
   async function espectro() { if (ferr !== 'espectro' || !comp) return; const a = v0, b = v1, w = Math.min(1100, Math.round(onda.clientWidth * 1.5)), h = 220, k = [a, b].join(); if (esp?.k === k) return; const o = Math.max(0, Math.floor(a * D.TX) - 2048), c = comp.getChannelData(0).slice(o, Math.ceil(b * D.TX) + 2048), r = await D.conta('espectro', [c, D.TX, a - o / D.TX, b - o / D.TX, w, h]).catch(() => null); if (!r || !vivo) return; const t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d'), im = x.createImageData(w, h); for (let i = 0; i < r.length; i++) { const v = r[i] / 255; im.data[i * 4] = 255 * Math.min(1, v * 1.7); im.data[i * 4 + 1] = 255 * Math.max(0, v * 1.5 - .5); im.data[i * 4 + 2] = 255 * (v < .5 ? .1 + v * .9 : Math.max(.25, 1.2 - v * 1.5) + Math.max(0, v - .8) * 3); im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); esp = { k, a, b, c: t }; sujo = true; }
   const mexeV = () => { sujo = true; if (ferr === 'espectro') { clearTimeout(espectro.t); espectro.t = setTimeout(espectro, 180); } };
 
