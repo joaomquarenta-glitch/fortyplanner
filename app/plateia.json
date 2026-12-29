@@ -1,9 +1,9 @@
 {
- "codigo": 5,
- "nome": "1.4",
- "bytes": 10040856,
- "sha256": "01585712f7c469be5b9f06e391d3166d631239a312c98d1c422fb0b02daf6d50",
+ "codigo": 6,
+ "nome": "1.5",
+ "bytes": 10071028,
+ "sha256": "a79765701c3e2cf162bdc2765a2fcafcebbd227d27710bd04854c796298950b9",
  "url": [
-  "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/4aa306f75fa0cbca653012ab06fb6b99344bca22/app/forty-plateia.apk"
+  "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/26ff284bfd0c23a1397a2ded7862a5167ef2a37d/app/forty-plateia.apk"
  ]
 }
