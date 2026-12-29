@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+android {
+    namespace 'pt.fortyplanner.plateia'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig { applicationId 'pt.fortyplanner.plateia'; minSdk 33; targetSdk 36; versionCode 1; versionName '1.0'; ndk { abiFilters(project.findProperty('abi') ?: 'arm64-v8a') } }
+    sourceSets { main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    androidResources { noCompress 'mp4' }
+    signingConfigs {
+        dono { storeFile file(System.getenv('CHAVE') ?: 'falta-a-chave'); storePassword System.getenv('CHAVE_SENHA'); keyPassword System.getenv('CHAVE_SENHA'); keyAlias System.getenv('CHAVE_NOME') }
+    }
+    buildTypes { release { signingConfig signingConfigs.dono; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'regras.pro' } }
+    lint { checkReleaseBuilds false }
+}
+dependencies {
+    def m = '1.9.0'
+    implementation "androidx.media3:media3-exoplayer:$m"
+    implementation "androidx.media3:media3-exoplayer-hls:$m"
+    implementation "androidx.media3:media3-exoplayer-dash:$m"
+    implementation "androidx.media3:media3-session:$m"
+    implementation "androidx.media3:media3-ui:$m"
+    // Sem isto, os filmes com som DTS ou TrueHD ficavam mudos: o Android não os sabe ler.
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
+}

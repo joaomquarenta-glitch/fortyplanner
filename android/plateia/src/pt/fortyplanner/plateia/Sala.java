@@ -1,0 +1,415 @@
+package pt.fortyplanner.plateia;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.database.Cursor;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Parcelable;
+import android.provider.OpenableColumns;
+import android.util.Rational;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.Surface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.window.OnBackInvokedDispatcher;
+
+import androidx.annotation.OptIn;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.ColorInfo;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.text.Cue;
+import androidx.media3.common.text.CueGroup;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.DecoderCounters;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.session.MediaSession;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.SubtitleView;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** O leitor: abre o que o Stremio lhe entrega e devolve-lhe o sítio onde se parou. */
+@OptIn(markerClass = UnstableApi.class)
+public final class Sala extends Activity implements Player.Listener {
+    private static final int ABRE_LEGENDA = 7;
+    private Gosto g; private ExoPlayer player; private DefaultTrackSelector pistas; private MediaSession sessao; private final Processador mesa = new Processador(); private volatile long atrasoUs;
+    private Tela tela; private SubtitleView letras; private Dizer dizer; private LinearLayout meio; private FrameLayout raiz, capa, folha; private LinearLayout folhaDentro; private TextView titulo, sub, agora, total, aviso, rotOriginal, rotFiltros; private ImageView toca, bCompara; private Ui.Regua barra; private ProgressBar roda; private LinearLayout falhou; private TextView porque, bolha, salto; private Cartaz cartazV; private Cartaz.Medidor medidor;
+    private final Handler h = new Handler(Looper.getMainLooper()); private final ExecutorService fora = Executors.newCachedThreadPool();
+    private Vigia vigia; private Som som; private Uri uri; private String nome, chave; private boolean devolve, tratado, compara, lento, semRede, naoDa, mexeBarra, acabou, aVista = true, janelinha, escolhiLegenda, cartaz; private float corte = .5f, fps; private long mudouEm; private int modo;
+    private List<Legendas.Fala> falas; private List<Legendas.Achada> achadas = new ArrayList<>(); private Legendas.Achada posta; private float acerto; private Object mostradas; private String procuraEstado = ""; private int procuraVez; private Runnable refaz; private boolean tocava;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); g = new Gosto(this); modo = g.modo(); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); getWindow().setDecorFitsSystemWindows(false);
+        monta(); setContentView(raiz); imersa();
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::recua);
+        vigia = new Vigia(this, this::vigiou); som = Som.agora(this, g); atrasoUs = (long) g.quanto(som.atraso()) * 1000; mesa.poe(som.afina(g));
+        faz(); getSystemService(AudioManager.class).registerAudioDeviceCallback(saidas, h); abre(getIntent(), b == null ? -1 : b.getLong("em", -1));
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); guarda(); setIntent(i); abre(i, -1); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (player != null) b.putLong("em", player.getCurrentPosition()); }
+    @Override protected void onStart() { super.onStart(); vigia.comeca(); if (tocava && player != null) { tocava = false; player.play(); } }
+    @Override protected void onStop() { super.onStop(); guarda(); vigia.para(); if (player != null) { tocava = player.isPlaying() && !isFinishing() && !janelinha; player.pause(); } }
+    @Override protected void onDestroy() {
+        getSystemService(AudioManager.class).unregisterAudioDeviceCallback(saidas); h.removeCallbacksAndMessages(null); fora.shutdownNow();
+        if (sessao != null) sessao.release(); if (player != null) { player.removeListener(this); player.release(); player = null; } tela.fecha(); if (modo == Gosto.MAXIMO && isFinishing()) g.poe("modo", Gosto.EQUILIBRIO); super.onDestroy();
+    }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) imersa(); }
+    private void imersa() { WindowInsetsController w = getWindow().getInsetsController(); if (w != null) { w.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); w.hide(WindowInsets.Type.systemBars()); } }
+    private void recua() { if (folha.getVisibility() == View.VISIBLE) fechaFolha(); else if (compara) compara(false); else sai(); }
+
+    // ---- o leitor ----
+    private void faz() {
+        DefaultRenderersFactory r = new DefaultRenderersFactory(this) {
+            @Override protected AudioSink buildAudioSink(Context c, boolean f, boolean v) {
+                // Sem contexto, o Android não tenta entregar o som comprimido à saída: passa tudo pela mesa.
+                @SuppressWarnings("deprecation") DefaultAudioSink s = new DefaultAudioSink.Builder().setAudioProcessors(new AudioProcessor[]{mesa}).build();
+                return new ForwardingAudioSink(s) { @Override public long getCurrentPositionUs(boolean fim) { long p = super.getCurrentPositionUs(fim); return p == AudioSink.CURRENT_POSITION_NOT_SET ? p : p - atrasoUs; } };
+            }
+        };
+        r.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER).setEnableDecoderFallback(true);
+        pistas = new DefaultTrackSelector(this); pistas.setParameters(pistas.buildUponParameters().setConstrainAudioChannelCountToDeviceCapabilities(false).setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT).setExceedRendererCapabilitiesIfNecessary(true));
+        player = new ExoPlayer.Builder(this, r).setTrackSelector(pistas).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK)
+            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 120_000, 1_500, 4_000).setTargetBufferBytes(160 << 20).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(12_000, true).build())
+            .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_NEVER).build(), true).build();
+        player.addListener(this); player.setVideoChangeFrameRateStrategy(g.liga("ecra") ? C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS : C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF); player.setVideoSurfaceView(tela.direta);
+        sessao = new MediaSession.Builder(this, player).setId("sala" + System.identityHashCode(this)).build(); // é por aqui que os toques nos auscultadores mandam no filme
+    }
+    private void abre(Intent i, long em) {
+        uri = i.getData(); if (uri == null) { finish(); return; }
+        Bundle x = i.getExtras() == null ? new Bundle() : i.getExtras(); devolve = x.getBoolean("return_result", false); String t = null; Object o = x.get("title"); if (o == null) o = x.get(Intent.EXTRA_TITLE); if (o instanceof CharSequence) t = o.toString().trim();
+        nome = t == null || t.isEmpty() ? null : t; chave = nome != null ? "t:" + Legendas.raso(nome) : "u:" + uri.buildUpon().clearQuery().build().toString().hashCode() + "." + uri.toString().length();
+        acabou = escolhiLegenda = lento = semRede = cartaz = false; falas = null; posta = null; achadas = new ArrayList<>(); acerto = 0; fps = 0; procuraEstado = ""; procuraVez++; mostradas = null; poeCues(Collections.emptyList()); erro(false);
+        titulo.setText(nome != null ? nome : "ficheiro".equals(uri.getScheme()) ? uri.getLastPathSegment() : "Filme"); sub.setText(""); sub.setVisibility(View.GONE);
+        DefaultHttpDataSource.Factory web = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(20_000).setReadTimeoutMs(60_000); Map<String, String> cab = new HashMap<>(); String[] hs = x.getStringArray("headers"); // aos pares, como no MX Player
+        if (hs != null) for (int k = 0; k + 1 < hs.length; k += 2) { if (hs[k].equalsIgnoreCase("User-Agent")) web.setUserAgent(hs[k + 1]); else cab.put(hs[k], hs[k + 1]); } web.setDefaultRequestProperties(cab);
+        DefaultMediaSourceFactory f = new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, web), new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorTimestampSearchBytes(1500 * 188)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(8));
+        MediaItem.Builder m = new MediaItem.Builder().setUri(uri).setMediaMetadata(new MediaMetadata.Builder().setTitle(nome == null ? "Plateia" : nome).build()); String tipo = i.getType(); if (tipo != null) { String q = tipo.toLowerCase(Locale.ROOT); if (q.contains("mpegurl")) m.setMimeType(MimeTypes.APPLICATION_M3U8); else if (q.contains("dash")) m.setMimeType(MimeTypes.APPLICATION_MPD); }
+        long pedida = 0; Object p = x.get("position"); if (p instanceof Number) pedida = ((Number) p).longValue(); long minha = g.ficou(chave), vai = em >= 0 ? em : pedida > 0 ? pedida : minha > 30_000 ? minha : 0;
+        player.setMediaSource(f.createMediaSource(m.build()), vai); player.prepare(); player.play(); cartazV.limpa(titulo.getText().toString()); cartazV.carregar(); some2();
+        if (em < 0 && vai > 30_000) diz("Continuas em " + Ui.horas(vai), "Do princípio", () -> player.seekTo(0));
+        Parcelable[] subs = x.getParcelableArray("subs"); if (subs != null && subs.length > 0) deFora(subs, x.getStringArray("subs.name"), x.getParcelableArray("subs.enable"));
+        dequem();
+    }
+    /** O nome verdadeiro do ficheiro, quando o Stremio não o diz. */
+    private void dequem() {
+        int vez = ++vezFilme; Uri u = uri; String t = nome;
+        fora.execute(() -> {
+            String ficheiro = null;
+            try {
+                if (ContentResolver.SCHEME_CONTENT.equals(u.getScheme())) try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst()) ficheiro = c.getString(0); }
+                else if (u.getPort() == 11470 && u.getPathSegments().size() >= 2) { JSONObject j = new JSONObject(Legendas.pede("http://" + u.getHost() + ":11470/" + u.getPathSegments().get(0) + "/" + u.getPathSegments().get(1) + "/stats.json")); ficheiro = j.optString("streamName", j.optString("name", "")); }
+            } catch (Exception x) { /* fica o nome que houver */ }
+            String l = u.getLastPathSegment(); if ((ficheiro == null || ficheiro.isEmpty()) && l != null && l.matches(".*\\.[A-Za-z0-9]{2,4}$")) ficheiro = l; String f = ficheiro;
+            h.post(() -> { if (vez != vezFilme || player == null) return; if (t == null && f != null && !f.isEmpty()) { Legendas.Nome n = Legendas.nome(f); nome = f; titulo.setText(n.titulo.isEmpty() ? f : n.eSerie() ? n.titulo + ", temporada " + n.serie + ", episódio " + n.episodio : n.ano > 0 ? n.titulo + " (" + n.ano + ")" : n.titulo); } cartaz = true; talvezProcure(); cartazV.limpa(titulo.getText().toString()); if (cartazV.aCarregar()) cartazV.carregar(); if (nome != null) veste(vez, nome); });
+        });
+    }
+    private void veste(int vez, String s) {
+        fora.execute(() -> { try { Cartaz.Dados d = Cartaz.busca(Legendas.nome(s)); if (d != null) h.post(() -> { if (vez == vezFilme && player != null) cartazV.poe(d); }); } catch (Exception x) { /* fica só o nome */ } });
+    }
+    private int vezFilme;
+    @Override public void onRenderedFirstFrame() { estado(); if (cartazV.aCarregar()) cartazV.sai(); }
+    private final Runnable descansa = () -> { if (player == null || player.getPlayWhenReady() || player.getPlaybackState() != Player.STATE_READY || folha.getVisibility() == View.VISIBLE || falhou.getVisibility() == View.VISIBLE || janelinha || mexeBarra || compara) return; long f = player.getDuration() - player.getCurrentPosition(); some(); cartazV.pausa(player.getDuration() <= 0 ? "" : (Math.round(f / 60000.0) <= 1 ? "Falta " : "Faltam ") + falta(f) + ". Acaba às " + new java.text.SimpleDateFormat("HH:mm", Ui.PT).format(new java.util.Date(System.currentTimeMillis() + f))); };
+    static String falta(long ms) { long m = Math.max(1, Math.round(ms / 60000.0)); return m < 60 ? m + " min" : m / 60 + " h" + (m % 60 == 0 ? "" : " " + m % 60 + " min"); }
+    private void guarda() {
+        if (player == null || chave == null) return; long t = player.getCurrentPosition(), d = player.getDuration(); if (acabou || d > 0 && t > d * .95) g.ficou(chave, 0); else if (t > 30_000) g.ficou(chave, t);
+        Intent r = new Intent("com.mxtech.intent.result.VIEW", uri); r.putExtra("position", (int) t); if (d > 0) r.putExtra("duration", (int) d); r.putExtra("end_by", acabou ? "playback_completion" : "user"); setResult(RESULT_OK, r);
+        DecoderCounters c = player.getVideoDecoderCounters(); if (c != null && c.renderedOutputBufferCount > 200) { c.ensureUpdated(); g.p.edit().putInt("ult:perdidas", c.droppedBufferCount).putInt("ult:imagens", c.renderedOutputBufferCount + c.droppedBufferCount).apply(); }
+    }
+    private void sai() { guarda(); finish(); }
+
+    @Override public void onPlaybackStateChanged(int e) {
+        roda.setVisibility(e == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE); if (e == Player.STATE_READY) erro(false);
+        if (e == Player.STATE_ENDED) { acabou = true; sai(); } toca.setVisibility(e == Player.STATE_BUFFERING ? View.INVISIBLE : View.VISIBLE);
+    }
+    @Override public void onIsPlayingChanged(boolean t) { boolean q = player.getPlayWhenReady(); toca.setImageResource(q ? R.drawable.i_pausa : R.drawable.i_toca); toca.setContentDescription(q ? "Pausa" : "Continuar"); h.removeCallbacks(bate); h.post(bate); janelas(); if (t) esconde(); }
+    @Override public void onPlayWhenReadyChanged(boolean t, int r) { onIsPlayingChanged(player.isPlaying()); h.removeCallbacks(descansa); if (t) { if (!cartazV.aCarregar()) cartazV.sai(); } else if (!janelinha) { mostra(false); h.postDelayed(descansa, 9000 * CALMA); } }
+    @Override public void onVideoSizeChanged(VideoSize v) {
+        if (v.width == 0) return; tela.tamanho(v.width, v.height, v.pixelWidthHeightRatio); int q = v.height > v.width * v.pixelWidthHeightRatio * 1.05f ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE; if (getRequestedOrientation() != q) setRequestedOrientation(q); decide(); janelas();
+    }
+    @Override public void onTracksChanged(Tracks t) { decide(); talvezProcure(); if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); }
+    @Override public void onCues(CueGroup c) { if (falas == null) poeCues(c.cues); }
+    private long tentei;
+    @Override public void onPlayerError(PlaybackException x) {
+        guarda(); // uma falha solta do descodificador ou da saída de som resolve-se começando de novo no mesmo sítio, sem incomodar
+        if ((x.errorCode < 2000 || x.errorCode >= 4000 && x.errorCode < 6000) && System.currentTimeMillis() - tentei > 60_000) { tentei = System.currentTimeMillis(); android.util.Log.w("Plateia", "recomeça", x); player.prepare(); return; } Throwable y = x; while (y.getCause() != null && !(y instanceof HttpDataSource.InvalidResponseCodeException)) y = y.getCause(); int n = x.errorCode; String s;
+        if (y instanceof HttpDataSource.InvalidResponseCodeException) s = "O sítio de onde vem o filme respondeu com o erro " + ((HttpDataSource.InvalidResponseCodeException) y).responseCode + ". Volta ao Stremio e escolhe outra fonte.";
+        else if (n >= 2000 && n < 3000) s = "Perdi a ligação ao filme. Se vier do Stremio, confirma que ele continua aberto."; else if (n >= 3000 && n < 4000) s = "Este ficheiro está danificado ou vem num formato que não conheço."; else if (n >= 4000 && n < 5000) s = "O telemóvel não consegue descodificar este vídeo."; else if (n >= 5000 && n < 6000) s = "Não consegui abrir a saída de som."; else s = "O filme parou por um erro inesperado.";
+        porque.setText(s); erro(true); cartazV.sai(); roda.setVisibility(View.GONE); mostra(false);
+    }
+
+    // ---- imagem: direto ou tratado ----
+    private Format filme() { return player == null ? null : player.getVideoFormat(); }
+    static boolean eHdr(Format f) { if (f == null) return false; if (MimeTypes.VIDEO_DOLBY_VISION.equals(f.sampleMimeType) || f.codecs != null && f.codecs.matches("(?i)dv(h1|he|av|a1).*")) return true; return ColorInfo.isTransferHdr(f.colorInfo); }
+    private String porqueDireto() {
+        Format f = filme(); VideoSize v = player.getVideoSize(); if (v.width == 0) return "O filme ainda não começou."; if (eHdr(f)) return "Este filme é HDR e segue direto para o ecrã, sem filtros, para não perder brilho nem cor."; if (naoDa) return "A placa gráfica não aceitou os filtros. O filme segue direto."; if (tela.ampliado() < 1.05f) return "Este filme já tem pontos que cheguem para o ecrã. Não precisa de ser ampliado.";
+        if (vigia.corte == 2) return vigia.porque(); if (lento) return "Os filtros estavam a atrasar o filme e desliguei-os."; return null;
+    }
+    private void decide() {
+        if (player == null) return; VideoSize v = player.getVideoSize(); Format f = filme(); if (f != null && f.frameRate > 0) fps = f.frameRate;
+        boolean quer = porqueDireto() == null && !janelinha && g.liga("video"); int m = vigia.corte == 1 ? Math.min(modo, Gosto.EQUILIBRIO) : modo; if (quer && !compara) quer = m == Gosto.MAXIMO || m == Gosto.EQUILIBRIO && v.height <= 800 && v.width <= 1400;
+        if (v.width == 0) return; if (tela.pintor != null) { afina(); tela.pintor.cadencia(g.liga("ecra") ? fps : 0); }
+        if (quer == tratado) return;
+        if (quer && tela.pintor == null) { tela.pintor = new Pintor(this, new Pintor.Ouve() {
+            @Override public void pronto(Surface s) { tela.pintor.filme(player.getVideoSize().width, player.getVideoSize().height); decide(); }
+            @Override public void naoDa() { naoDa = true; decide(); }
+            @Override public void atrasado() { if (!tratado) return; if (!semRede && comRede()) { semRede = true; afina(); return; } lento = true; if (compara) compara(false); decide(); }
+        }); return; }
+        if (quer && tela.pintor.entrada == null) return;
+        tratado = quer; mudouEm = System.currentTimeMillis(); // O descodificador muda de sítio antes de o antigo desaparecer; ao contrário, perdia a superfície a meio de uma imagem e parava.
+        if (quer) { player.setVideoSurface(tela.pintor.entrada); tela.usa(true); } else { tela.usa(false); player.setVideoSurfaceView(tela.direta); } if (!player.isPlaying() && player.getPlaybackState() == Player.STATE_READY) player.seekTo(player.getCurrentPosition()); afina();
+    }
+    private void afina() { if (tela.pintor != null) tela.pintor.gosto(g.quanto("nitidez"), g.quanto("limpar"), compara ? corte : 0, comRede()); }
+    /** A rede entra até 720p; no Máximo, em tudo o que for ampliado. É a primeira a sair quando o telemóvel aquece ou não dá conta. */
+    private boolean comRede() { VideoSize v = player.getVideoSize(); return !semRede && vigia.corte == 0 && (modo == Gosto.MAXIMO || v.height <= 800 && v.width <= 1400); }
+    private void compara(boolean sim) {
+        if (sim) { String p = !g.liga("video") ? "Os filtros de vídeo estão desligados em «Imagem»." : porqueDireto(); if (p != null) { diz(p, null, null); return; } }
+        compara = sim; bCompara.setColorFilter(sim ? Ui.AZUL : Ui.BRANCO); rotOriginal.setVisibility(sim ? View.VISIBLE : View.GONE); rotFiltros.setVisibility(sim ? View.VISIBLE : View.GONE); rotulos(); decide(); afina(); estado(); if (sim) { some2(); diz("Arrasta a linha para os lados. Para sair, toca no ecrã e outra vez em «Comparar».", null, null); }
+    }
+    private void rotulos() { float x = raiz.getWidth() * corteNoEcra(); rotOriginal.setTranslationX(x - Ui.dp(this, 12) - rotOriginal.getWidth()); rotFiltros.setTranslationX(x + Ui.dp(this, 12)); }
+    private float corteNoEcra() { View v = tela.tratada; return raiz.getWidth() == 0 ? corte : (v.getLeft() + v.getWidth() * corte) / raiz.getWidth(); }
+    private void vigiou() {
+        String p = vigia.porque(); if (p != null && tratado && vigia.corte != avisei) diz(p, null, null); if (vigia.corte == 2 && compara) compara(false); avisei = vigia.corte; decide();
+        if (player != null && player.isPlaying() && vigia.watts > 0 && System.currentTimeMillis() - mudouEm > 40_000) { String k = tratado ? "com" : "sem"; float s = g.p.getFloat("w:" + k, 0), n = g.p.getFloat("wn:" + k, 0); if (n >= 360) { s /= 2; n /= 2; } g.p.edit().putFloat("w:" + k, s + vigia.watts).putFloat("wn:" + k, n + 1).apply(); }
+        guarda();
+    }
+    private int avisei;
+
+    // ---- som ----
+    private final AudioDeviceCallback saidas = new AudioDeviceCallback() { @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { ve(); } @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { ve(); } private void ve() { h.removeCallbacks(saida); h.postDelayed(saida, 700); } };
+    private final Runnable saida = () -> { if (player == null) return; Som n = Som.agora(this, g); boolean outra = n.saida != som.saida || !n.nome.equals(som.nome); som = n; soa(); if (outra) { diz(n.nome + ", " + n.afinacao() + ".", null, null); if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); } };
+    private void soa() { mesa.poe(som.afina(g)); atrasoUs = (long) g.quanto(som.atraso()) * 1000; }
+
+    // ---- legendas ----
+    /** As falas simples vão para a nossa letra; imagens (Blu-ray) e textos com sítio marcado, para a do Media3. */
+    private void poeCues(List<Cue> l) {
+        boolean simples = true; android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(); for (Cue c : l) { if (c.text == null || c.bitmap != null || c.line != Cue.DIMEN_UNSET) simples = false; else { if (b.length() > 0) b.append('\n'); b.append(c.text); } }
+        dizer.poe(simples ? b : ""); letras.setCues(simples ? Collections.emptyList() : l);
+    }
+    private final Runnable exemplo = () -> { if (dizer.diz("As legendas ficam assim")) dizer.poe(""); };
+    private void sobe(boolean s) { dizer.baixo(s ? .25f : .07f); letras.setBottomPaddingFraction(s ? .25f : .07f); }
+    private static boolean portugues(Format f) { String l = f.language == null ? "" : f.language.toLowerCase(Locale.ROOT), n = f.label == null ? "" : Legendas.raso(f.label); return (l.equals("pt") || l.equals("pt-pt") || l.equals("por")) && !n.contains("bra") && !n.contains("ptbr"); }
+    private static boolean forcada(Format f) { return (f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 || f.label != null && Legendas.raso(f.label).contains("forc"); }
+    /** Primeiro as que vêm no ficheiro; só se não houver é que vai procurar. Se o filme for falado em português, não põe nenhuma. */
+    private void talvezProcure() {
+        if (player == null || escolhiLegenda || !g.liga("legendas") || player.getCurrentTracks().isEmpty()) return; boolean falado = false;
+        for (Tracks.Group t : player.getCurrentTracks().getGroups()) if (t.getType() == C.TRACK_TYPE_AUDIO) for (int i = 0; i < t.length; i++) if (t.isTrackSelected(i) && t.getTrackFormat(i).language != null && t.getTrackFormat(i).language.startsWith("pt")) falado = true;
+        for (Tracks.Group t : player.getCurrentTracks().getGroups()) if (t.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < t.length; i++) { Format f = t.getTrackFormat(i); if (t.isTrackSupported(i) && portugues(f) && forcada(f) == falado) { escolhiLegenda = true; dentro(t, i); return; } }
+        if (falado || !cartaz || falas != null) return; escolhiLegenda = true; if (nome != null) procura(nome, true);
+    }
+    private void dentro(Tracks.Group t, int i) { falas = null; posta = null; mostradas = null; poeCues(Collections.emptyList()); pistas.setParameters(pistas.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, t == null).clearOverridesOfType(C.TRACK_TYPE_TEXT).setOverrideForType(t == null ? new TrackSelectionOverride(player.getCurrentTracks().getGroups().get(0).getMediaTrackGroup(), Collections.emptyList()) : new TrackSelectionOverride(t.getMediaTrackGroup(), i))); }
+    private void procura(String n, boolean sozinho) {
+        int vez = ++procuraVez; procuraEstado = "À procura…"; if (refaz != null && !sozinho) refaz.run(); Uri u = uri;
+        fora.execute(() -> {
+            List<Legendas.Achada> l = null; String e;
+            try {
+                Legendas.Nome q = Legendas.nome(n); String id = Legendas.imdb(q);
+                if (id == null) e = "Não encontrei nenhum filme com este nome. Escreve-o como está no Stremio."; else { String[] m = "http".equals(u.getScheme()) || "https".equals(u.getScheme()) ? Legendas.marca(u.toString()) : null; l = Legendas.procura(id, q, m == null ? 0 : Long.parseLong(m[0]), m == null ? null : m[1]); e = l.isEmpty() ? "Não há legendas em português para este filme." : ""; }
+            } catch (Exception x) { e = "Não consegui chegar às legendas. Confirma a internet e tenta outra vez."; }
+            List<Legendas.Achada> r = l; String s = e;
+            h.post(() -> { if (vez != procuraVez || player == null) return; procuraEstado = s; if (r != null) achadas = r; if (sozinho && r != null && !r.isEmpty() && !r.get(0).brasil) baixa(r.get(0), true); if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); });
+        });
+    }
+    private void baixa(Legendas.Achada a, boolean sozinho) {
+        fora.execute(() -> { List<Legendas.Fala> l; try { l = Legendas.parte(Legendas.letras(Legendas.traz(a.url))); } catch (IOException | RuntimeException x) { l = new ArrayList<>(); } List<Legendas.Fala> r = l; h.post(() -> { if (player == null) return; if (r.isEmpty()) { if (!sozinho) diz("Esta legenda não abriu. Experimenta outra.", null, null); return; } usa(r, a); if (sozinho) diz("Encontrei legendas em português. Se não baterem certo, muda-as em «Legendas».", null, null); }); });
+    }
+    private void usa(List<Legendas.Fala> l, Legendas.Achada a) { dentro(null, 0); falas = l; posta = a; acerto = 0; escolhiLegenda = true; h.removeCallbacks(bate); h.post(bate); if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); }
+    private void deFora(Parcelable[] u, String[] n, Parcelable[] liga) {
+        List<Legendas.Achada> l = new ArrayList<>(); for (int i = 0; i < u.length; i++) if (u[i] instanceof Uri) l.add(new Legendas.Achada(u[i].toString(), n != null && i < n.length && n[i] != null ? n[i] : "Do Stremio " + (i + 1), false)); achadas = l; if (l.isEmpty()) return;
+        Legendas.Achada q = null; if (liga != null && liga.length > 0 && liga[0] != null) for (Legendas.Achada a : l) if (a.url.equals(liga[0].toString())) q = a; for (Legendas.Achada a : l) if (q == null) { String r = Legendas.raso(a.nome); if ((r.startsWith("portugu") || r.equals("por") || r.equals("pt")) && !r.contains("bra")) q = a; } if (q != null) { escolhiLegenda = true; abreUri(Uri.parse(q.url), q); }
+    }
+    private void abreUri(Uri u, Legendas.Achada a) {
+        if ("http".equals(u.getScheme()) || "https".equals(u.getScheme())) { baixa(a, false); return; }
+        fora.execute(() -> { List<Legendas.Fala> l = new ArrayList<>(); try (InputStream i = getContentResolver().openInputStream(u)) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] m = new byte[8192]; for (int k; i != null && (k = i.read(m)) > 0 && o.size() < 4 << 20; ) o.write(m, 0, k); l = Legendas.parte(Legendas.letras(o.toByteArray())); } catch (IOException | RuntimeException x) { /* diz abaixo */ } List<Legendas.Fala> r = l; h.post(() -> { if (player == null) return; if (r.isEmpty()) diz("Este ficheiro não tem legendas que eu saiba ler. Aceito SRT e VTT.", null, null); else usa(r, a); }); });
+    }
+    @Override protected void onActivityResult(int q, int r, Intent i) { super.onActivityResult(q, r, i); if (q == ABRE_LEGENDA && r == RESULT_OK && i != null && i.getData() != null) { Legendas.Achada a = new Legendas.Achada(i.getData().toString(), "Do teu telemóvel", false); achadas.add(0, a); abreUri(i.getData(), a); } }
+
+    /** O relógio: legendas à parte e a barra do tempo. */
+    private final Runnable bate = new Runnable() { @Override public void run() {
+        h.removeCallbacks(this); if (player == null) return; long t = player.getCurrentPosition();
+        if (falas != null) { List<Legendas.Fala> l = Legendas.agora(falas, t - (long) (acerto * 1000)); if (!l.equals(mostradas)) { mostradas = l; List<Cue> c = new ArrayList<>(); if (!l.isEmpty()) { android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(); for (Legendas.Fala f : l) { if (s.length() > 0) s.append('\n'); s.append(f.diz); } c.add(new Cue.Builder().setText(s).build()); } poeCues(c); } }
+        if (aVista && !mexeBarra) { long d = player.getDuration(); if (d > 0) { barra.k = (float) t / d; barra.cheio = (float) player.getBufferedPosition() / d; total.setText(Ui.horas(d)); } agora.setText(Ui.horas(t)); barra.setStateDescription(Ui.horas(t)); barra.invalidate(); }
+        if (player.isPlaying() || aVista) h.postDelayed(this, falas != null ? 80 : 300);
+    } };
+
+    // ---- o ecrã ----
+    @SuppressLint("ClickableViewAccessibility") private void monta() {
+        raiz = new FrameLayout(this); raiz.setBackgroundColor(0xFF000000); tela = new Tela(this); raiz.addView(tela, -1, -1);
+        letras = new SubtitleView(this); letras.setStyle(new CaptionStyleCompat(Ui.BRANCO, 0, 0, CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xE6000000, Typeface.create(getResources().getFont(R.font.letra), 600, false))); dizer = new Dizer(this); tamanhoLetras(); letras.setBottomPaddingFraction(.07f); raiz.addView(letras, -1, -1); raiz.addView(dizer, -1, -1);
+        rotOriginal = rotulo("Original"); rotFiltros = rotulo("Com filtros"); toques();
+        cartazV = new Cartaz(this); raiz.addView(cartazV, -1, -1); capa = new FrameLayout(this); capa.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xB3000000, 0x40000000, 0x40000000, 0xD9000000})); raiz.addView(capa, -1, -1); int lado = Ui.dp(this, 28);
+        capa.setOnApplyWindowInsetsListener((v, w) -> { android.graphics.Insets i = w.getInsets(WindowInsets.Type.displayCutout()); int m = Math.max(lado, Math.max(i.left, i.right) + Ui.dp(this, 8)); v.setPadding(m, Math.max(Ui.dp(this, 14), i.top), m, Ui.dp(this, 12)); return w; });
+        LinearLayout cima = Ui.fila(this); cima.addView(Ui.botaoRedondo(this, R.drawable.i_fecha, "Fechar o filme", 48, 11, v -> sai())); LinearLayout n = Ui.coluna(this); n.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0); titulo = Ui.texto(this, "", 18, 600, Ui.BRANCO); titulo.setMaxLines(1); titulo.setEllipsize(android.text.TextUtils.TruncateAt.END); sub = Ui.texto(this, "", 13, 500, Ui.SUAVE); sub.setMaxLines(1); n.addView(titulo); n.addView(sub, Ui.todo(this, 4)); cima.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
+        cima.addView(Ui.botaoRedondo(this, R.drawable.i_enche, "Encher o ecrã", 48, 11, v -> enche(!tela.enche))); cima.addView(Ui.botaoRedondo(this, R.drawable.i_janela, "Ver numa janela pequena", 48, 11, v -> pequena())); capa.addView(cima, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        meio = Ui.fila(this); meio.addView(Ui.botaoRedondo(this, R.drawable.i_recua, "Recuar 10 segundos", 64, 13, v -> { player.seekBack(); esconde(); })); toca = Ui.botaoRedondo(this, R.drawable.i_pausa, "Pausa", 88, 16, v -> pausa()); LinearLayout.LayoutParams tp = (LinearLayout.LayoutParams) toca.getLayoutParams(); tp.leftMargin = tp.rightMargin = Ui.dp(this, 44); meio.addView(toca); meio.addView(Ui.botaoRedondo(this, R.drawable.i_avanca, "Avançar 10 segundos", 64, 13, v -> { player.seekForward(); esconde(); })); capa.addView(meio, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        LinearLayout baixo = Ui.coluna(this), tempo = Ui.fila(this); agora = Ui.texto(this, "0:00", 14, 600, Ui.BRANCO); total = Ui.texto(this, "", 14, 600, Ui.SUAVE); agora.setMinWidth(Ui.dp(this, 56)); total.setMinWidth(Ui.dp(this, 56)); total.setGravity(Gravity.END); barra = new Ui.Regua(this, 0); barra.setContentDescription("Sítio do filme"); tempo.addView(agora); tempo.addView(barra, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1)); tempo.addView(total); bolha = Ui.texto(this, "", 20, 700, Ui.BRANCO); bolha.setGravity(Gravity.CENTER); bolha.setMinWidth(Ui.dp(this, 96)); bolha.setBackground(Ui.forma(this, 0xF2182130, 16)); bolha.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 12), Ui.dp(this, 9)); bolha.setVisibility(View.GONE); FrameLayout sitio = new FrameLayout(this); sitio.addView(bolha, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START)); baixo.addView(sitio, Ui.lp(-1, Ui.dp(this, 46))); baixo.addView(tempo);
+        barra.ouve = (k, fim) -> {
+            long d = player.getDuration(), t = (long) (k * d); if (d <= 0) return 0; if (!fim && !mexeBarra) { mexeBarra = true; barra.performHapticFeedback(android.view.HapticFeedbackConstants.GESTURE_START); player.setScrubbingModeEnabled(true); }
+            agora.setText(Ui.horas(t)); bolha.setText(Ui.horas(t)); bolha.setVisibility(fim ? View.GONE : View.VISIBLE); float x = barra.getLeft() + Ui.dp(this, 10) + k * (barra.getWidth() - Ui.dp(this, 20)); bolha.setTranslationX(Math.max(0, Math.min(tempo.getWidth() - bolha.getWidth(), x - bolha.getWidth() / 2f)));
+            // Enquanto o dedo arrasta vê-se logo o filme, mas só na parte que já cá está: pedir o resto ao Stremio a cada milímetro encravava-o.
+            if (fim || !uri.toString().startsWith("http") || t <= player.getBufferedPosition() && t >= player.getCurrentPosition() - 10_000) player.seekTo(t); if (fim) { mexeBarra = false; player.setScrubbingModeEnabled(false); } esconde(); return k; };
+        LinearLayout f = Ui.fila(this); f.setGravity(Gravity.CENTER); f.addView(peca(R.drawable.i_legendas, "Legendas", () -> abreFolha(this::folhaLegendas))); f.addView(peca(R.drawable.i_faixas, "Áudio", () -> abreFolha(this::folhaAudio))); f.addView(peca(R.drawable.i_imagem, "Imagem", () -> abreFolha(this::folhaImagem))); f.addView(peca(R.drawable.i_som, "Som", () -> abreFolha(this::folhaSom))); LinearLayout c = peca(R.drawable.i_compara, "Comparar", () -> { esconde(); compara(!compara); }); bCompara = (ImageView) c.getChildAt(0); f.addView(c); baixo.addView(f); capa.addView(baixo, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        roda = new ProgressBar(this); roda.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.AZUL)); raiz.addView(roda, new FrameLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56), Gravity.CENTER));
+        falhou = Ui.coluna(this); falhou.setGravity(Gravity.CENTER_HORIZONTAL); falhou.setBackground(Ui.forma(this, 0xF2101722, 24)); int p = Ui.dp(this, 24); falhou.setPadding(p, p, p, p); porque = Ui.texto(this, "", 17, 500, Ui.BRANCO); porque.setGravity(Gravity.CENTER); falhou.addView(porque); LinearLayout bs = Ui.fila(this); bs.addView(Ui.botao(this, "Tentar outra vez", true, () -> { falhou.setVisibility(View.GONE); player.prepare(); player.play(); })); LinearLayout.LayoutParams bp = Ui.lp(-2, -2); bp.leftMargin = Ui.dp(this, 12); bs.addView(Ui.botao(this, "Voltar", false, this::sai), bp); LinearLayout.LayoutParams bq = Ui.lp(-2, -2); bq.topMargin = Ui.dp(this, 20); falhou.addView(bs, bq); erro(false); raiz.addView(falhou, new FrameLayout.LayoutParams(Ui.dp(this, 420), -2, Gravity.CENTER));
+        aviso = Ui.texto(this, "", 15, 500, Ui.BRANCO); aviso.setBackground(Ui.toque(this, 0xF2182130, 22)); aviso.setPadding(Ui.dp(this, 20), Ui.dp(this, 13), Ui.dp(this, 20), Ui.dp(this, 13)); aviso.setMaxWidth(Ui.dp(this, 560)); aviso.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); aviso.setVisibility(View.GONE); FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL); ap.topMargin = Ui.dp(this, 76); raiz.addView(aviso, ap);
+        salto = Ui.texto(this, "", 22, 700, Ui.BRANCO); salto.setGravity(Gravity.CENTER); salto.setBackground(Ui.forma(this, 0x66000000, 60)); salto.setVisibility(View.GONE); raiz.addView(salto, new FrameLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120), Gravity.CENTER_VERTICAL | Gravity.START)); medidor = new Cartaz.Medidor(this); raiz.addView(medidor, new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 220), Gravity.CENTER_VERTICAL | Gravity.START));
+        folha = new FrameLayout(this); folha.setOnClickListener(v -> fechaFolha()); folha.setVisibility(View.GONE); ScrollView s = new ScrollView(this); s.setBackground(Ui.forma(this, 0xF50C111A, 28)); s.setClipToOutline(true); s.setOnTouchListener((v, e) -> { v.onTouchEvent(e); return true; }); s.setVerticalScrollBarEnabled(false); folhaDentro = Ui.coluna(this); int q = Ui.dp(this, 22); folhaDentro.setPadding(q, q, q, q); s.addView(folhaDentro); FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(Ui.dp(this, 400), -1, Gravity.END); int m = Ui.dp(this, 12); fp.setMargins(m, m, m, m); folha.addView(s, fp); raiz.addView(folha, -1, -1);
+        folha.setOnApplyWindowInsetsListener((v, w) -> { android.graphics.Insets i = w.getInsets(WindowInsets.Type.ime() | WindowInsets.Type.displayCutout()); v.setPadding(0, 0, i.right, i.bottom); return w; });
+        raiz.addOnLayoutChangeListener((v, a, b, x, d, a1, b1, x1, d1) -> { if (x - a != x1 - a1 || d - b != d1 - b1) h.post(() -> { decide(); rotulos(); }); });
+    }
+    private TextView rotulo(String s) { TextView t = Ui.texto(this, s, 14, 600, Ui.BRANCO); t.setBackground(Ui.forma(this, 0xB3000000, 14)); t.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7)); t.setVisibility(View.GONE); FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL); l.bottomMargin = Ui.dp(this, 90); raiz.addView(t, l); t.addOnLayoutChangeListener((v, a, b, c, d, e, f, g, h) -> { if (c - a != g - e) v.post(this::rotulos); }); return t; }
+    private LinearLayout peca(int i, String n, Runnable o) { LinearLayout l = Ui.fila(this); int a = Ui.dp(this, 16); l.setPadding(a, Ui.dp(this, 11), a, Ui.dp(this, 11)); l.setBackground(Ui.toque(this, 0, 22)); l.addView(Ui.icone(this, i, Ui.BRANCO, 24)); TextView t = Ui.texto(this, n, 15, 600, Ui.BRANCO); LinearLayout.LayoutParams p = Ui.lp(-2, -2); p.leftMargin = Ui.dp(this, 9); l.addView(t, p); l.setOnClickListener(v -> o.run()); l.setContentDescription(n); return l; }
+    private void tamanhoLetras() { letras.setFractionalTextSize(new float[]{.046f, .056f, .070f}[g.p.getInt("letras", 1)]); dizer.tamanho(new float[]{.052f, .062f, .078f}[g.p.getInt("letras", 1)]); }
+
+    @SuppressLint("ClickableViewAccessibility") private void toques() {
+        AudioManager am = getSystemService(AudioManager.class);
+        ScaleGestureDetector dois = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() { @Override public boolean onScaleBegin(ScaleGestureDetector d) { return true; } @Override public void onScaleEnd(ScaleGestureDetector d) { } @Override public boolean onScale(ScaleGestureDetector d) { if (d.getScaleFactor() > 1.15f) { enche(true); return true; } if (d.getScaleFactor() < .87f) { enche(false); return true; } return false; } });
+        GestureDetector um = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            float valor; int faz;
+            @Override public boolean onDown(MotionEvent e) { faz = 0; return true; }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) { if (aVista) some(); else { mostra(true); } return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) { float x = e.getX() / raiz.getWidth(); if (x < .35f) { salta(false); } else if (x > .65f) { salta(true); } else pausa(); return true; }
+            @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
+                if (a == null || b.getPointerCount() > 1 || a.getY() < raiz.getHeight() * .08f || a.getY() > raiz.getHeight() * .92f) return false;
+                if (faz == 0) { boolean lado = Math.abs(b.getX() - a.getX()) > Math.abs(b.getY() - a.getY()); faz = compara && lado ? 3 : lado ? 4 : a.getX() < raiz.getWidth() / 2f ? 1 : 2; valor = faz == 1 ? brilho() : (float) am.getStreamVolume(AudioManager.STREAM_MUSIC) / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC); }
+                if (faz == 3) { View v = tela.tratada; corte = Math.max(.02f, Math.min(.98f, (b.getX() - v.getLeft()) / Math.max(1, v.getWidth()))); rotulos(); afina(); return true; } if (faz == 4) return true;
+                valor = Math.max(0, Math.min(1, valor + dy / (raiz.getHeight() * .7f)));
+                if (faz == 1) { WindowManager.LayoutParams l = getWindow().getAttributes(); l.screenBrightness = Math.max(.01f, valor); getWindow().setAttributes(l); medidor.setTranslationX(raiz.getWidth() - Ui.dp(Sala.this, 52 + 72)); medidor.poe(R.drawable.i_brilho, valor, "Brilho " + Math.round(valor * 100) + "%"); }
+                else { am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(valor * am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0); medidor.setTranslationX(Ui.dp(Sala.this, 72)); medidor.poe(R.drawable.i_volume, valor, "Volume " + Math.round(valor * 100) + "%"); } return true;
+            }
+        });
+        tela.setOnTouchListener((v, e) -> { dois.onTouchEvent(e); if (!dois.isInProgress()) um.onTouchEvent(e); if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) if (medidor.getVisibility() == View.VISIBLE) medidor.vai(); return true; });
+    }
+    private int saltos; private boolean paraFrente; private long ultimoSalto;
+    private void salta(boolean f) {
+        long t = System.currentTimeMillis(); saltos = f == paraFrente && t - ultimoSalto < 900 ? saltos + 10 : 10; paraFrente = f; ultimoSalto = t; if (f) player.seekForward(); else player.seekBack(); raiz.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+        salto.setText((f ? "+" : "−") + saltos + " s"); salto.setTranslationX(raiz.getWidth() * (f ? .8f : .2f) - Ui.dp(this, 60)); salto.animate().cancel(); salto.setVisibility(View.VISIBLE); salto.setAlpha(1); salto.setScaleX(.85f); salto.setScaleY(.85f); salto.animate().scaleX(1).scaleY(1).setDuration(200).setInterpolator(Ui.MOLA).withEndAction(() -> salto.animate().alpha(0).setStartDelay(450).setDuration(250).withEndAction(() -> { salto.setVisibility(View.GONE); salto.animate().setStartDelay(0); }).start()).start();
+    }
+    private float brilho() { float b = getWindow().getAttributes().screenBrightness; if (b >= 0) return b; try { return (float) Math.pow(android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f, 1 / 2.2); } catch (Exception x) { return .5f; } }
+    private void enche(boolean s) { if (tela.enche != s) { tela.enche(s); diz(s ? "A encher o ecrã" : "O filme inteiro", null, null); } esconde(); }
+    /** No telemóvel simulado cada fotografia ao ecrã demora 10 segundos: aí os botões esperam mais. */
+    private static final int CALMA = Pintor.EMULADOR ? 15 : 1;
+    private void erro(boolean s) { falhou.setVisibility(s ? View.VISIBLE : View.GONE); meio.setVisibility(s ? View.INVISIBLE : View.VISIBLE); }
+    private void pausa() { if (player.getPlayWhenReady()) player.pause(); else { if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare(); player.play(); } }
+
+    private final Runnable some = () -> { if (player != null && player.isPlaying() && !mexeBarra) some(); };
+    private void mostra(boolean some) { if (janelinha) return; if (cartazV.aCarregar()) cartazV.letras(false); else cartazV.sai(); h.removeCallbacks(descansa); if (player != null && !player.getPlayWhenReady()) h.postDelayed(descansa, 9000 * CALMA); aVista = true; estado(); capa.animate().cancel(); capa.setVisibility(View.VISIBLE); capa.animate().alpha(1).setDuration(160).start(); sobe(true); h.removeCallbacks(bate); h.post(bate); h.removeCallbacks(this.some); if (some) esconde(); }
+    private void some() { if (folha.getVisibility() == View.VISIBLE) return; aVista = false; cartazV.letras(true); capa.animate().cancel(); capa.animate().alpha(0).setDuration(220).withEndAction(() -> { if (!aVista) capa.setVisibility(View.GONE); }).start(); sobe(false); }
+    private void esconde() { h.removeCallbacks(some); h.postDelayed(some, 4000 * CALMA); }
+    private void estado() { VideoSize v = player == null ? VideoSize.UNKNOWN : player.getVideoSize(); if (v.width == 0) return; sub.setText(ficha()); sub.setVisibility(View.VISIBLE); }
+    private String ficha() {
+        VideoSize v = player.getVideoSize(); Format f = filme(); StringBuilder b = new StringBuilder(v.width + " × " + v.height); float q = fps > 0 ? fps : tela.pintor != null ? tela.pintor.medeFps : 0; if (q > 0) b.append(String.format(Ui.PT, ", %s imagens por segundo", q == Math.rint(q) ? "" + (int) q : String.format(Ui.PT, "%.3f", q)));
+        if (f != null && MimeTypes.VIDEO_DOLBY_VISION.equals(f.sampleMimeType)) b.append(", Dolby Vision"); else if (f != null && f.colorInfo != null && f.colorInfo.colorTransfer == C.COLOR_TRANSFER_ST2084) b.append(", HDR10"); else if (f != null && f.colorInfo != null && f.colorInfo.colorTransfer == C.COLOR_TRANSFER_HLG) b.append(", HLG"); b.append(tratado ? tela.pintor != null && tela.pintor.comRede() ? ", com detalhe recriado" : ", com filtros" : ", direto"); return b.toString();
+    }
+    private void diz(String s, String acao, Runnable o) {
+        if (janelinha) return; h.removeCallbacksAndMessages(aviso); if (acao == null) aviso.setText(s); else { android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(s + "   " + acao); b.setSpan(new android.text.style.ForegroundColorSpan(Ui.AZUL), s.length() + 3, b.length(), 0); aviso.setText(b); }
+        aviso.setOnClickListener(o == null ? null : v -> { o.run(); aviso.setVisibility(View.GONE); }); aviso.setClickable(o != null); aviso.animate().cancel(); aviso.setAlpha(1); aviso.setVisibility(View.VISIBLE); h.postDelayed(() -> aviso.animate().alpha(0).setDuration(250).withEndAction(() -> aviso.setVisibility(View.GONE)).start(), aviso, o != null ? 7000 : s.length() > 40 ? 4500 : 1400);
+    }
+
+    // ---- as folhas ----
+    private void abreFolha(Runnable r) { refaz = () -> { folhaDentro.removeAllViews(); r.run(); }; refaz.run(); folha.setVisibility(View.VISIBLE); folha.post(() -> dizer.livre(folha.getVisibility() == View.VISIBLE ? folha.getWidth() - folha.getChildAt(0).getLeft() : 0)); View s = folha.getChildAt(0); ((ScrollView) s).scrollTo(0, 0); s.setTranslationX(Ui.dp(this, 60)); s.setAlpha(0); s.animate().translationX(0).alpha(1).setDuration(280).setInterpolator(Ui.MOLA).start(); if (!compara) some2(); }
+    private void some2() { h.removeCallbacks(some); aVista = false; capa.animate().cancel(); capa.setVisibility(View.GONE); capa.setAlpha(0); sobe(false); }
+    private void fechaFolha() { folha.setVisibility(View.GONE); dizer.livre(0); refaz = null; getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(raiz.getWindowToken(), 0); imersa(); }
+    private void cabeca(String s) { LinearLayout l = Ui.fila(this); l.addView(Ui.texto(this, s, 24, 700, Ui.BRANCO), new LinearLayout.LayoutParams(0, -2, 1)); l.addView(Ui.botaoRedondo(this, R.drawable.i_fecha, "Fechar", 44, 10, v -> fechaFolha())); folhaDentro.addView(l); }
+    private void poe(View v, float cima) { folhaDentro.addView(v, Ui.todo(this, cima)); }
+    private void nota(String s) { poe(Ui.texto(this, s, 14, 400, Ui.SUAVE), 12); }
+    private void opcao(String s, String mais, boolean posta, Runnable o) { LinearLayout l = Ui.linha(this, 0, s, mais, posta ? Ui.icone(this, R.drawable.i_certo, 0xFF04121F, 24) : null); ((TextView) ((LinearLayout) l.getChildAt(0)).getChildAt(0)).setTextColor(posta ? 0xFF04121F : Ui.BRANCO); if (mais != null) ((TextView) ((LinearLayout) l.getChildAt(0)).getChildAt(1)).setTextColor(posta ? 0xCC04121F : Ui.SUAVE); int a = Ui.dp(this, 16), b = Ui.dp(this, 10); l.setPadding(a, b, a, b); l.setBackground(Ui.toque(this, posta ? Ui.AZUL : Ui.CAMPO, 16)); l.setSelected(posta); l.setOnClickListener(v -> o.run()); poe(l, 8); }
+    static String lingua(Format f) { String l = f.language; if (l == null || l.equals("und")) return f.label != null ? f.label : "Língua por dizer"; if (l.equalsIgnoreCase("pt-pt") || (l.equals("pt") || l.equals("por")) && f.label != null && Legendas.raso(f.label).matches(".*(portugal|europeu|european|ptpt).*")) return "Português de Portugal"; if (l.equalsIgnoreCase("pt-br") || (l.equals("pt") || l.equals("por")) && !portugues(f)) return "Português do Brasil"; String n = Locale.forLanguageTag(l).getDisplayName(Ui.PT); return n.isEmpty() ? l : n.substring(0, 1).toUpperCase(Ui.PT) + n.substring(1); }
+    private static String mais(Format f) { if (f.label == null || f.label.isEmpty() || f.language == null) return null; String r = Legendas.raso(f.label); return lingua(f).startsWith("Português d") && r.matches("(portugues|portuguese)?(de|do)?(ptpt|ptbr|portugal|brasil|brazil|brazilian|brasileiro|europeu|european)") || r.equals(Legendas.raso(lingua(f))) ? null : f.label; }
+    private void folhaLegendas() {
+        cabeca("Legendas"); Tracks t = player.getCurrentTracks(); boolean alguma = falas != null; for (Tracks.Group x : t.getGroups()) if (x.getType() == C.TRACK_TYPE_TEXT && x.isSelected()) alguma = true;
+        opcao("Sem legendas", null, !alguma, () -> { escolhiLegenda = true; dentro(null, 0); h.postDelayed(() -> { if (refaz != null) refaz.run(); }, 150); });
+        for (Tracks.Group x : t.getGroups()) if (x.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < x.length; i++) if (x.isTrackSupported(i)) { int k = i; Format f = x.getTrackFormat(i); opcao(lingua(f), mais(f), falas == null && x.isTrackSelected(i), () -> { escolhiLegenda = true; dentro(x, k); }); }
+        for (Legendas.Achada a : achadas) opcao(a.nome, null, posta == a, () -> abreUri(Uri.parse(a.url), a));
+        if (falas != null) { poe(Ui.regua(this, "Acertar com as vozes", -10, 10, .5f, acerto, v -> v == 0 ? "Certo" : String.format(Ui.PT, "%.1f s mais %s", Math.abs(v), v > 0 ? "tarde" : "cedo"), v -> { acerto = v; mostradas = null; }), 22); }
+        poe(Ui.texto(this, "Tamanho", 15, 500, Ui.BRANCO), 22); poe(Ui.escolha(this, new String[]{"Pequeno", "Médio", "Grande"}, g.p.getInt("letras", 1), q -> { g.poe("letras", q); tamanhoLetras(); if (falas == null && dizer.vazio()) { dizer.poe("As legendas ficam assim"); h.removeCallbacks(exemplo); h.postDelayed(exemplo, 2500); } }), 10);
+        poe(Ui.texto(this, "Procurar em português", 15, 500, Ui.BRANCO), 24); EditText e = new EditText(this); e.setSingleLine(); e.setTextColor(Ui.BRANCO); e.setHintTextColor(Ui.SUAVE); e.setHint("Nome do filme e ano"); e.setTextSize(16); e.setTypeface(getResources().getFont(R.font.letra)); e.setBackground(Ui.forma(this, Ui.CAMPO, 16)); int p = Ui.dp(this, 16); e.setPadding(p, p, p, p); e.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI); if (nome != null) { Legendas.Nome n = Legendas.nome(nome); e.setText(n.eSerie() ? String.format(Locale.ROOT, "%s S%02dE%02d", n.titulo, n.serie, n.episodio) : n.ano > 0 ? n.titulo + " " + n.ano : n.titulo); } poe(e, 10);
+        Runnable vai = () -> { String s = e.getText().toString().trim(); if (!s.isEmpty()) { escolhiLegenda = true; procura(s, false); } }; e.setOnEditorActionListener((v, a, k) -> { vai.run(); return true; }); poe(Ui.botao(this, "Procurar", true, vai), 10); if (!procuraEstado.isEmpty()) nota(procuraEstado);
+        poe(Ui.botao(this, "Abrir um ficheiro de legendas", false, () -> { try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), ABRE_LEGENDA); } catch (RuntimeException x) { diz("Não encontrei onde escolher ficheiros.", null, null); } }), 10);
+        poe(Ui.comInterruptor(this, 0, "Procurar sozinho", "Quando o filme não traz legendas em português", g.liga("legendas"), v -> g.poe("legendas", v)), 18);
+    }
+    private void folhaAudio() {
+        cabeca("Áudio"); int n = 0; for (Tracks.Group x : player.getCurrentTracks().getGroups()) if (x.getType() == C.TRACK_TYPE_AUDIO) for (int i = 0; i < x.length; i++) { int k = i; Format f = x.getTrackFormat(i); n++; boolean da = x.isTrackSupported(i, true); String s = som(f) + (da ? "" : ", não toca neste telemóvel") + (mais(f) == null ? "" : ". " + mais(f)); opcao(lingua(f), s, x.isTrackSelected(i), () -> { if (da) pistas.setParameters(pistas.buildUponParameters().setOverrideForType(new TrackSelectionOverride(x.getMediaTrackGroup(), k))); }); }
+        if (n == 0) nota("Este vídeo não tem som."); poe(Ui.regua(this, "Atraso da imagem", -300, 500, 20, g.quanto(som.atraso()), v -> v == 0 ? "Nenhum" : String.format(Ui.PT, "%+d ms", Math.round(v)), v -> { g.poe(som.atraso(), v); soa(); }), 24); nota("Se ouves as vozes depois de veres as bocas mexer, sobe. Fica guardado para " + (som.semFios ? "«" + som.nome + "»" : som.saida == Perfis.ALTIFALANTES ? "os altifalantes" : "esta saída") + ".");
+    }
+    private static String som(Format f) { String m = f.sampleMimeType == null ? "" : f.sampleMimeType, c = f.channelCount == 1 ? "mono" : f.channelCount == 2 ? "estéreo" : f.channelCount == 6 ? "5.1" : f.channelCount == 8 ? "7.1" : f.channelCount > 0 ? f.channelCount + " canais" : ""; String n = m.contains("true-hd") ? "Dolby TrueHD" : m.contains("eac3") ? "Dolby Digital Plus" : m.contains("ac3") ? "Dolby Digital" : m.contains("ac4") ? "Dolby AC-4" : m.contains("dts") ? "DTS" : m.contains("mp4a") ? "AAC" : m.contains("flac") ? "FLAC" : m.contains("opus") ? "Opus" : m.contains("mpeg") ? "MP3" : m.contains("vorbis") ? "Vorbis" : m.contains("raw") ? "PCM" : "Som"; return c.isEmpty() ? n : n + ", " + c; }
+    private void folhaImagem() {
+        cabeca("Imagem"); if (player.getVideoSize().width > 0) nota(ficha() + "."); poe(Ui.escolha(this, Principal.MODOS, modo, q -> { modo = q; lento = semRede = false; g.poe("modo", q); decide(); h.postDelayed(() -> { if (refaz != null) refaz.run(); }, 350); }), 16); nota(Principal.DIZ[modo]);
+        String p = porqueDireto(); if (p != null) nota(p); poe(Ui.comInterruptor(this, 0, "Filtros de vídeo", "Recria detalhe nos filmes de pouca resolução", g.liga("video"), v -> { g.poe("video", v); if (!v && compara) compara(false); decide(); }), 18);
+        poe(Ui.regua(this, "Nitidez", 0, 1, .05f, g.quanto("nitidez"), Ui::por100, v -> { g.poe("nitidez", v); afina(); }), 14); poe(Ui.regua(this, "Limpar ruído e faixas", 0, 1, .05f, g.quanto("limpar"), Ui::por100, v -> { g.poe("limpar", v); afina(); }), 8);
+        poe(Ui.comInterruptor(this, 0, "Encher o ecrã", "Corta um pouco em cima e em baixo ou dos lados", tela.enche, v -> tela.enche(v)), 12);
+    }
+    private void folhaSom() {
+        cabeca("Som"); nota(som.nome + ", " + som.afinacao() + "."); poe(Ui.comInterruptor(this, 0, "Melhorar o som", "Desliga para ouvir o original", g.liga("som"), v -> { g.poe("som", v); soa(); }), 16);
+        poe(Ui.regua(this, "Vozes mais claras", 0, 1, .05f, g.quanto("vozes"), Ui::por100, v -> { g.poe("vozes", v); soa(); }), 14); poe(Ui.regua(this, som.saida == Perfis.ALTIFALANTES ? "Som mais aberto" : "Sala de cinema", 0, 1, .05f, g.quanto("sala"), Ui::por100, v -> { g.poe("sala", v); soa(); }), 8);
+        poe(Ui.comInterruptor(this, 0, "Modo noite", "Junta o alto e o baixo: ouves as vozes sem os tiros acordarem a casa", g.liga("noite"), v -> { g.poe("noite", v); soa(); }), 12);
+        if (som.semFios && !Som.xm5(som.nome) && som.saida != Perfis.OUTRA) poe(Ui.comInterruptor(this, 0, "São os meus WH-1000XM5", "Se lhes mudaste o nome, liga aqui", som.saida == Perfis.XM5, v -> { g.poe("xm5:" + som.nome, v); som = Som.agora(this, g); soa(); if (refaz != null) refaz.run(); }), 12);
+    }
+
+    // ---- janela pequena ----
+    private PictureInPictureParams janelaDe() { VideoSize v = player == null ? VideoSize.UNKNOWN : player.getVideoSize(); float r = v.width == 0 ? 16 / 9f : v.width * v.pixelWidthHeightRatio / v.height; r = Math.max(.42f, Math.min(2.39f, r)); return new PictureInPictureParams.Builder().setAspectRatio(new Rational(Math.round(r * 1000), 1000)).setAutoEnterEnabled(player != null && player.isPlaying()).setSeamlessResizeEnabled(true).build(); }
+    private void janelas() { try { setPictureInPictureParams(janelaDe()); } catch (RuntimeException x) { /* há telemóveis sem janela pequena */ } }
+    private void pequena() { try { enterPictureInPictureMode(janelaDe()); } catch (RuntimeException x) { diz("O telemóvel não deixou abrir a janela pequena.", null, null); } }
+    @Override public void onPictureInPictureModeChanged(boolean s, Configuration c) { super.onPictureInPictureModeChanged(s, c); janelinha = s; if (s) { if (compara) compara(false); fechaFolha(); aviso.setVisibility(View.GONE); some2(); } decide(); if (!s) mostra(true); }
+}

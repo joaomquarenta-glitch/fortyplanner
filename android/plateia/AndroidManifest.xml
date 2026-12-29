@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Só para saber se o Stremio está instalado e abri-lo. -->
+    <queries><package android:name="com.stremio.one" /></queries>
+    <!-- Os filmes, as legendas e as versões novas. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- O botão «Atualizar»: descarregar a versão nova e instalá-la por cima. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <!-- usesCleartextTraffic: o Stremio entrega os filmes em http://127.0.0.1, dentro do próprio telemóvel. -->
+    <application android:label="Plateia" android:icon="@mipmap/icone" android:theme="@style/Plateia" android:largeHeap="true" android:allowBackup="true"
+        android:usesCleartextTraffic="true" android:enableOnBackInvokedCallback="true" android:appCategory="video">
+        <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|fontScale">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".Sala" android:exported="true" android:launchMode="standard" android:theme="@style/Sala" android:screenOrientation="sensorLandscape"
+            android:supportsPictureInPicture="true" android:resizeableActivity="true" android:windowSoftInputMode="adjustPan|stateHidden"
+            android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|fontScale|colorMode">
+            <intent-filter android:label="Plateia">
+                <action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" /><data android:scheme="https" /><data android:scheme="content" /><data android:scheme="file" />
+                <data android:mimeType="video/*" /><data android:mimeType="application/x-mpegURL" /><data android:mimeType="application/x-mpegurl" /><data android:mimeType="application/vnd.apple.mpegurl" />
+                <data android:mimeType="application/dash+xml" /><data android:mimeType="application/x-matroska" />
+            </intent-filter>
+            <intent-filter android:label="Plateia">
+                <action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" android:host="127.0.0.1" /><data android:scheme="http" android:host="localhost" />
+            </intent-filter>
+            <intent-filter android:label="Plateia">
+                <action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" android:host="*" /><data android:scheme="https" android:host="*" />
+                <data android:pathSuffix=".mkv" /><data android:pathSuffix=".mp4" /><data android:pathSuffix=".m3u8" /><data android:pathSuffix=".avi" /><data android:pathSuffix=".ts" /><data android:pathSuffix=".webm" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".Versao" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
+    </application>
+</manifest>
