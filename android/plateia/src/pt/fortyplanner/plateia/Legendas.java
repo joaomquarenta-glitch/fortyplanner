@@ -32,7 +32,7 @@ import java.util.zip.GZIPInputStream;
 /** Legendas em ficheiro à parte: lê-as, e procura-as em português de Portugal pelo nome do filme. */
 final class Legendas {
     static final class Fala { final long de, ate; final CharSequence diz; Fala(long de, long ate, CharSequence d) { this.de = de; this.ate = ate; diz = d; } }
-    static final class Achada { final String url; String nome, mais; final boolean brasil; int pontos; Achada(String u, String n, boolean b) { url = u; nome = n; brasil = b; } }
+    static final class Achada { final String url; String nome, mais; final boolean brasil; /* só à mão: do Brasil ou em inglês */ int pontos; Achada(String u, String n, boolean b) { url = u; nome = n; brasil = b; } }
 
     // ---- ler ----
     static String letras(byte[] b) throws IOException {
@@ -82,6 +82,14 @@ final class Legendas {
         if (q > 0) fim = Math.min(fim, q);
         n.titulo = s.substring(0, fim).replaceAll("[\\s\\-–:(\\[]+$", "").trim(); return n;
     }
+    private static final Pattern SO_TEMPORADA = Pattern.compile("(?i)[ \\-–:,(]+(?:s|season|temporada) ?(\\d{1,2})\\)?$"), SO_EPISODIO = Pattern.compile("(?i)(?:^|[^a-z0-9])(?:e|ep|episode|episodio|episódio)[ ._]?(\\d{1,3})(?!\\d)");
+    static boolean soTemporada(String t) { return t != null && !nome(t).eSerie() && SO_TEMPORADA.matcher(t.trim()).find(); }
+    /** O Stremio às vezes diz só «Patience S01». O episódio vem então do nome do ficheiro. Devolve o nome completo, ou o que havia. */
+    static String junta(String t, String ficheiro) {
+        if (t == null) return ficheiro; Nome n = nome(t); if (ficheiro == null || n.eSerie() || n.ano > 0) return t; Matcher m = SO_TEMPORADA.matcher(t.trim()); int temporada = m.find() ? Integer.parseInt(m.group(1)) : -1; String so = temporada < 0 ? n.titulo : t.trim().substring(0, m.start()).trim();
+        Nome f = nome(ficheiro); int s = f.serie, e = f.episodio; if (!f.eSerie()) { Matcher q = SO_EPISODIO.matcher(ficheiro); if (temporada < 0 || !q.find()) return t; s = temporada; e = Integer.parseInt(q.group(1)); }
+        return so.isEmpty() ? t : String.format(java.util.Locale.ROOT, "%s S%02dE%02d", so, temporada < 0 ? s : temporada, e);
+    }
     static String raso(String s) { return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).replace("&", "and").replaceAll("[^a-z0-9]+", ""); }
     /** O código do filme no IMDb. Sem certeza no nome, devolve null: legendas do filme errado são piores do que nenhumas. */
     static String imdb(Nome n) throws IOException, JSONException {
@@ -102,14 +110,14 @@ final class Legendas {
         String s = "https://opensubtitles-v3.strem.io/subtitles/" + (n.eSerie() ? "series/" + id + "%3A" + n.serie + "%3A" + n.episodio : "movie/" + id) + (marca == null ? "" : "/videoHash=" + marca + "&videoSize=" + bytes) + ".json"; return lista(new JSONObject(pede(s)).optJSONArray("subtitles"), ficheiro, fps);
     }
     static List<Achada> lista(JSONArray a, String ficheiro, float fps) {
-        List<Achada> pt = new ArrayList<>(), br = new ArrayList<>();
+        List<Achada> pt = new ArrayList<>(), br = new ArrayList<>(), en = new ArrayList<>();
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); if (o == null) continue; String l = o.optString("lang").toLowerCase(java.util.Locale.ROOT), u = o.optString("url"); if (!u.startsWith("http")) continue;
-            boolean p = l.equals("por") || l.equals("pt") || l.equals("pt-pt"), b = l.equals("pob") || l.equals("pt-br"); if (!p && !b) continue;
-            String f = o.optString("subtitleFileName"), v = o.optString("movieReleaseName", f); Achada x = new Achada(u, "", b); x.mais = v.isEmpty() ? null : v; x.pontos = pontos(v + " " + f, ficheiro, o.optInt("fpsMilli") / 1000f, fps, o.optString("m")); (b ? br : pt).add(x);
+            boolean p = l.equals("por") || l.equals("pt") || l.equals("pt-pt"), b = l.equals("pob") || l.equals("pt-br"), g = l.equals("eng") || l.equals("en"); if (!p && !b && !g) continue;
+            String f = o.optString("subtitleFileName"), v = o.optString("movieReleaseName", f); Achada x = new Achada(u, "", !p); x.mais = v.isEmpty() ? null : v; x.pontos = pontos(v + " " + f, ficheiro, o.optInt("fpsMilli") / 1000f, fps, o.optString("m")); (p ? pt : b ? br : en).add(x);
         }
-        java.util.Comparator<Achada> c = (x, y) -> y.pontos - x.pontos; pt.sort(c); br.sort(c); for (int i = 0; i < pt.size(); i++) pt.get(i).nome = "Português " + (i + 1); for (int i = 0; i < br.size(); i++) br.get(i).nome = "Português do Brasil " + (i + 1);
-        pt.addAll(br); return pt;
+        java.util.Comparator<Achada> c = (x, y) -> y.pontos - x.pontos; pt.sort(c); br.sort(c); en.sort(c); for (int i = 0; i < en.size(); i++) en.get(i).nome = "Inglês " + (i + 1); for (int i = 0; i < pt.size(); i++) pt.get(i).nome = "Português " + (i + 1); for (int i = 0; i < br.size(); i++) br.get(i).nome = "Português do Brasil " + (i + 1);
+        pt.addAll(br); pt.addAll(en.subList(0, Math.min(3, en.size()))); return pt;
     }
     private static final Pattern CORTADA = Pattern.compile("(?i)\\b(cd ?[12]|[12] ?of ?2|parte ?[12])\\b");
     private static final String[][] ORIGEM = {{"bluray", "bdrip", "brrip", "hddvd", "uhd", "remux"}, {"webdl", "webrip", "web", "amzn", "nflx"}, {"hdtv", "pdtv"}, {"dvdrip", "dvd"}, {"extended", "directorscut", "unrated"}};
