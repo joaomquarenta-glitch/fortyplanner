@@ -1,3 +1,4 @@
+import { pede, larga, solta as soltaTela } from './ritmo.js';
 import * as T from '../lib/corpo/three.js';
 
 // O corpo humano em 3D. As malhas vêm de uma ressonância real (BodyParts3D, CC BY 4.0) e são feitas por tools/corpo/.
@@ -109,8 +110,8 @@ const suave = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const grau = Math.PI / 180;
 
 export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMudar = () => {} } = {}) {
-  const tela = document.createElement('canvas'); tela.className = 'cp-tela'; caixa.prepend(tela);
-  const R = new T.WebGLRenderer({ canvas: tela, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const tela = document.createElement('canvas'); tela.className = 'cp-tela'; caixa.prepend(tela); const folha = soltaTela(tela);
+  const R = new T.WebGLRenderer({ canvas: folha, antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.02;
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false;
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(27, 1, .05, 12);
@@ -258,7 +259,7 @@ export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMu
   function ritmo(dt) { if (dt > 100 || dt < 2) return; cad.ds.push(dt); if (cad.ds.length < 50) return; const o = cad.ds.slice().sort((a, b) => a - b), melhor = o[4], meio = o[25]; cad.hz = Math.max(cad.hz, Math.round(1000 / melhor)); cad.ds.length = 0; cad.mau = meio > 1000 / Math.min(cad.hz, 144) * 1.45 ? cad.mau + 1 : 0; if (cad.mau >= 2 && px > 1) { px = Math.max(1, px * .82); cad.mau = 0; mede(); } }
 
   let raf = 0, morto = false, avista = true, t0 = performance.now(), quadros = 0;
-  const acorda = () => { if (!raf && !morto && avista && !document.hidden) { cad.ult = 0; raf = requestAnimationFrame(passo); } };
+  const acorda = () => { if (!raf && !morto && avista && !document.hidden) { cad.ult = 0; raf = pede(passo); } };
   function passo(agora) {
     raf = 0; if (morto || !avista || document.hidden) return; const dt = cad.ult ? Math.min(agora - cad.ult, 60) : 8; if (cad.ult) ritmo(agora - cad.ult); cad.ult = agora; quadros++;
     U.uT.value = (agora - t0) / 1000; U.uAr.value = calmo ? 0 : .5 - .5 * Math.cos(U.uT.value * 1.45);
@@ -268,7 +269,7 @@ export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMu
     V.el = Math.max(-28, Math.min(62, V.el));
     const a = V.az * grau, e = V.el * grau; cam.position.set(V.alvo.x + V.d * Math.sin(a) * Math.cos(e), V.alvo.y + V.d * Math.sin(e), V.alvo.z + V.d * Math.cos(a) * Math.cos(e)); cam.lookAt(V.alvo); cam.setViewOffset(larg, alt, lado.x.value * larg, lado.y.value * alt, larg, alt); U.uOlho.value.copy(cam.position).sub(U.uFoco.value); U.uLonge.value = U.uOlho.value.length(); U.uOlho.value.normalize();
     R.render(cena, cam); marca();
-    if (!calmo || ida || anim.length || dedos.size || Math.abs(vel.az) > .001) raf = requestAnimationFrame(passo);
+    if (!calmo || ida || anim.length || dedos.size || Math.abs(vel.az) > .001) raf = pede(passo);
   }
 
   // ---------- pontos e nomes por cima do desenho ----------
@@ -305,8 +306,8 @@ export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMu
   };
   L(tela, 'pointerup', solta); L(tela, 'pointercancel', solta);
   L(tela, 'wheel', (e) => { if (!e.ctrlKey && !livre && !zonaAberta) return; e.preventDefault(); V.d = Math.max(.24, Math.min(longe * 1.15, V.d * Math.exp(e.deltaY * .0012))); parado = 0; acorda(); }, { passive: false });
-  L(document, 'visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else acorda(); });
-  L(tela, 'webglcontextlost', (e) => { e.preventDefault(); morto = true; caixa.dispatchEvent(new CustomEvent('cp-perdeu')); });
+  L(document, 'visibilitychange', () => { if (document.hidden) { larga(raf); raf = 0; } else acorda(); });
+  L(folha, 'webglcontextlost', (e) => { e.preventDefault(); morto = true; caixa.dispatchEvent(new CustomEvent('cp-perdeu')); });
   const ro = new ResizeObserver(mede); ro.observe(caixa); const io = new IntersectionObserver(([x]) => { avista = x.isIntersecting; if (avista) acorda(); }); io.observe(caixa);
 
   // ---------- o que a secção pode pedir ----------
@@ -344,7 +345,7 @@ export async function criaCorpo(caixa, { calmo = false, aoTocar = () => {}, aoMu
     roda(g) { vaiPara({ ...V, az: V.az + g, alvo: V.alvo.clone() }, 700); },
     zoom(k) { vaiPara({ ...V, d: Math.max(.24, Math.min(longe * 1.15, V.d * k)), alvo: V.alvo.clone() }, 350); },
     get zona() { return zonaAberta; }, get camada() { return modoAt; }, get info() { return { hz: cad.hz, px, quadros, tri: R.info.render.triangles, desenhos: R.info.render.calls }; },
-    onde, fim() { morto = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); limpaMetal(); lixo.forEach((x) => x.dispose?.()); est.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); Object.values(pecasCache).forEach((p) => p.then((c) => c.g.dispose()).catch(() => {})); pecasCache = {}; R.dispose(); R.forceContextLoss(); tela.remove(); camadaH.remove(); }
+    onde, fim() { morto = true; larga(raf); ro.disconnect(); io.disconnect(); limpaMetal(); lixo.forEach((x) => x.dispose?.()); est.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); Object.values(pecasCache).forEach((p) => p.then((c) => c.g.dispose()).catch(() => {})); pecasCache = {}; R.dispose(); R.forceContextLoss(); tela.remove(); camadaH.remove(); }
   };
   let osF = null;
   tela.style.touchAction = 'pan-y'; mede(); R.shadowMap.needsUpdate = true;

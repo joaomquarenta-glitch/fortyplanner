@@ -1,4 +1,5 @@
 // Som: toca as músicas guardadas no telemóvel pela mesa de som (op-audio.js), com equalizador, desenho do som e testes aos altifalantes.
+import { pede, larga, solta } from './ritmo.js';
 import { icon } from './icones.js';
 import { vibra, vibraOn } from './toque.js';
 import { AFINACOES, BANDAS, lerSom, guardaSom, mesaDe, largaMesa, contexto } from './op-audio.js';
@@ -46,7 +47,7 @@ export function paginaSom(el, { toast, ocupa }) {
       <article class="card"><h3>Até onde ouves</h3><p>Sobe dos 40 aos 18&nbsp;000 hertz em doze segundos. Começa com o volume baixo.</p><div class="gd-lin"><button class="btn ghost" data-m="sobe">Começar</button><b class="op-hz" role="status"></b></div></article>
       <article class="card"><h3>Vibração</h3><p>O motor do teu OPPO é dos grandes. Sente a diferença.</p><div class="gd-lin">${VIBRA.map(([k], i) => `<button class="chip" data-vib="${i}">${k}</button>`).join('')}</div></article></section>
     <section class="card sd-panel"><h2 class="card-title">Para o Spotify e o YouTube</h2><p class="op-p">Esta afinação só vale para o que toca aqui. O Android não deixa uma página mexer no som das outras apps. Para essas, procura os efeitos de som nas Definições do telemóvel. Com auscultadores Bluetooth que tenham LDAC, liga-o nas opções deles.</p></section>`;
-  const $ = (s) => el.querySelector(s), faixa = $('.op-tempo input'), vis = $('.op-vis'), cur = $('.op-curva');
+  const $ = (s) => el.querySelector(s), faixa = $('.op-tempo input'), vis = $('.op-vis'), folha = solta(vis), cur = $('.op-curva');
   const liga = () => { mesa = mesaDe(audio); mesa.poe(semAB ? AFINACOES.original : so.a, true); return mesa; };
   let semAB = false;
   const aplica = () => { if (mesa) mesa.poe(semAB ? AFINACOES.original : so.a); curva(); };
@@ -70,7 +71,7 @@ export function paginaSom(el, { toast, ocupa }) {
   }
 
   // ---------- tocar ----------
-  function botoes() { const p = $('[data-m=toca]'); p.innerHTML = icon(audio.paused ? 'play' : 'pausa'); p.setAttribute('aria-label', audio.paused ? 'Tocar' : 'Pausa'); $('[data-m=antes]').disabled = n <= 0; $('[data-m=depois]').disabled = n >= fila.length - 1; faixa.disabled = n < 0; ocupa(!audio.paused); if (!audio.paused && !raf) raf = requestAnimationFrame(desenha); }
+  function botoes() { const p = $('[data-m=toca]'); p.innerHTML = icon(audio.paused ? 'play' : 'pausa'); p.setAttribute('aria-label', audio.paused ? 'Tocar' : 'Pausa'); $('[data-m=antes]').disabled = n <= 0; $('[data-m=depois]').disabled = n >= fila.length - 1; faixa.disabled = n < 0; ocupa(!audio.paused); if (!audio.paused && !raf) raf = pede(desenha); }
   function toca(i) { if (!fila[i]) return; n = i; audio.src = fila[i].url; audio.loop = !!fila[i].volta; liga(); audio.play().catch(() => toast('O telemóvel não consegue ler este ficheiro.')); $('.op-agora').innerHTML = `<b>${esc(fila[i].nome)}</b><small>${fila.length > 1 ? `${i + 1} de ${fila.length}` : fila[i].volta ? 'Feito aqui, para comparares as afinações' : 'Do teu telemóvel'}</small>`; pintaFila(); if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: fila[i].nome, artist: 'O meu OPPO' }); navigator.mediaSession.setActionHandler('nexttrack', fila[i + 1] ? () => toca(n + 1) : null); navigator.mediaSession.setActionHandler('previoustrack', i ? () => toca(n - 1) : null); } catch { /* sem comandos no ecrã bloqueado */ } }
   const pintaFila = () => { $('[data-l=fila]').hidden = fila.length < 2; $('.op-fila').innerHTML = fila.length < 2 ? '' : fila.map((f, i) => `<li><button data-i="${i}"${i === n ? ' aria-current="true"' : ''}>${esc(f.nome)}</button></li>`).join(''); };
   const limpaUrls = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); };
@@ -84,15 +85,15 @@ export function paginaSom(el, { toast, ocupa }) {
   // Barras de graves a agudos, espelhadas a partir do centro, com um rasto que cai devagar. Uma vez por cada atualização do ecrã.
   const NB = 56, alt = new Float32Array(NB), rasto = new Float32Array(NB); let bins = null, antes = 0;
   function desenha(t = performance.now()) {
-    raf = 0; if (!vivo) return; const dt = Math.min(.05, (t - antes) / 1000 || .016); antes = t; const w = vis.clientWidth, h = vis.clientHeight, k = Math.min(3, devicePixelRatio || 1); if (vis.width !== Math.round(w * k) || vis.height !== Math.round(h * k)) { vis.width = Math.round(w * k); vis.height = Math.round(h * k); }
-    const x = vis.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h); let soma = 0; const a = mesa?.analisador; if (a) { bins ||= new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(bins); }
+    raf = 0; if (!vivo) return; const dt = Math.min(.05, (t - antes) / 1000 || .016); antes = t; const w = vis.clientWidth, h = vis.clientHeight, k = Math.min(3, devicePixelRatio || 1); if (folha.width !== Math.round(w * k) || folha.height !== Math.round(h * k)) { folha.width = Math.round(w * k); folha.height = Math.round(h * k); }
+    const x = folha.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h); let soma = 0; const a = mesa?.analisador; if (a) { bins ||= new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(bins); }
     const passo = w / (NB * 2), larg = Math.max(2, passo * .62), meio = h * .62;
     for (let i = 0; i < NB; i++) {
       let v = 0; if (a && !audio.paused) { const f0 = 35 * 400 ** (i / NB), f1 = 35 * 400 ** ((i + 1) / NB), hzb = a.context.sampleRate / a.fftSize; let m = -120; for (let b = Math.floor(f0 / hzb); b <= Math.ceil(f1 / hzb) && b < bins.length; b++) m = Math.max(m, bins[b]); v = Math.min(1, Math.max(0, (m + 86 + i * .28) / 66)); v = v ** 1.5; }
       alt[i] += (v - alt[i]) * Math.min(1, dt * (v > alt[i] ? 34 : 11)); rasto[i] = Math.max(alt[i], rasto[i] - dt * .42); soma += alt[i] + rasto[i];
       const cor = `hsl(${190 + i / NB * 120} 92% ${58 + alt[i] * 14}%)`; for (const l of [-1, 1]) { const cx = w / 2 + l * (i + .5) * passo, y = Math.max(2, alt[i] * meio * .94); x.fillStyle = cor; x.globalAlpha = 1; x.beginPath(); x.roundRect(cx - larg / 2, meio - y, larg, y, larg / 2); x.fill(); x.globalAlpha = .2; x.beginPath(); x.roundRect(cx - larg / 2, meio + 5, larg, y * .42, larg / 2); x.fill(); x.globalAlpha = .75; x.fillRect(cx - larg / 2, meio - rasto[i] * meio * .94 - 5, larg, 2); }
     }
-    x.globalAlpha = 1; if ((!audio.paused || soma > .3) && !document.hidden) raf = requestAnimationFrame(desenha);
+    x.globalAlpha = 1; if ((!audio.paused || soma > .3) && !document.hidden) raf = pede(desenha);
   }
 
   // ---------- testes ----------
@@ -109,9 +110,9 @@ export function paginaSom(el, { toast, ocupa }) {
     const i = e.target.closest('[data-i]'); if (i) toca(Number(i.dataset.i));
   });
   el.addEventListener('input', (e) => { const r = e.target.dataset.r, q = e.target.dataset.eq; if (r == null && q == null) return; const x = Number(e.target.value); e.target.style.setProperty('--v', (x - e.target.min) / (e.target.max - e.target.min)); so = { id: '', a: structuredClone(so.a) }; if (q != null) so.a.eq[q] = x; else so.a[r] = x; guardaSom(so); pintaAf(false); aplica(); });
-  const tam = new ResizeObserver(() => { curva(); if (!raf) raf = requestAnimationFrame(desenha); }); tam.observe(cur); tam.observe(vis);
-  const onVe = () => { if (!document.hidden && !raf) raf = requestAnimationFrame(desenha); }; document.addEventListener('visibilitychange', onVe);
+  const tam = new ResizeObserver(() => { curva(); if (!raf) raf = pede(desenha); }); tam.observe(cur); tam.observe(vis);
+  const onVe = () => { if (!document.hidden && !raf) raf = pede(desenha); }; document.addEventListener('visibilitychange', onVe);
   pintaAf();
   el.op = { audio, mesa: () => mesa, estado: () => ({ so, n, semAB, fila: fila.length }), alturas: () => [...alt] };
-  return () => { vivo = false; cancelAnimationFrame(raf); cala(); audio.pause(); audio.removeAttribute('src'); audio.load(); largaMesa(audio); limpaUrls(); tam.disconnect(); document.removeEventListener('visibilitychange', onVe); navigator.vibrate?.(0); if ('mediaSession' in navigator) for (const a of ['nexttrack', 'previoustrack']) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* nada */ } };
+  return () => { vivo = false; larga(raf); cala(); audio.pause(); audio.removeAttribute('src'); audio.load(); largaMesa(audio); limpaUrls(); tam.disconnect(); document.removeEventListener('visibilitychange', onVe); navigator.vibrate?.(0); if ('mediaSession' in navigator) for (const a of ['nexttrack', 'previoustrack']) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* nada */ } };
 }
