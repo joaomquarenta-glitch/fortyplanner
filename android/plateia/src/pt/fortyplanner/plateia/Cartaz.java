@@ -22,22 +22,25 @@ final class Cartaz extends FrameLayout {
     static final class Dados { String nome; Bitmap fundo, logo; String linha = ""; }
     private final ImageView fundo, logo; private final TextView nome, linha, sobra; private final View veu, textos; private boolean carrega; private boolean tem;
     Cartaz(Context c) {
-        super(c); fundo = new ImageView(c); fundo.setScaleType(ImageView.ScaleType.CENTER_CROP); fundo.setAlpha(0f); addView(fundo, -1, -1); veu = new View(c); addView(veu, -1, -1);
+        super(c); fundo = new ImageView(c); fundo.setScaleType(ImageView.ScaleType.MATRIX); fundo.addOnLayoutChangeListener((v, a, b, x, d, e, f, g, h) -> enquadra()); fundo.setAlpha(0f); addView(fundo, -1, -1); veu = new View(c); addView(veu, -1, -1);
         LinearLayout l = Ui.coluna(c); int p = Ui.dp(c, 56); l.setPadding(p, p, p, Ui.dp(c, 44)); logo = new ImageView(c); logo.setAdjustViewBounds(true); logo.setScaleType(ImageView.ScaleType.FIT_START); logo.setMaxWidth(Ui.dp(c, 320)); logo.setMaxHeight(Ui.dp(c, 120)); logo.setVisibility(GONE); l.addView(logo, Ui.lp(-2, -2));
         nome = Ui.texto(c, "", 38, 700, Ui.BRANCO); nome.setMaxLines(2); l.addView(nome, Ui.lp(-2, -2)); linha = Ui.texto(c, "", 16, 500, 0xFFD5DEEA); l.addView(linha, Ui.todo(c, 14)); sobra = Ui.texto(c, "", 16, 500, 0xFFD5DEEA); l.addView(sobra, Ui.todo(c, 6)); textos = l; addView(l, new LayoutParams(Ui.dp(c, 560), -2, Gravity.BOTTOM | Gravity.START)); setVisibility(GONE);
     }
     void limpa(String s) { nome.setText(s); nome.setVisibility(VISIBLE); logo.setVisibility(GONE); fundo.setAlpha(0f); fundo.setImageDrawable(null); linha.setText(""); linha.setVisibility(GONE); tem = false; }
     void poe(Dados d) {
         if (d.nome != null) nome.setText(d.nome); linha.setText(d.linha); linha.setVisibility(d.linha.isEmpty() ? GONE : VISIBLE); if (d.logo != null) { logo.setImageBitmap(d.logo); logo.setContentDescription(d.nome); logo.setVisibility(VISIBLE); nome.setVisibility(GONE); logo.setAlpha(0f); logo.animate().alpha(1).setDuration(400).start(); }
-        if (d.fundo != null) { fundo.setImageBitmap(d.fundo); tem = true; if (carrega) entra(); }
+        if (d.fundo != null) { fundo.setImageBitmap(d.fundo); enquadra(); tem = true; if (carrega) entra(); }
     }
+    /** Enche o ecrã e, quando tem de cortar, corta mais por baixo do que por cima, que é onde estão as caras. */
+    private void enquadra() { android.graphics.drawable.Drawable d = fundo.getDrawable(); int w = fundo.getWidth(), h = fundo.getHeight(); if (d == null || w == 0 || h == 0) return; float iw = d.getIntrinsicWidth(), ih = d.getIntrinsicHeight(), e = Math.max(w / iw, h / ih); android.graphics.Matrix m = new android.graphics.Matrix(); m.setScale(e, e); m.postTranslate((w - iw * e) / 2, (h - ih * e) * .12f); fundo.setImageMatrix(m); }
     private void entra() { fundo.setScaleX(1.06f); fundo.setScaleY(1.06f); fundo.animate().alpha(1).scaleX(1).scaleY(1).setDuration(900).setInterpolator(Ui.MOLA).start(); }
     /** Enquanto o filme não chega. */
     void carregar() { carrega = true; sobra.setVisibility(GONE); veu.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x66000000, 0x33000000})); setBackgroundColor(0xFF000000); if (tem) entra(); mostra(); }
     /** Em pausa, por cima do filme parado. */
     void pausa(String falta) { carrega = false; fundo.animate().cancel(); fundo.setAlpha(0f); setBackgroundColor(0); veu.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR, new int[]{0xE6000000, 0x80000000, 0x33000000})); sobra.setText(falta); sobra.setVisibility(falta.isEmpty() ? GONE : VISIBLE); mostra(); }
-    private void mostra() { animate().cancel(); textos.animate().cancel(); textos.setAlpha(1); if (getVisibility() != VISIBLE) setAlpha(carrega ? 1 : 0); setVisibility(VISIBLE); animate().alpha(1).setDuration(500).start(); }
-    void sai() { if (getVisibility() != VISIBLE) return; animate().cancel(); animate().alpha(0).setDuration(carrega ? 600 : 220).withEndAction(() -> setVisibility(GONE)).start(); carrega = false; }
+    java.util.function.Consumer<Boolean> tapa = t -> { };
+    private void mostra() { tapa.accept(true); animate().cancel(); textos.animate().cancel(); textos.setAlpha(1); if (getVisibility() != VISIBLE) setAlpha(carrega ? 1 : 0); setVisibility(VISIBLE); animate().alpha(1).setDuration(500).start(); }
+    void sai() { tapa.accept(false); if (getVisibility() != VISIBLE) return; animate().cancel(); animate().alpha(0).setDuration(carrega ? 600 : 220).withEndAction(() -> setVisibility(GONE)).start(); carrega = false; }
     /** As letras dão lugar aos botões quando estes aparecem. */
     void letras(boolean s) { textos.animate().alpha(s ? 1 : 0).setDuration(200).start(); }
     boolean aCarregar() { return carrega && getVisibility() == VISIBLE; }
