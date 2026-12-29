@@ -257,7 +257,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
 
     void mostra() { visivel = true; sente(true); onResume(); toca(); requestRender(); mao.post(() -> { if (visivel) ritmo(false); }); }
-    void esconde() { visivel = false; fina = false; sente(false); escuta(false); pausa(); onPause(); }
+    /** No ecrã bloqueado não se manda parar a placa gráfica: isso fica à espera do desenho a meio, e com o ecrã a acender ou a apagar essa espera pode prender o telemóvel. Basta deixar de lhe pedir imagens. */
+    void esconde() { visivel = false; fina = false; sente(false); escuta(false); pausa(); if (outra == null) onPause(); }
 
     protected void compila(String ponto) {
         prog = GLES20.glCreateProgram();

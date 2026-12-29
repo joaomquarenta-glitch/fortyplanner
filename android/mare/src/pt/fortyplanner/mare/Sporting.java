@@ -64,6 +64,11 @@ final class Sporting extends Cena {
     @Override boolean vibra() { return true; }
     @Override String[] frases() { return new String[]{"do emblema", "Ouvir o coração", "Calar o coração", "Toca no emblema para o ouvires bater"}; }
 
+    /** Sem os 120, e sempre no ecrã bloqueado, desenha-se a passo certo. Desenhar sem parar deixava o ecrã bloqueado a disputar o telemóvel com o ecrã inicial no momento de desbloquear. */
+    private final Runnable pulsa = new Runnable() { @Override public void run() { if (!visivel) return; if (!fina) requestRender(); mao.postDelayed(this, 16); } };
+    @Override protected void toca() { mao.removeCallbacks(pulsa); mao.post(pulsa); }
+    @Override protected void pausa() { mao.removeCallbacks(pulsa); }
+
     @Override public void onSurfaceCreated(GL10 g, EGLConfig cfg) {
         compila(programa(R.raw.sporting_luz)); GLES20.glGenTextures(2, tex, 0); int[] r = {R.raw.scp_emblema, R.raw.scp_tecido};
         for (int i = 0; i < 2; i++) {
@@ -84,6 +89,6 @@ final class Sporting extends Cena {
         if (soa && !salto) { if (antes - ha > cada / 2 && t - tocou > cada * 500) { tocou = t; bate(.95f * tamanho); } else if (passou(antes, ha, segundo)) bate(.5f * tamanho); }
         poeTela(); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("palavras"), l[4]);
         GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], carga); GLES20.glUniform4f(u("bate"), a, ha, ha + cada, tamanho);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); if (visivel) requestRender();
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); if (fina) requestRender();
     }
 }

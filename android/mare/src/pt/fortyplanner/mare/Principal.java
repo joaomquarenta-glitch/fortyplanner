@@ -69,7 +69,7 @@ public class Principal extends Activity {
     }
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b); Falhas.atento(getApplicationContext());
         p = getSharedPreferences("mare", 0);
         normal = letra(400); media = letra(500); forte = letra(560);
         getWindow().setDecorFitsSystemWindows(false);
@@ -559,6 +559,7 @@ public class Principal extends Activity {
         if (temSom()) { linhas.add(cena.frases()[Som.ligado() ? 2 : 1]); faz.add(() -> ouve(!Som.ligado())); }
         linhas.add("Mudar de cenário"); faz.add(this::escolhe);
         if (temSom()) { linhas.add(Som.adormece() ? "Tirar a hora de adormecer" : "Som para adormecer"); faz.add(() -> { if (Som.adormece()) Som.adormece(this, 0); else adormece(); }); }
+        String falhou = Falhas.relato(this); if (falhou != null) { linhas.add("O que falhou"); faz.add(() -> falhas(falhou)); }
         linhas.add(Acorda.ligado(this) ? "Acordar às " + Acorda.horas(Acorda.minutos(this)) : "Acordar com o som"); faz.add(() -> { if (Acorda.ligado(this)) acordar(); else acordaAs(); });
         if (Ano.epoca()) {
             boolean a = Ano.ligado(this); if (a) { linhas.add("Ver já a passagem de ano"); faz.add(this::ensaia); }
@@ -606,6 +607,12 @@ public class Principal extends Activity {
             Acorda.liga(this, hora * 60 + min, i + 1); long falta = (Acorda.proxima(this) - System.currentTimeMillis() + 59_000) / 60_000;
             aviso("O som sobe devagar a partir das " + Acorda.horas(hora * 60 + min) + ". Faltam " + (falta >= 1440 ? falta / 1440 + (falta < 2880 ? " dia e " : " dias e ") : "") + falta % 1440 / 60 + " h e " + falta % 60 + " min.");
         }).show(), m / 60, m % 60, true).show();
+    }
+
+    // ---------- O que falhou ----------
+    private void falhas(String r) {
+        TextView t = new TextView(this); t.setText(r); t.setTextIsSelectable(true); t.setTextSize(12); int m = Math.round(20 * getResources().getDisplayMetrics().density); t.setPadding(m, m / 2, m, 0); android.widget.ScrollView s = new android.widget.ScrollView(this); s.addView(t);
+        new AlertDialog.Builder(this).setTitle("O que falhou").setView(s).setPositiveButton("Enviar", (d, i) -> { try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r), "Enviar a")); } catch (RuntimeException e) { aviso("Não consegui abrir a lista de aplicações."); } }).setNegativeButton("Fechar", null).show();
     }
 
     // ---------- Ecrã bloqueado ----------
