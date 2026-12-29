@@ -65,7 +65,9 @@ abstract class Filme extends Cena {
     /** Se o filme devia estar a andar e não chega nenhuma imagem, recomeça com uma superfície nova. */
     private final Runnable guarda = new Runnable() { @Override public void run() {
         if (!visivel) return;
-        long parado = android.os.SystemClock.uptimeMillis() - ultima;
+        long parado = android.os.SystemClock.uptimeMillis() - ultima; int n = chegadas; chegadas = 0;
+        // a 120 têm de chegar umas 60 em cada meio segundo; se durante quatro segundos vierem menos de 18, mais vale o de 60, liso
+        fracas = rapido && n < 18 ? fracas + 1 : 0; if (fracas >= 8) { fracas = 0; cansado[qual] = true; ultima = android.os.SystemClock.uptimeMillis(); android.util.Log.w("Mare", "120 a mais, volta ao de 60"); troca(); mao.postDelayed(this, 500); return; }
         seguidas = parado < 1000 ? seguidas + 1 : 0; if (seguidas > 10) tentativas = 0; // só conta como resolvido depois de andar 5 segundos seguidos
         if (parado > 4000 + 4000L * Math.min(tentativas, 10)) { tentativas++; ultima = android.os.SystemClock.uptimeMillis(); android.util.Log.w("Mare", "filme parado, recomeça"); troca(); }
         // nos cenários com vento, o filme anda à pressa dele
@@ -83,12 +85,23 @@ abstract class Filme extends Cena {
     @Override void garante() { if (filme == null && st != null) abre(st); }
 
     protected String nomeFilme() { return "filme.mp4"; }
+    /** O filme a 120, se já cá está e o telemóvel o vai mostrar; null para passar o de 60. */
+    private String alto() {
+        if (cansado[qual] || outra() || ALTAS[qual] == null || !ALTAS[qual].ha(getContext()) || bateria(getContext()) <= .2f || getContext().getSystemService(android.os.PowerManager.class).isPowerSaveMode()) return null;
+        String f = ALTAS[qual].em(getContext(), video == 0 ? nomeFilme() : new String[]{"mar", "", "sol", "chuva"}[qual] + (deitada ? "-d" : "") + ".mp4"); return new java.io.File(f).isFile() ? f : null;
+    }
+    private static final boolean[] cansado = new boolean[NOMES.length]; // o telemóvel não aguentou o de 120 neste cenário: até a aplicação reabrir, passa o de 60
+    private volatile int chegadas; private int fracas;
+    private volatile boolean rapido; // está a passar o filme de 120
+    @Override boolean fino() { return rapido; }
     private void abre(SurfaceTexture s) {
         if (s != st) return; // entretanto já há outra mais nova
         solta();
+        String alto = alto(); rapido = alto != null; fracas = 0; ritmo(false);
         try {
             filme = new MediaPlayer();
-            if (video == 0) filme.setDataSource(ficheiro(nomeFilme()));
+            if (alto != null) filme.setDataSource(alto);
+            else if (video == 0) filme.setDataSource(ficheiro(nomeFilme()));
             else { AssetFileDescriptor f = getResources().openRawResourceFd(deitada ? largo : video);
             filme.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); f.close(); }
             Surface sup = new Surface(s); filme.setSurface(sup); sup.release();
@@ -111,7 +124,7 @@ abstract class Filme extends Cena {
         mudou = vista != null; proxima = texturaFilme;
         if (mudou) { int[] id = new int[1]; GLES20.glGenTextures(1, id, 0); proxima = id[0]; }
         else if (st != null) posta = st;
-        SurfaceTexture nova = new SurfaceTexture(proxima), fora = posta; nova.setOnFrameAvailableListener(x -> { if (x == st) { chegou = true; pinta(); } });
+        SurfaceTexture nova = new SurfaceTexture(proxima), fora = posta; nova.setOnFrameAvailableListener(x -> { if (x == st) { chegadas++; chegou = true; pinta(); } });
         chegou = false; estreia = true; st = nova;
         mao.post(() -> { solta(); if (fora != null) fora.release(); abre(nova); });
     }

@@ -40,7 +40,7 @@ import javax.microedition.khronos.opengles.GL10;
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira", "Lisboa à noite", "Aurora boreal", "Cascata", "Mar de nuvens", "Neve", "Fogo de artifício", "Vulcão", "Fundo do mar", "Medusas", "Sporting"};
     static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira", "Lisboa à noite", "A aurora boreal", "A cascata", "O vento nas nuvens", "A neve", "O fogo de artifício", "O vulcão", "O fundo do mar", "As medusas", "O coração do Sporting"};
-    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R.raw.scp_100};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R.raw.scp_um};
     /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
     static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     /** Segundos de uma volta do filme, nos cenários em que as ondas caem com o som: a gravação dura um número certo de voltas. */
@@ -63,6 +63,12 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         android.content.Intent i = c.getApplicationContext().registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (i == null) return 1;
         int n = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100); return d > 0 ? n / (float) d : 1;
     }
+    /** Os mesmos filmes a 120 imagens por segundo (dobra.py). Vêm à parte e sozinhos quando o cenário está à vista; até lá, e com pouca bateria, passa o de 60. */
+    static final Pacote[] ALTAS = new Pacote[NOMES.length];
+    static {
+        ALTAS[2] = new Pacote("alta-sol", "c998d68e86c8fdfe8adf53668399ea118f78f1f8", 33238576, "0b533999d8a12d7e755283c044c97754c121882627cae123d9763ae9131eb06e");
+    }
+    static boolean faltaAlta(Context c, int qual) { return ALTAS[qual] != null && ha(c, qual) && !ALTAS[qual].ha(c); }
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
     /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
     static int escolhida(Context c) { if (Ano.agora(c) && ha(c, Fogo.CENA)) return Fogo.CENA; if (Sozinho.ligado(c)) return Sozinho.qual(c); int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
@@ -112,6 +118,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     protected volatile float forte = 1;
     private boolean querForte = true;
     private Consumer<Display> ouvinte;
+    /** Se está desenhado noutro sítio que não o ecrã inicial, como o ecrã bloqueado. */
+    protected boolean outra() { return outra != null; }
 
 
     Cena(Context c) {

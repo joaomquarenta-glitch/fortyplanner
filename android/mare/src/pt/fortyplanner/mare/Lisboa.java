@@ -36,6 +36,7 @@ final class Lisboa extends Cena {
     @Override float momento() { return SystemClock.uptimeMillis() % (long) (VOLTA * 1000) / 1000f; }
 
     private final Runnable pulsa = new Runnable() { @Override public void run() { if (!visivel) return; requestRender(); mao.postDelayed(this, 33); } };
+    @Override boolean fino() { return true; }
     @Override protected void toca() { mao.removeCallbacks(pulsa); mao.post(pulsa); }
     @Override protected void pausa() { mao.removeCallbacks(pulsa); }
 
@@ -59,6 +60,6 @@ final class Lisboa extends Cena {
         // avião: cruza o céu da direita para a esquerda, com a luz branca a piscar
         float v = (s - AVIAO + 10) / 20, largo = LARGO * largura / Math.min(largura, altura); boolean d = largura > altura;
         GLES20.glUniform4f(u("aviao"), largo * (1.05f - 1.1f * v), d ? 150 + 60 * v : l[1] * .55f + 170 + 150 * v, v > 0 && v < 1 ? .8f : 0, s % 1.25f < .09f ? 1 : 0);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); if (fina) requestRender();
     }
 }

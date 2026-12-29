@@ -35,7 +35,7 @@ final class Energia {
         soma += ma / cheia * 100 * d / 1000; tempo += d / 1000f; // percentagem por hora, vezes os segundos em que foi assim
     }
     /** Há telemóveis que respondem em milésimos e outros em milionésimos, com sinal ou sem ele. */
-    private static float mil(long v) { if (v == Long.MIN_VALUE || v == Integer.MIN_VALUE) return 0; float a = Math.abs(v); return a > 20000 ? a / 1000 : a; }
+    static float mil(long v) { if (v == Long.MIN_VALUE || v == Integer.MIN_VALUE) return 0; float a = Math.abs(v); return a > 20000 ? a / 1000 : a; }
     /** «4,2% por hora», ou null enquanto não há medida que chegue. */
     static String diz(Context x, int qual) {
         SharedPreferences p = p(x); float t = p.getFloat("medido:" + qual, 0), s = p.getFloat("gasto:" + qual, 0); if (qual == cena) { t += tempo; s += soma; }

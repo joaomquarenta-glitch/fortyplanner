@@ -34,7 +34,7 @@ public final class Som extends Service {
     private static long lido; private static float em = -1;
     private final BroadcastReceiver bateria = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; poeVolume();
-        if (escolhe(qual) && ligado && toca != null && escolhida(qual, carga) != festa) { festa = escolhida(qual, carga); vai(0, 1200, () -> comeca(qual, em(), android.os.SystemClock.uptimeMillis())); }
+        if (escolhe(qual) && ligado && toca != null && escolhida(qual, carga) != festa) { festa = escolhida(qual, carga); vai(0, qual == Fogo.CENA ? 1200 : 400, () -> comeca(qual, em(), android.os.SystemClock.uptimeMillis())); }
     } };
     /** O Fogo e o Sporting têm várias gravações e tocam a que corresponde à carga. */
     private static boolean escolhe(int cena) { return cena == Fogo.CENA || cena == Sporting.CENA; }
@@ -155,10 +155,15 @@ public final class Som extends Service {
     /** A primeira gravação do cenário, ou a segunda, que cresce com a carga; null se não a tem. */
     private MediaPlayer leitor(int cena, int n, int sala) {
         String[] f = Cena.SONS_DO_PACOTE[cena];
-        if (f == null) { int g = cena == Sporting.CENA && n == 0 ? Sporting.SONS[festa] : (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, acorda ? ALARME : TIPO, sala); }
+        if (f == null) { if (cena == Sporting.CENA) return n == 0 ? coracao(sala) : null; int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, acorda ? ALARME : TIPO, sala); }
         if (n >= f.length || !Cena.ha(this, cena)) return null;
         MediaPlayer m = new MediaPlayer();
         try { m.setAudioAttributes(acorda ? ALARME : TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, cena == Fogo.CENA ? "s" + festa + ".ogg" : f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
+    }
+
+    private MediaPlayer coracao(int sala) {
+        MediaPlayer m = new MediaPlayer();
+        try { m.setAudioAttributes(acorda ? ALARME : TIPO); m.setAudioSessionId(sala); m.setDataSource(Sporting.gravacao(this, festa).getPath()); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
     }
 
     private Notification aviso(int cena) {

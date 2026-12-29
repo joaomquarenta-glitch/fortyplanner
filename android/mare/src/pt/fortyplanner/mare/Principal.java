@@ -177,7 +177,7 @@ public class Principal extends Activity {
     private void relogio() {
         if (data == null) return;
         Calendar c = Calendar.getInstance(); cena.luz(c);
-        dia.setText(new SimpleDateFormat("EEEE", Palavras.PT).format(c.getTime())); data.setText(new SimpleDateFormat("d 'de' MMMM", Palavras.PT).format(c.getTime()));
+        if (!aCarregar) { dia.setText(new SimpleDateFormat("EEEE", Palavras.PT).format(c.getTime())); data.setText(new SimpleDateFormat("d 'de' MMMM", Palavras.PT).format(c.getTime())); }
         if (procura != null) pintaProcura();
         barras();
     }
@@ -269,7 +269,7 @@ public class Principal extends Activity {
         // o cenário escurece até à cor do novo, troca-se, e o novo aparece por trás dela
         View veu = new View(this); veu.setBackgroundColor(Cena.CORES[qual]); veu.setAlpha(0); tudo.addView(veu, 1);
         veu.animate().alpha(1).setDuration(260).withEndAction(() -> {
-            cena.esconde(); cena.solta(); tudo.removeView(cena); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); tudo.addView(cena, 0); cena.mostra(); Energia.comeca(this, qual);
+            cena.esconde(); cena.solta(); tudo.removeView(cena); cena = Cena.nova(this, qual); janela(); cena.querForte(brilho()); tudo.addView(cena, 0); cena.mostra(); Energia.comeca(this, qual); h.postDelayed(this::trazAlta, 4000);
             agora = alvo = null; relogio(); poeRecados(); vaiPara(true);
             veu.animate().alpha(0).setStartDelay(350).setDuration(700).withEndAction(() -> tudo.removeView(veu));
         });
@@ -283,6 +283,16 @@ public class Principal extends Activity {
             aTrazer = -1; poeVersao(); if (isDestroyed()) { if (bem) p.edit().putInt("cena", qual).apply(); return; }
             if (!bem) aviso("Não consegui trazer o cenário " + Cena.NOMES[qual] + ". Confirma a internet e escolhe-o outra vez.");
             else if (aVista) muda(qual); else p.edit().putInt("cena", qual).apply();
+        });
+    }
+    /** O filme a 120 do cenário que está à vista vem sozinho. Se falhar, só volta a tentar daí a seis horas. */
+    private void trazAlta() {
+        int q = qual; if (!aVista || !Cena.faltaAlta(this, q) || Pacote.ocupado() || Versao.ocupado() || System.currentTimeMillis() - p.getLong("alta:" + q, 0) < 6 * 3600_000L) return;
+        if (getSystemService(android.net.ConnectivityManager.class).getRestrictBackgroundStatus() == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) return; // poupança de dados ligada
+        aTrazer = q; trazido = 0; poeVersao();
+        Cena.ALTAS[q].traz(this, n -> { trazido = n; poeVersao(); }, bem -> {
+            aTrazer = -1; if (!bem) p.edit().putLong("alta:" + q, System.currentTimeMillis()).apply(); if (isDestroyed()) return; poeVersao();
+            if (bem && aVista && qual == q) { if (cena instanceof Filme) ((Filme) cena).troca(); aviso(Cena.NOMES[q] + " já anda a 120 imagens por segundo."); } else trazAlta();
         });
     }
     // ---------- Passagem de ano ----------
@@ -379,17 +389,50 @@ public class Principal extends Activity {
     /** A cor que se vê durante o instante em que o cenário ainda não desenhou. */
     private void janela() { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Cena.CORES[qual])); }
     private float linha() { return tudo.getHeight() / u; }
+    /** Onde o cenário assenta agora, com esta carga e o espaço que as palavras deixam. */
+    private float[] sitio() {
+        float topo = aberta >= 0 ? topoLista : linha() - (fundoBarra / u + PALAVRAS + 750 + (recados.getChildCount() > 0 ? 24 + 118 * recados.getChildCount() : 0));
+        float repouso = linha() - (fundoBarra / u + PALAVRAS + 750); return festa && (!deitado || qual == Fogo.CENA) ? cena.fechadura(linha(), carga) : deitado ? cena.deitado(tudo.getWidth() / u, carga) : cena.alvo(linha(), repouso, topo, carga, aberta >= 0);
+    }
     private void vaiPara(boolean devagar) {
         if (grelha == null || tudo.getHeight() == 0) return;
-        float topo = aberta >= 0 ? topoLista : linha() - (fundoBarra / u + PALAVRAS + 750 + (recados.getChildCount() > 0 ? 24 + 118 * recados.getChildCount() : 0));
-        float repouso = linha() - (fundoBarra / u + PALAVRAS + 750); float[] novo = festa && (!deitado || qual == Fogo.CENA) ? cena.fechadura(linha(), carga) : deitado ? cena.deitado(tudo.getWidth() / u, carga) : cena.alvo(linha(), repouso, topo, carga, aberta >= 0);
+        float[] novo = sitio();
         naAreia = !deitado && cena.claro(novo); barras();
         if (!devagar && alvo != null && perto(novo, alvo)) return;
         if (agora == null) agora = cena.chega(novo);
         alvo = novo; if (mare != null) mare.cancel(); float[] de = agora.clone();
-        mare = ValueAnimator.ofFloat(0, 1); mare.setDuration(devagar ? 1500 : 650); mare.setInterpolator(new DecelerateInterpolator(devagar ? 2.2f : 1.6f));
+        mare = ValueAnimator.ofFloat(0, 1); mare.setDuration(enche ? 4200 : devagar ? 1500 : 650); mare.setInterpolator(enche ? new android.view.animation.PathInterpolator(.3f, 0, .2f, 1) : new DecelerateInterpolator(devagar ? 2.2f : 1.6f));
         mare.addUpdateListener(a -> { float f = (float) a.getAnimatedValue(); for (int i = 0; i < de.length; i++) agora[i] = de[i] + (novo[i] - de[i]) * f; cena.estado(agora); });
         mare.addListener(new android.animation.AnimatorListenerAdapter() { @Override public void onAnimationStart(android.animation.Animator x) { cena.ritmo(true); } @Override public void onAnimationEnd(android.animation.Animator x) { if (x == mare) cena.ritmo(false); } }); mare.start();
+    }
+
+    // ---------- Carregar à vista ----------
+    private int ligada = -1; private boolean enche, aCarregar; private long quandoLigou; // ligada: 1 com o carregador, 0 sem ele, -1 enquanto não se sabe
+    /** Ao ligar o carregador, o cenário vai ao fundo e enche até à carga que há, e no lugar da data lê-se por uns segundos a que horas fica cheia. */
+    private void ficha(boolean sim) {
+        int antes = ligada; ligada = sim ? 1 : 0; if (antes == ligada) return;
+        h.removeCallbacks(cheia); if (!sim) { if (aCarregar) troca(false); return; }
+        quandoLigou = android.os.SystemClock.uptimeMillis(); h.postDelayed(cheia, antes == 0 ? 600 : 1800);
+        if (antes == 0 && !festa && alvo != null && grelha != null) {
+            // onde cada carga tem o seu filme não se passa por todos: basta a chegada de sempre
+            boolean filmes = qual == 7 || qual == 8 || qual == Fogo.CENA || qual == Vulcao.CENA || qual == Mergulho.CENA; float certa = carga;
+            if (filmes || aberta >= 0) agora = cena.chega(alvo); else { carga = certa * .1f; agora = sitio(); carga = certa; }
+            cena.estado(agora); enche = true; vaiPara(true); enche = false;
+        }
+    }
+    /** Espera que se saiba a hora; mostra-a dez segundos e devolve o lugar à data. */
+    private final Runnable cheia = new Runnable() { @Override public void run() {
+        if (ligada != 1 || dia == null) return; long passou = android.os.SystemClock.uptimeMillis() - quandoLigou;
+        if (aCarregar) { troca(false); return; }
+        String q = carga >= .995f ? "" : Carga.hora(Principal.this, carga);
+        if (q == null && passou < 45_000) { h.postDelayed(this, 1500); return; }
+        if (q == null) return;
+        cima = q.isEmpty() ? "Bateria cheia" : "Cheia às " + q; baixo = q.isEmpty() ? "podes desligar" : "a carregar, " + Math.round(carga * 100) + "%"; troca(true); h.postDelayed(this, 10_000);
+    } };
+    private String cima, baixo;
+    private void troca(boolean carregar) {
+        aCarregar = carregar; TextView a = dia, b = data; if (a == null) return;
+        for (TextView v : new TextView[]{a, b}) v.animate().alpha(0).setDuration(220).withEndAction(() -> { if (v == b) { if (aCarregar) { a.setText(cima); b.setText(baixo); } else relogio(); a.animate().alpha(1).setDuration(320); b.animate().alpha(1).setDuration(320); } });
     }
 
     // ---------- Uma palavra aberta ----------
@@ -575,7 +618,7 @@ public class Principal extends Activity {
     // ---------- Vida ----------
     private final BroadcastReceiver tempo = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; vaiPara(false); }
+            if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; ficha(i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0); vaiPara(false); }
             else { relogio(); lePassos(); ano(); segue(); }
         }
     };
@@ -583,7 +626,7 @@ public class Principal extends Activity {
         super.onStart(); aVista = true;
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED); f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_TIME_CHANGED); f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(tempo, f);
-        relogio(); poeRecados(); cena.garante(); cena.mostra(); lePassos(); Energia.comeca(this, qual); Noite.marca(this);
+        relogio(); poeRecados(); cena.garante(); cena.mostra(); lePassos(); Energia.comeca(this, qual); Noite.marca(this); h.postDelayed(this::trazAlta, 5000);
         h.post(this::ano); if (Sozinho.ligado(this)) h.post(this::segue);
         int quer = p.getInt("cena", 0); if (!Sozinho.ligado(this) && !Ano.agora(this) && quer != qual && quer < Cena.NOMES.length) { if (Cena.ha(this, quer)) h.post(() -> muda(quer)); else if (!Pacote.ocupado() && !Versao.ocupado()) traz(quer); }
         Versao.ecra = ecra; poeVersao(); if (Versao.pergunta != null) ecra.confirma(); Versao.espreita(this);
@@ -591,7 +634,7 @@ public class Principal extends Activity {
         if (aAutorizar) { aAutorizar = false; if (getPackageManager().canRequestPackageInstalls()) Versao.atualiza(this); }
         if (aberta < 0 && alvo != null) { agora = cena.chega(alvo); cena.estado(agora); vaiPara(true); }
     }
-    @Override protected void onStop() { super.onStop(); aVista = false; acabaFesta(); Versao.ecra = null; unregisterReceiver(tempo); Energia.para(); fechaMontra(); cena.esconde(); if (aberta >= 0) fecha(); }
+    @Override protected void onStop() { super.onStop(); aVista = false; ligada = -1; h.removeCallbacks(cheia); if (aCarregar) { aCarregar = false; relogio(); } acabaFesta(); Versao.ecra = null; unregisterReceiver(tempo); Energia.para(); fechaMontra(); cena.esconde(); if (aberta >= 0) fecha(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); fechaMontra(); fecha(); }
     @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= TRIM_MEMORY_BACKGROUND) cena.solta(); }
     @Override protected void onDestroy() { getSystemService(LauncherApps.class).unregisterCallback(mudaram); cena.solta(); super.onDestroy(); }

@@ -89,10 +89,11 @@ final class Lua extends Cena implements SensorEventListener {
     // ---------- A Lua vira-se com o telemóvel ----------
     private final Runnable pulsa = new Runnable() { @Override public void run() {
         if (!visivel) return;
-        vx += (qx - vx) * .12f; vy += (qy - vy) * .12f; requestRender();
+        requestRender();
         mao.postDelayed(this, Math.abs(qx - vx) + Math.abs(qy - vy) > .002f || Som.relogio(1) >= 0 ? 16 : 50); // em repouso e sem música só cintilam as estrelas
     } };
-    private int vez;
+    private int vez; private long virou;
+    @Override boolean fino() { return true; }
     @Override public void onSurfaceChanged(GL10 g, int w, int h) { super.onSurfaceChanged(g, w, h); vez = getDisplay() == null ? 0 : getDisplay().getRotation(); tenho = false; }
     @Override float fundura() { return 0; }
     @Override protected void toca() { tenho = false; if (inclina != null) sensores.registerListener(this, inclina, SensorManager.SENSOR_DELAY_GAME); mao.removeCallbacks(pulsa); mao.post(pulsa); }
@@ -119,6 +120,8 @@ final class Lua extends Cena implements SensorEventListener {
     }
     @Override public void onDrawFrame(GL10 g) {
         float[] l = lugar; long t = SystemClock.uptimeMillis();
+        // pelo tempo e não por imagem: a 60 ou a 120, a Lua vira-se com a mesma calma
+        float z = 1 - (float) Math.exp(-Math.min(100, t - virou) / 125f); virou = t; vx += (qx - vx) * z; vy += (qy - vy) * z; if (fina) requestRender();
         poeTela(); GLES20.glUniform1f(u("largo_"), largura); GLES20.glUniform1f(u("forte"), forte);
         GLES20.glUniform1f(u("tempo"), (t % 600000) / 1000f); GLES20.glUniform1f(u("tem"), Math.min(1, (t - nasceu) / 400f));
         GLES20.glUniform1f(u("palavras"), l[4]); GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform2f(u("vira"), vx, vy);

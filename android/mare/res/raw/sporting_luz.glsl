@@ -31,7 +31,7 @@ void main(){
   x*=1.-.52*smoothstep(palavras-260.,palavras+60.,e.y);
 
   // ---------- o emblema ----------
-  float cresce=1.+aperto*.062; vec2 g=d/cresce/vec2(FORMA,1.);
+  float cresce=1.+aperto*.05; vec2 g=d/cresce/vec2(FORMA,1.);
   // a sombra afasta-se quando ele salta para a frente
   vec2 s=(d-vec2(.006,.030+.022*aperto))/cresce/vec2(FORMA,1.); float sombra=0.;
   for(int i=0;i<8;i++){ float a=float(i)*.7854, w=mod(float(i),2.)<.5 ? .035 : .075; vec2 z=s+vec2(cos(a),sin(a))*w*(1.+aperto); sombra+=texture2D(emblema,z*.5+.5,3.).g*dentro(z); }

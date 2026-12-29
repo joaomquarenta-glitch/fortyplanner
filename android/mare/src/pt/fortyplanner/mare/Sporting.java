@@ -4,20 +4,42 @@ import android.content.Context;
 import android.opengl.GLES20;
 import android.os.SystemClock;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** O emblema do Sporting bate como um coração: 100 vezes por minuto com a carga cheia, e cada vez mais devagar até às 40. */
+/** O emblema do Sporting bate como um coração: tantas vezes por minuto quanta é a percentagem da bateria. 100 com ela cheia, 50 a meio. */
 final class Sporting extends Cena {
     static final int CENA = 14;
-    private static final int LENTO = 40, PASSO = 5;
-    /** Uma gravação por cada ritmo, de 40 a 100, de cinco em cinco (sporting.py). Todas têm um número certo de batidas. */
-    static final int[] SONS = {R.raw.scp_40, R.raw.scp_45, R.raw.scp_50, R.raw.scp_55, R.raw.scp_60, R.raw.scp_65, R.raw.scp_70, R.raw.scp_75, R.raw.scp_80, R.raw.scp_85, R.raw.scp_90, R.raw.scp_95, R.raw.scp_100};
-    /** Que gravação toca com esta carga: 12 com ela cheia, 0 no fim. */
-    static int ritmo(float carga) { return Math.max(0, Math.min(12, Math.round(carga * 12))); }
-    static float porMinuto(int ritmo) { return LENTO + PASSO * ritmo; }
-    /** Segundos do primeiro ao segundo som de cada batida; igual em sporting.py. */
-    private static float entre(float porMinuto) { return .19f + .15f * 60 / porMinuto; }
+    /** Batidas por minuto com esta carga. Abaixo dos 5% fica em 5, para ainda se ver que está vivo. */
+    static int ritmo(float carga) { return Math.max(5, Math.min(100, Math.round(carga * 100))); }
+    /** Segundos do primeiro ao segundo som de cada batida: num coração, quase não muda quando ele abranda. */
+    private static float entre(float porMinuto) { return Math.min(.36f, .19f + .15f * 60 / porMinuto); }
+
+    private static final int TAXA = 48000;
+    private static short[] som(Context c, int qual) throws IOException {
+        try (InputStream i = c.getResources().openRawResource(qual)) { byte[] b = i.readAllBytes(); short[] s = new short[b.length / 2]; ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s); return s; }
+    }
+    /** Cerca de vinte segundos de coração a este ritmo, com um número certo de batidas para a volta não ter emenda: a imagem conta-as pela posição do som. */
+    static File gravacao(Context c, int porMinuto) throws IOException {
+        File f = new File(c.getCacheDir(), "coracao.wav"), novo = new File(c.getCacheDir(), "coracao-novo.wav"); short[] um = som(c, R.raw.scp_um), dois = som(c, R.raw.scp_dois);
+        int n = Math.max(2, Math.round(porMinuto / 3f)), total = (int) Math.round(n * 60.0 / porMinuto * TAXA); float[] o = new float[total * 2];
+        for (int k = 0; k < n; k++) for (int j = 0; j < 2; j++) {
+            short[] s = j == 0 ? um : dois; int de = (int) Math.round((k * 60.0 / porMinuto + j * entre(porMinuto)) * TAXA) * 2; float q = 1 + .05f * (float) Math.sin(2 * Math.PI * k / n * Math.max(1, n / 4) + j * 2); // nenhum coração bate sempre igual
+            for (int i = 0; i < s.length; i++) o[(de + i) % o.length] += s[i] * q;
+        }
+        ByteBuffer b = ByteBuffer.allocate(44 + o.length * 2).order(ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF".getBytes()).putInt(36 + o.length * 2).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 2).putInt(TAXA).putInt(TAXA * 4).putShort((short) 4).putShort((short) 16).put("data".getBytes()).putInt(o.length * 2);
+        for (float x : o) b.putShort((short) Math.max(-32767, Math.min(32767, x)));
+        try (FileOutputStream w = new FileOutputStream(novo)) { w.write(b.array()); }
+        if (!novo.renameTo(f)) throw new IOException("sem espaço"); return f;
+    }
     /** Um aperto: sobe em 70 milésimos e solta-se devagar. */
     static float aperto(float s) { return s <= 0 ? 0 : s / .07f * (float) Math.exp(1 - s / .07f); }
 
@@ -28,12 +50,13 @@ final class Sporting extends Cena {
     Sporting(Context c) { super(c); }
 
     @Override float[] alvo(float alto, float repouso, float topo, float carga, boolean aberta) {
-        if (!aberta) { float fim = Math.min(repouso, topo), h = Math.min(640, (fim - 170) / 2 - 64); return new float[]{636, 160 + (fim - 170) / 2, h, carga, fim}; }
+        // o mais largo que cabe entre as horas e as palavras, com folga para crescer em cada batida; o desenho ocupa 93% da altura da textura
+        if (!aberta) { float fim = Math.min(repouso, topo), h = Math.min(870, (fim - 116) / 2 / .95f); return new float[]{636, 104 + (fim - 116) / 2, h, carga, fim}; }
         float livre = topo - 150, h = Math.max(330, Math.min(560, livre / 2 - 20)); // com uma lista aberta, sobe para o espaço livre
         return new float[]{636, Math.min(150 + livre / 2, topo - 40 - h), h, carga, topo};
     }
-    @Override float[] deitado(float largo, float carga) { return new float[]{largo / 2 - 640, 640, 520, carga, 9999}; }
-    @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .57f, 640, carga, 9999}; }
+    @Override float[] deitado(float largo, float carga) { return new float[]{largo / 2 - 640, 632, 610, carga, 9999}; }
+    @Override float[] fechadura(float alto, float carga) { return new float[]{636, alto * .57f, 800, carga, 9999}; }
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1] + 30, a[2] * .9f, a[3] * .3f, a[4]}; }
     @Override float fundo() { return lugar[1] + lugar[2]; }
@@ -52,7 +75,7 @@ final class Sporting extends Cena {
     @Override public void onDrawFrame(GL10 g) {
         float[] l = lugar; float carga = Math.max(0, Math.min(1, l[3])); long t = SystemClock.uptimeMillis(); float d = visto == 0 ? 0 : Math.min(.1f, (t - visto) / 1000f); visto = t;
         // com som, é ele que conta as batidas; sem som, conta-as o relógio
-        float s = Som.relogio(CENA); boolean soa = s >= 0; float bpm = porMinuto(soa ? Som.parte() : ritmo(carga)), cada = 60 / bpm, segundo = entre(bpm);
+        float s = Som.relogio(CENA); boolean soa = s >= 0; float bpm = soa ? Som.parte() : ritmo(carga), cada = 60 / bpm, segundo = entre(bpm);
         float antes = fase % 1 * cada; fase = (fase + d / cada) % 3600;
         // o som diz onde vai só de vez em quando e aos saltos: acerta-se por ele devagar, para o movimento sair liso
         boolean salto = false; if (soa) { float erro = s / cada - fase; erro -= Math.round(erro); salto = Math.abs(erro) > .15f; fase = (fase + 3600 + (salto ? erro : erro * Math.min(1, d * 5))) % 3600; }

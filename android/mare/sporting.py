@@ -1,7 +1,7 @@
 """Prepara o cenário Sporting: python3 -I sporting.py EMBLEMA.png CAMISOLA.jpg PASTA_RAW
 O emblema é o de julho de 2026; a camisola é uma fotografia de tecido de futebol (Adobe Stock 558280938, gratuita).
-O coração é feito aqui: cada volta tem um número certo de batidas, para a imagem as contar pela posição da gravação (Sporting.java)."""
-import sys, subprocess, wave, os
+O coração é feito aqui, só os dois sons da batida (48 kHz, 16 bits, estéreo); Sporting.java junta-os ao ritmo da carga."""
+import sys, subprocess
 import numpy as np, cv2
 emblema, camisola, sai = sys.argv[1:4]
 
@@ -34,18 +34,14 @@ def golpe(modos, dur, sopro):  # vários modos que se apagam, como a parede do p
     return o + sopro * n * np.exp(-t / .035) * (1 - np.exp(-t / .006))
 PRIMEIRO = golpe([(46, 1, .085, 0), (72, .85, .07, .004), (108, .6, .05, .012), (152, .38, .035, .016), (215, .2, .022, .02), (62, .5, .06, .03)], .5, .22)
 SEGUNDO = golpe([(62, .7, .05, 0), (98, .75, .04, .002), (146, .5, .028, .005), (205, .3, .02, .006), (290, .12, .012, .008)], .35, .16)
-def entre(bpm): return .19 + .15 * 60 / bpm  # do primeiro som ao segundo; igual em Sporting.java
-for bpm in range(40, 101, 5):
-    n = round(20 * bpm / 60 / 4) * 4; total = round(n * 60 / bpm * R); o = np.zeros((total, 2))
-    for k in range(n):
-        for som, em, q in ((PRIMEIRO, 0, 1), (SEGUNDO, entre(bpm), .62)):
-            q *= 1 + .05 * np.sin(2 * np.pi * k / 4 + em * 9); p = round((k * 60 / bpm + em) * R)
-            for lado, atraso, w in ((0, 0, 1), (1, 17, .93), (0, 610, .16), (1, 730, .18), (0, 1490, .07), (1, 1390, .06)):  # o peito e o quarto à volta
-                ix = (p + atraso + np.arange(len(som))) % total; o[:, lado][ix] += som * q * w
+T = int(R * .62)
+for nome, som, q in (('um', PRIMEIRO, 1), ('dois', SEGUNDO, .62)):  # Sporting.java põe-nos à distância que a carga manda
+    o = np.zeros((T, 2))
+    for lado, atraso, w in ((0, 0, 1), (1, 17, .93), (0, 610, .16), (1, 730, .18), (0, 1490, .07), (1, 1390, .06)):  # o peito e o quarto à volta
+        n = min(len(som), T - atraso); o[atraso:atraso + n, lado] += som[:n] * w
     o = np.tanh(o / np.abs(o).max() * 1.5) / np.tanh(1.5)
     # as colunas de um telemóvel quase não dão nada abaixo dos 200 Hz: os harmónicos do próprio golpe fazem ouvir o que elas não alcançam
-    f = np.fft.rfftfreq(total, 1 / R); faixa = 1 / (1 + (210 / np.maximum(f, 1)) ** 6) / (1 + (f / 620) ** 4)
-    alto = np.fft.irfft(np.fft.rfft(np.tanh(o * 5) + .9 * np.abs(o) ** 1.5, axis=0) * faixa[:, None], total, axis=0); alto *= np.minimum(1, np.abs(o).max(1, keepdims=True) * 4)
-    o = o * .62 + alto / np.abs(alto).max() * .52; o *= .84 / np.abs(o).max()
-    with wave.open('/tmp/scp.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes((o * 32767).astype('<i2').tobytes())
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/scp.wav', '-c:a', 'libvorbis', '-q:a', '5', f'{sai}/scp_{bpm}.ogg'], check=True); print(bpm, n, total / R, os.path.getsize(f'{sai}/scp_{bpm}.ogg'))
+    f = np.fft.rfftfreq(2 * T, 1 / R); faixa = 1 / (1 + (210 / np.maximum(f, 1)) ** 6) / (1 + (f / 620) ** 4)
+    alto = np.fft.irfft(np.fft.rfft(np.tanh(o * 5) + .9 * np.abs(o) ** 1.5, 2 * T, axis=0) * faixa[:, None], 2 * T, axis=0)[:T]; alto *= np.minimum(1, np.abs(o).max(1, keepdims=True) * 4)
+    o = o * .62 + alto / np.abs(alto).max() * .52; o *= q * .84 / np.abs(o).max(); o[-2400:] *= np.linspace(1, 0, 2400)[:, None]
+    (o * 32767).astype('<i2').tofile(f'{sai}/scp_{nome}.pcm'); print(nome, np.abs(o).max(), T)
