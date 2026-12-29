@@ -43,6 +43,24 @@ public final class Som extends Service {
     private int qual = -1;
 
     static boolean ligado() { return ligado; }
+
+    // ---------- Para adormecer ----------
+    private static long para, desde; // a que horas se cala, e quando começou a baixar (relógio que não para); 0 se não há hora marcada
+    private float sono = 1; private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    static boolean adormece() { return ligado && para > 0; }
+    /** Marca daqui a quantos minutos o som se cala; com 0, desmarca. O som tem de estar ligado. */
+    static void adormece(Context c, int minutos) { c.startService(new Intent(c, Som.class).setAction("sono").putExtra("minutos", minutos)); }
+    /** Fica como está no primeiro quinto do tempo e depois desce sempre, sem degraus, até se deixar de ouvir. */
+    static float baixa(float parte) { float x = Math.max(0, Math.min(1, (parte - .2f) / .8f)); return (1 - x) * (1 - x); }
+    private final Runnable desce = new Runnable() { @Override public void run() {
+        if (para == 0) return; long agora = android.os.SystemClock.elapsedRealtime();
+        if (agora >= para) { cala(); return; }
+        sono = baixa((agora - desde) / (float) (para - desde)); poeVolume(); h.postDelayed(this, 1000);
+    } };
+    private void marca(int minutos) {
+        h.removeCallbacks(desce); desde = android.os.SystemClock.elapsedRealtime(); para = minutos > 0 ? desde + minutos * 60_000L : 0; sono = 1; poeVolume();
+        if (para > 0) h.post(desce); if (sessao != null && qual >= 0) getSystemService(NotificationManager.class).notify(1, aviso(qual));
+    }
     /** Em que segundo vai o som deste cenário, para a imagem andar a par; -1 se não se ouve. */
     static synchronized float relogio(int cena) {
         MediaPlayer m = mestre; long agora = android.os.SystemClock.uptimeMillis();
@@ -60,6 +78,8 @@ public final class Som extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public int onStartCommand(Intent i, int f, int id) {
         if (i == null || "cala".equals(i.getAction())) { if (toca == null) { ligado = false; stopSelf(); } else cala(); return START_NOT_STICKY; }
+        if ("sono".equals(i.getAction())) { if (toca == null && !ligado) stopSelf(); else marca(i.getIntExtra("minutos", 0)); return START_NOT_STICKY; }
+        if (para == 0) sono = 1;
         int nova = i.getIntExtra("cena", 0);
         if (sessao == null) {
             sessao = new MediaSession(this, "Maré");
@@ -112,7 +132,7 @@ public final class Som extends Service {
         NotificationChannel c = new NotificationChannel("som", "Som do cenário", NotificationManager.IMPORTANCE_LOW); c.setShowBadge(false); n.createNotificationChannel(c);
         PendingIntent abre = PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent para = PendingIntent.getService(this, 1, new Intent(this, Som.class).setAction("cala"), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "som").setSmallIcon(R.drawable.onda).setContentTitle(Cena.SONS[cena]).setContentIntent(abre).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true)
+        return new Notification.Builder(this, "som").setSmallIcon(R.drawable.onda).setContentTitle(Cena.SONS[cena]).setContentText(Som.para > 0 ? "Cala-se às " + new java.text.SimpleDateFormat("HH:mm", Palavras.PT).format(new java.util.Date(System.currentTimeMillis() + Som.para - android.os.SystemClock.elapsedRealtime())) : "Maré").setContentIntent(abre).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true)
                 .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.pausa), "Calar", para).build())
                 .setStyle(new Notification.MediaStyle().setMediaSession(sessao.getSessionToken()).setShowActionsInCompactView(0)).build();
     }
@@ -127,13 +147,14 @@ public final class Som extends Service {
     /** A chuva ouve-se sempre; a trovoada cresce a partir de um quarto de carga. */
     private void poeVolume() {
         float t = volume * (qual == 3 ? trovoada(carga) : (float) Math.sqrt(Math.max(0, Math.min(1, (carga - .08f) / .92f)))), c = junta == null ? volume : volume * (.45f + .55f * Math.min(1, carga / .6f));
+        t *= sono; c *= sono;
         try { if (toca != null) toca.setVolume(c, c); if (junta != null) junta.setVolume(t, t); } catch (IllegalStateException e) { /* já parou */ }
     }
-    private void cala() { ligado = false; vai(0, 500, this::acaba); }
+    private void cala() { ligado = false; para = 0; h.removeCallbacks(desce); vai(0, 500, this::acaba); }
     private void larga() { manda(null, -1); if (coluna != null) { coluna.solta(); coluna = null; } if (toca != null) { toca.release(); toca = null; } if (escuta) { unregisterReceiver(bateria); escuta = false; } if (junta != null) { junta.release(); junta = null; } }
-    private void acaba() { ligado = false; larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
+    private void acaba() { ligado = false; para = 0; h.removeCallbacks(desce); larga(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onDestroy() {
-        ligado = false; if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();
+        ligado = false; para = 0; h.removeCallbacks(desce); if (anda != null) { ValueAnimator a = anda; anda = null; a.cancel(); } larga();
         if (vez != null) getSystemService(AudioManager.class).abandonAudioFocusRequest(vez);
         if (sessao != null) sessao.release();
         super.onDestroy();

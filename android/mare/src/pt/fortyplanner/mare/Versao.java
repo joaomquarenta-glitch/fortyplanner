@@ -78,8 +78,25 @@ public final class Versao extends BroadcastReceiver {
                 traz(a, n, f);
                 h.post(() -> vai(Passo.A_INSTALAR));
                 instala(a, f);
-            } catch (IOException | JSONException | GeneralSecurityException | RuntimeException x) { h.post(() -> falhou("A versão nova não chegou inteira. Fica tudo como estava; toca outra vez em «Atualizar».")); }
+            } catch (IOException | JSONException | GeneralSecurityException | RuntimeException x) { h.post(() -> falhou(x instanceof SemCaminho ? "Não há caminho da tua versão para a nova. Fica tudo como estava." : "A versão nova não chegou inteira. Fica tudo como estava; toca outra vez em «Atualizar».")); }
             finally { f.delete(); }
+        }).start();
+    }
+
+    private static boolean calada; // a atualização de agora é a da noite: ninguém está a ver
+    /** O mesmo sem ninguém a tocar. Se o Android quiser perguntar, desiste e deixa a versão para o botão. «pode» confirma, já com tudo descarregado, que o telemóvel continua pousado. */
+    static void deNoite(Context c, java.util.function.BooleanSupplier pode, Runnable fim) {
+        Context a = c.getApplicationContext(); vai(Passo.A_VER);
+        new Thread(() -> {
+            File f = new File(a.getCacheDir(), "nova.apk"); boolean foi = false;
+            try {
+                JSONObject n = procura(a);
+                if (n != null && a.getSharedPreferences("mare", 0).getLong("noite:recusou", 0) != n.getLong("codigo")) {
+                    traz(a, n, f); if (pode.getAsBoolean()) { calada = true; a.getSharedPreferences("mare", 0).edit().putLong("noite:tenta", n.getLong("codigo")).commit(); instala(a, f); foi = true; }
+                }
+            } catch (IOException | JSONException | GeneralSecurityException | RuntimeException x) { calada = false; }
+            finally { f.delete(); }
+            boolean espera = foi; h.post(() -> { if (!espera) vai(Passo.PARADO); fim.run(); });
         }).start();
     }
 
@@ -102,10 +119,12 @@ public final class Versao extends BroadcastReceiver {
             catch (IOException | RuntimeException x) { /* segue para o ficheiro inteiro */ }
             finally { d.delete(); }
         }
+        if (so == null && n.getJSONArray("url").length() == 0) throw new SemCaminho();
         descarrega(n.getJSONArray("url"), n.getLong("bytes"), f, Versao::andou);
         if (!certo(f, n)) throw new IOException("impressão digital diferente");
     }
 
+    private static final class SemCaminho extends IOException { }
     private static HttpURLConnection abre(String s) throws IOException {
         HttpURLConnection l = (HttpURLConnection) new URL(s).openConnection(); l.setConnectTimeout(10_000); l.setReadTimeout(20_000); l.setUseCaches(false);
         if (l.getResponseCode() != 200) { int n = l.getResponseCode(); l.disconnect(); throw new IOException("resposta " + n); }
@@ -162,7 +181,7 @@ public final class Versao extends BroadcastReceiver {
         int id = i.createSession(p);
         try (PackageInstaller.Session s = i.openSession(id)) {
             try (InputStream e = new FileInputStream(f); OutputStream o = s.openWrite("mare", 0, f.length())) { byte[] m = new byte[65536]; for (int k; (k = e.read(m)) > 0; ) o.write(m, 0, k); s.fsync(o); }
-            c.getSharedPreferences("mare", 0).edit().putLong("atualizar", System.currentTimeMillis()).commit();
+            if (!calada) c.getSharedPreferences("mare", 0).edit().putLong("atualizar", System.currentTimeMillis()).commit();
             s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, Versao.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender());
         } catch (IOException | RuntimeException x) { try { i.abandonSession(id); } catch (RuntimeException e) { /* já tinha acabado */ } throw x; }
     }
@@ -175,6 +194,11 @@ public final class Versao extends BroadcastReceiver {
             return;
         }
         int r = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (calada) { // de noite não se pergunta nada nem se diz nada
+            calada = false; vai(Passo.PARADO); android.content.SharedPreferences p = c.getSharedPreferences("mare", 0); if (r != PackageInstaller.STATUS_SUCCESS) p.edit().putLong("noite:recusou", p.getLong("noite:tenta", 0)).apply();
+            if (r == PackageInstaller.STATUS_PENDING_USER_ACTION) try { c.getPackageManager().getPackageInstaller().abandonSession(i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)); } catch (RuntimeException x) { /* já tinha acabado */ }
+            return;
+        }
         if (r == PackageInstaller.STATUS_PENDING_USER_ACTION) { pergunta = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ecra != null) ecra.confirma(); return; }
         pergunta = null; if (r == PackageInstaller.STATUS_SUCCESS) return;
         if (r == PackageInstaller.STATUS_FAILURE_ABORTED) vai(Passo.PARADO);

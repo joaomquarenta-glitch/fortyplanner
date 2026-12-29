@@ -111,9 +111,15 @@ abstract class Filme extends Cena {
         mudou = vista != null; proxima = texturaFilme;
         if (mudou) { int[] id = new int[1]; GLES20.glGenTextures(1, id, 0); proxima = id[0]; }
         else if (st != null) posta = st;
-        SurfaceTexture nova = new SurfaceTexture(proxima), fora = posta; nova.setOnFrameAvailableListener(x -> { if (x == st) { chegou = true; requestRender(); } });
+        SurfaceTexture nova = new SurfaceTexture(proxima), fora = posta; nova.setOnFrameAvailableListener(x -> { if (x == st) { chegou = true; pinta(); } });
         chegou = false; estreia = true; st = nova;
         mao.post(() -> { solta(); if (fora != null) fora.release(); abre(nova); });
+    }
+    private volatile long pintou; private volatile boolean marcado;
+    /** Desenha a imagem que chegou; em calma, espera para desenhar uma em cada duas. */
+    private void pinta() {
+        long agora = android.os.SystemClock.uptimeMillis(), falta = calma ? pintou + 30 - agora : 0;
+        if (falta <= 3) { pintou = agora; requestRender(); } else if (!marcado) { marcado = true; mao.postDelayed(() -> { marcado = false; pintou = android.os.SystemClock.uptimeMillis(); requestRender(); }, falta); }
     }
     private long carimbo; protected float passou; // segundos de filme desde o último desenho
     private SurfaceTexture vista; // a que está à vista

@@ -169,12 +169,17 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     boolean fino() { return false; }
     /** Verdade enquanto se desenha a 120 em repouso: só no ecrã inicial, sem poupança de energia e com mais de 20% de bateria. */
     protected volatile boolean fina;
+    /** Se tudo nele anda devagar. */
+    boolean lento() { return false; }
+    protected volatile boolean calma;
     /** 120 imagens por segundo enquanto a água se move com o dedo ou com a maré, e sempre nos cenários finos; 60, as do filme, nos outros em repouso. */
     void ritmo(boolean depressa) {
         fina = fino() && outra == null && visivel && bateria(getContext()) > .2f && !getContext().getSystemService(PowerManager.class).isPowerSaveMode();
-        depressa |= fina; if (fina) requestRender();
+        // com pouca bateria ou o telemóvel quente, os cenários vagarosos desenham-se a 30: neles não se nota
+        PowerManager en = getContext().getSystemService(PowerManager.class); boolean quente = en.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE;
+        fina &= !quente; calma = lento() && (quente || en.isPowerSaveMode() || bateria(getContext()) <= .2f); depressa |= fina; if (fina) requestRender();
         Surface s = getHolder().getSurface();
-        if (s != null && s.isValid()) try { s.setFrameRate(depressa ? 120 : 60, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { /* fica ao critério do sistema */ }
+        if (s != null && s.isValid()) try { s.setFrameRate(depressa ? 120 : calma ? 30 : 60, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { /* fica ao critério do sistema */ }
     }
     @Override public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int a) { super.surfaceChanged(h, f, w, a); mao.post(() -> { if (visivel) { escuta(true); ritmo(false); } }); }
 

@@ -28,6 +28,7 @@ final class Nuvens extends Filme {
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender o ecrã, a luz chega às nuvens. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1], .35f}; }
+    @Override boolean lento() { return true; }
     @Override float fundo() { return lugar[1]; }
     @Override String[] frases() { return new String[]{"das nuvens", "Ouvir o vento", "Calar o vento", "Toca nas nuvens para ouvires o vento"}; }
     @Override protected String nomeFilme() { return nome; }

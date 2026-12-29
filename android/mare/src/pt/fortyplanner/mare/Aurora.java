@@ -22,6 +22,7 @@ final class Aurora extends Filme {
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender o ecrã, a aurora levanta-se do horizonte até à carga que há. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1], a[2], a[3] * .15f, a[4]}; }
+    @Override boolean lento() { return true; }
     @Override float fundo() { return lugar[1] + 150; }
     @Override String[] frases() { return new String[]{"da aurora", "Ouvir a aurora", "Calar a aurora", "Toca no céu para o ouvires"}; }
 
