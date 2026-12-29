@@ -36,6 +36,7 @@ final class Chuva extends Filme {
             {85.36f, "103113233223244434655665322232323434222"}};
     private final int[] tex = new int[4];
     private float relogioSom = -1;
+    private Object[] ultimo; private long soou; // o relógio do som às vezes recua um pouco: o mesmo trovão não se sente duas vezes
     private final long nasceu = SystemClock.uptimeMillis();
     private volatile float[] lugar = {1010, 1, 1755, 1}; // horizonte, carga, onde começam as palavras, se as há
 
@@ -49,7 +50,19 @@ final class Chuva extends Filme {
     /** Ao acender, a chuva engrossa até à carga que há. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1] * .55f, a[2], a[3]}; }
     @Override boolean vibra() { return true; }
-    @Override protected void pausa() { super.pausa(); sossega(); }
+    @Override protected void toca() { super.toca(); mao.removeCallbacks(sente); if (!outra()) mao.post(sente); }
+    @Override protected void pausa() { super.pausa(); mao.removeCallbacks(sente); relogioSom = -1; sossega(); }
+    /** O trovão na mão segue o relógio do som, e não as imagens do filme: sente-se sempre, mesmo que o desenho se atrase; nesse caso entra a meio, no ponto em que o som vai. */
+    private final Runnable sente = new Runnable() { @Override public void run() {
+        if (!visivel) return; float som = Som.relogio(3), agora = som >= 0 ? som % VOLTA : -1, salto = agora - relogioSom, perto = Som.trovoada(lugar[1]);
+        if (agora >= 0 && relogioSom >= 0 && salto > 0 && salto < 2 && perto > .03f) for (Object[] e : MAO) {
+            float q = (float) e[0]; String f = (String) e[1]; int k = Math.round((agora - q) / .08f);
+            // na mão não desce tanto como no som: uma vibração muito fraca não se sente
+            if (relogioSom < q && q <= agora && k < f.length() && (e != ultimo || SystemClock.uptimeMillis() - soou > 20000)) { ultimo = e; soou = SystemClock.uptimeMillis(); ronca(f.substring(k), .45f + .55f * perto); break; }
+        }
+        if (agora < 0 && relogioSom >= 0) sossega();
+        relogioSom = agora; mao.postDelayed(this, som >= 0 ? 30 : 500);
+    } };
     @Override float brilho() { return 3; }
     @Override float fundo() { return lugar[2]; }
     @Override String[] frases() { return new String[]{"dos relâmpagos", "Ouvir a chuva", "Calar a chuva", "Toca na chuva para a ouvires"}; }
@@ -73,10 +86,6 @@ final class Chuva extends Filme {
         imagem();
         float[] l = lugar; float relogio = (SystemClock.uptimeMillis() - nasceu) % 3600000 / 1000f, som = Som.relogio(3), agora = som >= 0 ? som % VOLTA : (relogio + 6) % VOLTA;
         // a trovoada afasta-se com a carga, na imagem e no som: primeiro deixam de se ver os raios, depois os clarões
-        // na mão não desce tanto como no som: uma vibração muito fraca não se sente
-        if (som >= 0 && relogioSom >= 0 && Som.trovoada(l[1]) > .03f) { for (Object[] e : MAO) if (passou(relogioSom, agora, (float) e[0])) { ronca((String) e[1], .45f + .55f * Som.trovoada(l[1])); break; } }
-        else if (som < 0 && relogioSom >= 0) sossega();
-        relogioSom = som >= 0 ? agora : -1;
         float raio = 0, clarao = 0, perto = Som.trovoada(l[1]), nitido = Math.max(0, Math.min(1, (perto - .12f) / .33f)); float[] este = CEU[0];
         if (perto > .01f && ValueAnimator.areAnimatorsEnabled()) for (float[] e : CEU) {
             float t = agora - e[0]; if (t < 0 || t > 2.5f) continue;
