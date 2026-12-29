@@ -76,7 +76,7 @@ public final class Principal extends Activity {
     }
     private void stremio() {
         LinearLayout c = cartao(); Intent i = getPackageManager().getLaunchIntentForPackage(STREMIO); c.addView(Ui.linha(this, R.drawable.i_toca, "Ligar ao Stremio", i == null ? "Não encontrei o Stremio neste telemóvel" : "Só se faz uma vez", null)); if (i == null) return;
-        String[] p = {"No Stremio, abre as definições e procura a parte do leitor («Playback» ou «Player»).", "Liga «Always start video in external player».", "Põe um filme a tocar e, quando o telemóvel perguntar, escolhe Plateia e «Sempre»."};
+        String[] p = {"No Stremio, abre as Definições e desce até «Avançadas».", "Em «Leitor predefinido», escolhe «External».", "Põe um filme a tocar e, se aparecer um aviso sobre o servidor, toca em «Continuar».", "Quando o telemóvel perguntar com que aplicação abrir, escolhe Plateia e «Sempre»."};
         for (int k = 0; k < p.length; k++) { LinearLayout l = Ui.fila(this); l.setGravity(Gravity.TOP); TextView n = Ui.texto(this, "" + (k + 1), 14, 700, 0xFF04121F); n.setGravity(Gravity.CENTER); n.setBackground(Ui.forma(this, Ui.AZUL, 13)); LinearLayout.LayoutParams np = Ui.lp(Ui.dp(this, 26), Ui.dp(this, 26)); np.rightMargin = Ui.dp(this, 16); l.addView(n, np); TextView t = Ui.texto(this, p[k], 15, 400, 0xFFD5DEEA); t.setPadding(0, Ui.dp(this, 3), 0, 0); l.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); c.addView(l, Ui.todo(this, k == 0 ? 16 : 12)); }
         c.addView(Ui.botao(this, "Abrir o Stremio", true, () -> startActivity(i)), Ui.todo(this, 18));
     }
