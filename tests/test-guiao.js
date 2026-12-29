@@ -9,8 +9,8 @@ const { chromium } = require('playwright');
   const fechaFolha = async () => { await p.evaluate(() => document.querySelector('.gu .ed-folha').click()); };
 
   // ---- a página «Criar» ----
-  await p.goto('http://localhost:8765/#/criar'); await p.waitForSelector('.cr [data-abre]', { timeout: 40000 }); ok('«Criar» tem as cinco ferramentas', await p.locator('.cr [data-abre]').count() === 5);
-  for (const [k, s] of [['fotografia', '.ed[open]'], ['video', '.vd[open]'], ['som', '.es[open]'], ['guiao', '.gu[open]']]) { await T(`[data-abre=${k}]`); await p.waitForSelector(s); ok(`abre ${k}`, true); await T(`${s} [data-f=fechar]`); await p.waitForFunction(() => !document.querySelector('dialog.ed')); }
+  await p.goto('http://localhost:8765/#/criar'); await p.waitForSelector('.cr [data-abre]', { timeout: 40000 }); ok('«Criar» tem as seis ferramentas', await p.locator('.cr [data-abre]').count() === 6);
+  for (const [k, s] of [['fotografia', '.ed[open]'], ['video', '.vd[open]'], ['som', '.es[open]'], ['guiao', '.gu[open]'], ['ceu', '.as[open]']]) { await T(`[data-abre=${k}]`); await p.waitForSelector(s); ok(`abre ${k}`, true); await T(`${s} [data-f=fechar]`); await p.waitForFunction(() => !document.querySelector('dialog.ed')); }
 
   // ---- escrever ----
   await p.evaluate(async () => { window.gu = await (await import('./js/guiao.js')).abreGuiao(); }); await T('[data-f=novo]'); await p.waitForSelector('.gu-folha');

@@ -9,6 +9,7 @@ const CAIXAS = [
   ['video', 'Vídeo', 'Cortar, legendar e juntar música', 'op-lento', () => import('./video.js').then((m) => m.abreVideo())],
   ['som', 'Som', 'Gravar, limpar e afinar', 'guitarra', () => import('./estudio.js').then((m) => m.abreEstudio())],
   ['guiao', 'Guião', 'Escrever, planear e filmar', 'calendario', () => import('./guiao.js').then((m) => m.abreGuiao())],
+  ['ceu', 'Céu', 'Sol, Lua e Via Láctea', 'op-ceu', () => import('./astro.js').then((m) => m.abreAstro())],
   ['camara', 'Câmara', 'Filmar com tudo à mão', 'op-camaras', () => { location.hash = '#/oppo/camara'; }]
 ];
 
