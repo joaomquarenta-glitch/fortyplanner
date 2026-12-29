@@ -22,6 +22,7 @@ final class Neve extends Filme {
     @Override void estado(float[] e) { lugar = e.clone(); requestRender(); }
     /** Ao acender o ecrã, a tempestade cresce até à carga que há. */
     @Override float[] chega(float[] a) { return new float[]{a[0], a[1], a[2], a[3] * .2f, a[4]}; }
+    @Override boolean fino() { return true; }
     @Override float fundo() { return lugar[4]; }
     @Override String[] frases() { return new String[]{"da neve", "Ouvir a neve", "Calar a neve", "Toca na neve para a ouvires"}; }
 
@@ -38,8 +39,10 @@ final class Neve extends Filme {
         comecou = true; vento += (r - vento) * Math.min(1, d * 2.5f); pressa += (qp - pressa) * mole; lado += (ql - lado) * mole;
         // na filmagem a neve anda 672 por 840 pontos em cada segundo, a 38,7 graus; aqui soma-se o que falta ou tira-se o que sobra
         x = (x + 672 * (pressa - 1) * d) % 1024; y = (y + 840 * (pressa - 1) * d) % 1864; nx = (nx + (60 + 700 * pressa * c) * d) % 1000000; ny = (ny + (40 + 300 * c) * d) % 1000000; double gira = Math.toRadians(38.7 - lado);
+        // a 120 imagens por segundo, entre duas do filme os flocos já vão a meio caminho da seguinte
+        float h = d > 0 || !ha() ? 0 : 1 / 120f; if (fina) requestRender();
         poeTela(); GLES20.glUniform1f(u("forte"), forte); GLES20.glUniform1f(u("tempo"), t); GLES20.glUniform1f(u("vento"), vento);
-        GLES20.glUniform2f(u("roda"), (float) Math.cos(gira), (float) Math.sin(gira)); GLES20.glUniform2f(u("cai"), x, y); GLES20.glUniform2f(u("voa"), nx, ny);
+        GLES20.glUniform2f(u("roda"), (float) Math.cos(gira), (float) Math.sin(gira)); GLES20.glUniform2f(u("cai"), x + 672 * pressa * h, y + 840 * pressa * h); GLES20.glUniform2f(u("voa"), nx + (60 + 700 * pressa * c) * h, ny + (40 + 300 * c) * h);
         GLES20.glUniform4f(u("lugar"), l[0], l[1], l[2], l[3]); GLES20.glUniform1f(u("palavras"), l[4]);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }

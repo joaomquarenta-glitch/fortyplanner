@@ -165,8 +165,14 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         if (ouvinte != null) { getDisplay().unregisterHdrSdrRatioChangedListener(ouvinte); ouvinte = null; }
         if (liga) { ouvinte = d -> mede(); getDisplay().registerHdrSdrRatioChangedListener(getContext().getMainExecutor(), ouvinte); mede(); }
     }
-    /** 120 imagens por segundo enquanto a água se move com o dedo ou com a maré; 60, as do filme, em repouso. */
+    /** Se o cenário tem mais para mostrar do que as 60 imagens do filme, mesmo em repouso. */
+    boolean fino() { return false; }
+    /** Verdade enquanto se desenha a 120 em repouso: só no ecrã inicial, sem poupança de energia e com mais de 20% de bateria. */
+    protected volatile boolean fina;
+    /** 120 imagens por segundo enquanto a água se move com o dedo ou com a maré, e sempre nos cenários finos; 60, as do filme, nos outros em repouso. */
     void ritmo(boolean depressa) {
+        fina = fino() && outra == null && visivel && bateria(getContext()) > .2f && !getContext().getSystemService(PowerManager.class).isPowerSaveMode();
+        depressa |= fina; if (fina) requestRender();
         Surface s = getHolder().getSurface();
         if (s != null && s.isValid()) try { s.setFrameRate(depressa ? 120 : 60, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { /* fica ao critério do sistema */ }
     }
@@ -226,8 +232,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
         float g = f * largura / Math.max(1, altura); GLES20.glUniform4f(u("olha"), dx * f, dy * g, f, g); if (Math.abs(ix - dx) + Math.abs(iy - dy) > .04f) requestRender();
     }
 
-    void mostra() { visivel = true; sente(true); onResume(); toca(); requestRender(); }
-    void esconde() { visivel = false; sente(false); escuta(false); pausa(); onPause(); }
+    void mostra() { visivel = true; sente(true); onResume(); toca(); requestRender(); mao.post(() -> { if (visivel) ritmo(false); }); }
+    void esconde() { visivel = false; fina = false; sente(false); escuta(false); pausa(); onPause(); }
 
     protected void compila(String ponto) {
         prog = GLES20.glCreateProgram();

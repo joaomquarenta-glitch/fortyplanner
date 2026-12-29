@@ -139,6 +139,7 @@ abstract class Filme extends Cena {
         GLES20.glUniform1f(u("ha"), ha ? 1 : 0); GLES20.glUniformMatrix4fv(u("m"), 1, false, m, 0);
     }
     private boolean estreia; // a superfície nova ainda não mostrou nada
+    protected boolean ha() { return ha; }
     /** Chegou a primeira imagem do filme que se abriu, mesmo que o anterior nunca tenha chegado a mostrar nenhuma. */
     protected void novoFilme() { }
 }
