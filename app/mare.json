@@ -1,20 +1,20 @@
 {
- "codigo": 17,
- "nome": "1.16",
- "bytes": 120280166,
- "sha256": "8bab72527e80b62201c50f26f4872725cff905a22854924142d0a4978f8398bd",
+ "codigo": 18,
+ "nome": "1.17",
+ "bytes": 120283431,
+ "sha256": "a661a310dfb1812e6db91818d658b32c3544dd3c0c939f63a3e04ccb8c0af688",
  "url": [],
  "mudou": {
-  "16": {
-   "bytes": 769867,
+  "17": {
+   "bytes": 95379,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/9e7412b030716355116db655f6d6eaa5b7b3e61f/app/mare-de-16.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/398e2404f7e088c333e8428f51c887128b38ad74/app/mare-de-17.bin"
    ]
   },
-  "15": {
-   "bytes": 819073,
+  "16": {
+   "bytes": 771901,
    "url": [
-    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/9e7412b030716355116db655f6d6eaa5b7b3e61f/app/mare-de-15.bin"
+    "https://raw.githubusercontent.com/joaomquarenta-glitch/fortyplanner/398e2404f7e088c333e8428f51c887128b38ad74/app/mare-de-16.bin"
    ]
   }
  }
