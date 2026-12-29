@@ -22,16 +22,17 @@ final class Pacote {
     /** O número do commit diz exatamente que ficheiro é; a impressão digital confirma que chegou inteiro. */
     Pacote(String nome, String commit, long bytes, String sha) { this.nome = nome; this.sha = sha; this.bytes = bytes; morada = Versao.BASE + commit + "/app/cenas/" + nome + ".zip"; }
 
-    /** Um cenário que não cabe num ficheiro só (o GitHub recusa 100 MB): esta é a segunda parte, e as duas ficam na mesma pasta. */
+    /** Um cenário que não cabe num ficheiro só (o GitHub recusa 100 MB): esta é a parte seguinte, que pode ter outra, e ficam todas na mesma pasta. */
     Pacote mais(Pacote segunda) { resto = segunda; return this; }
 
     private static File raiz(Context c) { return new File(c.getNoBackupFilesDir(), "cenas"); }
-    private File pasta(Context c) { return new File(raiz(c), nome + "-" + sha.substring(0, 8) + (resto == null ? "" : resto.sha.substring(0, 8))); }
+    private File pasta(Context c) { return new File(raiz(c), nome + "-" + marcas()); }
     boolean ha(Context c) { return pasta(c).isDirectory(); }
     String em(Context c, String ficheiro) { return new File(pasta(c), ficheiro).getPath(); }
     String peso() { return Math.max(1, Math.round(total() / 1e6)) + " MB"; }
 
-    private long total() { return bytes + (resto == null ? 0 : resto.bytes); }
+    private String marcas() { return sha.substring(0, 8) + (resto == null ? "" : resto.marcas()); }
+    private long total() { return bytes + (resto == null ? 0 : resto.total()); }
 
     private static boolean ocupado;
     static boolean ocupado() { return ocupado; }
