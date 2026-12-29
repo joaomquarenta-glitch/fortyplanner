@@ -1,0 +1,18 @@
+# O motor da tradução: CTranslate2 (MIT) e SentencePiece (Apache 2.0), ligados numa só biblioteca pequena.
+cmake_minimum_required(VERSION 3.22)
+project(tradutor CXX C)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_compile_options(-fPIC) # o CTranslate2 apaga a linha de cima a meio
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(o WITH_MKL BUILD_CLI BUILD_TESTS ENABLE_CPU_DISPATCH SPM_ENABLE_TCMALLOC SPM_ENABLE_SHARED SPM_BUILD_TEST)
+  set(${o} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(WITH_RUY ON CACHE BOOL "" FORCE)
+set(OPENMP_RUNTIME NONE CACHE STRING "" FORCE)
+add_subdirectory(${FONTES}/sentencepiece spm EXCLUDE_FROM_ALL)
+add_subdirectory(${FONTES}/CTranslate2 ct2 EXCLUDE_FROM_ALL)
+add_library(tradutor SHARED tradutor.cpp)
+target_include_directories(tradutor PRIVATE ${FONTES}/sentencepiece/src ${FONTES}/CTranslate2/include)
+target_link_libraries(tradutor PRIVATE sentencepiece-static ctranslate2 log)
+target_link_options(tradutor PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -s)

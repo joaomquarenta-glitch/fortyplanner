@@ -27,12 +27,12 @@ public final class Principal extends Activity {
     static final String[] MODOS = {"Poupar", "Equilíbrio", "Máximo"};
     static final String[] DIZ = {"O filme vai direto ao ecrã. É o que gasta menos.", "Os filtros só entram nos filmes de pouca resolução, até 720p. É o recomendado.", "Os filtros entram em todos os filmes que precisem de ser ampliados. Aquece e gasta mais, por isso só dura um filme."};
     private static final String STREMIO = "com.stremio.one"; private static final int ABRE = 5;
-    private Gosto g; private Vigia vigia; private LinearLayout tudo; private TextView estado, diz, versao, contas; private TextView bVersao; private MediaPlayer filme; private boolean feito; private String aberta = "";
+    private Gosto g; private Vigia vigia; private LinearLayout tudo; private TextView estado, diz, versao, contas; private TextView bVersao, tradutor, bTradutor; private MediaPlayer filme; private boolean feito; private String aberta = "";
 
     @Override protected void onCreate(Bundle b) { super.onCreate(b); g = new Gosto(this); if (b != null) aberta = b.getString("aberta", ""); getWindow().setDecorFitsSystemWindows(false); vigia = new Vigia(this, this::mudou); monta(); }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("aberta", aberta); }
-    @Override protected void onResume() { super.onResume(); if (feito) monta(); feito = true; vigia.comeca(); Versao.ecra = this::versao; versao(); Versao.espreita(this); if (filme != null) filme.start(); }
-    @Override protected void onPause() { super.onPause(); vigia.para(); Versao.ecra = null; if (filme != null) filme.pause(); }
+    @Override protected void onResume() { super.onResume(); if (feito) monta(); feito = true; vigia.comeca(); Versao.ecra = this::versao; Tradutor.ecra = this::tradutor; versao(); Versao.espreita(this); if (filme != null) filme.start(); }
+    @Override protected void onPause() { super.onPause(); vigia.para(); Versao.ecra = null; Tradutor.ecra = null; if (filme != null) filme.pause(); }
     @Override protected void onDestroy() { larga(); super.onDestroy(); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); monta(); }
     private void larga() { if (filme != null) { filme.release(); filme = null; } }
@@ -49,10 +49,15 @@ public final class Principal extends Activity {
             d.addView(Ui.regua(this, "Vozes mais claras", 0, 1, .05f, g.quanto("vozes"), Ui::por100, x -> g.poe("vozes", x))); d.addView(Ui.regua(this, "Sala de cinema", 0, 1, .05f, g.quanto("sala"), Ui::por100, x -> g.poe("sala", x)), Ui.todo(this, 8)); d.addView(Ui.comInterruptor(this, 0, "Modo noite", "Ouves as vozes sem os tiros acordarem a casa", g.liga("noite"), x -> g.poe("noite", x)), Ui.todo(this, 8)); });
         parte(cartao(), "ecra", R.drawable.i_ecra, "Ecrã", "Acompanha a cadência do filme, para os movimentos não darem saltos", null);
         LinearLayout q = cartao(); q.addView(Ui.comInterruptor(this, R.drawable.i_legendas, "Legendas sozinhas", "Procura-as em português de Portugal quando o filme não as traz", g.liga("legendas"), x -> g.poe("legendas", x)));
+        q.addView(Ui.comInterruptor(this, R.drawable.i_traduz, "Traduzir do inglês", "Quando não há legendas de Portugal. Tudo dentro do telemóvel", g.liga("traduz"), x -> { g.poe("traduz", x); tradutor(); }), Ui.todo(this, 22)); tradutor = Ui.texto(this, "", 14, 400, Ui.SUAVE); LinearLayout.LayoutParams tp = Ui.todo(this, 10); tp.leftMargin = Ui.dp(this, 42); q.addView(tradutor, tp); bTradutor = Ui.botao(this, "Descarregar o tradutor, 240 MB", false, () -> Tradutor.prepara(this, null)); q.addView(bTradutor, Ui.todo(this, 12)); if (g.liga("legendas") && g.liga("traduz") && !Tradutor.pronto(this) && Tradutor.erro.isEmpty() && Tradutor.livre(this)) Tradutor.prepara(this, null); tradutor();
         contas = Ui.texto(this, "", 15, 400, Ui.SUAVE); LinearLayout c = cartao(); c.addView(Ui.texto(this, "Quanto gasta", 17, 600, Ui.BRANCO)); c.addView(contas, Ui.todo(this, 8)); contas.setText(gasto());
         LinearLayout f = Ui.fila(this); f.addView(Ui.botao(this, "Abrir um vídeo", false, () -> { try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), ABRE); } catch (RuntimeException x) { diz.setText("Não encontrei onde escolher ficheiros."); } }), new LinearLayout.LayoutParams(0, -2, 1)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.leftMargin = Ui.dp(this, 12); f.addView(Ui.botao(this, "Repor tudo", false, this::repoe), p); tudo.addView(f, Ui.todo(this, 16));
         LinearLayout r = Ui.fila(this); versao = Ui.texto(this, "", 14, 400, Ui.SUAVE); r.addView(versao, new LinearLayout.LayoutParams(0, -2, 1)); bVersao = Ui.botao(this, "Atualizar", false, () -> { if (Versao.pergunta != null) { Intent i = Versao.pergunta; Versao.pergunta = null; startActivity(i); } else Versao.atualiza(this); }); LinearLayout.LayoutParams rp = Ui.lp(-2, -2); rp.leftMargin = Ui.dp(this, 12); r.addView(bVersao, rp); tudo.addView(r, Ui.todo(this, 24));
         s.setOnApplyWindowInsetsListener((w, i) -> { android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); tudo.setPadding(l + b.left / 2, 0, l + b.right / 2, l + b.bottom); return i; }); setContentView(s); versao(); mudou(); s.post(() -> s.scrollTo(0, onde));
+    }
+    private void tradutor() {
+        if (tradutor == null) return; boolean sim = g.liga("traduz"), pronto = Tradutor.pronto(this), anda = Tradutor.quanto >= 0; String s = anda ? "A descarregar o tradutor, " + Tradutor.quanto + "%" : pronto ? "Tradutor pronto: OPUS-MT, da Universidade de Helsínquia (CC BY 4.0)." : Tradutor.erro;
+        tradutor.setText(s); tradutor.setVisibility(sim && !s.isEmpty() ? View.VISIBLE : View.GONE); bTradutor.setVisibility(sim && !pronto && !anda ? View.VISIBLE : View.GONE);
     }
     private View abertura() {
         FrameLayout f = new FrameLayout(this); FrameLayout dentro = new FrameLayout(this); FrameLayout.LayoutParams d = new FrameLayout.LayoutParams(-1, -1); d.bottomMargin = 3; f.addView(dentro, d); // o véu passa um pouco para lá do vídeo
