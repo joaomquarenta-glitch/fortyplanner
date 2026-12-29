@@ -52,7 +52,7 @@ import java.nio.charset.StandardCharsets;
         fio = new HandlerThread("placa", android.os.Process.THREAD_PRIORITY_DISPLAY); fio.start(); h = new Handler(fio.getLooper()); Pinta p = pinta = new Pinta(o.getSurface(), l, a, alto); h.post(p::abre);
         getContext().getSystemService(SensorManager.class).registerListener(this, getContext().getSystemService(SensorManager.class).getDefaultSensor(Sensor.TYPE_GRAVITY), SensorManager.SENSOR_DELAY_GAME);
     }
-    @Override public void surfaceDestroyed(SurfaceHolder o) { para(); }
+    @Override public void surfaceDestroyed(SurfaceHolder o) { para(); setBackgroundColor(Ui.FUNDO); }
     private void para() { getContext().getSystemService(SensorManager.class).unregisterListener(this); if (fio == null) return; Pinta p = pinta; p.vive = false; h.post(p::fecha); fio.quitSafely(); try { fio.join(1500); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } fio = null; pinta = null; }
     /** Quanto brilho acima do branco o ecrã tem para dar agora. */
     void brilho(float r) {
