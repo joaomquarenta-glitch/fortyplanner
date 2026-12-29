@@ -30,5 +30,6 @@ Foram filtradas, niveladas e postas em laço por `tools/sons.py`. São parte da 
 | neve (abrigo, tempestade) | nature/campfire, nature/wind, nature/howling-wind (sounds-for-focus); Adobe Stock (gratuito) 1925602541 |
 | fogo (s0 a s3) | Adobe Stock (gratuito) 2261408970, 1925616596, 1925620899, 601813213; crepitar tirado do som da filmagem 298951187 |
 | vulcao (rugido, erupcao) | som da filmagem Adobe Stock (gratuito) 565711051; nature/campfire e rain/light-rain (sounds-for-focus) |
-| mergulho (fundo, ondas) | Adobe Stock (gratuito) 1925583342, 601787517, 601784931, 601790940, 608868891; filme 696330315 |
+| mergulho (fundo, ondas) | Adobe Stock (gratuito) 1925583342, 601787517, 601784931, 601790940, 608868891; filmes 512333597, 823499707, 835415799, 520344105 |
+| medusas (noite, luz) | Adobe Stock (gratuito) 2244556312 (música), 1925583342; filme 753721990 |
 | lua_musica | Adobe Stock (gratuito) 593919403, «First Light»; os sinos são gerados |

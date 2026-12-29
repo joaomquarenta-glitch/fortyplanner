@@ -1,0 +1,4 @@
+# Medusas (Adobe Stock gratuito 753721990, 60 imagens/s): só a claridade do filme, em 10 bits; a cor é dada em res/raw/medusas_luz.glsl. O fim desfaz-se no princípio em 1,5 s. Uso: sh medusas.sh FILME PASTA
+C=1.5; F=25.2; M=$(python3 -c "print($F-2*$C)")
+ffmpeg -v error -y -threads 2 -t $F -i "$1" -an -filter_complex "[0:v]fps=60,format=gbrp10le,extractplanes=g,split[a][b];[a]trim=$C:$F,setpts=PTS-STARTPTS,settb=1/60[p];[b]trim=0:$C,setpts=PTS-STARTPTS,settb=1/60[i];[p][i]xfade=transition=fade:duration=$C:offset=$M,scale=out_range=tv,format=yuv420p10le[o]" -map "[o]" -r 60 -c:v libx265 -preset veryfast -crf 24 -x265-params log-level=error:keyint=240:min-keyint=30:aq-mode=1:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited -tag:v hvc1 -movflags +faststart "$2/medusas.mp4"
+ffmpeg -v error -y -i "$2/medusas.mp4" -frames:v 1 -c:v libwebp -quality 90 "$2/primeiro.webp"; echo FEITO

@@ -12,6 +12,7 @@ neve/abrigo.ogg e tempestade.ogg  A noite quase calada, com a lareira dentro da 
 fogo/s0.ogg a s3.ogg  Uma por festa, da mais pequena ao grande final: um estouro em cada estouro da filmagem, com os segundos de Fogo.java
 mergulho/fundo.ogg e ondas.ogg  O fundo grave de dentro de água; e as ondas por cima com o ar a subir, que se ouvem mais perto da superfície
 vulcao/rugido.ogg e erupcao.ogg  O som verdadeiro da filmagem, no mesmo segundo; o segundo ficheiro, com a lava a cair, cresce com a carga
+medusas/noite.ogg e luz.ogg  A mesma música em duas camadas: abafada pela água; e aberta, que cresce com a carga
 lua_musica.ogg  Música lenta com sinos suaves; o segundo de cada sino fica em res/raw/lua_notas.txt e acende uma estrela
 Uso: python3 som.py <package/audio do pacote npm sounds-for-focus 0.1.0> <pasta com os .wav do Adobe Stock, pelo número> [quais]
 Direitos: sons/CREDITOS.md."""
@@ -259,5 +260,13 @@ def mergulho():
         y = passa(ritmo(corta(x, 0, len(x) / SR, .15, .5), r), 120, 1500); junta(o, lado(y / rms(y) * db(g), np.linspace(*p, len(y))), em)
     grava(o, 'mergulho/ondas.ogg', -24)
 
-faz = {'mergulho': mergulho, 'vulcao': vulcao, 'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
+def medusas():
+    """Uma música lenta, ouvida de dentro de água; com mais carga abre-se e ganha brilho, como a luz delas. Duas camadas do mesmo laço."""
+    V = 144; t = np.arange(V * SR) / SR; m = le('2244556312'); m = passa(volta(m[int(24 * SR):int(176 * SR)], V, 8), 45); m /= rms(m)
+    agua = passa(volta(le('1925583342'), V, 8), 28, 420); agua = np.stack([agua[:, 0], np.roll(agua[:, 1], 17 * SR)], 1); agua /= rms(agua)
+    grava(passa(m, 45, 620) + agua * db(-13) * (.85 + .15 * np.sin(2 * np.pi * t / 24))[:, None], 'medusas/noite.ogg', -25)
+    # o que é agudo passeia devagar de um lado para o outro
+    a = passa(m, 620, 9000); p = .35 * np.sin(2 * np.pi * t / 18); grava(lado(a, p) + passa(m, 200, 700) * .4, 'medusas/luz.ogg', -26)
+
+faz = {'medusas': medusas, 'mergulho': mergulho, 'vulcao': vulcao, 'festa': festa, 'neve': neve, 'nuvens': nuvens, 'cascata': cascata, 'aurora': aurora, 'lisboa': lisboa, 'lareira': lareira, 'mar': mar, 'sol': sol, 'chuva': chuva, 'trovoada': trovoada, 'lua': lua}
 for q in sys.argv[3:] or faz: faz[q]()
