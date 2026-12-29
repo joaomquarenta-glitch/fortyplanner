@@ -13,4 +13,12 @@
         <item name="android:windowBackground">#FF000000</item>
         <item name="android:windowSplashScreenBackground">#FF000000</item>
     </style>
+    <!-- O tema «Relevo»: painel claro. -->
+    <style name="Claro" parent="Plateia">
+        <item name="android:windowBackground">#FFE9EBEF</item>
+        <item name="android:colorAccent">#FFEA5A1F</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">#FFE9EBEF</item>
+    </style>
 </resources>

@@ -25,6 +25,7 @@ final class Vigia implements Runnable {
             carrega = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0; float w = mil(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)) * b.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) / 1e6f;
             watts = carrega || w < .1f || w > 25 ? 0 : w;
         }
+        if (graus > 0) { android.content.SharedPreferences g = c.getSharedPreferences("plateia", 0); String a = g.getString("historia", ""), n = Visor.junta(a, (int) (System.currentTimeMillis() / 60000), graus, bateria); if (!n.equals(a)) g.edit().putString("historia", n).apply(); }
         poupa = pm.isPowerSaveMode(); calor = pm.getThermalHeadroom(10); int e = pm.getCurrentThermalStatus();
         corte = decide(corte, calor, e, bateria, carrega, poupa); mudou.run(); h.postDelayed(this, 10_000);
     }
