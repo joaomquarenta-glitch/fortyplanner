@@ -38,14 +38,14 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Um cenário em que a natureza mostra a bateria. As medidas são as de um ecrã com 1272 pontos de largura. */
 abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
-    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira", "Lisboa à noite", "Aurora boreal", "Cascata", "Mar de nuvens", "Neve", "Fogo de artifício", "Vulcão", "Fundo do mar", "Medusas"};
-    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira", "Lisboa à noite", "A aurora boreal", "A cascata", "O vento nas nuvens", "A neve", "O fogo de artifício", "O vulcão", "O fundo do mar", "As medusas"};
-    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    static final String[] NOMES = {"Mar", "Lua", "Sol", "Chuva", "Lareira", "Lisboa à noite", "Aurora boreal", "Cascata", "Mar de nuvens", "Neve", "Fogo de artifício", "Vulcão", "Fundo do mar", "Medusas", "Sporting"};
+    static final String[] SONS = {"O mar", "A lua", "O mar ao sol", "A chuva", "A lareira", "Lisboa à noite", "A aurora boreal", "A cascata", "O vento nas nuvens", "A neve", "O fogo de artifício", "O vulcão", "O fundo do mar", "As medusas", "O coração do Sporting"};
+    static final int[] GRAVACOES = {R.raw.ondas, R.raw.lua_musica, R.raw.sol_ondas, R.raw.chuva_som, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R.raw.scp_100};
     /** Uma segunda gravação, que se ouve tanto mais quanto mais carga houver. */
-    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    static final int[] CARREGADAS = {0, 0, 0, R.raw.chuva_trovoada, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     /** Segundos de uma volta do filme, nos cenários em que as ondas caem com o som: a gravação dura um número certo de voltas. */
-    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f, Lisboa.VOLTA, Aurora.VOLTA, 0, 0, 0, Fogo.VOLTA, Vulcao.VOLTA, 0, 0};
-    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306, 0xFF05070E, 0xFF030A10, 0xFF0A0F10, 0xFF1A2240, 0xFF090D19, 0xFF050409, 0xFF060102, 0xFF06203A, 0xFF030818};
+    static final float[] VOLTAS = {11.011f, 0, 23.5736f, 0, 13.6f, Lisboa.VOLTA, Aurora.VOLTA, 0, 0, 0, Fogo.VOLTA, Vulcao.VOLTA, 0, 0, 0};
+    static final int[] CORES = {0xFF0B4F60, 0xFF000000, 0xFF1C182C, 0xFF0B0E1E, 0xFF040306, 0xFF05070E, 0xFF030A10, 0xFF0A0F10, 0xFF1A2240, 0xFF090D19, 0xFF050409, 0xFF060102, 0xFF06203A, 0xFF030818, 0xFF00150D};
     /** Os cenários que se descarregam, com o nome dos ficheiros do som: o primeiro ouve-se sempre, o segundo cresce com a carga. */
     static final Pacote[] PACOTES = {null, null, null, null, new Pacote("lareira", "1d82b977455d350ded2abca233f7b3e00e1ffd5f", 25830949, "b02dcecee13b54702517c0332424eab285cf58d573d4fec5e91c8771da804e9b"),
             new Pacote("lisboa", "f79b51f00f3f412e758ef8a6f26b0b21993f2a7b", 5881543, "05fe1b30646914de35a2b5f577f1475f4133a65155c423e040bbdbacdaf09db4"),
@@ -56,8 +56,8 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
             new Pacote("fogo", "7b28e2c54888b30874cb097efd9dcb94af3a84a9", 81015186, "c73a138559613cd3bb4e2126d3b1dfe3dc6a327ee2ecf153b5e812f4f76a4f42").mais(new Pacote("fogo-2", "7b28e2c54888b30874cb097efd9dcb94af3a84a9", 85946473, "7d1cde865055e442d764f32889bba85b9d9cf04d0d188a2985da2aa7bc39c5f7")),
             new Pacote("vulcao", "a4ea73a707b06e1c76359218659ceb14dd325ec4", 21216761, "02e833add2d55ff2b105b60004114ed72ed017d8b1fe7ba7069233b9dbf881b4"),
             new Pacote("mergulho", "6f4e28512b8ea2192f27633ed2877bb3f0c74a71", 85502491, "94c51846d9874b546e05ee6b61a35c66ad11e79863b740a5a2249195602405ff"),
-            new Pacote("medusas", "6f4e28512b8ea2192f27633ed2877bb3f0c74a71", 27766194, "08539d49d06c213e87c8470a86db8a1c42d277e2a8a3d6a43f952221cf1ad2eb")};
-    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}, {"rio.ogg", "cidade.ogg"}, {"noite.ogg", "aurora.ogg"}, {"fio.ogg", "caudal.ogg"}, {"brisa.ogg", "cumes.ogg"}, {"abrigo.ogg", "tempestade.ogg"}, {"s0.ogg"}, {"rugido.ogg", "erupcao.ogg"}, {"fundo.ogg", "ondas.ogg"}, {"noite.ogg", "luz.ogg"}}; // o Fogo escolhe a gravação pela carga (Som.leitor)
+            new Pacote("medusas", "6f4e28512b8ea2192f27633ed2877bb3f0c74a71", 27766194, "08539d49d06c213e87c8470a86db8a1c42d277e2a8a3d6a43f952221cf1ad2eb"), null};
+    static final String[][] SONS_DO_PACOTE = {null, null, null, null, {"estalos.ogg", "fogo.ogg"}, {"rio.ogg", "cidade.ogg"}, {"noite.ogg", "aurora.ogg"}, {"fio.ogg", "caudal.ogg"}, {"brisa.ogg", "cumes.ogg"}, {"abrigo.ogg", "tempestade.ogg"}, {"s0.ogg"}, {"rugido.ogg", "erupcao.ogg"}, {"fundo.ogg", "ondas.ogg"}, {"noite.ogg", "luz.ogg"}, null}; // o Fogo escolhe a gravação pela carga (Som.leitor)
     /** A carga verdadeira logo ao abrir, para nenhum cenário começar a 100% e só depois ir para o sítio. */
     static float bateria(Context c) {
         android.content.Intent i = c.getApplicationContext().registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (i == null) return 1;
@@ -66,7 +66,7 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
     /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
     static int escolhida(Context c) { if (Ano.agora(c) && ha(c, Fogo.CENA)) return Fogo.CENA; if (Sozinho.ligado(c)) return Sozinho.qual(c); int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
-    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : qual == 5 ? new Lisboa(c) : qual == 6 ? new Aurora(c) : qual == 7 ? new Cascata(c) : qual == 8 ? new Nuvens(c) : qual == 9 ? new Neve(c) : qual == 10 ? new Fogo(c) : qual == 11 ? new Vulcao(c) : qual == 12 ? new Mergulho(c) : qual == 13 ? new Medusas(c) : new Mar(c); }
+    static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : qual == 5 ? new Lisboa(c) : qual == 6 ? new Aurora(c) : qual == 7 ? new Cascata(c) : qual == 8 ? new Nuvens(c) : qual == 9 ? new Neve(c) : qual == 10 ? new Fogo(c) : qual == 11 ? new Vulcao(c) : qual == 12 ? new Mergulho(c) : qual == 13 ? new Medusas(c) : qual == Sporting.CENA ? new Sporting(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;
     static final String VERTICE = "attribute vec2 p; varying vec2 q; uniform vec4 olha; void main(){ q=vec2(.5)+vec2(p.x,-p.y)*(.5-olha.zw)+olha.xy; gl_Position=vec4(p,0.,1.); }";

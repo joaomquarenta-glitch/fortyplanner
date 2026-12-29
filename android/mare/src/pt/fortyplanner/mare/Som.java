@@ -29,13 +29,18 @@ public final class Som extends Service {
     private MediaPlayer toca, junta; // junta: a trovoada, que segue a bateria
     private Coluna coluna;
     private float carga = 1;
-    private boolean escuta; private int festa; // festa: a gravação do Fogo que está a tocar
+    private boolean escuta; private static int festa; // festa: a gravação que está a tocar, nos cenários que a escolhem pela carga
     private static MediaPlayer mestre; private static int deQuem = -1;
     private static long lido; private static float em = -1;
     private final BroadcastReceiver bateria = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; poeVolume();
-        if (qual == Fogo.CENA && ligado && toca != null && Fogo.festa(carga) != festa) { festa = Fogo.festa(carga); vai(0, 1200, () -> comeca(qual, em(), android.os.SystemClock.uptimeMillis())); }
+        if (escolhe(qual) && ligado && toca != null && escolhida(qual, carga) != festa) { festa = escolhida(qual, carga); vai(0, 1200, () -> comeca(qual, em(), android.os.SystemClock.uptimeMillis())); }
     } };
+    /** O Fogo e o Sporting têm várias gravações e tocam a que corresponde à carga. */
+    private static boolean escolhe(int cena) { return cena == Fogo.CENA || cena == Sporting.CENA; }
+    private static int escolhida(int cena, float carga) { return cena == Sporting.CENA ? Sporting.ritmo(carga) : Fogo.festa(carga); }
+    /** Qual delas está a tocar. */
+    static int parte() { return festa; }
     private MediaSession sessao;
     private AudioFocusRequest vez;
     private ValueAnimator anda;
@@ -133,7 +138,7 @@ public final class Som extends Service {
     }
     private float em() { try { return toca == null ? 0 : toca.getCurrentPosition() / 1000f; } catch (IllegalStateException e) { return 0; } }
     private void comeca(int nova, float momento, long pedido) {
-        larga(); qual = nova; volume = 0; carga = Cena.bateria(this); festa = Fogo.festa(carga); int sala = getSystemService(AudioManager.class).generateAudioSessionId();
+        larga(); qual = nova; volume = 0; carga = Cena.bateria(this); festa = escolhida(nova, acorda ? Math.max(.5f, carga) : carga); int sala = getSystemService(AudioManager.class).generateAudioSessionId();
         toca = leitor(nova, 0, sala);
         if (toca == null && acorda && nova != 0) { qual = nova = 0; toca = leitor(0, 0, sala); } // para acordar há sempre o mar
         if (toca == null) { acaba(); return; }
@@ -142,7 +147,7 @@ public final class Som extends Service {
         if (Cena.VOLTAS[nova] > 0) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
         toca.start();
         if ((junta = leitor(nova, 1, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); }
-        if (junta != null || nova == Fogo.CENA) { registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); escuta = true; }
+        if (junta != null || escolhe(nova)) { registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); escuta = true; }
         manda(junta != null && Cena.VOLTAS[nova] == 0 ? junta : toca, nova);
         ligado = true; vai(1, 1400, null);
     }
@@ -150,7 +155,7 @@ public final class Som extends Service {
     /** A primeira gravação do cenário, ou a segunda, que cresce com a carga; null se não a tem. */
     private MediaPlayer leitor(int cena, int n, int sala) {
         String[] f = Cena.SONS_DO_PACOTE[cena];
-        if (f == null) { int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, acorda ? ALARME : TIPO, sala); }
+        if (f == null) { int g = cena == Sporting.CENA && n == 0 ? Sporting.SONS[festa] : (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, acorda ? ALARME : TIPO, sala); }
         if (n >= f.length || !Cena.ha(this, cena)) return null;
         MediaPlayer m = new MediaPlayer();
         try { m.setAudioAttributes(acorda ? ALARME : TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, cena == Fogo.CENA ? "s" + festa + ".ogg" : f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
