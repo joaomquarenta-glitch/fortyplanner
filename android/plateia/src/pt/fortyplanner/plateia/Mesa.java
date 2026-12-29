@@ -107,7 +107,7 @@ final class Mesa {
                 if (multi) {
                     if (a.ouvidos) { L += .8 * (orelha[0].passa(sl) + orelha[2].passa(bl)) + .8 * (tras[1].passa(sr) + tras[3].passa(br)); R += .8 * (orelha[1].passa(sr) + orelha[3].passa(br)) + .8 * (tras[0].passa(sl) + tras[2].passa(bl)); }
                     else { L += .6 * (sl + bl); R += .6 * (sr + br); }
-                    double g = sub[0].passa(lfe) * (a.ouvidos ? .9 : .5); L = (L + g) * .62; R = (R + g) * .62;
+                    double g = sub[0].passa(lfe) * (a.ouvidos ? .9 : .5); double k = a.ouvidos ? .8 : .66; L = (L + g) * k; R = (R + g) * k;
                 }
                 if (a.sala > 0) { // primeiras reflexões de uma sala, cada ouvido com as suas
                     double e = (L + R) * .5, ex = L - R, x0 = eco[0].passa(e + ex * .5), x1 = eco[1].passa(e - ex * .5), x2 = eco[2].passa(e - ex), x3 = eco[3].passa(e + ex), x4 = eco[4].passa(e + ex * .3), x5 = eco[5].passa(e - ex * .3);
@@ -140,8 +140,8 @@ final class Mesa {
             out[para + 2 * n] = curto(L); out[para + 2 * n + 1] = curto(R);
         }
     }
-    static final double TETO = .87; private double maxi; private int resta; private static final double desce = .06;
+    static final double TETO = .84; private double maxi; private int resta; private static final double desce = .06;
     private static double porta(double nivel) { return nivel < -66 ? 0 : nivel > -52 ? 1 : (nivel + 66) / 14; } // não levantar o ruído de fundo
-    private static double macio(double x) { double y = Math.abs(x); return y <= TETO ? x : Math.signum(x) * (TETO + (.98 - TETO) * Math.tanh((y - TETO) / (.98 - TETO))); }
+    private static double macio(double x) { double y = Math.abs(x); return y <= TETO ? x : Math.signum(x) * (TETO + (.94 - TETO) * Math.tanh((y - TETO) / (.94 - TETO))); }
     private short curto(double x) { double y = x * 32767; if (!a.original) y += acaso.nextFloat() - acaso.nextFloat(); return (short) Math.max(-32768, Math.min(32767, Math.round(y))); }
 }

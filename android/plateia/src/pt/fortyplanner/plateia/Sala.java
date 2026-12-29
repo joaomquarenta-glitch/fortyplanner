@@ -133,7 +133,7 @@ public final class Sala extends Activity implements Player.Listener {
         player = new ExoPlayer.Builder(this, r).setTrackSelector(pistas).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK)
             .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 120_000, 1_500, 4_000).setTargetBufferBytes(160 << 20).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(12_000, true).build())
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_NEVER).build(), true).build();
-        player.addListener(this); player.setVideoChangeFrameRateStrategy(g.liga("ecra") ? C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS : C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF); player.setVideoSurfaceView(tela.direta);
+        player.addListener(this); player.setVideoChangeFrameRateStrategy(g.liga("ecra") ? C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS : C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF); // o ecrã só se escolhe em decide(), quando já se sabe que filme é
         sessao = new MediaSession.Builder(this, player).setId("sala" + System.identityHashCode(this)).build(); // é por aqui que os toques nos auscultadores mandam no filme
     }
     private void abre(Intent i, long em) {
@@ -200,29 +200,34 @@ public final class Sala extends Activity implements Player.Listener {
     }
 
     // ---- imagem: direto ou tratado ----
-    private Format filme() { return player == null ? null : player.getVideoFormat(); }
+    private boolean escolhido;
+    private Format filme() { if (player == null) return null; Format f = player.getVideoFormat(); if (f == null) for (Tracks.Group x : player.getCurrentTracks().getGroups()) if (x.getType() == C.TRACK_TYPE_VIDEO) for (int i = 0; i < x.length; i++) if (x.isTrackSelected(i)) return x.getTrackFormat(i); return f; }
+    /** O tamanho do filme; antes da primeira imagem, o que o ficheiro anuncia. Assim escolhe-se logo o ecrã certo, sem trocar a meio. */
+    private VideoSize medida() { if (player == null) return VideoSize.UNKNOWN; VideoSize v = player.getVideoSize(); if (v.width > 0) return v; Format f = filme(); if (f == null || f.width <= 0 || f.height <= 0) return VideoSize.UNKNOWN; boolean d = f.rotationDegrees % 180 != 0; float a = f.pixelWidthHeightRatio; return new VideoSize(d ? f.height : f.width, d ? f.width : f.height, d ? 1 / a : a); }
     static boolean eHdr(Format f) { if (f == null) return false; if (MimeTypes.VIDEO_DOLBY_VISION.equals(f.sampleMimeType) || f.codecs != null && f.codecs.matches("(?i)dv(h1|he|av|a1).*")) return true; return ColorInfo.isTransferHdr(f.colorInfo); }
     private String porqueDireto() {
-        Format f = filme(); VideoSize v = player.getVideoSize(); if (v.width == 0) return "O filme ainda não começou."; if (eHdr(f)) return "Este filme é HDR e segue direto para o ecrã, sem filtros, para não perder brilho nem cor."; if (naoDa) return "A placa gráfica não aceitou os filtros. O filme segue direto."; if (tela.ampliado() < 1.05f) return "Este filme já tem pontos que cheguem para o ecrã. Não precisa de ser ampliado.";
+        Format f = filme(); VideoSize v = medida(); if (v.width == 0) return "O filme ainda não começou."; if (eHdr(f)) return "Este filme é HDR e segue direto para o ecrã, sem filtros, para não perder brilho nem cor."; if (naoDa) return "A placa gráfica não aceitou os filtros. O filme segue direto."; if (tela.ampliado() < 1.05f) return "Este filme já tem pontos que cheguem para o ecrã. Não precisa de ser ampliado.";
         if (vigia.corte == 2) return vigia.porque(); if (lento) return "Os filtros estavam a atrasar o filme e desliguei-os."; return null;
     }
+    /** Muitos ficheiros anunciam 23,75 ou 24,02 por arredondamento: aproxima-se da cadência verdadeira. */
+    static float certa(float f) { float m = f; double d = .012; for (double k : new double[]{24000 / 1001d, 24, 25, 30000 / 1001d, 30, 48, 50, 60000 / 1001d, 60}) if (Math.abs(f / k - 1) < d) { d = Math.abs(f / k - 1); m = (float) k; } return m; }
     private void decide() {
-        if (player == null) return; VideoSize v = player.getVideoSize(); Format f = filme(); if (f != null && f.frameRate > 0) fps = f.frameRate;
+        if (player == null) return; VideoSize v = medida(); Format f = filme(); if (f != null && f.frameRate > 0) fps = certa(f.frameRate); if (v.width == 0 || tela.getHeight() == 0) return; tela.tamanho(v.width, v.height, v.pixelWidthHeightRatio);
         boolean quer = porqueDireto() == null && !janelinha && g.liga("video"); int m = vigia.corte == 1 ? Math.min(modo, Gosto.EQUILIBRIO) : modo; if (quer && !compara) quer = m == Gosto.MAXIMO || m == Gosto.EQUILIBRIO && v.height <= 800 && v.width <= 1400;
-        if (v.width == 0) return; if (tela.pintor != null) { afina(); tela.pintor.cadencia(g.liga("ecra") ? fps : 0); }
-        if (quer == tratado) return;
+        if (tela.pintor != null) { afina(); tela.pintor.cadencia(g.liga("ecra") ? fps : 0); }
+        if (escolhido && quer == tratado) return;
         if (quer && tela.pintor == null) { tela.pintor = new Pintor(this, new Pintor.Ouve() {
-            @Override public void pronto(Surface s) { tela.pintor.filme(player.getVideoSize().width, player.getVideoSize().height); decide(); }
+            @Override public void pronto(Surface s) { tela.pintor.filme(medida().width, medida().height); decide(); }
             @Override public void naoDa() { naoDa = true; decide(); }
             @Override public void atrasado() { if (!tratado) return; if (!semRede && comRede()) { semRede = true; afina(); return; } lento = true; if (compara) compara(false); decide(); }
         }); return; }
         if (quer && tela.pintor.entrada == null) return;
-        tratado = quer; mudouEm = System.currentTimeMillis(); // O descodificador muda de sítio antes de o antigo desaparecer; ao contrário, perdia a superfície a meio de uma imagem e parava.
+        escolhido = true; tratado = quer; mudouEm = System.currentTimeMillis(); // O descodificador muda de sítio antes de o antigo desaparecer; ao contrário, perdia a superfície a meio de uma imagem e parava.
         if (quer) { player.setVideoSurface(tela.pintor.entrada); tela.usa(true); } else { tela.usa(false); player.setVideoSurfaceView(tela.direta); } if (!player.isPlaying() && player.getPlaybackState() == Player.STATE_READY) player.seekTo(player.getCurrentPosition()); afina();
     }
     private void afina() { if (tela.pintor != null) tela.pintor.gosto(g.quanto("nitidez"), g.quanto("limpar"), compara ? corte : 0, comRede()); }
     /** A rede entra até 720p; no Máximo, em tudo o que for ampliado. É a primeira a sair quando o telemóvel aquece ou não dá conta. */
-    private boolean comRede() { VideoSize v = player.getVideoSize(); return !semRede && vigia.corte == 0 && (modo == Gosto.MAXIMO || v.height <= 800 && v.width <= 1400); }
+    private boolean comRede() { VideoSize v = medida(); return !semRede && vigia.corte == 0 && (modo == Gosto.MAXIMO || v.height <= 800 && v.width <= 1400); }
     private void compara(boolean sim) {
         if (sim) { String p = !g.liga("video") ? "Os filtros de vídeo estão desligados em «Imagem»." : porqueDireto(); if (p != null) { diz(p, null, null); return; } }
         compara = sim; bCompara.setColorFilter(sim ? Ui.AZUL : Ui.BRANCO); rotOriginal.setVisibility(sim ? View.VISIBLE : View.GONE); rotFiltros.setVisibility(sim ? View.VISIBLE : View.GONE); rotulos(); decide(); afina(); estado(); if (sim) { some2(); diz("Arrasta a linha para os lados. Para sair, toca no ecrã e outra vez em «Comparar».", null, null); }
@@ -314,7 +319,7 @@ public final class Sala extends Activity implements Player.Listener {
         falhou = Ui.coluna(this); falhou.setGravity(Gravity.CENTER_HORIZONTAL); falhou.setBackground(Ui.forma(this, 0xF2101722, 24)); int p = Ui.dp(this, 24); falhou.setPadding(p, p, p, p); porque = Ui.texto(this, "", 17, 500, Ui.BRANCO); porque.setGravity(Gravity.CENTER); falhou.addView(porque); LinearLayout bs = Ui.fila(this); bs.addView(Ui.botao(this, "Tentar outra vez", true, () -> { falhou.setVisibility(View.GONE); player.prepare(); player.play(); })); LinearLayout.LayoutParams bp = Ui.lp(-2, -2); bp.leftMargin = Ui.dp(this, 12); bs.addView(Ui.botao(this, "Voltar", false, this::sai), bp); LinearLayout.LayoutParams bq = Ui.lp(-2, -2); bq.topMargin = Ui.dp(this, 20); falhou.addView(bs, bq); erro(false); raiz.addView(falhou, new FrameLayout.LayoutParams(Ui.dp(this, 420), -2, Gravity.CENTER));
         aviso = Ui.texto(this, "", 15, 500, Ui.BRANCO); aviso.setBackground(Ui.toque(this, 0xF2182130, 22)); aviso.setPadding(Ui.dp(this, 20), Ui.dp(this, 13), Ui.dp(this, 20), Ui.dp(this, 13)); aviso.setMaxWidth(Ui.dp(this, 560)); aviso.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); aviso.setVisibility(View.GONE); FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL); ap.topMargin = Ui.dp(this, 76); raiz.addView(aviso, ap);
         salto = Ui.texto(this, "", 22, 700, Ui.BRANCO); salto.setGravity(Gravity.CENTER); salto.setBackground(Ui.forma(this, 0x66000000, 60)); salto.setVisibility(View.GONE); raiz.addView(salto, new FrameLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120), Gravity.CENTER_VERTICAL | Gravity.START)); medidor = new Cartaz.Medidor(this); raiz.addView(medidor, new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 220), Gravity.CENTER_VERTICAL | Gravity.START));
-        folha = new FrameLayout(this); folha.setOnClickListener(v -> fechaFolha()); folha.setVisibility(View.GONE); ScrollView s = new ScrollView(this); s.setBackground(Ui.forma(this, 0xF50C111A, 28)); s.setClipToOutline(true); s.setOnTouchListener((v, e) -> { v.onTouchEvent(e); return true; }); s.setVerticalScrollBarEnabled(false); folhaDentro = Ui.coluna(this); int q = Ui.dp(this, 22); folhaDentro.setPadding(q, q, q, q); s.addView(folhaDentro); FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(Ui.dp(this, 400), -1, Gravity.END); int m = Ui.dp(this, 12); fp.setMargins(m, m, m, m); folha.addView(s, fp); raiz.addView(folha, -1, -1);
+        folha = new FrameLayout(this); folha.setOnClickListener(v -> fechaFolha()); folha.setVisibility(View.GONE); ScrollView s = new ScrollView(this); s.setBackground(Ui.forma(this, 0xFA0C111A, 28)); s.setClipToOutline(true); s.setOnTouchListener((v, e) -> { v.onTouchEvent(e); return true; }); s.setVerticalScrollBarEnabled(false); folhaDentro = Ui.coluna(this); int q = Ui.dp(this, 22); folhaDentro.setPadding(q, q, q, q); s.addView(folhaDentro); FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(Ui.dp(this, 400), -1, Gravity.END); int m = Ui.dp(this, 12); fp.setMargins(m, m, m, m); folha.addView(s, fp); raiz.addView(folha, -1, -1);
         folha.setOnApplyWindowInsetsListener((v, w) -> { android.graphics.Insets i = w.getInsets(WindowInsets.Type.ime() | WindowInsets.Type.displayCutout()); v.setPadding(0, 0, i.right, i.bottom); return w; });
         raiz.addOnLayoutChangeListener((v, a, b, x, d, a1, b1, x1, d1) -> { if (x - a != x1 - a1 || d - b != d1 - b1) h.post(() -> { decide(); rotulos(); }); });
     }
@@ -359,7 +364,7 @@ public final class Sala extends Activity implements Player.Listener {
     private void esconde() { h.removeCallbacks(some); h.postDelayed(some, 4000 * CALMA); }
     private void estado() { VideoSize v = player == null ? VideoSize.UNKNOWN : player.getVideoSize(); if (v.width == 0) return; sub.setText(ficha()); sub.setVisibility(View.VISIBLE); }
     private String ficha() {
-        VideoSize v = player.getVideoSize(); Format f = filme(); StringBuilder b = new StringBuilder(v.width + " × " + v.height); float q = fps > 0 ? fps : tela.pintor != null ? tela.pintor.medeFps : 0; if (q > 0) b.append(String.format(Ui.PT, ", %s imagens por segundo", q == Math.rint(q) ? "" + (int) q : String.format(Ui.PT, "%.3f", q)));
+        VideoSize v = player.getVideoSize(); Format f = filme(); StringBuilder b = new StringBuilder(v.width + " × " + v.height); float q = fps > 0 ? fps : tela.pintor != null ? certa(tela.pintor.medeFps) : 0; if (q > 0) b.append(String.format(Ui.PT, ", %s imagens por segundo", new java.text.DecimalFormat("0.###", java.text.DecimalFormatSymbols.getInstance(Ui.PT)).format(q)));
         if (f != null && MimeTypes.VIDEO_DOLBY_VISION.equals(f.sampleMimeType)) b.append(", Dolby Vision"); else if (f != null && f.colorInfo != null && f.colorInfo.colorTransfer == C.COLOR_TRANSFER_ST2084) b.append(", HDR10"); else if (f != null && f.colorInfo != null && f.colorInfo.colorTransfer == C.COLOR_TRANSFER_HLG) b.append(", HLG"); b.append(tratado ? tela.pintor != null && tela.pintor.comRede() ? ", com detalhe recriado" : ", com filtros" : ", direto"); return b.toString();
     }
     private void diz(String s, String acao, Runnable o) {
