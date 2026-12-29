@@ -292,7 +292,7 @@ public class Principal extends Activity {
         aTrazer = q; trazido = 0; poeVersao();
         Cena.ALTAS[q].traz(this, n -> { trazido = n; poeVersao(); }, bem -> {
             aTrazer = -1; if (!bem) p.edit().putLong("alta:" + q, System.currentTimeMillis()).apply(); if (isDestroyed()) return; poeVersao();
-            if (bem && aVista && qual == q) { if (cena instanceof Filme) ((Filme) cena).troca(); aviso(Cena.NOMES[q] + " já anda a 120 imagens por segundo."); } else trazAlta();
+            if (bem && aVista && qual == q) { if (q == Lisboa.CENA) { Som.outra(this, q); aviso("Lisboa já tem guitarra portuguesa."); } else { if (cena instanceof Filme) ((Filme) cena).troca(); aviso(Cena.NOMES[q] + " já anda a 120 imagens por segundo."); } } else trazAlta();
         });
     }
     // ---------- Passagem de ano ----------

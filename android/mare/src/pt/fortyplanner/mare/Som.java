@@ -103,6 +103,8 @@ public final class Som extends Service {
     static float trovoada(float carga) { float k = Math.max(0, Math.min(1, (carga - .25f) / .65f)); return k * k * (3 - 2 * k); }
     /** «momento» é o segundo em que vai o filme: o som começa aí. */
     static void liga(Context c, int cena, float momento) { ligado = true; c.startForegroundService(new Intent(c, Som.class).putExtra("cena", cena).putExtra("momento", momento)); }
+    /** O mesmo cenário ganhou outra gravação: troca-se sem o calar de repente. */
+    static void outra(Context c, int cena) { if (ligado) c.startForegroundService(new Intent(c, Som.class).putExtra("cena", cena).putExtra("outra", true)); }
     static void desliga(Context c) { if (ligado) c.startService(new Intent(c, Som.class).setAction("cala")); }
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -120,9 +122,9 @@ public final class Som extends Service {
             sessao.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_STOP).setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1).build());
             sessao.setActive(true);
         }
-        sessao.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, Cena.SONS[nova]).putString(MediaMetadata.METADATA_KEY_ARTIST, "Maré").build());
+        titulo(nova);
         startForeground(1, aviso(nova), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-        if (nova == qual && toca != null) { ligado = true; vai(1, 600, null); return START_NOT_STICKY; }
+        if (nova == qual && toca != null && !i.getBooleanExtra("outra", false)) { ligado = true; vai(1, 600, null); return START_NOT_STICKY; }
         if (vez == null) {
             // Uma chamada ou um vídeo calam o som; a voz da navegação só o baixa, e isso o sistema já faz.
             vez = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(acorda ? ALARME : TIPO).setOnAudioFocusChangeListener(q -> {
@@ -143,8 +145,9 @@ public final class Som extends Service {
         if (toca == null && acorda && nova != 0) { qual = nova = 0; toca = leitor(0, 0, sala); } // para acordar há sempre o mar
         if (toca == null) { acaba(); return; }
         coluna = new Coluna(sala, toca);
-        toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(true); toca.setVolume(0, 0);
-        if (Cena.VOLTAS[nova] > 0) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
+        boolean m = musica(nova);
+        toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); toca.setLooping(!m); toca.setVolume(0, 0);
+        if (Cena.VOLTAS[nova] > 0 && !m) toca.seekTo((long) ((momento + (android.os.SystemClock.uptimeMillis() - pedido) / 1000f + .15f) * 1000), MediaPlayer.SEEK_CLOSEST);
         toca.start();
         if ((junta = leitor(nova, 1, sala)) != null) { junta.setLooping(true); junta.setVolume(0, 0); if (Cena.VOLTAS[nova] > 0) junta.seekTo(toca.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST); junta.start(); }
         if (junta != null || escolhe(nova)) { registerReceiver(bateria, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); escuta = true; }
@@ -154,11 +157,39 @@ public final class Som extends Service {
 
     /** A primeira gravação do cenário, ou a segunda, que cresce com a carga; null se não a tem. */
     private MediaPlayer leitor(int cena, int n, int sala) {
+        // gravações mais novas do que as do cenário descarregado: vêm dentro da aplicação, para ele não ter de o trazer outra vez
+        int nova = cena == LAREIRA ? (n == 0 ? R.raw.lareira_estalos : R.raw.lareira_brasas) : cena == Fogo.CENA && n == 0 ? FESTAS[festa] : 0;
+        if (nova != 0) return MediaPlayer.create(this, nova, acorda ? ALARME : TIPO, sala);
+        if (musica(cena)) return n == 0 ? guitarra(sala) : null;
         String[] f = Cena.SONS_DO_PACOTE[cena];
         if (f == null) { if (cena == Sporting.CENA) return n == 0 ? coracao(sala) : null; int g = (n == 0 ? Cena.GRAVACOES : Cena.CARREGADAS)[cena]; return g == 0 ? null : MediaPlayer.create(this, g, acorda ? ALARME : TIPO, sala); }
         if (n >= f.length || !Cena.ha(this, cena)) return null;
         MediaPlayer m = new MediaPlayer();
         try { m.setAudioAttributes(acorda ? ALARME : TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.PACOTES[cena].em(this, cena == Fogo.CENA ? "s" + festa + ".ogg" : f[n])); m.prepare(); return m; } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
+    }
+
+    private static final int LAREIRA = 4; private static final int[] FESTAS = {R.raw.fogo_s0, R.raw.fogo_s1, R.raw.fogo_s2, R.raw.fogo_s3};
+
+    // ---------- Guitarra portuguesa ----------
+    /** Lisboa toca músicas inteiras de «Canções da Lua Nova», de Alexandre Bateiras (CC BY-NC-ND 3.0): tal como foram gravadas, sem cortes nem nada por cima. */
+    static final String[][] MUSICAS = {{"08.mp3", "Variações Sobre um Tema Melancólico"}, {"01.mp3", "Porto Largo"}, {"10.mp3", "O Regresso"}, {"02.mp3", "Canção de Alvito"}, {"11.mp3", "Valsa em Fá# Menor"}, {"06.mp3", "Moinho da Azinheira"}};
+    private static int faixa; private int daSala;
+    private boolean musica(int cena) { return cena == Lisboa.CENA && Cena.ALTAS[cena].ha(this); }
+    private MediaPlayer guitarra(int sala) {
+        MediaPlayer m = new MediaPlayer(); daSala = sala;
+        try {
+            m.setAudioAttributes(acorda ? ALARME : TIPO); m.setAudioSessionId(sala); m.setDataSource(Cena.ALTAS[Lisboa.CENA].em(this, MUSICAS[faixa][0])); m.prepare();
+            m.setOnCompletionListener(x -> { if (toca == x) seguinte(); }); return m;
+        } catch (java.io.IOException | RuntimeException e) { m.release(); return null; }
+    }
+    /** Acabou uma música: começa a que vem a seguir, e depois da última volta à primeira. */
+    private void seguinte() {
+        faixa = (faixa + 1) % MUSICAS.length; MediaPlayer velho = toca; if (coluna != null) { coluna.solta(); coluna = null; } manda(null, -1);
+        toca = guitarra(daSala); velho.release(); if (toca == null) { acaba(); return; }
+        coluna = new Coluna(daSala, toca); toca.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); poeVolume(); toca.start(); manda(toca, qual); titulo(qual); getSystemService(NotificationManager.class).notify(1, aviso(qual));
+    }
+    private void titulo(int cena) {
+        boolean g = musica(cena); sessao.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, g ? MUSICAS[faixa][1] : Cena.SONS[cena]).putString(MediaMetadata.METADATA_KEY_ARTIST, g ? "Alexandre Bateiras" : "Maré").build());
     }
 
     private MediaPlayer coracao(int sala) {
@@ -171,7 +202,7 @@ public final class Som extends Service {
         NotificationChannel c = new NotificationChannel("som", "Som do cenário", NotificationManager.IMPORTANCE_LOW); c.setShowBadge(false); n.createNotificationChannel(c);
         PendingIntent abre = PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent para = PendingIntent.getService(this, 1, new Intent(this, Som.class).setAction("cala"), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "som").setSmallIcon(R.drawable.onda).setContentTitle(Cena.SONS[cena]).setContentText(Som.para > 0 ? "Cala-se às " + new java.text.SimpleDateFormat("HH:mm", Palavras.PT).format(new java.util.Date(System.currentTimeMillis() + Som.para - android.os.SystemClock.elapsedRealtime())) : "Maré").setContentIntent(abre).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true)
+        return new Notification.Builder(this, "som").setSmallIcon(R.drawable.onda).setContentTitle(musica(cena) ? MUSICAS[faixa][1] : Cena.SONS[cena]).setContentText(Som.para > 0 ? "Cala-se às " + new java.text.SimpleDateFormat("HH:mm", Palavras.PT).format(new java.util.Date(System.currentTimeMillis() + Som.para - android.os.SystemClock.elapsedRealtime())) : musica(cena) ? "Alexandre Bateiras, guitarra portuguesa" : "Maré").setContentIntent(abre).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true)
                 .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.pausa), "Calar", para).build())
                 .setStyle(new Notification.MediaStyle().setMediaSession(sessao.getSessionToken()).setShowActionsInCompactView(0)).build();
     }

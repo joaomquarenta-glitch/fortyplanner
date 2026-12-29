@@ -1,4 +1,4 @@
-// Lisboa à noite: cada lâmpada da cidade tem a sua altura de se apagar (mapa.r) e o céu ganha estrelas à medida que a cidade escurece.
+// Lisboa à noite: cada lâmpada da cidade tem a sua altura de se apagar (mapa.r) e o céu tem só as poucas estrelas que se veem de Lisboa.
 precision highp float;
 varying vec2 q;
 uniform vec2 tela;
@@ -8,7 +8,7 @@ uniform vec4 luzinha;   // elétrico: x, y na fotografia, força, metade da larg
 uniform vec4 navio;     // x, y na fotografia, força, apito
 uniform vec3 sino;      // x, y na fotografia, força
 uniform vec4 aviao;     // x, y no ecrã, força, piscar
-uniform sampler2D noite, luz, mapa, halo, via, estrelas;
+uniform sampler2D noite, luz, mapa, halo;
 const vec2 F=vec2(2880.,1922.);
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 float acaso(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -33,10 +33,9 @@ void main(){
   j=f-sino.xy; cidade+=sino.z*(vec3(1.,.72,.38)*exp(-dot(j,j)/900.)*.10+b*vec3(1.3,.9,.5)*7.*exp(-dot(j,j)/2600.));
   // céu: azul fundo, com o clarão da cidade junto ao horizonte
   vec3 a=mix(vec3(.0085,.0150,.0340),vec3(.0016,.0032,.0105),pow(alto,.55)); a+=vec3(.052,.034,.030)*c*exp(-alto*7.)+vec3(.012,.014,.026)*c*exp(-alto*2.2);
-  // Via Láctea: escondida pelas luzes, aparece quando a cidade se apaga; primeiro só as estrelas mais fortes
-  vec2 k=d?vec2(e.x/2.166,e.y/2.166+185.):vec2(e.x/1.95+434.,e.y/1.95); vec3 o=lin(texture2D(via,k/vec2(1280.,630.)).rgb); float pt=texture2D(estrelas,k/vec2(1280.,630.)).r; pt*=pt;
-  float escuro=pow(1.-smoothstep(.02,.66,c),1.4), cint=1.+.35*smoothstep(.10,.4,pt)*sin(tempo*2.3+acaso(floor(k/3.))*40.);
-  o=o*escuro*1.55+vec3(.92,.96,1.)*max(pt-.16*c,0.)*(1.-.86*c)*1.1; a=a*mix(1.,.62,escuro)+o*cint*smoothstep(.0,.30,alto)*(d?1.-.7*smoothstep(palavras-120.,palavras+60.,e.x)*smoothstep(230.,330.,e.y):1.);
+  // estrelas: o céu de uma cidade iluminada mostra só as mais fortes, poucas e pálidas, e nenhuma junto ao horizonte
+  vec2 g=e/250., n=floor(g); float a0=acaso(n+3.), a1=acaso(n+17.), a2=acaso(n+31.); vec2 z=(g-n-vec2(.12+.76*a1,.12+.76*a2))*250.;
+  float brilho=pow(a0,3.)*step(.52,a0)*(.75+.25*sin(tempo*(1.1+a1)+a2*40.)); a+=vec3(.86,.92,1.)*exp(-dot(z,z)/2.2)*brilho*mix(.55,.28,c)*smoothstep(.14,.5,alto)*(d?1.-smoothstep(palavras-120.,palavras+60.,e.x):1.);
   // avião a caminho da Portela
   vec2 w=e-aviao.xy; float r=length(w); a+=aviao.z*(vec3(1.,.96,.88)*(exp(-r*r/9.)*1.2+exp(-r/7.)*.05)+vec3(1.,.12,.08)*exp(-dot(w+vec2(9.,1.),w+vec2(9.,1.))/6.)*.6+aviao.w*vec3(.9,.95,1.)*(exp(-r*r/12.)*2.+exp(-r/11.)*.12));
   // as palavras assentam num pedaço de cidade mais sossegado

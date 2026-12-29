@@ -3,13 +3,13 @@ ondas.ogg       O mar: cada onda rebenta quando rebenta em mar.mp4 (8 voltas do 
 sol_ondas.ogg   O mar do Sol, mais manso: uma onda por volta de sol_mar.mp4 (4 voltas)
 chuva_som.ogg   A chuva
 chuva_trovoada.ogg  Chuva forte com trovões; os segundos dos clarões estão em Chuva.java
-lareira/estalos.ogg e fogo.ogg  Estalos nas faíscas da filmagem; e o rugido das chamas, que cresce com a carga
+lareira_estalos.ogg e lareira_brasas.ogg  Só madeira a estalar, com as faíscas da filmagem; a segunda, mais cheia, cresce com a carga
 lisboa/rio.ogg e cidade.ogg  O Tejo, um navio e os sinos; e a cidade com o elétrico, que cresce com a carga. Os segundos estão em Lisboa.java
 aurora/noite.ogg e aurora.ogg  Mar ao longe com uma nota grave; e a música, que incha e muda de lado com a luz da aurora do filme (aurora_curva.txt, 48 s)
 cascata/fio.ogg e caudal.ogg  Água a correr entre pedras, com pássaros ao longe; e o caudal grande, que cresce com a carga
 nuvens/brisa.ogg e cumes.ogg  O vento manso; e o vento nos cumes, que cresce com a carga. As rajadas são as mesmas que empurram as nuvens (Nuvens.java)
 neve/abrigo.ogg e tempestade.ogg  A noite quase calada, com a lareira dentro da cabana; e a tempestade, que cresce com a carga, com as mesmas rajadas
-fogo/s0.ogg a s3.ogg  Uma por festa, da mais pequena ao grande final: um estouro em cada estouro da filmagem, com os segundos de Fogo.java
+fogo_s0.ogg a fogo_s3.ogg  Uma por festa, da mais pequena ao grande final: um estouro em cada estouro da filmagem, com os segundos de Fogo.java
 mergulho/fundo.ogg e ondas.ogg  O fundo grave de dentro de água; e as ondas por cima com o ar a subir, que se ouvem mais perto da superfície
 vulcao/rugido.ogg e erupcao.ogg  O som verdadeiro da filmagem, no mesmo segundo; o segundo ficheiro, com a lava a cair, cresce com a carga
 medusas/noite.ogg e luz.ogg  A mesma música em duas camadas: abafada pela água; e aberta, que cresce com a carga
@@ -131,27 +131,39 @@ def lua():
 FILME_LAREIRA = 408 / 30
 # segundo de cada surto de faíscas na filmagem, e quantas são (contadas nas imagens)
 FAISCAS = [(.05, 15), (2.63, 39), (3.47, 60), (5.57, 29), (6.4, 84), (7.43, 27), (7.87, 26), (8.5, 42), (9.03, 395), (10.5, 53), (11.1, 34), (11.63, 26), (12.03, 47), (12.53, 41), (13.13, 46)]
+def solta(de, limiar=5):
+    """Os estalos de uma gravação de lume, um a um e sem o sopro que os rodeia: cada um acaba quando desce até ao fundo da gravação."""
+    x = passa(le(de), 180, 14000); h = SR // 400; e = np.sqrt((x.mean(1)[:len(x) // h * h].reshape(-1, h) ** 2).mean(1)); r = []
+    fundo = np.array([np.median(e[max(0, i - 200):i + 200]) for i in range(0, len(e), 40)]).repeat(40)[:len(e)] + 1e-7; i = 8
+    while i < len(e) - 90:
+        if e[i] > limiar * fundo[i] and e[i] == e[i - 4:i + 9].max():
+            j = i + 3
+            while j < i + 80 and e[j:j + 4].max() > 1.7 * fundo[i]: j += 1
+            n = (j - i) * h; y = x[i * h - h * 2:i * h + n + h * 4].mean(1); a = np.minimum(1, np.arange(len(y)) / (h * .7)); q = np.arange(len(y)) / len(y)
+            r.append((e[i] / fundo[i], (y * a * np.cos(q * np.pi / 2) ** 2 / np.abs(y).max()).astype('f4'))); i = j
+        i += 1
+    return [y for f, y in sorted(r, key=lambda z: -z[0])]
+def sala(o, d=.16, quanto=.10):
+    """O eco curto de uma sala com móveis, para os estalos não soarem secos."""
+    k = np.arange(int(4 * d * SR)) / SR; eco = passa((rng.normal(size=(len(k), 2)) * np.exp(-k / d)[:, None]).astype('f4'), 250, 5000); eco /= np.sqrt((eco ** 2).sum(0))
+    return (o + quanto * np.fft.irfft(np.fft.rfft(o, axis=0) * np.fft.rfft(eco, len(o), axis=0), len(o), axis=0)).astype('f4')
 def lareira():
-    n = round(7 * FILME_LAREIRA * SR); x = le('nature/campfire.mp3'); h = SR // 200
-    e = np.sqrt((np.diff(x.mean(1), prepend=0)[:len(x) // h * h].reshape(-1, h) ** 2).mean(1)); med = np.median(e)
-    pop = [i for i in range(20, len(e) - 90) if e[i] > 9 * med and e[i] == e[i - 20:i + 21].max()]; pop.sort(key=lambda i: -e[i])
-    # o lume de fundo: a gravação sem os estalos fortes, que passam para o segundo das faíscas
-    f = x.copy(); lim = np.convolve(np.minimum(1, 2.5 * med / np.maximum(np.maximum.reduce([np.roll(e, k) for k in range(-1, 8)]), 1e-9)), np.ones(3) / 3, 'same')
-    f[:len(e) * h] *= np.interp(np.arange(len(e) * h), (np.arange(len(e)) + .5) * h, lim)[:, None].astype('f4'); f = volta(f, n / SR); o = f * db(-25) / rms(f)
-    for v in range(7):
-        for k, (t, q) in enumerate(FAISCAS):
-            quantos = 1 + int(q > 35) + int(q > 55) + 4 * int(q > 200); fila = pop[:14] if q > 55 else pop[10:70]
-            for j in range(quantos):
-                i = fila[rng.integers(len(fila))]; y = corta(x, i / 200 - .012, i / 200 + rng.uniform(.18, .42), .004, .12); y = ritmo(y, rng.uniform(.82, 1.12))
-                g = db((-1 if q > 200 and j == 0 else -4 if q > 55 and j == 0 else -10) + rng.uniform(-3, 1)); junta(o, lado(np.repeat(y.mean(1, keepdims=True), 2, 1), rng.uniform(-.5, .5)) * g / np.abs(y).max(), v * FILME_LAREIRA + t + (0 if j == 0 else rng.uniform(.04, .5)))
-    o = passa(o, 60, 11000); grava(o.astype('f4'), 'lareira/estalos.ogg', None)
-    # as chamas altas: pedaços curtos de fogo verdadeiro, sempre outros, uns por cima dos outros
-    T = [le(k) for k in ('2261408157', '2261408052')]; r = np.zeros((n, 2), 'f4'); t = 0
-    while t < n / SR:
-        y = T[rng.integers(2)]; d = rng.uniform(1.1, 2.0); a = rng.uniform(.05, len(y) / SR - d - .05); y = ritmo(corta(y, a, a + d, d * .5, d * .5), rng.uniform(.62, .95))
-        junta(r, lado(y / rms(y), rng.uniform(-.6, .6)) * db(rng.uniform(-4, 1)), t); t += rng.uniform(.3, .5)
-    r = passa(r, 70, 2600); s = volta(le('1925585503')[SR:], n / SR, 2); r = r / rms(r) + .5 * passa(s, 300, 9000) / rms(s)
-    grava(r.astype('f4'), 'lareira/fogo.ogg', -20)
+    """Só madeira a estalar, com silêncio entre os estalos: nada de sopro nem de rugido, que pareciam vento."""
+    n = round(7 * FILME_LAREIRA * SR); E = [solta(k) for k in ('nature/campfire.mp3', '2261408427', '1925579288', '1925581029')]
+    fortes = [y for k in E for y in k[:max(4, len(k) // 6)]]; miudos = [y for k in E for y in k[len(k) // 6:len(k) * 3 // 4]]; print('estalos fortes', len(fortes), 'miúdos', len(miudos))
+    def poe(o, y, t, db_, p): junta(o, lado(np.repeat(ritmo(np.stack([y, y], 1), rng.uniform(.8, 1.18)).mean(1, keepdims=True), 2, 1), p) * db(db_), t)
+    def camada(nome, parte, por_s, nivel):
+        o = np.zeros((n, 2), 'f4')
+        for v in range(7):
+            for t, q in FAISCAS: # nas faíscas da filmagem: um estalo maior e, logo a seguir, os que se soltam com ele
+                for j in range(round((1 + q / 28) * parte + .3)):
+                    poe(o, (fortes if j < 1 + (q > 80) else miudos)[rng.integers(len(fortes) if j < 1 + (q > 80) else len(miudos))], v * FILME_LAREIRA + t + (0 if j == 0 else rng.exponential(.16)), nivel + (0 if q > 55 and j == 0 else -4 if j == 0 else -8) + rng.uniform(-4, 1), rng.uniform(-.5, .5))
+        t = 0
+        while t < n / SR: # entre elas, a brasa vai estalando aos molhinhos, sem compasso
+            for j in range(rng.integers(1, 7)): poe(o, miudos[rng.integers(len(miudos))], t + rng.exponential(.22), nivel - 9 + rng.uniform(-9, 3), rng.uniform(-.7, .7))
+            t += rng.exponential(3.2 / por_s)
+        grava(sala(o), nome, None, 5)
+    camada('lareira_estalos.ogg', .6, 4.5, 3); camada('lareira_brasas.ogg', 1, 9, 4)
 
 # segundos que Lisboa.java também usa: o elétrico passa, o navio apita, os sinos tocam
 LISBOA, ELETRICO, NAVIO, SINOS = 96, 22, 45, (63, 66.2, 69.4)
@@ -210,22 +222,24 @@ def festa():
     import re; j = (raiz / 'src/pt/fortyplanner/mare/Fogo.java').read_text(); tira = lambda nome: [tuple(float(v.strip(' f')) for v in l.split(',')) for l in re.findall(r'\{([^{}]+)\}', re.search(nome + r' = \{(.+?)\};', j, re.S).group(1))]
     FESTA, POUCOS = tira('FESTA'), tira('POUCOS'); V = float(re.search(r'VOLTA = ([\d.]+)f', j).group(1)); n = round(V * SR)
     PARTES = {1: [(12.8, 25.6, 0, 0), (12.8, 25.6, 12.1, 0)], 2: [(0, 25.6, 0, 0)], 3: [(0, 25.6, 0, 0), (0, 25.6, 12.1, 0)]}
-    b = le('2261408970'); tiros = [corta(b, .195, 3.4, .002, 2.2), corta(le('1925616596'), 0, 5.2, .002, 2.6), corta(le('1925620899'), 0, 3.6, .002, 1.8)]
+    b = le('2261408970'); tiros = [corta(b, .195, 3.4, .002, 2.2), corta(le('1925616596'), 0, 5.2, .002, 2.6)]
     tiros = [encorpa(x) / np.abs(x).max() for x in tiros]
-    sobe = passa(le('298951187'), 1800, 9000)  # o crepitar das faíscas, de uma festa verdadeira
-    crepita = corta(sobe, 25.1, 27.4, .1, 1.2)
+    # as faíscas a crepitar: muitos estalidos verdadeiros, cada vez mais raros
+    e = [y for k in ('1925579288', '1925581029', '2261408427') for y in solta(k)[4:]]; crepita = np.zeros((int(2.4 * SR), 2), 'f4')
+    for k in range(260): junta(crepita, lado(np.repeat(e[rng.integers(len(e))][:int(.03 * SR), None], 2, 1) * rng.uniform(.2, 1), rng.uniform(-.6, .6)), min(2.2, rng.exponential(.6)))
+    crepita = passa(crepita, 900, 5000)
     dic = {0: [(*e, 0) for e in POUCOS]}
     for k, ps in PARTES.items(): dic[k] = [((e[0] - a + em) % V, 1 - e[1] if esp else e[1], e[2], e[0]) for a, z, em, esp in ps for e in FESTA if a <= e[0] < z]
     rio = passa(volta(le('601813213'), V), 90, 5000); rio /= rms(rio)
     for k, ev in dic.items():
         o = rio * db(-46 if k else -42)
         for i, (t, lx, f, orig) in enumerate(ev):
-            g = f ** 1.7; r = (1.12 - .22 * f) * (.95 + .1 * ((i * .618) % 1)); x = ritmo(tiros[i % 3], r); p = (lx - .5) * 1.5
+            g = f ** 1.7; r = (1.12 - .22 * f) * (.95 + .1 * ((i * .618) % 1)); x = ritmo(tiros[i % 2], r * (1 if i % 4 < 2 else .9)); p = (lx - .5) * 1.5
             y = longe(x, 5200 + 5000 * f, .22 + .10 * (1 - f), 1.3); y *= g * .62 / np.abs(y).max(); junta(o, lado(y, p), t + .02)
             # o tiro do morteiro, surdo, antes de o foguete subir
-            m = passa(ritmo(tiros[2][:int(.5 * SR)], .62), 50, 420); m *= np.linspace(1, 0, len(m))[:, None]; junta(o, lado(m * .16 * g / np.abs(m).max(), p * .5), t - 1.55)
+            m = passa(ritmo(tiros[1][:int(.5 * SR)], .62), 50, 420); m *= np.linspace(1, 0, len(m))[:, None]; junta(o, lado(m * .16 * g / np.abs(m).max(), p * .5), t - 1.55)
             if f >= .9: c = ritmo(crepita, .9 + .2 * ((i * .37) % 1)); junta(o, lado(c * .075 * g / np.abs(c).max(), p), t + .55)
-        grava(o.astype('f4'), f'fogo/s{k}.ogg', None)
+        grava(o.astype('f4'), f'fogo_s{k}.ogg', None)
 
 def neve():
     n = NUVENS; t = np.arange(n * SR) / SR; r = sum(f * np.exp(-(((t - c + n / 2) % n - n / 2) / d) ** 2) for c, d, f in RAJADAS).astype('f4')

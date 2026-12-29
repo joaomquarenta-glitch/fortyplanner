@@ -7,13 +7,14 @@ import android.os.SystemClock;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** Lisboa vista da Graça. As luzes da cidade apagam-se uma a uma com a carga; a última é a do castelo, e no escuro aparece a Via Láctea. */
+/** Lisboa vista da Graça. As luzes da cidade apagam-se uma a uma com a carga; a última é a do castelo. */
 final class Lisboa extends Cena {
+    static final int CENA = 5;
     /** Segundos de uma volta do som e os momentos que também estão em som.py: o elétrico passa, o navio apita, os sinos tocam. */
     static final float VOLTA = 96;
     private static final float ELETRICO = 22, NAVIO = 45, AVIAO = 74;
     private static final float[] SINOS = {63, 66.2f, 69.4f};
-    private static final String[] IMAGENS = {"noite", "luz", "mapa", "halo", "via", "estrelas"};
+    private static final String[] IMAGENS = {"noite", "luz", "mapa", "halo"};
     /** Por onde se vê passar a luz do elétrico, entre as casas da fotografia. */
     private static final float[] RUA = {-60, 1165, 330, 1120, 640, 1135, 880, 1085, 1130, 1040, 1420, 1010};
     private final int[] tex = new int[IMAGENS.length];
