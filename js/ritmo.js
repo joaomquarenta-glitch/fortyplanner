@@ -10,15 +10,29 @@ let trab = null, falhou = false, n = 0, vigia = 0, raf = 0, mudo = 0, atende = f
 
 function corre(t) { const l = [...fila.values()]; fila.clear(); for (const f of l) try { f(t); } catch (e) { reportError(e); } if (fila.size) marca(); }
 function marca() {
-  if (!trab) { raf ||= requestAnimationFrame((t) => { raf = 0; corre(t); }); return; }
+  if (!trab || performance.now() < lento) { raf ||= requestAnimationFrame((t) => { raf = 0; mudo = 0; if (!retido) corre(t); }); return; }
   if (!atende) trab.postMessage(0);
   // Se o trabalhador se calar, a página continua ao ritmo dela.
   if (!vigia) { mudo = 0; vigia = setInterval(() => { if (fila.size && (document.hidden || ++mudo < 4)) return; clearInterval(vigia); vigia = 0; if (fila.size) desiste(); }, 250); }
 }
-function desiste() { falhou = true; trab?.terminate(); trab = null; if (fila.size) marca(); }
+// A página está sempre primeiro. Se a placa gráfica não acompanhar e a página ficar à espera da vez dela (dedos, menus), o desenho
+// pára até ela a ter. Se for sempre assim, o aparelho não aguenta este ritmo: segue o da página e volta a tentar mais tarde.
+// Num ecrã de 120 Hz a página tem vez a cada 17 ms, por isso isto só entra em aparelhos lentos; um soluço sozinho não conta.
+let pag = 0, retido = false, peso = 0, lento = 0, pena = 5000;
+function cede() {
+  if (!fila.size) return false;
+  if (pag) return retido ||= performance.now() - pag > 40;
+  pag = performance.now(); requestAnimationFrame((t) => {
+    peso = performance.now() - pag > 40 ? peso + 2 : Math.max(0, peso - 1); pag = 0; mudo = 0;
+    if (peso >= 8) { peso = 0; lento = performance.now() + pena; pena = Math.min(pena * 2, 80000); }
+    if (retido) { retido = false; if (fila.size) corre(t); }
+  });
+  return false;
+}
+function desiste() { retido = false; falhou = true; trab?.terminate(); trab = null; if (fila.size) marca(); }
 function nasce() {
   if (trab || falhou) return; let u = '';
-  try { u = URL.createObjectURL(new Blob([TRAB], { type: 'text/javascript' })); trab = new Worker(u); trab.onmessage = (e) => { mudo = 0; atende = true; if (fila.size) corre(e.data - performance.timeOrigin); atende = false; trab?.postMessage(fila.size ? 1 : 2); }; trab.onerror = (e) => { e.preventDefault(); desiste(); }; } catch { falhou = true; } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); }
+  try { u = URL.createObjectURL(new Blob([TRAB], { type: 'text/javascript' })); trab = new Worker(u); trab.onmessage = (e) => { mudo = 0; if (performance.now() < lento || cede()) { trab.postMessage(2); return; } atende = true; if (fila.size) corre(e.data - performance.timeOrigin); atende = false; trab?.postMessage(fila.size ? 1 : 2); }; trab.onerror = (e) => { e.preventDefault(); desiste(); }; } catch { falhou = true; } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); }
 }
 document.addEventListener('visibilitychange', () => { mudo = 0; });
 
