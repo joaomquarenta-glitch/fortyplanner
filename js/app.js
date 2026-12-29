@@ -44,7 +44,8 @@ const LOADERS = {
   sonhos: () => import('./sonhos.js').then((m) => m.renderSonhos),
   mente: () => import('./mente.js').then((m) => m.renderMente),
   casa: () => import('./casa.js').then((m) => m.renderCasa),
-  oppo: () => import('./oppo.js').then((m) => m.renderOppo)
+  oppo: () => import('./oppo.js').then((m) => m.renderOppo),
+  criar: () => import('./criar.js').then((m) => m.renderCriar)
 };
 const loaded = {};
 const loadSection = (id) => loaded[id] || (loaded[id] = LOADERS[id]().catch((e) => { delete loaded[id]; throw e; }));
@@ -68,6 +69,7 @@ const ICONS = {
   instagram: 'M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M17 7h.01',
   trabalho: 'M4 8h16v11H4z M9 8V5h6v3',
   familia: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20a6 6 0 0 1 12 0 M16 5.5a2.5 2.5 0 0 1 0 5 M21 20a5 5 0 0 0-3.5-4.8',
+  criar: 'M4 20l10-10 M12.500 8.500l3 3 M17 3v4 M15 5h4 M20 11v3 M18.500 12.500h3 M8.500 4v3 M7 5.500h3',
   oppo: 'M7 2.5h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z M12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z M9.500 17h5',
   pilates: 'M18.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M3 6.5c1.5 6 4 10 8.500 11 2.500.5 4.500-1 5-3.500l.8-4.500 M12.500 11l4.500-1 M2.500 21h19',
   gold: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M8.5 14l-1.5 7 5-2.5 5 2.5-1.5-7 M10 9l1.5 1.5L14.5 7.5',
@@ -113,6 +115,7 @@ const SECTIONS = [
   ['calendario', 'Calendário'],
   ['revisao', 'Revisão'],
   ['fotografia', 'Fotografia', 'lazer'],
+  ['criar', 'Criar', 'lazer'],
   ['filmes', 'Filmes e séries', 'lazer'],
   ['musica', 'Música', 'lazer'],
   ['festivais', 'Festivais', 'lazer'],

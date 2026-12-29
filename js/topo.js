@@ -89,8 +89,8 @@ const GRUPOS = [
       const v = (await vals('cinema', 'sv:')).filter((x) => !x.removed && !x.oculto && estadoDe(x) === 'aver').length;
       return [l ? `A ler «${l.title}»` : 'Nenhum livro a meio', v ? conta(v, 'série ou filme a meio', 'séries e filmes a meio') : ''];
     } },
-  { id: 'memorias', nome: 'Memórias', secs: ['fotografia', 'viagens', 'herois'],
-    links: [['Fotografia', 'fotografia'], ['Viagens', 'viagens'], ['Heróis', 'herois', 'livro']],
+  { id: 'memorias', nome: 'Memórias', secs: ['fotografia', 'criar', 'viagens', 'herois'],
+    links: [['Fotografia', 'fotografia'], ['Criar', 'criar'], ['Viagens', 'viagens'], ['Heróis', 'herois', 'livro']],
     acoes: [['Nova viagem', 'viagens', '[data-novo="marcada"]'], ['Juntar sonho de viagem', 'viagens', '[data-novo="sonho"]']],
     async agora() {
       const hoje = keyOf(new Date()), v = (await vals('viagens')).filter((x) => x.inicio && x.inicio >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
