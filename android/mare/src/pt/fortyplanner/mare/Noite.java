@@ -26,6 +26,8 @@ public final class Noite extends JobService {
         // primeiro, se falta o filme do cenário escolhido (por ter mudado com a versão nova), vem agora, para de manhã já lá estar
         int cena = getSharedPreferences("mare", 0).getInt("cena", 0);
         if (hora() && cena >= 0 && cena < Cena.NOMES.length && !Cena.ha(this, cena) && !Pacote.ocupado() && !Versao.ocupado()) { Cena.PACOTES[cena].traz(this, n -> { }, bem -> jobFinished(q, false)); return true; }
+        // na semana da passagem de ano, o fogo de artifício vem a tempo da meia-noite
+        if (hora() && Ano.aChegar(this) && !Cena.ha(this, Fogo.CENA) && !Pacote.ocupado() && !Versao.ocupado()) { Cena.PACOTES[Fogo.CENA].traz(this, n -> { }, bem -> jobFinished(q, false)); return true; }
         if (!hora() || !getPackageManager().canRequestPackageInstalls() || Versao.ocupado() || Pacote.ocupado()) return false;
         Versao.deNoite(this, this::hora, () -> jobFinished(q, false)); return true;
     }

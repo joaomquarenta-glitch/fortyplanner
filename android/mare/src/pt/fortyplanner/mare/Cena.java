@@ -65,7 +65,7 @@ abstract class Cena extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
     static boolean ha(Context c, int qual) { return qual >= 0 && qual < NOMES.length && (PACOTES[qual] == null || PACOTES[qual].ha(c)); }
     /** O cenário escolhido, ou o Mar enquanto os ficheiros dele não chegam. */
-    static int escolhida(Context c) { if (Sozinho.ligado(c)) return Sozinho.qual(c); int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
+    static int escolhida(Context c) { if (Ano.agora(c) && ha(c, Fogo.CENA)) return Fogo.CENA; if (Sozinho.ligado(c)) return Sozinho.qual(c); int q = c.getSharedPreferences("mare", 0).getInt("cena", 0); return ha(c, q) ? q : 0; }
     static Cena nova(Context c, int qual) { return qual == 1 ? new Lua(c) : qual == 2 ? new Sol(c) : qual == 3 ? new Chuva(c) : qual == 4 ? new Lareira(c) : qual == 5 ? new Lisboa(c) : qual == 6 ? new Aurora(c) : qual == 7 ? new Cascata(c) : qual == 8 ? new Nuvens(c) : qual == 9 ? new Neve(c) : qual == 10 ? new Fogo(c) : qual == 11 ? new Vulcao(c) : qual == 12 ? new Mergulho(c) : qual == 13 ? new Medusas(c) : new Mar(c); }
 
     static final float LARGO = 1272, ECRA = 2772;

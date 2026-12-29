@@ -44,6 +44,7 @@ Ecrã inicial para Android: mar filmado de cima, palavras em vez de ícones. Só
 - **Bateria** (`Energia.java`): com o Maré à vista e fora do carregador, mede de 10 em 10 segundos a corrente do telemóvel inteiro e guarda, por cenário, a percentagem por hora. Vê-se ao escolher o cenário. Os cenários vagarosos (`lento()`) passam a 30 imagens por segundo com 20% ou menos, em poupança ou com o telemóvel quente.
 - **Escolher o cenário** (`Montra.java`): fotografias tiradas do próprio Maré, sem palavras, em `assets/cenas/<número>p.webp` e `<número>d.webp`. Um cenário novo, ou mudado, precisa das duas.
 - **De noite** (`Noite.java`): entre a 1 e as 7, a carregar, em Wi-Fi e com o ecrã apagado, traz o que faltar do cenário escolhido e instala a versão nova. Se o Android quiser perguntar alguma coisa, desiste e fica para o botão.
+- **Passagem de ano** (`Ano.java`): à meia-noite de 31 de dezembro conta de 10 a 1, mostra o fogo de artifício no grande final e o ano novo escrito, com som durante 10 minutos se o telemóvel não estiver em silêncio nem a tocar outra coisa. Às 8:00 volta o cenário escolhido. «Ver já a passagem de ano» no menu acerta o relógio da app, e não o do telemóvel, para ensaiar a qualquer hora.
 - **Adormecer** (`Som.adormece`): o som desce sempre até parar aos 15, 30 ou 60 minutos.
 - **Passos** (`Passos.java`): lidos no Health Connect enquanto o ecrã está à vista; não saem do telemóvel.
 

@@ -34,7 +34,8 @@ final class Sozinho {
     /** Do mais indicado para o menos; os códigos do tempo são os da Organização Meteorológica Mundial. */
     static int[] ordem(Calendar a, int codigo, int nuvens) {
         int h = a.get(Calendar.HOUR_OF_DAY), dia = a.get(Calendar.DAY_OF_YEAR), mes = a.get(Calendar.MONTH) + 1, d = a.get(Calendar.DAY_OF_MONTH);
-        if (mes == 12 && d == 31 && h >= 22 || mes == 1 && d == 1 && h < 3 || mes == 6 && d == 12 && h >= 22) return new int[]{FOGO, LISBOA, LUA};
+        if (mes == 12 && d == 31 && h >= 22) return new int[]{LISBOA, LUA}; // o fogo de artifício guarda-se para a meia-noite (Ano)
+        if (mes == 1 && d == 1 && h < 3 || mes == 6 && d == 12 && h >= 22) return new int[]{FOGO, LISBOA, LUA};
         if (codigo >= 71 && codigo <= 77 || codigo == 85 || codigo == 86) return new int[]{NEVE, LAREIRA, CHUVA};
         if (codigo >= 51) return new int[]{CHUVA};
         // o sol põe-se perto das 17h15 em dezembro e das 21h05 em junho (hora de Lisboa, já com a hora de verão)

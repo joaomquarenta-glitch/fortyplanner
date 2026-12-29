@@ -25,7 +25,7 @@ public final class Fundo extends WallpaperService {
         private ValueAnimator anda;
         private final BroadcastReceiver tempo = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; vai(false); }
-            else if (cena != null) cena.luz(Calendar.getInstance());
+            else { if (qual != escolhida()) { renova(); if (cena != null && ouve) { cena.garante(); cena.mostra(); vai(true); } } if (cena != null) cena.luz(Calendar.getInstance()); } // à meia-noite de ano novo, o fogo de artifício
         } };
 
         @Override public void onCreate(SurfaceHolder s) { super.onCreate(s); setTouchEventsEnabled(false); carga = Cena.bateria(Fundo.this); poe(); }
@@ -34,11 +34,10 @@ public final class Fundo extends WallpaperService {
         private void tira() { if (anda != null) anda.cancel(); if (cena == null) return; getSurfaceHolder().removeCallback(cena); cena.esconde(); cena.acaba(); cena = null; }
         @Override public void onSurfaceChanged(SurfaceHolder s, int f, int l, int h) { super.onSurfaceChanged(s, f, l, h); formato = f; w = l; a = h; alvo = null; vai(false); }
 
+        private void renova() { tira(); poe(); if (w > 0) { cena.surfaceCreated(getSurfaceHolder()); cena.surfaceChanged(getSurfaceHolder(), formato, w, a); } }
         @Override public void onVisibilityChanged(boolean v) {
             if (cena == null) return;
-            if (v && qual != escolhida()) { // o cenário mudou desde a última vez
-                tira(); poe(); if (w > 0) { cena.surfaceCreated(getSurfaceHolder()); cena.surfaceChanged(getSurfaceHolder(), formato, w, a); }
-            }
+            if (v && qual != escolhida()) renova(); // o cenário mudou desde a última vez
             if (v == ouve) return;
             ouve = v;
             if (v) {

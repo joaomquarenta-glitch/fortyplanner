@@ -247,7 +247,8 @@ public class Principal extends Activity {
         if (recados == null) return;
         recados.removeAllViews();
         if (!eInicial()) recado("Usar como ecrã inicial", this::pedeInicial);
-        else if (temSom() && !p.getBoolean("ouviu", false)) recado(cena.frases()[3], () -> ouve(true));
+        else if (Ano.aChegar(this) && !Cena.ha(this, Fogo.CENA)) recado("Trazer o fogo da passagem de ano", this::trazFogo);
+        else if (temSom() && !Som.ligado() && !p.getBoolean("ouviu", false)) recado(cena.frases()[3], () -> ouve(true));
         vaiPara(false);
     }
     private void recado(String s, Runnable r) { recados.addView(botao(s, 56, media, r), new LinearLayout.LayoutParams(-2, e(118))); }
@@ -260,7 +261,10 @@ public class Principal extends Activity {
     /** Troca o cenário e guarda a escolha. */
     private void muda(int qual) {
         if (!Cena.ha(this, qual)) { traz(qual); return; }
-        p.edit().putInt("cena", qual).apply(); if (qual == this.qual) return;
+        p.edit().putInt("cena", qual).apply(); if (qual != Fogo.CENA && Ano.agora(this)) Ano.hojeNao(this); troca(qual);
+    }
+    private void troca(int qual) {
+        if (qual == this.qual) return;
         this.qual = qual; if (Som.ligado()) Som.liga(this, qual, 0); if (mare != null) mare.cancel();
         // o cenário escurece até à cor do novo, troca-se, e o novo aparece por trás dela
         View veu = new View(this); veu.setBackgroundColor(Cena.CORES[qual]); veu.setAlpha(0); tudo.addView(veu, 1);
@@ -280,6 +284,62 @@ public class Principal extends Activity {
             if (!bem) aviso("Não consegui trazer o cenário " + Cena.NOMES[qual] + ". Confirma a internet e escolhe-o outra vez.");
             else if (aVista) muda(qual); else p.edit().putInt("cena", qual).apply();
         });
+    }
+    // ---------- Passagem de ano ----------
+    private boolean festa, engole; // festa: as palavras saíram para ele encher o ecrã
+    private TextView grande;
+    private void trazFogo() {
+        if (Pacote.ocupado() || Versao.ocupado()) { aviso("Já estou a descarregar. Espera um instante."); return; }
+        aTrazer = Fogo.CENA; trazido = 0; poeVersao(); aviso("Estou a trazer o fogo de artifício. O teu cenário fica como está.");
+        Cena.PACOTES[Fogo.CENA].traz(this, n -> { trazido = n; poeVersao(); }, bem -> { aTrazer = -1; if (isDestroyed()) return; poeVersao(); poeRecados(); aviso(bem ? "Está pronto para a meia-noite de dia 31." : "Não consegui trazer o fogo de artifício. Confirma a internet e tenta outra vez."); });
+    }
+    private void ensaia() {
+        if (!Cena.ha(this, Fogo.CENA)) { trazFogo(); return; }
+        if (Som.ligado()) Som.desliga(this); Ano.ensaia(); ano(); h.postDelayed(fimEnsaio, Ano.CONTAGEM + 45_000);
+    }
+    private final Runnable fimEnsaio = this::acabaEnsaio;
+    private void acabaEnsaio() { if (!Ano.ensaio()) return; h.removeCallbacks(fimEnsaio); Ano.acabaEnsaio(); if (Som.ligado()) Som.desliga(this); acabaFesta(); if (aVista) ano(); }
+    /** A cada minuto, e ao abrir: prepara a contagem, põe o fogo de artifício ou devolve o cenário de sempre. */
+    private void ano() {
+        h.removeCallbacks(conta); if (!aVista) return; long f = Ano.falta(); boolean liga = Ano.ligado(this);
+        if (liga && (f < 120_000 || Ano.agora(this) && Ano.passou() < 300_000)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (liga && f < 120_000) { h.postDelayed(conta, Math.max(0, f - Ano.CONTAGEM)); return; }
+        if (aberta >= 0 || montra != null) return;
+        if (Ano.agora(this) && Cena.ha(this, Fogo.CENA)) { if (qual != Fogo.CENA) troca(Fogo.CENA); }
+        else if (!Ano.agora(this) && qual == Fogo.CENA) troca(Cena.escolhida(this)); // se foste tu a escolher o fogo, fica
+        if (!festa && Ano.porFestejar(this)) feliz();
+    }
+    private final Runnable conta = new Runnable() { @Override public void run() {
+        if (!aVista) return; long f = Ano.falta(); int s = (int) ((f + 999) / 1000);
+        if (s > Ano.CONTAGEM / 1000 + 1) { if (Ano.passou() < 60_000) feliz(); else ano(); return; } // já passou da meia-noite
+        if (aberta >= 0 || montra != null) { h.postDelayed(this, f + 50); return; }
+        comecaFesta(); if (s >= 1) numero(String.valueOf(s), 620);
+        // a troca leva pouco mais de um segundo: começa antes, para o fogo já se ver à hora certa
+        if (s == 2 && Cena.ha(Principal.this, Fogo.CENA) && qual != Fogo.CENA) h.postDelayed(() -> { if (aVista && festa) troca(Fogo.CENA); }, Math.max(0, f - 1100));
+        h.postDelayed(this, Math.max(20, f - (s - 1) * 1000L + 5));
+    } };
+    private void numero(String s, float tam) {
+        TextView v = texto(s, tam, forte); v.setGravity(Gravity.CENTER); v.setShadowLayer(60 * u, 0, 6 * u, 0xB0100B20); TextView antes = grande; grande = v; tudo.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        if (antes != null) antes.animate().alpha(0).setDuration(180).withEndAction(() -> tudo.removeView(antes));
+        v.setAlpha(0); v.setScaleX(1.3f); v.setScaleY(1.3f); v.animate().alpha(1).scaleX(1).scaleY(1).setDuration(320).setInterpolator(new DecelerateInterpolator(2)); v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    }
+    private void feliz() {
+        if (aberta >= 0 || montra != null) return;
+        boolean toca = Ano.porFestejar(this) && Ano.podeTocar(this) && !Som.ligado(); Ano.festejou(this); comecaFesta(); if (Cena.ha(this, Fogo.CENA) && qual != Fogo.CENA) troca(Fogo.CENA);
+        numero("Feliz " + Ano.ano(), 210); h.postDelayed(fimFesta, 25_000);
+        if (toca && Cena.ha(this, Fogo.CENA)) h.postDelayed(() -> { if (!aVista || qual != Fogo.CENA || Som.ligado()) return; try { Som.liga(this, qual, cena.momento()); Som.adormece(this, 10); poeRecados(); } catch (RuntimeException e) { /* fica só a imagem */ } }, 700);
+    }
+    private void comecaFesta() { if (festa) return; festa = true; for (View v : new View[]{painel, pe}) v.animate().alpha(0).setStartDelay(0).setDuration(500); vaiPara(false); }
+    private final Runnable fimFesta = this::acabaFesta;
+    /** As palavras voltam: ao fim de meio minuto, ou logo que se toque no ecrã. */
+    private void acabaFesta() {
+        h.removeCallbacks(conta); h.removeCallbacks(fimFesta); if (!festa) return; festa = false; TextView v = grande; grande = null; if (v != null) v.animate().alpha(0).setDuration(400).withEndAction(() -> tudo.removeView(v));
+        for (View x : new View[]{painel, pe}) x.animate().alpha(1).setStartDelay(v == null ? 0 : 350).setDuration(500); vaiPara(false);
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked(); if (a == MotionEvent.ACTION_DOWN && festa) { engole = true; acabaFesta(); if (Ano.falta() < 120_000) h.postDelayed(conta, Ano.falta() + 50); }
+        if (engole) { if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) engole = false; return true; }
+        return super.dispatchTouchEvent(e);
     }
     // ---------- Escolher o cenário a ver ----------
     private Montra montra; private FrameLayout montraFolha; private TextView montraNome, montraNota, montraUsa, montraConta;
@@ -313,7 +373,7 @@ public class Principal extends Activity {
     /** No modo automático, muda para o cenário que a hora e o tempo pedem. Não troca com uma palavra aberta nem a meio de um som. */
     private void segue() {
         if (!Sozinho.ligado(this) || !aVista) return;
-        int q = Cena.escolhida(this); if (q != qual && aberta < 0 && !Som.ligado()) muda(q);
+        int q = Cena.escolhida(this); if (q != qual && aberta < 0 && !Som.ligado()) if (Ano.agora(this)) troca(q); else muda(q);
         Sozinho.ve(this, this::segue);
     }
     /** A cor que se vê durante o instante em que o cenário ainda não desenhou. */
@@ -322,7 +382,7 @@ public class Principal extends Activity {
     private void vaiPara(boolean devagar) {
         if (grelha == null || tudo.getHeight() == 0) return;
         float topo = aberta >= 0 ? topoLista : linha() - (fundoBarra / u + PALAVRAS + 750 + (recados.getChildCount() > 0 ? 24 + 118 * recados.getChildCount() : 0));
-        float repouso = linha() - (fundoBarra / u + PALAVRAS + 750); float[] novo = deitado ? cena.deitado(tudo.getWidth() / u, carga) : cena.alvo(linha(), repouso, topo, carga, aberta >= 0);
+        float repouso = linha() - (fundoBarra / u + PALAVRAS + 750); float[] novo = festa && (!deitado || qual == Fogo.CENA) ? cena.fechadura(linha(), carga) : deitado ? cena.deitado(tudo.getWidth() / u, carga) : cena.alvo(linha(), repouso, topo, carga, aberta >= 0);
         naAreia = !deitado && cena.claro(novo); barras();
         if (!devagar && alvo != null && perto(novo, alvo)) return;
         if (agora == null) agora = cena.chega(novo);
@@ -385,7 +445,7 @@ public class Principal extends Activity {
         procura = null; lista = null;
         f.animate().alpha(0).translationY(e(60)).setDuration(150).withEndAction(() -> { if (f.getParent() != null) ((ViewGroup) f.getParent()).removeView(f); });
         for (View v : new View[]{grelha, recados, pe}) some(v, false);
-        barras(); vaiPara(false);
+        barras(); vaiPara(false); ano(); // se o ano mudou com uma palavra aberta, festeja-se agora
     }
     /** O teclado aparece logo, para bastarem duas letras. */
     private void escreve() { if (procura == null) return; EditText q = procura; q.requestFocus(); q.post(() -> { if (q == procura) getSystemService(InputMethodManager.class).showSoftInput(q, 0); }); }
@@ -456,6 +516,10 @@ public class Principal extends Activity {
         if (temSom()) { linhas.add(cena.frases()[Som.ligado() ? 2 : 1]); faz.add(() -> ouve(!Som.ligado())); }
         linhas.add("Mudar de cenário"); faz.add(this::escolhe);
         if (temSom()) { linhas.add(Som.adormece() ? "Tirar a hora de adormecer" : "Som para adormecer"); faz.add(() -> { if (Som.adormece()) Som.adormece(this, 0); else adormece(); }); }
+        if (Ano.epoca()) {
+            boolean a = Ano.ligado(this); if (a) { linhas.add("Ver já a passagem de ano"); faz.add(this::ensaia); }
+            linhas.add(a ? "Desligar a passagem de ano" : "Ligar a passagem de ano"); faz.add(() -> { Ano.liga(this, !a); poeRecados(); ano(); });
+        }
         linhas.add("Pôr no ecrã bloqueado"); faz.add(this::noBloqueado);
         if (cena.vibra()) { boolean v = p.getBoolean("vibra", true); linhas.add((v ? "Desligar" : "Ligar") + " a vibração com o som"); faz.add(() -> p.edit().putBoolean("vibra", !v).apply()); }
         boolean noite = Noite.ligada(this); linhas.add((noite ? "Desligar" : "Ligar") + " a atualização de noite"); faz.add(() -> Noite.liga(this, !noite));
@@ -496,7 +560,7 @@ public class Principal extends Activity {
     private final BroadcastReceiver tempo = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { int n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), d = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); carga = d > 0 ? n / (float) d : 1; vaiPara(false); }
-            else { relogio(); lePassos(); segue(); }
+            else { relogio(); lePassos(); ano(); segue(); }
         }
     };
     @Override protected void onStart() {
@@ -504,14 +568,14 @@ public class Principal extends Activity {
         IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED); f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_TIME_CHANGED); f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(tempo, f);
         relogio(); poeRecados(); cena.garante(); cena.mostra(); lePassos(); Energia.comeca(this, qual); Noite.marca(this);
-        if (Sozinho.ligado(this)) h.post(this::segue);
-        int quer = p.getInt("cena", 0); if (!Sozinho.ligado(this) && quer != qual && quer < Cena.NOMES.length) { if (Cena.ha(this, quer)) h.post(() -> muda(quer)); else if (!Pacote.ocupado() && !Versao.ocupado()) traz(quer); }
+        h.post(this::ano); if (Sozinho.ligado(this)) h.post(this::segue);
+        int quer = p.getInt("cena", 0); if (!Sozinho.ligado(this) && !Ano.agora(this) && quer != qual && quer < Cena.NOMES.length) { if (Cena.ha(this, quer)) h.post(() -> muda(quer)); else if (!Pacote.ocupado() && !Versao.ocupado()) traz(quer); }
         Versao.ecra = ecra; poeVersao(); if (Versao.pergunta != null) ecra.confirma(); Versao.espreita(this);
         long eu = Versao.esta(this).getLongVersionCode(), antes = p.getLong("versao", 0); if (eu != antes) { p.edit().putLong("versao", eu).apply(); if (antes != 0) aviso("Maré atualizada para a versão " + Versao.esta(this).versionName + "."); }
         if (aAutorizar) { aAutorizar = false; if (getPackageManager().canRequestPackageInstalls()) Versao.atualiza(this); }
         if (aberta < 0 && alvo != null) { agora = cena.chega(alvo); cena.estado(agora); vaiPara(true); }
     }
-    @Override protected void onStop() { super.onStop(); aVista = false; Versao.ecra = null; unregisterReceiver(tempo); Energia.para(); fechaMontra(); cena.esconde(); if (aberta >= 0) fecha(); }
+    @Override protected void onStop() { super.onStop(); aVista = false; acabaFesta(); Versao.ecra = null; unregisterReceiver(tempo); Energia.para(); fechaMontra(); cena.esconde(); if (aberta >= 0) fecha(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); fechaMontra(); fecha(); }
     @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= TRIM_MEMORY_BACKGROUND) cena.solta(); }
     @Override protected void onDestroy() { getSystemService(LauncherApps.class).unregisterCallback(mudaram); cena.solta(); super.onDestroy(); }

@@ -28,7 +28,7 @@ final class Fogo extends Filme {
         return o.toArray(new float[0][]);
     }
     /** Que festa se vê com esta carga, de 0 a 3. */
-    static int festa(float carga) { return carga >= .75f ? 3 : carga >= .45f ? 2 : carga >= .15f ? 1 : 0; }
+    static int festa(float carga) { return Ano.grande() || carga >= .75f ? 3 : carga >= .45f ? 2 : carga >= .15f ? 1 : 0; }
 
     private final int[] tex = new int[1];
     private volatile float[] lugar = {1755, 1, 1}; // onde começam as palavras, luz, se as há
