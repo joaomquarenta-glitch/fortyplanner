@@ -36,6 +36,9 @@ def anuncia(apk, codigo, nome, commit, saida, *mudou):
     j = {'codigo': int(codigo), 'nome': nome, 'bytes': os.path.getsize(apk), 'sha256': hashlib.sha256(open(apk, 'rb').read()).hexdigest(), 'url': moradas(os.path.basename(apk)) if aqui else [], 'mudou': {}}
     for m in mudou:
         k, f = m.split('=', 1); j['mudou'][k] = {'bytes': os.path.getsize(f), 'url': moradas(os.path.basename(f))}
+    # quem salta versões ficava sem caminho: a 1.19 saiu sem o ficheiro da 1.16 e o telemóvel dizia que não chegava inteira
+    falta = [k for k in range(14, int(codigo)) if str(k) not in j['mudou']]
+    if falta and not j['url']: sys.exit(f'erro: falta o caminho a partir dos códigos {falta}')
     open(saida, 'w').write(json.dumps(j, ensure_ascii=False, indent=1) + '\n')
 
 {'junta': junta, 'anuncia': anuncia}[sys.argv[1]](*sys.argv[2:])
