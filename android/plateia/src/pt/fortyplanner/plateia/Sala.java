@@ -98,7 +98,7 @@ public final class Sala extends Activity implements Player.Listener {
     private Tela tela; private SubtitleView letras; private Dizer dizer; private LinearLayout meio; private FrameLayout raiz, capa, folha; private LinearLayout pecas; private boolean estreito; private LinearLayout folhaDentro; private TextView titulo, sub, agora, total, aviso, rotOriginal, rotFiltros; private ImageView toca, bCompara; private Ui.Regua barra; private ProgressBar roda; private LinearLayout falhou; private TextView porque, razao, bolha, salto; private Cartaz cartazV; private Cartaz.Medidor medidor;
     private final Handler h = new Handler(Looper.getMainLooper()); private final ExecutorService fora = Executors.newCachedThreadPool();
     private Vigia vigia; private Som som; private Uri uri; private String nome, chave, arquivo; private boolean devolve, tratado, compara, lento, semRede, naoDa, mexeBarra, acabou, aVista = true, janelinha, escolhiLegenda, cartaz; private float corte = .5f, fps; private long mudouEm; private int modo;
-    private List<Legendas.Fala> falas; private List<Legendas.Achada> achadas = new ArrayList<>(); private Legendas.Achada posta; private float acerto; private Object mostradas; private String procuraEstado = ""; private int procuraVez; private Runnable refaz; private boolean tocava;
+    private List<Legendas.Fala> falas; private List<Legendas.Achada> achadas = new ArrayList<>(); private Legendas.Achada posta, reserva; private List<Legendas.Achada> doStremio = new ArrayList<>(); private float acerto; private Object mostradas; private String procuraEstado = ""; private int procuraVez; private Runnable refaz; private boolean tocava;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); g = new Gosto(this); modo = g.modo(); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); getWindow().setDecorFitsSystemWindows(false);
@@ -152,7 +152,7 @@ public final class Sala extends Activity implements Player.Listener {
         uri = i.getData(); if (uri == null) { finish(); return; } uri = local(uri);
         Bundle x = i.getExtras() == null ? new Bundle() : i.getExtras(); devolve = x.getBoolean("return_result", false); String t = null; Object o = x.get("title"); if (o == null) o = x.get(Intent.EXTRA_TITLE); if (o instanceof CharSequence) t = o.toString().trim();
         nome = t == null || t.isEmpty() ? null : t; arquivo = null; chave = nome != null ? "t:" + Legendas.raso(nome) + (Legendas.soTemporada(nome) ? "." + ("" + uri.getPath()).hashCode() : "") : "u:" + uri.buildUpon().clearQuery().build().toString().hashCode() + "." + uri.toString().length();
-        acabou = escolhiLegenda = lento = semRede = cartaz = false; falas = null; posta = null; achadas = new ArrayList<>(); acerto = 0; fps = 0; procuraEstado = ""; procuraVez++; mostradas = null; poeCues(Collections.emptyList()); erro(false);
+        acabou = escolhiLegenda = lento = semRede = cartaz = false; falas = null; posta = reserva = null; achadas = new ArrayList<>(); doStremio = new ArrayList<>(); acerto = 0; fps = 0; procuraEstado = ""; procuraVez++; mostradas = null; poeCues(Collections.emptyList()); erro(false);
         titulo.setText(nome != null ? nome : "ficheiro".equals(uri.getScheme()) ? uri.getLastPathSegment() : "Filme"); sub.setText(""); sub.setVisibility(View.GONE);
         DefaultHttpDataSource.Factory web = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(20_000).setReadTimeoutMs(60_000); Map<String, String> cab = new HashMap<>(); String[] hs = x.getStringArray("headers"); // aos pares, como no MX Player
         if (hs != null) for (int k = 0; k + 1 < hs.length; k += 2) { if (hs[k].equalsIgnoreCase("User-Agent")) web.setUserAgent(hs[k + 1]); else cab.put(hs[k], hs[k + 1]); } web.setDefaultRequestProperties(cab);
@@ -295,7 +295,7 @@ public final class Sala extends Activity implements Player.Listener {
                     e = l.size() > br + en ? "" : "Ainda não há legendas de Portugal para " + que + (br > 0 && en > 0 ? ". Há do Brasil e em inglês." : br > 0 ? ". Há do Brasil." : en > 0 ? ". Há em inglês." : "."); }
             } catch (Exception x) { e = "Não consegui chegar às legendas. Confirma a internet e tenta outra vez."; }
             List<Legendas.Achada> r = l; String s = e;
-            h.post(() -> { if (vez != procuraVez || player == null) return; procuraEstado = s; if (r != null) achadas = r; if (sozinho && r != null && !r.isEmpty() && !r.get(0).brasil) sozinha(r); else if (sozinho && !s.isEmpty()) diz(s, "Ver", () -> abreFolha(this::folhaLegendas)); if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); });
+            h.post(() -> { if (vez != procuraVez || player == null) return; procuraEstado = s; if (r != null) { achadas = new ArrayList<>(r); achadas.addAll(doStremio); } if (sozinho && r != null && !r.isEmpty() && !r.get(0).brasil) sozinha(r); else if (sozinho) { if (!s.isEmpty()) diz(s, "Ver", () -> abreFolha(this::folhaLegendas)); aReserva(); } if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); });
         });
     }
     /** Experimenta as melhores de Portugal e fica com a primeira que acaba quando o filme acaba. */
@@ -304,16 +304,19 @@ public final class Sala extends Activity implements Player.Listener {
         fora.execute(() -> {
             List<Legendas.Fala> l = null; Legendas.Achada qual = null; int n = 0;
             for (Legendas.Achada a : todas) { if (a.brasil || n++ == 5) break; try { List<Legendas.Fala> x = Legendas.parte(Legendas.letras(Legendas.traz(a.url))); if (x.isEmpty() || Legendas.brasileira(x)) continue; boolean c = Legendas.cabe(x, d); if (l == null || c) { l = x; qual = a; } if (c) break; } catch (IOException | RuntimeException e) { /* a seguinte */ } }
-            List<Legendas.Fala> r = l; Legendas.Achada q = qual; if (r != null) h.post(() -> { if (vez != procuraVez || player == null || falas != null) return; usa(r, q); diz("Encontrei legendas em português. Se não baterem certo, muda-as em «Legendas».", null, null); }); else h.post(() -> { if (vez == procuraVez && player != null && falas == null) diz("As legendas que encontrei não servem para esta cópia.", "Ver", () -> abreFolha(this::folhaLegendas)); });
+            List<Legendas.Fala> r = l; Legendas.Achada q = qual; if (r != null) h.post(() -> { if (vez != procuraVez || player == null || falas != null) return; usa(r, q); diz("Encontrei legendas em português. Se não baterem certo, muda-as em «Legendas».", null, null); }); else h.post(() -> { if (vez == procuraVez && player != null && falas == null) { diz("As legendas que encontrei não servem para esta cópia.", "Ver", () -> abreFolha(this::folhaLegendas)); aReserva(); } });
         });
     }
     private void baixa(Legendas.Achada a, boolean sozinho) {
         fora.execute(() -> { List<Legendas.Fala> l; try { l = Legendas.parte(Legendas.letras(Legendas.traz(a.url))); } catch (IOException | RuntimeException x) { l = new ArrayList<>(); } List<Legendas.Fala> r = l; h.post(() -> { if (player == null) return; if (r.isEmpty()) { if (!sozinho) diz("Esta legenda não abriu. Experimenta outra.", null, null); return; } usa(r, a); if (sozinho) diz("Encontrei legendas em português. Se não baterem certo, muda-as em «Legendas».", null, null); }); });
     }
     private void usa(List<Legendas.Fala> l, Legendas.Achada a) { dentro(null, 0); falas = l; posta = a; acerto = 0; escolhiLegenda = true; h.removeCallbacks(bate); h.post(bate); if (refaz != null && folha.getVisibility() == View.VISIBLE) refaz.run(); }
+    private static boolean dePortugal(String nome) { String r = Legendas.raso(nome); return (r.startsWith("portugu") || r.equals("por") || r.equals("pt") || r.equals("ptpt")) && !r.contains("bra") && !r.contains("ptbr"); }
+    /** As que o Stremio mandou ligadas noutra língua (quase sempre inglês) só servem se não houver portuguesas. */
+    private void aReserva() { if (reserva != null && falas == null) abreUri(Uri.parse(reserva.url), reserva); }
     private void deFora(Parcelable[] u, String[] n, Parcelable[] liga) {
-        List<Legendas.Achada> l = new ArrayList<>(); for (int i = 0; i < u.length; i++) if (u[i] instanceof Uri) l.add(new Legendas.Achada(u[i].toString(), n != null && i < n.length && n[i] != null ? n[i] : "Do Stremio " + (i + 1), false)); achadas = l; if (l.isEmpty()) return;
-        Legendas.Achada q = null; if (liga != null && liga.length > 0 && liga[0] != null) for (Legendas.Achada a : l) if (a.url.equals(liga[0].toString())) q = a; for (Legendas.Achada a : l) if (q == null) { String r = Legendas.raso(a.nome); if ((r.startsWith("portugu") || r.equals("por") || r.equals("pt")) && !r.contains("bra")) q = a; } if (q != null) { escolhiLegenda = true; abreUri(Uri.parse(q.url), q); }
+        List<Legendas.Achada> l = new ArrayList<>(); for (int i = 0; i < u.length; i++) if (u[i] instanceof Uri) l.add(new Legendas.Achada(u[i].toString(), n != null && i < n.length && n[i] != null ? n[i] : "Do Stremio " + (i + 1), false)); achadas = l; doStremio = l; if (l.isEmpty()) return;
+        Legendas.Achada q = null; if (liga != null && liga.length > 0 && liga[0] != null) for (Legendas.Achada a : l) if (a.url.equals(liga[0].toString())) reserva = a; if (reserva != null && dePortugal(reserva.nome)) q = reserva; for (Legendas.Achada a : l) if (q == null && dePortugal(a.nome)) q = a; if (q != null) { escolhiLegenda = true; abreUri(Uri.parse(q.url), q); }
     }
     private void abreUri(Uri u, Legendas.Achada a) {
         if ("http".equals(u.getScheme()) || "https".equals(u.getScheme())) { baixa(a, false); return; }
